@@ -6,6 +6,7 @@ The first game is Fry Fight: gulls fight over one giant glowing fry on a pier, s
 
 ## How we work
 
+- If the message just says `next`, pull `main` and do the job in `docs/NEXT.md`. Only that job, all of it, then stop. Don't edit that file.
 - Do only what the current message asks for, and do it really well. Don't start the next piece. Don't add extra modes, menus, buttons or rules. If you have an idea, put it in one line at the end of your reply.
 - When it's done, publish it, say how to try it in three short lines, and stop.
 - You can't tell whether something is fun, pretty or clear. The owner decides that. Don't write reviews, scores or check reports.
@@ -15,7 +16,7 @@ The first game is Fry Fight: gulls fight over one giant glowing fry on a pier, s
 
 An earlier version had 15 games built in one night. The owner said it looked ugly, the controls were confusing and the rules were unclear. So:
 
-- **Look.** Nothing that looks like a placeholder goes live. The pictures in `docs/look/` are the target. `sunset.png`, `night.png` and `storm.png` show the mood with gulls and the fry in it. `scene-sunset.png`, `scene-night.png` and `scene-storm.png` are still tests made from the real pieces. Put your screenshot next to them and fix whatever is worse before you publish.
+- **Look.** Nothing that looks like a placeholder goes live. The pictures in `docs/look/` are the target. `sunset.png`, `night.png` and `storm.png` show the mood with gulls and the fry in it. The ones that start with `scene-` and `gull-` are still tests made from the real pieces. Put your screenshot next to them and fix whatever is worse before you publish.
 - **Controls.** As few as possible. A button only appears once it does something. The player's character never moves by itself.
 - **Words.** Almost none. Anything written on screen is six words at most and can only mean one thing. Each thing has one name, used everywhere.
 
@@ -31,5 +32,5 @@ An earlier version had 15 games built in one night. The owner said it looked ugl
 
 - An iPad in Safari, held sideways, comes first: touch controls, 60 frames a second, no page scrolling or zooming, safe areas respected. Other devices come later.
 - Source goes in `game/`. To publish, build it with base path `/PartyTrio/`, copy the result to the top folder of `main` and push. It goes live at <https://dreamertone.github.io/PartyTrio/>.
-- `index.html`, `party-assets/` and `rooms.json` at the top are the old game, still live. Your first publish deletes and replaces them. Don't reuse anything from it.
+- `index.html` at the top is built from `game/`. Never edit it by hand.
 - The repo is public, so keep secrets and personal details out of it. Pull before you push, and never rewrite history.
