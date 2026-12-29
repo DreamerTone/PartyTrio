@@ -86,15 +86,26 @@ export async function lookAndWave(ctx) {
     await page.mouse.move(width * 0.5, height * 0.52)
     await page.keyboard.press('1')
   } else {
-    await page.evaluate(async () => {
+    await page.evaluate(() => {
       pad.axes[3] = 0.8
       pad.buttons[12] = { pressed: true, value: 1 }
-      await new Promise((resolve) => setTimeout(resolve, 80))
+    })
+    // A synthetic 80ms gamepad tap can occur entirely between samples
+    // while the software renderer is compiling materials for a new arena.
+    await page.waitForFunction(
+      (pitch) =>
+        !!(trio.controls.padButtons & (1 << 12)) &&
+        trio.controls.pitch > pitch + 0.02,
+      pitch,
+      { polling: 12, timeout: 8000 },
+    )
+  }
+  const s = await ctx.tick(4)
+  if (device === 'pad')
+    await page.evaluate(() => {
       pad.axes[3] = 0
       pad.buttons[12] = { pressed: false, value: 0 }
     })
-  }
-  const s = await ctx.tick(4)
   const peak = await page.evaluate(() => window.endLookTrace())
   assert.ok(peak > pitch + 0.02, 'Camera pitch from ' + pitch + ' to ' + peak)
   assert.equal(s.players[0].emote, 1)

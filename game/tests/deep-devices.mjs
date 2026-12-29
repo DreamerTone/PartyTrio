@@ -186,6 +186,41 @@ async function sideCut(ctx, s, device) {
 async function unload(ctx, a, device, shot) {
   let s = await ctx.now()
   const use = async () => {
+    if (device === 'pad' && shot) {
+      // Advance this solo test clock in the same task as the B-button
+      // sample. A SwiftShader render between two Playwright calls can
+      // otherwise exceed the worker’s 500ms input expiry.
+      const page = a.page
+      await page.waitForFunction(
+        () => !(trio.controls.padButtons & 2),
+        null,
+        wait,
+      )
+      const goal = await page.evaluate(async () => {
+        const goal = trio.state.frame + 4
+        pad.buttons[1] = { pressed: true, value: 1 }
+        const start = performance.now()
+        while (!(trio.controls.padButtons & 2)) {
+          if (performance.now() - start > 5000) throw Error('No B sample')
+          await new Promise((res) => setTimeout(res, 4))
+        }
+        trio.advance(4)
+        pad.buttons[1] = { pressed: false, value: 0 }
+        return goal
+      })
+      await page.waitForFunction((goal) => trio.state.frame >= goal, goal, wait)
+      const actual = await ctx.now()
+      console.log(
+        'Pad B',
+        actual.players[0].x,
+        actual.data.rope,
+        actual.data.cart,
+        actual.data.cooldown,
+        actual.data.bank,
+        actual.event,
+      )
+      return actual
+    }
     if (device === 'keys' && s.phase === 'play') {
       await a.page.keyboard.press('q')
       return ctx.tick(4)

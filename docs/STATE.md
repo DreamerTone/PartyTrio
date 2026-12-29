@@ -4,7 +4,7 @@ The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge, Fishy Business, Rigged, 
 
 ## In progress
 
-Job 14 Deep Trouble. The independent reviewer passed 1–5, 9 and 10 after a cold read, simulations and phone captures. The first iPad run found a race between the door vote and the first practice snapshot. Rendering now waits for the mine and regression tests pass. The camera test now measures peak pitch during the gesture to avoid automatic recentering on slow hardware. Rerun `node tests/deep-devices.mjs` and `node tests/deep-matches.mjs` sequentially in game/ if logs deep-devices3.log and deep-matches.log in ignored test-results/ are incomplete. Finish independent review for 6–8, record all proof in docs/checks/deep-trouble.md then publish if all pass. The public door remains closed. No review or feedback files.
+Deep Trouble passed all ten checks in docs/checks/deep-trouble.md. Door open in the build. Push, check the current script and play the public door in Chromium. Once verified, mark it live and begin the next job in docs/QUEUE.md. Read any new feedback before starting.
 
 ## How to continue
 
