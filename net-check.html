@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>Connection check</title><body style="font:20px/1.6 monospace;padding:20px"><h1>Connection check</h1><pre id="o">Working...</pre>
+<script src="game/vendor/peerjs.min.js"></script><script>
+const o = document.querySelector('#o'), log = t => { o.textContent += '\n' + t }, t0 = performance.now(), s = () => ((performance.now() - t0) / 1000).toFixed(1) + 's '
+async function run(name, relay) {
+  const id = 'partytrio-check-' + Math.random().toString(36).slice(2, 10), opt = relay ? { config: { ...peerjs.util.defaultConfig, iceTransportPolicy: 'relay' } } : {}
+  await new Promise(done => { const quit = setTimeout(() => { log(s() + name + ': no connection after 20s'); done() }, 20000), a = new Peer(id, opt); a.on('error', e => log(s() + name + ' error ' + e.type)); a.on('open', () => { log(s() + name + ': room server answered'); const b = new Peer(opt); b.on('error', e => log(s() + name + ' error ' + e.type)); b.on('open', () => { const c = b.connect(id, { reliable: true, serialization: 'json' }); c.on('open', () => { const f = c.peerConnection.createDataChannel('fight', { negotiated: true, id: 77, ordered: false, maxRetransmits: 0 }); const trips = []; f.onmessage = e => trips.push(performance.now() - +e.data); f.onopen = () => { let n = 0; const t = setInterval(() => { f.send(String(performance.now())); if (++n > 40) { clearInterval(t); setTimeout(() => { trips.sort((x, y) => x - y); log(s() + name + ': connected, ' + trips.length + ' of 41 came back, middle ' + (trips[trips.length >> 1] || 0).toFixed(0) + ' ms'); clearTimeout(quit); a.destroy(); b.destroy(); done() }, 900) } }, 25) } }) }) }); a.on('connection', c => c.on('open', () => { const f = c.peerConnection.createDataChannel('fight', { negotiated: true, id: 77, ordered: false, maxRetransmits: 0 }); f.onmessage = e => f.send(e.data) })) })
+}
+run('direct', false).then(() => run('through a relay', true)).then(() => log('DONE'))
+</script>
