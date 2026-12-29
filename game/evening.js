@@ -1,13 +1,15 @@
 const canvas = document.querySelector('canvas')
 const layers = ['bg', 'pier', 'glow-bg', 'glow-pier']
-const images = await Promise.all(['sunset', 'night'].flatMap(look =>
-  layers.map(async layer => {
-    const image = new Image()
-    image.src = 'game/art/pier/' + layer + '-' + look + '.png'
-    await image.decode()
-    return image
-  })
-))
+const looks = ['sunset', 'night', 'storm']
+const images = await Promise.all([
+  ...looks.flatMap(look => layers.map(layer => layer + '-' + look)),
+  'wave-small', 'wave-medium', 'wave-big'
+].map(async name => {
+  const image = new Image()
+  image.src = 'game/art/pier/' + name + '.png'
+  await image.decode()
+  return image
+}))
 
 const gl = canvas.getContext('webgl2', {
   alpha: false, depth: false, stencil: false, antialias: false
@@ -38,22 +40,41 @@ new ResizeObserver(resize).observe(document.body)
 window.addEventListener('resize', resize)
 document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false })
 
-const hold = 20
-const dissolve = 6
-let elapsed = 0, lastTime, rest = hold
-let from = 0, to = 0, night = 0, progress = 1, duration = dissolve
+const weather = makeWeather()
+const hold = [20, 20, 30]
+const dissolve = [6, 6, 8]
+let elapsed = 0, lastTime, rest = hold[0], target = 0, progress = 1, duration
+let mood = { night: 0, storm: 0, wind: 0, rain: 0, swell: 0 }
+let from
 
-function change(target, seconds) {
-  from = night
-  to = target
-  progress = 0
+function change(next, seconds) {
+  from = { ...mood }
+  target = next
   duration = seconds
-  rest = hold
+  progress = 0
+  rest = hold[next]
 }
 
 canvas.addEventListener('pointerdown', e => {
-  if (e.isPrimary && e.button === 0) change(1 - to, .65)
+  if (!e.isPrimary || e.button !== 0) return
+  const next = (target + 1) % looks.length
+  // Let the storm roll in even on a tap. A second tap can interrupt it.
+  change(next, next === 2 ? 8 : next === 0 ? 2.5 : .65)
 })
+
+// Start each ramp at the current value, including taps during a transition.
+function transition(t) {
+  const entering = target === 2
+  const ramp = (key, end, start, stop) => {
+    const f = smooth(start, stop, t)
+    mood[key] = from[key] * (1 - f) + end * f
+  }
+  ramp('night', +(target === 1), entering ? .09 : 0, 1)
+  ramp('storm', +entering, entering ? .09 : 0, 1)
+  ramp('wind', +entering, 0, entering ? .39 : .92)
+  ramp('rain', +entering, entering ? .03 : 0, entering ? .98 : .78)
+  ramp('swell', +entering, entering ? .21 : .08, entering ? .95 : .83)
+}
 
 // The clock driving waves and lights never resets at a dissolve or a tap.
 function frame(ms) {
@@ -62,12 +83,13 @@ function frame(ms) {
   elapsed += dt
   if (progress < 1) {
     progress = Math.min(1, progress + dt / duration)
-    const f = progress * progress * (3 - 2 * progress)
-    night = from + (to - from) * f
+    transition(progress)
   } else if ((rest -= dt) <= 0) {
-    change(1 - to, dissolve)
+    const next = (target + 1) % looks.length
+    change(next, dissolve[next])
   }
-  render(elapsed, night)
+  weather.update(elapsed, dt, mood, target === 2)
+  render(elapsed, mood, weather)
   handle = requestAnimationFrame(frame)
 }
 

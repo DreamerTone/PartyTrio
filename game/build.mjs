@@ -6,6 +6,7 @@ const source = [
   'const layout = ' + read('art/pier/layout.json'),
   'const sceneShader = ' + JSON.stringify(read('scene.frag')),
   read('render.js'),
+  read('weather.js'),
   read('evening.js'),
 ].join('\n\n')
 writeFileSync(new URL('../index.html', import.meta.url),
