@@ -1,16 +1,20 @@
 # Party Trio
 
-The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge, Fishy Business, Rigged, Backseat Drivers, Act Natural, Pillow Fort, Nest Egg, Meltdown, Side Hustle, Deep Trouble, Inside Job and Petty Gods are live at https://dreamertone.github.io/PartyTrio/. Public releases e97b25b, ef3efed, 223f936, 0a920c8, 3487524, a3ad079, 27e80da, a48c3de, 2b88dd8, ebeefdc, 3487ead, 499ef07, bd07aeb, e17cf56, 2731e76 were checked through Chromium on Pages. The optional Worker client b46e891 stays off until the owner sets rooms.json.
+The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge, Fishy Business, Rigged, Backseat Drivers, Act Natural, Pillow Fort, Nest Egg, Meltdown, Side Hustle, Deep Trouble, Inside Job, Petty Gods and Spin Cycle are live at https://dreamertone.github.io/PartyTrio/. Public releases e97b25b, ef3efed, 223f936, 0a920c8, 3487524, a3ad079, 27e80da, a48c3de, 2b88dd8, ebeefdc, 3487ead, 499ef07, bd07aeb, e17cf56, 2731e76 and 05250a7 were checked through Chromium on Pages. The optional Worker client b46e891 stays off until the owner sets rooms.json.
 
-## In progress
+## Queue empty
 
-Spin Cycle passed all ten checks in docs/checks/spin-cycle.md. Door open in the build. Push, check the current script and play the public door in Chromium. Once verified, mark it live and begin the next job in docs/QUEUE.md. Read any new feedback before starting.
+All 17 jobs in docs/QUEUE.md are complete. No game is parked or still being built. Release 05250a7 opened the last door. Chromium loaded the public Boardwalk, walked into Spin Cycle and displayed its practice prompt. All 65 deployed files matched the local build byte for byte, totalling 1,861,574 bytes. Published rooms.json still selects PeerJS. The separate Cloudflare server is built and tested locally. It remains disabled as requested.
+
+The final game suite passed 295 tests in 52 files. The three-browser Boardwalk cannon and rejoin test passed too. For each game's checks, see docs/checks. Device checks use Chromium, simulated controls and software graphics. Network tests use local peers with simulated delay and loss. Real iOS hardware, Apple Pencil, home connections, fun and difficulty still need players. No feedback or review file was present at the final check.
 
 ## How to continue
 
+Read docs/BRIEF.md and any new docs/FEEDBACK.md or docs/REVIEW.md. If the queue is unchanged, there is no unfinished game to resume. The owner can follow docs/MORNING.md to play and server/README.md for the optional server.
+
 Work under game/. Node 24, npm ci and system Chromium. npm test for rules and bots, npm run e2e for the three-browser room and cannon. The other browser scripts under tests/ use separate Chromium processes and the real worker clock with fixed-step bursts for time skips. Use SwiftShader. Local room tests use a loopback relay. Network and browser commands in this workspace require sandbox escalation. Run browser suites separately when the software GPU is busy.
 
-Publish with npm run publish:pages in game/. Commit game, updated docs, generated root index.html, party-assets and .nojekyll together. Keep older hashed chunks. Pull before pushing to main. Use node tests/live.mjs "Spin Cycle" when the public script matches the local build. Eight hourly follow-ups were scheduled for this chat.
+Publish with npm run publish:pages in game/. Commit game, updated docs, generated root index.html, party-assets and .nojekyll together. Keep older hashed chunks. Pull before pushing to main. From game/ use node tests/live.mjs "Spin Cycle" when the public script matches the local build, then node tests/live-bundle.mjs to compare the deployed files. Eight hourly follow-ups were scheduled for this chat.
 
 ## Decisions and limits
 
@@ -29,5 +33,7 @@ Publish with npm run publish:pages in game/. Commit game, updated docs, generate
 - Deep Trouble uses a side view so players can see the shaft and lava. The cart banks gems only. Quotas are 10, 12 and 14 points per player. The iPad test found an arena initialization race. Rendering now waits for the first practice tick. Local Worker tested twelve games with 2.08 second bot takeover.
 - Inside Job rotates the van through nine jobs. The duo drone helps lift a heavy prize. All three fixed routes won four jobs. Keeping the rear doors open earned six on a second solo route. All thirteen games passed the local Worker with takeover in 2.1 seconds.
 - Petty Gods lives on a tiny sphere with up to seven workers outside per tribe. Simultaneous frog casts and simultaneous meal raids were fixed. Bot duels split 15 and 32 with three ties. Races, a three-player free play vote and the public rain lesson passed. The optional local Worker handled all fourteen games and takeover in 2.02 seconds.
+- Spin Cycle has four chapters of six stretches. Each player's device saves the furthest stretch, plus best times. The gold pad in practice resumes the furthest checkpoint in the group. It survives a reload and a change of party size. The device tests in tests/spin-devices.mjs use browser inputs for a whole stretch. The longer tests/spin-matches.mjs uses a recorded input stream in the test worker for play between gates and votes. Full 50-seed rule checks use SPIN_FULL=1 npm test -- tests/spin.test.ts. Current live control, timing and movement evidence is in docs/checks/spin-cycle.md.
+- The optional Wrangler emulator tested all 15 games, a three-player room and takeover in 2.10 seconds. No Cloudflare account or external deployment was needed.
 - Only the worker loads Vite rules now. Cloudflare bundles each shared game from its rules.ts, with no per-game registration change. See server/README.md and docs/checks/rooms.md. No Cloudflare credentials are needed locally. The owner controls rooms.json at the repo root.
 - See docs/checks for independent evidence and commands. Real iPad, Pencil and home networks remain unverified. Cloudflare stays off until the owner connects it.
