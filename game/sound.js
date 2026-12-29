@@ -1,13 +1,15 @@
 // Unlock inside a user gesture. Keep one context across interruptions and
 // discard any delayed effects when leaving the page, including thunder.
 function enableSound(music) {
+  // Asked for right away, so the very first PLAY already has its sounds.
+  const recorded = fetch('game/sounds/effects.wav').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)
   let context, mix, active = false, paused = false
   function start() {
     if (paused || document.hidden || (active && context.state === 'running')) return
     try {
       context ??= new AudioContext({ latencyHint: 'interactive' })
       context.resume().catch(() => {}) // Safari can require the end of a touch.
-      mix ??= pierMix(context, music)
+      mix ??= pierMix(context, music, recorded)
       if (!active) mix.fadeIn()
       active = true
     } catch {
@@ -42,7 +44,9 @@ function enableSound(music) {
   return play
 }
 
-function pierMix(ctx, music) {
+const masterLevel = .65
+
+function pierMix(ctx, music, recorded) {
   // Independent randomness keeps sound from changing weather or animation.
   let seed = Date.now() >>> 0
   function random(low, high) {
@@ -61,11 +65,6 @@ function pierMix(ctx, music) {
   music?.connect(ctx, master)
   const playing = new Set()
 
-  // How far each sound has to be lifted to stand clear of the song. Measured
-  // as the loudest 50 ms of each one against the song's average.
-  const lift = { bonk: 5.6, whistle: 5.6, fill: 12, chomp: 10, toss: 5, thud: 4, lunge: 10, dive: 5.6,
-    stuck: 9, pop: 16, jump: 4, flap: 3.5, skid: 4.8, contact: 5, dizzy: 2.8 }
-  let push = 1
 
   // The audio thread filters one shared noise buffer. Independent offsets
   // and playback rates keep the two sides of the surf out of phase.
@@ -109,7 +108,6 @@ function pierMix(ctx, music) {
 
   // A rounded attack and an exponential tail, returning to zero before stop.
   function hit(x, type, from, to, level, length, attack, delay = 0, q = .75) {
-    level *= push
     const at = ctx.currentTime + delay
     const pitch = random(.945, 1.055)
     const v = voice(x, type, from * pitch, q, at, length)
@@ -122,141 +120,78 @@ function pierMix(ctx, music) {
     return v
   }
 
-  // A short rising cry that breaks downwards, with a softer second harmonic.
-  function call(x, distant, id = 0, sad = false) {
-    const pitch = random(725, 910) * (distant ? 1.1 : [1, 1.28, .74][id]) * (sad ? .74 : 1)
-    const duration = random(.25, .34) * (distant ? 1.65 : sad ? 1.35 : 1)
-    const level = distant ? .014 : id ? .051 : .078
-    const repeat = distant && random(0, 1) < .56
-    const calls = repeat ? 2 : 1
-    const before = push
-    push = lift.dizzy
-    for (let n = 0; n < calls; n++) {
-      const delay = n * duration * 1.12
-      const at = ctx.currentTime + delay
-      const base = pitch * (1 - n * .13)
-      for (const harmonic of [1, 2]) {
-        const hz = base * harmonic
-        const v = hit(x, 'triangle', hz, hz, level / harmonic ** 2,
-          duration, duration * .32, delay)
-        v.frequency.cancelScheduledValues(at)
-        v.frequency.setValueAtTime(hz * .68, at)
-        v.frequency.linearRampToValueAtTime(hz * (sad ? 1.04 : 1.16), at + duration * .23)
-        v.frequency.linearRampToValueAtTime(hz, at + duration * .39)
-        v.frequency.linearRampToValueAtTime(hz * (sad ? .79 : 1.04), at + duration * .47)
-        v.frequency.exponentialRampToValueAtTime(hz * (sad ? .33 : .52), at + duration)
-      }
-      hit(x, 'bandpass', base * 1.7, base, level * 2, duration, .065, delay, 3)
-    }
-    push = before
+  // Everything the gulls do is one stretch of game/sounds/effects.wav.
+  // effects.json says where: start, length and how loud its loudest moment is.
+  let effects = null
+  recorded?.then(file => file && ctx.decodeAudioData(file)).then(buffer => { effects = buffer }).catch(() => {})
+
+  // `level` is how loud that moment comes out, in dB. The song averages -25,
+  // so a bonk stands well clear of it and a footstep stays underneath.
+  function clip(name, x, level, rate = 1, delay = 0) {
+    if (!effects) return
+    const [start, length, loudness] = gullSounds[name]
+    const source = ctx.createBufferSource()
+    source.buffer = effects
+    source.playbackRate.value = rate * random(.955, 1.05)
+    const volume = ctx.createGain()
+    volume.gain.value = 10 ** ((level + 3 - loudness) / 20) / masterLevel
+    const stereo = ctx.createStereoPanner()
+    stereo.pan.value = pan(x)
+    source.connect(volume).connect(stereo).connect(master)
+    playing.add(source)
+    source.onended = () => playing.delete(source)
+    source.start(ctx.currentTime + delay, start, length)
   }
 
+  // Red, the small green one and the big sailor each have their own voice.
+  // Your own gull is louder than the others.
+  const throat = id => [1, 1.2, .83][id] ?? 1
+  const mine = (id, level) => id ? level - 6 : level
+
   function contact(x, surface, wet, height, id) {
-    const landing = height != null
-    const weight = (landing ? 1.5 + Math.min(1.8, height / 92) : 1) * (id ? .41 : 1)
-    const box = surface.name?.endsWith('crate')
-    const cloth = surface === layout.platforms[1]
-    const wood = box ? 336 : cloth ? 130 : 216
-    const pitch = wood * (landing ? .76 : 1)
-    hit(x, 'sine', pitch * 1.14, pitch * .77, .033 * weight, box ? .15 : .105, .005)
-    hit(x, 'bandpass', cloth ? 520 : 1310, cloth ? 245 : 685,
-      .12 * weight, cloth ? .16 : .075, .004)
-    if (box) hit(x, 'triangle', 510, 455, .013 * weight, .12, .003, .015)
-    if (wet && !surface.name) {
-      hit(x, 'bandpass', 690, 2740, .11 * weight * wet, .135, .019, .008)
-      hit(x, 'sine', 580, 1080, .015 * weight * wet, .052, .006, random(.02, .055))
+    const crate = surface.name?.endsWith('crate')
+    if (height == null) {
+      clip(random(0, 1) < .5 ? 'step' : 'step2', x, mine(id, -29), crate ? 1.3 : 1)
+      if (wet && !surface.name) clip('wet', x, mine(id, -36), 1.25)
+      return
     }
+    const weight = Math.min(1, height / 120)
+    clip(surface === layout.platforms[1] ? 'awning' : crate ? 'crate' : 'land', x, mine(id, -28 + 7 * weight))
+    if (wet && !surface.name) clip('wet', x, mine(id, -33 + 9 * weight * wet))
   }
 
   let nextSquawk = 0
   function jump(x, id) {
-    const level = id ? .46 : 1
-    hit(x, 'bandpass', 260, 1530, .25 * level, .215, .045)
-    hit(x, 'bandpass', 630, 2300, .11 * level, .175, .033, .024)
+    clip('jump', x, mine(id, -26))
     if (ctx.currentTime >= nextSquawk && random(0, 1) < .18) {
-      call(x, false, id)
+      clip(random(0, 1) < .5 ? 'cry' : 'cry2', x, mine(id, -24), throat(id))
       nextSquawk = ctx.currentTime + random(4, 9)
     }
   }
-  function flap(x, beat, id) {
-    const tired = beat === 3
-    const power = (tired ? .72 : 1) * (id ? .44 : 1)
-    hit(x, 'bandpass', tired ? 445 : 640, 105, .45 * power, tired ? .27 : .21, .028)
-    hit(x, 'bandpass', 1650, 430, .12 * power, .16, .022, tired ? .095 : .067)
-    hit(x, 'sine', tired ? 126 : 163, 74, .037 * power, .13, .019)
+  const flap = (x, beat, id) => clip(beat % 2 ? 'flap' : 'flap2', x, mine(id, -26), beat === 3 ? .82 : 1)
+  const skid = (x, wet, id) => clip('skid', x, mine(id, -29), wet ? .9 : 1)
+  const lunge = x => clip('lunge', x, -25)
+  const dive = x => clip('dive', x, -26)
+  function bonk(x, id) {
+    clip('bonk', x, -15)
+    clip(['awk', 'awk2', 'awk3'][Math.floor(random(0, 2.99))], x, -18, throat(id), .03)
   }
-  function skid(x, wet, id) {
-    const level = id ? .47 : 1
-    hit(x, 'bandpass', 1450, 420, .2 * level, .19, .018, 0, 1.6)
-    hit(x, 'bandpass', wet ? 2100 : 780, 330, .13 * level, .15, .024, .032)
-  }
-  function lunge(x) {
-    hit(x, 'bandpass', 3400, 1230, .34, .076, .004, 0, 1.6)
-    hit(x, 'triangle', 820, 250, .041, .067, .003, .016)
-  }
-  function dive(x) {
-    hit(x, 'sine', 1520, 320, .027, .43, .035)
-    hit(x, 'bandpass', 2200, 440, .2, .39, .03, 0, 2)
-  }
-  function bonk(x) {
-    hit(x, 'sine', 340, 64, .22, .24, .004)
-    hit(x, 'triangle', 1190, 380, .06, .13, .006)
-    hit(x, 'lowpass', 1850, 180, .4, .18, .005)
-    for (let i = 0; i < 4; i++) {
-      hit(x + random(-38, 38), 'bandpass', 1900, 640, .14, .16, .023, .03 + i * .048)
-    }
-  }
-  function stuck(x) {
-    hit(x, 'bandpass', 620, 166, .3, .14, .005)
-    const now = ctx.currentTime
-    const tone = hit(x, 'triangle', 180, 180, .077, .44, .009)
-    tone.frequency.cancelScheduledValues(now)
-    tone.frequency.setValueAtTime(180, now)
-    for (let i = 0; i < 9; i++) {
-      const bend = (i % 2 ? -1 : 1) * 205 * Math.exp(-i * .32)
-      tone.frequency.linearRampToValueAtTime(362 + bend, now + .043 * (i + 1))
-    }
-  }
-  const pop = x => hit(x, 'sine', 275, 815, .045, .108, .007)
-  const dizzy = (x, id) => call(x, false, id, true)
+  const stuck = x => clip('stuck', x, -17)
+  const pop = x => clip('pop', x, -20)
+  const dizzy = (x, id) => clip('woozy', x, mine(id, -24), throat(id))
   function thud(x, speed) {
     const weight = clamp(speed / 570, .07, 1)
-    hit(x, 'sine', 154, 55, .17 * weight, .31, .009)
-    hit(x, 'lowpass', 740, 180, .54 * weight, .24, .007)
-    hit(x, 'bandpass', 1270, 510, .24 * weight, .15, .012)
+    clip('thud', x, -27 + 12 * weight, 1.08 - .1 * weight)
   }
-  function chomp(x) {
-    hit(x, 'triangle', 390, 145, .057, .13, .006)
-    // A handful of tiny cracks in quick succession as the crust breaks.
-    for (let i = 0; i < 6; i++) {
-      hit(x, 'bandpass', random(1200, 3050), 700, .16, random(.038, .082),
-        .003, i * .016 + random(0, .008), 1.4)
-    }
-  }
-  function toss(x) {
-    hit(x, 'bandpass', 210, 1280, .34, .26, .054)
-    hit(x, 'lowpass', 590, 165, .29, .21, .027)
-  }
-  function whistle(x, dropping) {
-    const start = dropping ? 0 : .62
-    hit(x, 'sine', 1740, 380, .026, .71, .3, start)
-    hit(x, 'bandpass', 2120, 610, .11, .68, .35, start, 4)
-  }
-  function fill(x, number) {
-    const hz = 523.25 * 2 ** ([0, 2, 4, 5, 7, 9, 11, 12][number - 1] / 12)
-    const now = ctx.currentTime
-    for (const ratio of [1, 2]) {
-      const v = voice(x, 'sine', hz * ratio, 0, now, .34)
-      v.gain.setValueAtTime(0, now)
-      v.gain.linearRampToValueAtTime(.067 * push / (ratio * ratio), now + .008)
-      v.gain.exponentialRampToValueAtTime(.0001, now + .33)
-    }
+  const chomp = x => clip('chomp', x, -17)
+  const toss = x => clip('toss', x, -23)
+  // The slide whistle ends as the fry hits the boards.
+  const whistle = (x, dropping) => clip('slide', x, -24, dropping ? 1.35 : 1.05, dropping ? 0 : .45)
+  function fill(x, number, high) {
     if (number === 8) {
-      hit(x, 'bandpass', 740, 3000, .28, .38, .016)
-      for (const [i, ratio] of [1.25, 1.5, 2].entries()) {
-        hit(x, 'triangle', hz * ratio, hz * ratio, .044, .55, .009, (i + 1) * .105)
-      }
-    }
+      clip('fanfare', x, -16)
+      clip('laugh', x, -18, throat(Math.round((x - 320) / 58) + 1), .5)
+    } else clip('ding', x, -18, 2 ** (([0, 2, 4, 5, 7, 9, 11][number - 1] + (high ? 1 : 0)) / 12))
   }
   function wave(x, giant, scale) {
     if (giant) {
@@ -343,7 +278,7 @@ function pierMix(ctx, music) {
       sign.crackling = dim
     }
     if (sunset > .92 && now >= nextCall) {
-      call(random(35, 605), true)
+      clip('cry', random(35, 605), -38, random(.8, .95))
       nextCall = now + random(13, 32)
     }
   }
@@ -352,7 +287,7 @@ function pierMix(ctx, music) {
     const now = ctx.currentTime
     master.gain.cancelScheduledValues(now)
     master.gain.setValueAtTime(0, now)
-    master.gain.setTargetAtTime(.65, now, .18)
+    master.gain.setTargetAtTime(masterLevel, now, .18)
   }
   function silence() {
     master.gain.cancelScheduledValues(ctx.currentTime)
@@ -360,13 +295,6 @@ function pierMix(ctx, music) {
     for (const source of playing) source.stop()
     playing.clear()
   }
-  const sounds = { contact, jump, flap, skid, chomp, toss, thud, lunge, dive, bonk, stuck, pop, dizzy, whistle, fill }
-  for (const [name, play] of Object.entries(sounds)) {
-    sounds[name] = (...args) => {
-      push = lift[name]
-      play(...args)
-      push = 1
-    }
-  }
-  return { fadeIn, silence, update, wave, thunder, ...sounds }
+  return { fadeIn, silence, update, contact, jump, flap, skid, wave, thunder, chomp, toss, thud,
+    lunge, dive, bonk, stuck, pop, dizzy, whistle, fill }
 }

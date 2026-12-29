@@ -57,7 +57,7 @@ function makeFight(play, inputs) {
       case 'fill':
         sendCrumb(g, true)
         match.pops[id] = match.time
-        play('fill', 320 + (id - 1) * 58, value)
+        play('fill', 320 + (id - 1) * 58, value, Math.max(...state.scores) > 7 * fryTicks)
         return
       case 'start':
         fx.puff(x, y, -g.facing, .75, wet)

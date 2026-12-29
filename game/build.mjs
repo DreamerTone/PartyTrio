@@ -6,6 +6,7 @@ const fragment = path => JSON.stringify(read(path).replace('#include "lighting.g
 const source = [
   'const layout = ' + read('art/pier/layout.json'),
   'const gullArt = ' + read('art/gull/gull.json'),
+  'const gullSounds = ' + read('sounds/effects.json'),
   'const uiShader = ' + fragment('ui.frag'),
   'const actorShader = ' + fragment('actor.frag'),
   'const sceneShader = ' + fragment('scene.frag'),
