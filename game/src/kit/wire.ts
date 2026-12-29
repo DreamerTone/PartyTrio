@@ -68,4 +68,5 @@ export type Command =
   | { type: 'start'; user: Identity; solo: boolean; state?: State }
   | { type: 'join'; user: Identity }
   | { type: 'control'; id: string; input?: Input }
+  | { type: 'manual'; enabled: boolean }
   | { type: 'advance'; frames: number }

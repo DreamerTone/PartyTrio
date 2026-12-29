@@ -13,12 +13,66 @@ function setup() {
   // still applies camera rotation, dead zone and all button handling.
   window.route = []
   window.run = false
+  // Kitchen assignments for simultaneous play. Person one owns the bottom
+  // bun and delivery, two the grill, three the lid. With two people, the
+  // first runner fetches both buns. In solo the in-game bots handle filling.
+  let nextPress = 0
+  function kitchenGoal(s, p) {
+    const { pantry, plate, hatch, grill } = window.layout
+    const { cooks, carrier, stack, order } = s.data
+    const role = s.players.indexOf(p)
+    const hand = cooks[p.id].hand
+    const distance = (q) => Math.hypot(p.x - q.x, p.z - q.z)
+    const item = (kind) => pantry.find((q) => q.kind === kind)
+    const done = stack.length === order.length
+    let target,
+      use = true
+    if (carrier === p.id) target = hatch
+    else if (hand === 'raw') {
+      target = grill
+      use = s.data.grill < 0
+    } else if (hand) {
+      target = plate
+      use = hand === order[stack.length]
+    } else if (role === 0) {
+      if (done) target = plate
+      else if (stack.length === 0) target = item('bottom')
+      else if (s.players.length === 2 || s.players[1].bot) target = item('top')
+    } else if (role === 1) {
+      const filling = order[Math.max(1, stack.length)]
+      if (filling === 'patty') {
+        if (s.data.grill >= 0) {
+          target = grill
+          use = s.data.grill >= 1
+        } else target = item('raw')
+      } else if (filling && filling !== 'top') target = item(filling)
+    } else if (!done) target = item('top')
+    if (!target || (carrier && carrier !== p.id)) return
+    // Skirt the plate when approaching a pantry on the opposite side.
+    if (target.kind === 'lettuce' && p.z > -1.5) {
+      target = p.x < -1.8 ? { x: -2.5, z: -3.5 } : { x: -3, z: 2.5 }
+      use = false
+    } else if (target.z < -4 && p.z > -1.3 && Math.sign(target.x) * p.x < 2.3) {
+      target = { x: target.x, z: 2.6 }
+      use = false
+    }
+    if (target === hatch && p.x < 0 && Math.abs(p.z) < 0.9) {
+      target = { x: -1.5, z: 2.5 }
+      use = false
+    }
+    const press =
+      use && distance(target) < 1.7 && p.cool <= 0 && s.frame >= nextPress
+    if (press) nextPress = s.frame + 9
+    return { target, press }
+  }
+
   Object.defineProperty(navigator, 'getGamepads', {
     value() {
       const s = window.trio?.state
       const p = s?.players.find((p) => p.id === trio.id)
       if (!p) return []
-      let target
+      let target,
+        press = false
       if (s.phase === 'board' && !p.vote) {
         target = window.route[0]
         if (
@@ -28,6 +82,16 @@ function setup() {
           window.route.shift()
           target = window.route[0]
         }
+      } else if (
+        window.run &&
+        s.phase === 'play' &&
+        s.game === 'Stack Shack' &&
+        !window.straight
+      ) {
+        const task = kitchenGoal(s, p)
+        if (!task) return []
+        target = task.target
+        press = task.press
       } else if (window.run && ['warm', 'play'].includes(s.phase)) {
         const fries = s.data.fries ?? []
         const nearest = [...fries].sort(
@@ -48,7 +112,9 @@ function setup() {
       return [
         {
           connected: true,
-          buttons: [],
+          buttons: press
+            ? [{ pressed: false }, { pressed: false }, { pressed: true }]
+            : [],
           axes: [(dx * c - dz * t) / d, (dz * c + dx * t) / d, 0, 0],
         },
       ]
@@ -105,6 +171,8 @@ async function sync(pages, phase, round) {
             text('#place') !== game ||
             !text('#aim') ||
             (game === 'Fry Fight' && !text('#gameInfo')) ||
+            (game === 'Stack Shack' &&
+              !document.querySelector('.ticket .recipe')) ||
             !trio.controls.enabled
           )
             return false
@@ -175,7 +243,10 @@ async function impairedRound(pages, round) {
     const trail = []
     const p = trio.state.players.find((p) => p.id === trio.id)
     // A straight run across the pier centre avoids the two side gaps.
-    window.straight = { x: p.x, z: p.z > 0 ? -7 : 7 }
+    window.straight =
+      trio.state.game === 'Stack Shack'
+        ? { x: p.x > 0 ? -6 : 6, z: 4.6 }
+        : { x: p.x, z: p.z > 0 ? -7 : 7 }
     const start = performance.now()
     window.run = true
     do {
@@ -248,6 +319,41 @@ async function impairedRound(pages, round) {
   )
 }
 
+async function runKitchen(pages, round) {
+  const host = pages[0]
+  await Promise.all(
+    pages.map((page) =>
+      page.evaluate(async () => {
+        const { pantry, grill, hatch, plate } =
+          await import('/PartyTrio/src/games/stack-shack/rules.ts')
+        window.layout = { pantry, grill, hatch, plate }
+        window.run = true
+      }),
+    ),
+  )
+  // Complete the first ticket together. Later rounds test every new kitchen,
+  // twist and customer, then accelerate the rest of that order's timer.
+  await host.waitForFunction(
+    (round) => {
+      const { data, players } = trio.state
+      return (
+        players.every((p) => p.bot || data.cooks[p.id].grab) &&
+        data.stack[0] === 'bottom' &&
+        (round !== 1 || data.served)
+      )
+    },
+    round,
+    { polling: 40, timeout: round === 1 ? 31000 : 15000 },
+  )
+  await Promise.all(pages.map((p) => p.evaluate(() => (window.run = false))))
+  if (round === 1) {
+    const { order, stack, served } = await host.evaluate(() => trio.state.data)
+    assert.ok(served)
+    assert.deepEqual(stack, order)
+    console.log('Crew served', stack)
+  }
+}
+
 async function match(launch, n) {
   console.log('Entering', game, 'with', n, 'human(s)')
   const pages = await meet(launch, n, setup)
@@ -267,29 +373,34 @@ async function match(launch, n) {
     if (round > 1) await sync(pages, 'play', round)
     if (n > 1 && round === Math.ceil(rounds / 2))
       await impairedRound(pages, round)
-    await Promise.all(
-      pages.map(async (page) => {
-        await page.evaluate(() => (window.run = true))
-        await page.keyboard.press('e')
-      }),
-    )
-    await host.waitForTimeout(1600)
-    await Promise.all(
-      pages.map((page) => page.evaluate(() => (window.run = false))),
-    )
-    await host.waitForTimeout(500)
-    if (game === 'Fry Fight') {
-      assert.ok(
-        await host.evaluate(() =>
-          trio.state.players.every(
-            (p) => p.bot || trio.state.data.skills[p.id]?.active,
-          ),
-        ),
-        'Each human took action this round',
+    if (game === 'Stack Shack') await runKitchen(pages, round)
+    else {
+      await Promise.all(
+        pages.map(async (page) => {
+          await page.evaluate(() => (window.run = true))
+          await page.keyboard.press('e')
+        }),
       )
+      await host.waitForTimeout(1600)
+      await Promise.all(
+        pages.map((page) => page.evaluate(() => (window.run = false))),
+      )
+      await host.waitForTimeout(500)
+      if (game === 'Fry Fight') {
+        assert.ok(
+          await host.evaluate(() =>
+            trio.state.players.every(
+              (p) => p.bot || trio.state.data.skills[p.id]?.active,
+            ),
+          ),
+          'Each human took action this round',
+        )
+      }
     }
     // The worker discards the rest of a burst on a phase boundary.
-    await advance(30 * 180)
+    await host.evaluate(() => {
+      if (trio.state.phase === 'play') trio.advance(30 * 180)
+    })
     await sync(pages, round === rounds ? 'results' : 'twist', round)
     console.log(
       'Round',

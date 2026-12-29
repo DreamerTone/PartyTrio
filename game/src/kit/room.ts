@@ -277,6 +277,10 @@ export class Room {
     else this.sample.write(input)
   }
 
+  manual(enabled: boolean) {
+    if (import.meta.env.DEV) this.command({ type: 'manual', enabled })
+  }
+
   advance(frames: number) {
     if (import.meta.env.DEV && Number.isSafeInteger(frames) && frames > 0) {
       this.command({ type: 'advance', frames })

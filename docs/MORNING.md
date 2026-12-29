@@ -1,7 +1,9 @@
 # Party Trio
 
-[Meet on the Boardwalk](https://dreamertone.github.io/PartyTrio/). Pick your animal and hat, make a room and tap the code to share it. Play solo adds two bots. Try the cannon first. One friend climbs in and another fires. The fifteen game doors are boarded while Fry Fight gets built.
+[Play here](https://dreamertone.github.io/PartyTrio/). Try Fry Fight first. Pick an animal, make a room and tap the code to share a link or QR. Walk together to the red pier on the left. Solo brings two bots.
 
-Nothing to set up yet. We tested with three browsers on one machine. When playing across different networks, notice whether friends can connect, whether everyone sees the launch together and whether reloading brings your character back.
+Hold the fry for 40 seconds. Jump twice to glide, dive at the carrier or throw ahead and catch your own pass. There are seven rounds across a pier, a turning wheel and a storm boat.
 
-Fry Fight has a test build with a pier, a spinning wheel and a storm boat. Its public door will open after the checks pass.
+Stack Shack is in progress. The other fourteen games are still boarded. Nothing to set up yet. We tested three browsers on one machine, including dropped messages and a reload.
+
+With friends, notice how easy it is to find the carrier, whether throwing feels worth the risk and whether rejoining works from your networks.

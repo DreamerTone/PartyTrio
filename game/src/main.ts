@@ -1,4 +1,5 @@
 import './style.css'
+import { direction } from './kit/direction'
 import { type State, type Player, idle, doors, cannon, open } from './kit/types'
 import { distance } from './kit/rules'
 import {
@@ -161,6 +162,7 @@ function start(mode: 'join' | 'host' | 'solo', code: string) {
         stats,
         controls,
         position: () => position(id),
+        manual: (enabled: boolean) => room!.manual(enabled),
         advance: (n: number) => room!.advance(n),
       },
     })
@@ -175,7 +177,18 @@ function boardHud(s: State, p: Player): [string, string, string, string] {
     controls.device === 'touch'
       ? 'Left thumb to run  •  Drag right to look'
       : 'Run up to the cannon'
-  if (open.length) tip = 'Vote at a door  •  ' + open[0] + ' ↖'
+  const live = doors.filter((d) => open.includes(d.name))
+  if (live.length) {
+    const next = live.sort((a, b) => distance(a, p) - distance(b, p))[0]
+    tip =
+      live.length === 1
+        ? direction(p, next, controls.yaw) + ' • Vote at ' + next.name
+        : 'Vote at a door • ' +
+          live
+            .slice(0, 2)
+            .map((d) => d.name)
+            .join(' / ')
+  }
   if (d)
     tip = open.includes(d.name)
       ? p.vote
@@ -184,7 +197,7 @@ function boardHud(s: State, p: Player): [string, string, string, string] {
           (s.time ? ' • ' + Math.ceil(2 - s.time) : ' • Waiting for friends')
         : 'Step closer to vote'
       : d.name + ' • Coming soon'
-  if (ball) tip = 'Kick the beach ball!'
+  if (ball && !d) tip = 'Kick the beach ball!'
   if (s.loaded && !d)
     tip = loaded
       ? 'Launch in ' + Math.ceil(s.loadTime) + '…'
@@ -213,6 +226,7 @@ function render(now: number) {
     controls.enabled = !blocked && !el('modal').childElementCount
     el('hud').hidden = blocked
     el('hud').classList.toggle('match', Boolean(s.game))
+    el('hud').dataset.game = s.game
     const i = motion
     const [action, special, aim, info] =
       play(s, me, i, controls, now * 0.001, dt) || boardHud(s, me)

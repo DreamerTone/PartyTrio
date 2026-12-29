@@ -282,6 +282,108 @@ async function fryPractice(page, b) {
   })
 }
 
+// Clock control stays in the real host worker. Wait one sampling interval
+// per gesture, then step the requested number of ticks with it held.
+async function cook(page, b, practice, screenshot) {
+  const { pantry, grill, plate, hatch } = await page.evaluate(async () => {
+    const { pantry, grill, plate, hatch } =
+      await import('/PartyTrio/src/games/stack-shack/rules.ts')
+    return { pantry, grill, plate, hatch }
+  })
+  const from = (kind) => pantry.find((station) => station.kind === kind)
+  const wait = async (frames) => {
+    await page.waitForTimeout(60)
+    await advance(page, frames)
+    const { me, state } = await snapshot(page)
+    assert.equal(me.bot, false)
+    return { cook: state.data.cooks[me.id], me, d: state.data }
+  }
+  const press = async (key = 'action') => {
+    await page.waitForFunction(
+      (key) => !document.querySelector('[data-pt-button="' + key + '"]').hidden,
+      key,
+      { polling: 50, timeout: 3500 },
+    )
+    await b.tap(key)
+    return wait(8)
+  }
+  let steps = 0
+  const walk = async (station, radius = 1.69) => {
+    const distance = (me) => Math.hypot(me.x - station.x, me.z - station.z)
+    for (let n = 0; n < 18; n++) {
+      const { me } = await snapshot(page)
+      if (distance(me) <= radius) {
+        await b.steer(0, 0)
+        const stopped = await wait(4)
+        if (distance(stopped.me) < 1.91) return
+      }
+      await b.towards(station)
+      await wait(
+        Math.min(24, Math.max(2, Math.floor(3.9 * (distance(me) - 1)))),
+      )
+      steps++
+    }
+    const { me } = await snapshot(page)
+    assert.fail(
+      'Missed station ' + JSON.stringify({ station, x: me.x, z: me.z }),
+    )
+  }
+  const grab = async (kind) => {
+    await walk(from(kind))
+    assert.equal((await press()).cook.hand, kind)
+  }
+
+  const jumped = await press('jump')
+  assert.equal(jumped.cook.jump, true)
+  await grab('bottom')
+  await walk(plate)
+  const first = await press()
+  assert.ok(first.cook.grab && first.cook.stack)
+  assert.equal(first.d.stack[0], 'bottom')
+  if (practice) {
+    await walk({ x: -3, z: -1 })
+    await grab('raw')
+    await walk(grill)
+    const cooking = await press()
+    assert.ok(cooking.cook.grill && cooking.d.grill >= 0)
+    await wait(100)
+    const cooked = await press()
+    assert.equal(cooked.cook.hand, 'patty')
+    await walk(plate)
+    assert.equal((await press()).d.stack[1], 'patty')
+    await walk({ x: 2.7, z: -2.5 })
+    await grab('top')
+    const tossed = await press('special')
+    assert.equal(tossed.cook.throw, true)
+    console.log('Verified jump, grab, stack, grill, cooked patty and throw')
+  } else {
+    // Walk around the table, then leave room for the helper at the grill.
+    await walk({ x: 2.7, z: -2.5 })
+    await grab('top')
+    await screenshot('live')
+    console.log('Rendering', await page.evaluate(() => trio.stats()))
+    for (let i = 0; i < 25; i++) {
+      const { state } = await snapshot(page)
+      if (state.data.stack.length === state.data.order.length - 1) break
+      await wait(30)
+    }
+    // Wait out the first truck corner with the lid in hand. An early
+    // departure risks sliding away between placing the lid and lifting.
+    const elapsed = (await snapshot(page)).state.data.ticks
+    if (elapsed < 320) await wait(320 - elapsed)
+    await walk(plate)
+    const built = await press()
+    assert.deepEqual(built.d.stack, built.d.order)
+    const lifting = await press()
+    assert.equal(lifting.d.carrier, lifting.me.id)
+    await press('special')
+    await walk(hatch)
+    assert.ok((await press()).d.served, 'Deliver the order at the hatch')
+    console.log('Assembled and served', built.d.order)
+  }
+  return steps
+}
+
 async function play(page, b, name, device) {
   const shot = (phase) =>
     page.screenshot({
@@ -294,7 +396,12 @@ async function play(page, b, name, device) {
     timeout: 3000,
   })
   await enter(page, b)
-  if (game === 'Fry Fight') await fryPractice(page, b)
+  const kitchen = game === 'Stack Shack'
+  if (kitchen) {
+    await page.waitForSelector('.ticket .recipe')
+    await page.evaluate(() => trio.manual(true))
+    await cook(page, b, true)
+  } else if (game === 'Fry Fight') await fryPractice(page, b)
   else
     for (const key of ['jump', 'action', 'special']) {
       await b.tap(key)
@@ -316,7 +423,11 @@ async function play(page, b, name, device) {
   assert.equal(first.device, device)
   let steps = 0,
     moved = false
-  while (steps < 85) {
+  if (kitchen) {
+    steps = await cook(page, b, false, shot)
+    moved = steps > 0
+  }
+  while (!kitchen && steps < 85) {
     const { state, me } = await snapshot(page)
     if (state.phase !== 'play') break
     assert.equal(me.bot, false, 'Human lost control of seat')
@@ -344,6 +455,10 @@ async function play(page, b, name, device) {
   assert.ok(moved, 'No in-round movement')
   assert.equal(end.device, device)
   assert.equal(end.state.round, 1)
+  if (kitchen) {
+    assert.ok(end.state.data.served && end.state.winner === 'team')
+    assert.equal(end.me.rounds, 1)
+  }
   if (game === 'Fry Fight') {
     assert.equal(end.state.data.skills[end.me.id].active, true)
     assert.ok(

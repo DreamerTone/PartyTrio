@@ -9,6 +9,7 @@ let loading = false
 let solo = false
 let last = 0
 let elapsed = 0
+let manual = false
 let extra = 0
 let steps = 0
 const controllers = new Map<string, Controller>()
@@ -28,7 +29,7 @@ function simulate() {
   const now = performance.now()
   // Resume a backgrounded worker in bounded batches so a long sleep cannot
   // instantly finish the match. Render and audio clocks never drive the rules.
-  elapsed += Math.min(1000, now - last)
+  if (!manual) elapsed += Math.min(1000, now - last)
   last = now
   let changed = false
   while (elapsed >= 1000 / 30 || extra > 0) {
@@ -78,6 +79,13 @@ self.onmessage = ({ data }: MessageEvent<Command>) => {
         const ctl = controllers.get(data.id) ?? new Controller()
         ctl.write(data.input)
         controllers.set(data.id, ctl)
+      }
+      break
+    case 'manual':
+      if (import.meta.env.DEV) {
+        manual = data.enabled
+        last = performance.now()
+        elapsed = 0
       }
       break
     case 'advance':

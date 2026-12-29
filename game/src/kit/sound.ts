@@ -149,6 +149,16 @@ const effects: Record<string, Note[]> = {
     [290, 140, 0.12, 0.26],
     [550, 790, 0.14, 0.17, 'triangle', 0.045],
   ],
+  sizzle: [
+    [1400, 5200, 1.25, 0.17, 'noise'],
+    [3000, 1900, 0.66, 0.12, 'noise', 0.32],
+    [270, 76, 0.12, 0.18],
+  ],
+  bell: [
+    [1397, 1397, 0.91, 0.16],
+    [2796, 2796, 0.5, 0.06],
+    [1760, 1760, 0.61, 0.12, 'sine', 0.11],
+  ],
   tick: [[980, 740, 0.08, 0.11]],
 }
 export function sound(event: string) {
@@ -169,12 +179,38 @@ const hook = [
   [3, -1, 2, -1, 1, 2, -1, 3],
   [2, -1, -1, 0, 1, -1, -1, -1],
 ]
+// A bouncing bass line and clinking bottles follow the kitchen rush.
+function kitchen(at: number, bar: number, step: number) {
+  const root = [48, 53, 55, 48][bar]
+  const hz = (x: number) => 440 * 2 ** ((x + root - 69) / 12)
+  if (!(step % 2)) {
+    const bass = hz([0, -5, 0, -3][step / 2] - 12)
+    play(at, [bass * 1.1, bass, 0.35, 0.19, 'triangle'])
+    play(at, [170, 60, 0.16, 0.1])
+  } else {
+    play(at, [4000, 1900, 0.12, 0.032, 'noise'])
+    for (const k of [4, 7, 10])
+      play(at, [hz(k), hz(k), 0.13, 0.039, 'triangle'])
+  }
+  const tune = [
+    [12, -1, 16, 19, -1, 21, 19, 16],
+    [12, -1, 9, 10, 12, -1, -1, 7],
+    [10, -1, 14, 10, 7, 9, 10, -1],
+    [12, -1, 7, 9, 12, -1, -1, -1],
+  ][bar][step]
+  if (tune >= 0 && beat % 128 < 96) {
+    const n = hz(tune)
+    play(at, [n, n, 0.26, 0.088])
+    play(at, [n * 3.003, n * 3, 0.084, 0.035])
+  }
+}
 function schedule() {
   if (!ctx || ctx.state !== 'running' || track === 'off' || document.hidden)
     return
   const board = track === ''
   const seed = [...track].reduce((n, c) => n + c.charCodeAt(0), 0)
-  const eighth = 30 / (board ? 101 : 118 + (seed % 30))
+  const eighth =
+    30 / (track === 'Stack Shack' ? 133 : board ? 101 : 118 + (seed % 30))
   next = Math.max(next, ctx.currentTime)
   while (next < ctx.currentTime + 0.21) {
     const bar = Math.floor(beat / 8) % 4,
@@ -182,6 +218,12 @@ function schedule() {
     const chord = chords[(bar + seed) % 4]
     const hz = (m: number) => 440 * 2 ** ((m + (seed % 7) - 69) / 12)
     const at = next + (board && step % 2 ? 0.034 : 0)
+    if (track === 'Stack Shack') {
+      kitchen(at + (step % 2 ? 0.047 : 0), bar, step)
+      beat++
+      next += eighth
+      continue
+    }
     if (step === 0 || step === 4 || (!board && step === 7)) {
       const f = hz(chord[step === 4 ? 2 : 0] - 12)
       play(at, [f, f, 0.52, 0.13, 'triangle'])

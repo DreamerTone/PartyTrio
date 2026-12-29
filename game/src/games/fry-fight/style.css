@@ -1,12 +1,12 @@
-.match #event {
+[data-game='Fry Fight'] #event {
   display: none;
 }
-.match #gameInfo {
+[data-game='Fry Fight'] #gameInfo {
   width: max-content;
   max-width: 52vw;
   font: 400 1em var(--title);
 }
-.match #aim {
+[data-game='Fry Fight'] #aim {
   background: #201740e8;
   color: #fffbe5;
   max-width: 50vw;
@@ -60,28 +60,28 @@
   letter-spacing: 0.02em;
 }
 @media (max-height: 540px) {
-  .match #gameInfo {
+  [data-game='Fry Fight'] #gameInfo {
     font-size: 11px;
     top: 0.62em;
   }
-  .match #aim {
+  [data-game='Fry Fight'] #aim {
     bottom: 16%;
     max-width: 46vw;
   }
-  .match .corner {
+  [data-game='Fry Fight'] .corner {
     font-size: 10px;
   }
-  .match #title {
+  [data-game='Fry Fight'] #title {
     font-size: 10px;
   }
 }
 @media (max-width: 710px) {
-  .match #gameInfo {
+  [data-game='Fry Fight'] #gameInfo {
     font-size: 10px;
     top: 5.7em;
     max-width: 95vw;
   }
-  .match #aim {
+  [data-game='Fry Fight'] #aim {
     max-width: 74vw;
     bottom: 28%;
   }

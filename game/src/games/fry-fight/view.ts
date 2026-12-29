@@ -1,3 +1,4 @@
+import { direction as bearing } from '../../kit/direction'
 import * as T from 'three'
 import { Batch, shape } from '../../kit/art'
 import { position, type View } from '../../kit/world'
@@ -35,16 +36,6 @@ function potato(scene: T.Scene) {
     .mesh(scene, false)
   return { blade, pulse, arrow }
 }
-const compass = [
-  'Ahead',
-  'Ahead right',
-  'Right',
-  'Behind right',
-  'Behind',
-  'Behind left',
-  'Left',
-  'Ahead left',
-]
 export function make(scene: T.Scene): View {
   const updateArena = arenas(scene)
   const fries = Array.from({ length: 3 }, () => potato(scene))
@@ -132,16 +123,7 @@ export function make(scene: T.Scene): View {
       const nearest = [...d.fries].sort(
         (a, b) => distance(a, me) - distance(b, me),
       )[0]
-      const direction =
-        compass[
-          ((Math.round(
-            ((Math.atan2(nearest.x - me.x, me.z - nearest.z) + yaw) * 4) /
-              Math.PI,
-          ) %
-            8) +
-            8) %
-            8
-        ]
+      const direction = bearing(me, nearest, yaw)
       const owner = s.players.find((p) => p.id === nearest.owner)
       const warm = s.phase === 'warm'
       const jump = device === 'keys' ? 'Space' : device === 'pad' ? 'A' : 'Jump'

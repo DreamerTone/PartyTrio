@@ -13,6 +13,7 @@ export interface View {
     device: Controls['device'],
     yaw: number,
   ): [string, string, string, string]
+  constrain?(pos: T.Vector3, s: State): void
   fact(p: Player): string
 }
 type Mod = { make: (scene: T.Scene) => View; rules: Rules }
@@ -165,6 +166,7 @@ export function play(
     v.set(p.x, p.y, p.z)
     if (pos.distanceTo(v) > 3) pos.copy(v)
     else pos.lerp(v, local ? blend : 1 - Math.exp(-13 * dt))
+    view?.constrain?.(pos, s)
     const turn = p.angle - a.group.rotation.y
     a.group.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * blend
     a.animate(t, m, p.ground ? 0 : 1, p.emote)
