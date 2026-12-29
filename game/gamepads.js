@@ -21,7 +21,7 @@ function makeGamepads(inputs, fight, unlock) {
       controls.rumble = null
     } else {
       inputs[id] = null
-      setPerson(fight.state, id, false)
+      fight.room.local(id, false)
     }
   }
   window.addEventListener('gamepaddisconnected', e => {
@@ -35,7 +35,8 @@ function makeGamepads(inputs, fight, unlock) {
     if (!pads) return
     for (let id = 0; id < 3; id++) {
       const slot = slots[id]
-      if (slot && !pads.some((p, i) => p && p.connected !== false && (p.index ?? i) === slot.index)) leave(id)
+      if (slot && (!fight.room.available(id) ||
+          !pads.some((p, i) => p && p.connected !== false && (p.index ?? i) === slot.index))) leave(id)
     }
     for (const [i, pad] of pads.entries()) {
       if (!pad || pad.connected === false) continue
@@ -43,12 +44,12 @@ function makeGamepads(inputs, fight, unlock) {
       const buttons = pad.buttons
       let id = slots.findIndex(slot => slot?.index === index)
       if (id < 0) {
-        id = slots.indexOf(null)
+        id = slots.findIndex((slot, i) => !slot && fight.room.available(i))
         if (id < 0 || (id > 0 && !buttons.some(pressed))) continue
         const slot = slots[id] = { index, direction: 0, buttons: 0 }
         if (id > 0) {
           inputs[id] = { direction: 0, held: false, pressed: false, action: false }
-          setPerson(fight.state, id, true)
+          fight.room.local(id, true)
         }
         inputs[id].rumble = () => rumble(slot)
       }

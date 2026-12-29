@@ -13,6 +13,31 @@
   <link rel="icon" href="game/art/icon-180.png">
   <link rel="manifest" href="game/manifest.webmanifest">
   <style>
+    @font-face {
+      font-family: 'Press Start 2P';
+      src: url('game/vendor/press-start-2p.woff2') format('woff2');
+    }
+    #invite {
+      position: absolute;
+      box-sizing: border-box;
+      appearance: none;
+      border-radius: 0;
+      border: solid #ffbd69;
+      background: #2b1626;
+      text-align: center;
+      color: #fff1c8;
+      font-family: 'Press Start 2P';
+      font-size: 16px;
+      width: 240px;
+      height: 48px;
+      border-width: 2px;
+      transform-origin: top left;
+      padding: 0;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    #invite::placeholder { opacity: 1; color: #fff1c8 }
+    #invite:focus { border-color: #61ffff; outline: none }
     html, body, canvas {
       position: fixed;
       inset: 0;
@@ -39,6 +64,8 @@
 </head>
 <body>
   <canvas></canvas>
+  <input hidden id="invite" type="text" placeholder="ENTER CODE" aria-label="Enter a friend's six-character code"
+    autocomplete="off" autocapitalize="characters" spellcheck="false" autocorrect="off" enterkeyhint="go">
   <script type="module">
 /* scene */
   </script>

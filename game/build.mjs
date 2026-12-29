@@ -16,6 +16,8 @@ const source = [
   read('fry.js'),
   read('bots.js'),
   read('fight.js'),
+  read('sync.js'),
+  read('room.js'),
   read('fight-view.js'),
   read('board.js'),
   read('screen.js'),

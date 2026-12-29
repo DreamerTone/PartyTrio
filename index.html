@@ -13,6 +13,31 @@
   <link rel="icon" href="game/art/icon-180.png">
   <link rel="manifest" href="game/manifest.webmanifest">
   <style>
+    @font-face {
+      font-family: 'Press Start 2P';
+      src: url('game/vendor/press-start-2p.woff2') format('woff2');
+    }
+    #invite {
+      position: absolute;
+      box-sizing: border-box;
+      appearance: none;
+      border-radius: 0;
+      border: solid #ffbd69;
+      background: #2b1626;
+      text-align: center;
+      color: #fff1c8;
+      font-family: 'Press Start 2P';
+      font-size: 16px;
+      width: 240px;
+      height: 48px;
+      border-width: 2px;
+      transform-origin: top left;
+      padding: 0;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    #invite::placeholder { opacity: 1; color: #fff1c8 }
+    #invite:focus { border-color: #61ffff; outline: none }
     html, body, canvas {
       position: fixed;
       inset: 0;
@@ -39,6 +64,8 @@
 </head>
 <body>
   <canvas></canvas>
+  <input hidden id="invite" type="text" placeholder="ENTER CODE" aria-label="Enter a friend's six-character code"
+    autocomplete="off" autocapitalize="characters" spellcheck="false" autocorrect="off" enterkeyhint="go">
   <script type="module">
 const layout = {
   "units": "art pixels, x from the left, y from the top",
@@ -390,6 +417,7 @@ uniform sampler2D art, closeLight, nearLight, midLight, farLight, signs;
 uniform vec2 shake;
 uniform float dim;
 uniform ivec4 turn; // top left on canvas, frame in atlas
+uniform ivec3 codeBoard;
 out vec4 result;
 vec3 notice(vec3 c, ivec2 p) {
   if (p.x < -7 || p.x >= 139 || p.y < -7 || p.y >= 99) return c;
@@ -426,6 +454,14 @@ void main() {
   edge.x = clamp(edge.x, -.5, .5);
   c *= 1. - .14 * smoothstep(.14, .48, dot(edge,edge));
   c *= 1. - (2. / 3.) * smoothstep(0., 110., outside);
+  // Paper and ink stay readable even through lightning, spray and bloom.
+  if (codeBoard.z >= 0) {
+    ivec2 p = ivec2(gl_FragCoord.x, size.y - gl_FragCoord.y) - codeBoard.xy;
+    if (p.x >= 0 && p.y >= 0 && p.x < 135 && p.y < 175) {
+      vec4 ink = texelFetch(signs, ivec2(0, codeBoard.z) + p, 0);
+      c = mix(c, ink.rgb, ink.a);
+    }
+  }
   if (turn.y > -99) c = notice(c * dim, ivec2(gl_FragCoord.x, size.y - gl_FragCoord.y) - turn.xy);
   result = vec4(c, 1.);
 }`
@@ -531,7 +567,7 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
   const sheets = sprites.map(([paint, normal]) => [sprite(paint), sprite(normal), fryTexture, arrow, star])
   // Stack the interface strips once. Signs have their own emission mask
   // immediately to the right of the paint. The other sprites never bloom.
-  const atlas = [texture(signs.boxes[0].width, Object.values(signs).reduce((sum, [img]) => sum + img.height, 0),
+  const atlas = [texture(signs.boxes[0].width, Object.values(signs).reduce((sum, [img]) => sum + img.height, 26),
     null, gl.NEAREST)]
   const tiles = {}
   let row = 0
@@ -539,7 +575,7 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
     tiles[name] = { row, width: img.width, height: img.height, mask: mask ? img.width : 0 }
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, row, gl.RGBA, gl.UNSIGNED_BYTE, img)
     if (mask) gl.texSubImage2D(gl.TEXTURE_2D, 0, img.width, row, gl.RGBA, gl.UNSIGNED_BYTE, mask)
-    row += img.height
+    row += img.height + (name === 'code-board' ? 26 : 0)
   }
   const ui = program(uiShader, ['sheet'])
   const dest = ui.uniform('dest'), source = ui.uniform('source'), mask = ui.uniform('maskOffset')
@@ -578,6 +614,8 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
   const combine = program(finish, ['art', 'closeLight', 'nearLight', 'midLight', 'farLight', 'signs'])
   const shake = combine.uniform('shake')
   const turn = combine.uniform('turn'), dim = combine.uniform('dim')
+  const codeBoard = combine.uniform('codeBoard')
+  let printed
   const lighting = [scene.textures[0], ...levels.map(level => level.textures[0]), ...atlas]
   // Extend the scene and its glow buffers together. Sprite coordinates,
   // simulation, weather masks and the source art stay exactly 640 wide.
@@ -858,6 +896,16 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
       src = level
     }
     pass(combine, output, lighting)
+    const code = board.code
+    if (code) {
+      const row = tiles['code-board'].row
+      if (printed !== code.image) {
+        gl.activeTexture(gl.TEXTURE0 + lighting.length - 1)
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, row, gl.RGBA, gl.UNSIGNED_BYTE, code.image)
+        printed = code.image
+      }
+      gl.uniform3i(codeBoard, side + code.x, code.y, row)
+    } else gl.uniform3i(codeBoard, 0, 0, -1)
     const notice = board.turn
     if (notice) {
       gl.uniform4i(turn, side + notice.x, notice.y, 132 * notice.frame, tiles.turn.row)
@@ -1828,6 +1876,7 @@ function stepFight(s, inputs) {
   s.events.length = 0
   if (s.winner >= 0) return s.events
   s.tick++
+  const previous = s.fry.owner
   // Decide before anyone moves. No bot sees a later state than a human.
   for (const g of s.gulls) {
     if (!inputs[g.id]) botButtons(s, g, s.brains[g.id])
@@ -1836,6 +1885,9 @@ function stepFight(s, inputs) {
   stepFry(s)
   for (const g of s.gulls) resolveAttack(s, g)
   const holder = s.fry.owner
+  if (previous >= 0 && holder !== previous && s.scores[previous] >= 6 * fryTicks) {
+    emit(s, s.gulls[previous], 'gasp')
+  }
   if (holder >= 0) {
     const score = ++s.scores[holder]
     if (score % fryTicks === 0) emit(s, s.gulls[holder], 'fill', score / fryTicks)
@@ -1845,10 +1897,717 @@ function stepFight(s, inputs) {
 }
 
 
+// One fight shared by up to three devices. Every device runs all of it, and
+// only buttons travel. When somebody's buttons arrive late, the last moments
+// are replayed with them. The host's fight is the truth and sets the clock.
+// No network, no screen and no sound in here: see docs/NEXT.md for the rest.
+const syncSpan = 96 // ticks kept for a replay, .4 s
+const syncLate = 60 // the host stops waiting for late buttons after .25 s
+
+function copyFight(from, to) {
+  for (const key in from) {
+    const value = from[key]
+    if (key === 'events') continue
+    if (value && typeof value === 'object') copyFight(value, to[key])
+    else to[key] = value
+  }
+  return to
+}
+
+// Browsers round sines differently in the last digits. That's not a difference.
+function sameFight(a, b) {
+  for (const key in a) {
+    const x = a[key], y = b[key]
+    if (key === 'events') continue
+    if (x && typeof x === 'object') {
+      if (!sameFight(x, y)) return false
+    } else if (typeof x === 'number' ? !(Math.abs(x - y) < 1e-5) : x !== y) return false
+  }
+  return true
+}
+
+function makeSync(seat) {
+  const hosting = seat === 0
+  const state = newFight()
+  const saves = Array.from({ length: syncSpan }, () => newFight())
+  const lanes = [0, 1, 2].map(() => ({
+    real: new Uint8Array(512).fill(1), used: new Uint8Array(512).fill(1), heard: 0,
+    input: { direction: 0, held: false, pressed: false, action: false }
+  }))
+  const played = new Map(), orders = [], offsets = []
+  let dirty = Infinity, clock = 0, packets = 0, waited = 0
+  const sync = {
+    state, seat, match: 0, over: false, nudge: [0, 1, 2, 3].map(() => ({ x: 0, y: 0 })),
+    begin, take, due, step, replay, hear, speak
+  }
+
+  // A new match, or the first look at one that's already going.
+  function begin(match, fight) {
+    sync.match = match
+    sync.over = false
+    copyFight(fight, state)
+    for (const lane of lanes) {
+      lane.real.fill(1)
+      lane.used.fill(1)
+      lane.heard = state.tick
+    }
+    for (const n of sync.nudge) n.x = n.y = 0
+    played.clear()
+    orders.length = 0
+    dirty = Infinity
+    clock = state.tick
+    waited = 0
+  }
+
+  // The host gives a gull to a person or back to its bot, from the next tick.
+  function take(id, person) {
+    const tick = state.tick + 1
+    orders.push({ tick, id, person })
+    if (orders.length > 8) orders.shift()
+    const lane = lanes[id]
+    lane.heard = state.tick
+    lane.real[state.tick & 511] = 1
+  }
+
+  // How many ticks this frame owes. Friends lean towards the host's clock, so
+  // when the host's fight slows down for a moment, theirs does too.
+  function due(seconds, now) {
+    for (const n of sync.nudge) {
+      const fade = Math.exp(-seconds * 13)
+      n.x *= fade
+      n.y *= fade
+    }
+    if (state.winner >= 0) {
+      waited += seconds
+      if (hosting && (settled() === state.tick || waited > .25)) sync.over = true
+      clock = state.tick
+      return 0
+    }
+    waited = 0
+    clock += seconds * 240
+    if (!hosting && offsets.length) {
+      const goal = [...offsets].sort((a, b) => a - b)[offsets.length >> 1] + now * .24
+      const error = goal - clock
+      clock += Math.abs(error) > 72 ? error : error * Math.min(1, seconds * 8)
+    }
+    return clamp(Math.floor(clock) - state.tick, 0, 72)
+  }
+
+  // One tick with your own buttons. The host can add friends who play on his
+  // screen with their own controller: `others` holds their buttons by seat.
+  function step(input, others = {}) {
+    press(seat, input)
+    if (hosting) for (const id in others) if (others[id]) press(+id, others[id])
+    return advance()
+  }
+
+  function press(id, input) {
+    const lane = lanes[id], tick = state.tick + 1
+    lane.real[tick & 511] = input.direction + 1 + (input.held ? 4 : 0) + (input.pressed ? 8 : 0) + (input.action ? 16 : 0)
+    lane.heard = tick
+  }
+
+  function advance() {
+    copyFight(state, saves[state.tick % syncSpan])
+    const tick = state.tick + 1
+    for (const o of orders) if (o.tick === tick) setPerson(state, o.id, o.person)
+    const inputs = lanes.map((lane, id) => state.people[id] ? buttons(lane, tick) : null)
+    return stepFight(state, inputs).filter(e => isNew(e, tick)).map(e => ({ ...e }))
+  }
+
+  // Until the real ones arrive, somebody keeps doing what he was doing.
+  function buttons(lane, tick) {
+    const code = tick <= lane.heard ? lane.real[tick & 511] : lane.real[lane.heard & 511] & 7
+    lane.used[tick & 511] = code
+    const input = lane.input
+    input.direction = (code & 3) - 1
+    input.held = !!(code & 4)
+    input.pressed = !!(code & 8)
+    input.action = !!(code & 16)
+    return input
+  }
+
+  // A replay meets the same moments again. Each one is shown and heard once.
+  function isNew(e, tick) {
+    const key = e.type + e.id
+    if (Math.abs(tick - (played.get(key) ?? -99)) <= 24) return false
+    played.set(key, tick)
+    return true
+  }
+
+  function replay() {
+    if (dirty > state.tick) return []
+    const save = saves[(dirty - 1) % syncSpan], until = state.tick, news = []
+    const from = dirty - 1
+    dirty = Infinity
+    if (save.tick !== from) return news
+    const before = [...state.gulls, state.fry].map(({ x, y }) => ({ x, y }))
+    copyFight(save, state)
+    while (state.tick < until && state.winner < 0) news.push(...advance())
+    // The picture slides from where somebody was drawn to where he really is.
+    for (const [i, p] of [...state.gulls, state.fry].entries()) {
+      const n = sync.nudge[i]
+      n.x += before[i].x - p.x
+      n.y += before[i].y - p.y
+      if (Math.hypot(n.x, n.y) > 90) n.x = n.y = 0
+    }
+    return news
+  }
+
+  function accept(id, last, codes) {
+    const lane = lanes[id]
+    for (let i = 0; i < codes.length; i++) {
+      const tick = last - codes.length + 1 + i, k = tick & 511
+      if (tick <= lane.heard) continue
+      // Buttons that got lost on the way stay what they were taken for.
+      for (let gap = lane.heard + 1; gap < tick; gap++) lane.real[gap & 511] = gap <= state.tick ? lane.used[gap & 511] : lane.real[lane.heard & 511] & 7
+      lane.heard = tick
+      const tooLate = hosting && (sync.over || tick <= state.tick - syncLate)
+      lane.real[k] = tooLate ? lane.used[k] : codes.charCodeAt(i) - 48
+      if (tick <= state.tick && lane.real[k] !== lane.used[k]) dirty = Math.min(dirty, tick)
+    }
+  }
+
+  // The last tick nobody's buttons can change any more.
+  function settled() {
+    let tick = state.tick
+    for (const id of [1, 2]) if (state.people[id]) tick = Math.min(tick, lanes[id].heard)
+    return Math.max(tick, state.tick - syncLate)
+  }
+
+  function settle(truth) {
+    const tick = truth.tick
+    if (tick > state.tick || tick <= state.tick - syncSpan) {
+      copyFight(truth, state)
+      for (const lane of lanes) lane.heard = Math.max(lane.heard, tick)
+      dirty = Infinity
+      return
+    }
+    const mine = tick === state.tick ? state : saves[tick % syncSpan]
+    if (sameFight(truth, mine)) {
+      if (dirty <= tick) dirty = tick + 1
+      return
+    }
+    copyFight(truth, mine)
+    dirty = tick + 1
+  }
+
+  // `now` is performance.now(). `from` is the friend's seat when hosting.
+  function hear(packet, now, from) {
+    if (hosting) {
+      const friend = friends[from] ??= {}
+      friend.stamp = packet.c
+      friend.at = now
+      friend.match = packet.n
+      if (packet.n === sync.match) accept(from, packet.t, packet.b)
+      return
+    }
+    if (packet.n !== sync.match) {
+      if (!packet.s) return
+      begin(packet.n, packet.s)
+      offsets.length = 0
+    } else if (packet.s) settle(packet.s)
+    if (packet.c != null) {
+      const trip = Math.max(0, now - packet.c - packet.w)
+      offsets.push(packet.t + trip * .12 - now * .24)
+      if (offsets.length > 9) offsets.shift()
+    }
+    for (const id of [0, 1, 2]) if (id !== seat && packet.b[id]) accept(id, packet.h[id], packet.b[id])
+    if (packet.o) sync.over = true
+  }
+
+  const friends = []
+  function lastButtons(lane) {
+    const last = Math.min(lane.heard, state.tick)
+    let codes = ''
+    for (let tick = Math.max(1, last - 39); tick <= last; tick++) codes += String.fromCharCode(48 + lane.real[tick & 511])
+    return codes
+  }
+
+  // What to send, once a frame: the host to every friend, a friend to the host.
+  function speak(now, to) {
+    if (!hosting) return { n: sync.match, t: state.tick, c: now, b: lastButtons(lanes[seat]) }
+    const friend = friends[to] ??= {}
+    const packet = {
+      n: sync.match, t: state.tick, c: friend.stamp, w: now - friend.at, o: sync.over,
+      h: lanes.map(lane => Math.min(lane.heard, state.tick)),
+      b: lanes.map((lane, id) => id !== to && state.people[id] ? lastButtons(lane) : '')
+    }
+    if (friend.match !== sync.match || sync.over || ++packets % 6 === 0) {
+      const tick = settled()
+      packet.s = tick === state.tick || sync.over ? state : saves[tick % syncSpan]
+    }
+    return packet
+  }
+
+  return sync
+}
+
+
+// Lobby, PeerJS and the boundary between untrusted JSON and the shared fight.
+// Neither vendor is loaded until FRIENDS or a six-character invitation.
+function makeRoom(fight, inputs, play, paper) {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+  const prefix = 'partytrio-fry-', version = 1
+  const room = {
+    status: '', seat: 0, people: inputs.map(Boolean), sync: null, qr: null, drop: 0, markedUntil: 960,
+    press, frame, local, available, entry,
+    get canType() { return host() && !guests.some(Boolean) },
+    get connected() { return room.status === 'host' || room.status === 'friend' },
+    get line() {
+      if (!room.connected) return room.status && 'line-' + room.status
+      return performance.now() < copiedUntil ? 'line-copied' : 'line-share'
+    }
+  }
+  let peer, upstream, code, token, url, timer, nextTry, deadline, copiedUntil
+  let round, lastHost, lastPacket, lastSent, showing = false, reverse = false, registered = false
+  const links = new Set(), guests = [null, null, null]
+  const returning = new Map()
+  const initial = newFight()
+  const now = () => performance.now()
+  // Skip B/8, G/6, S/5 and Z/2 lookalikes in print as well as I, O, 1 and 0.
+  const printed = alphabet.replace(/[BGSZ]/g, '')
+  const random = n => Array.from(crypto.getRandomValues(new Uint32Array(n)), b => printed[b % printed.length]).join('')
+  const valid = (s, n) => typeof s === 'string' && s.length === n && [...s].every(c => alphabet.includes(c))
+  const host = () => room.status === 'host'
+  const playing = () => fight.phase === 'match'
+  const address = () => location.href.split('#')[0]
+
+  // The printed code, a scan, and a pasted share link all use the same id.
+  const field = document.querySelector('#invite')
+  let fieldPosition
+  function entry(position) {
+    if (!position || inputs[0].paused) {
+      if (!field.hidden) {
+        field.blur()
+        field.hidden = true
+        field.value = ''
+      }
+      return
+    }
+    const unit = parseFloat(canvas.style.height) / layout.canvas[1]
+    const [x, y] = position
+    const key = [x, y, unit].join()
+    if (field.hidden || key !== fieldPosition) {
+      fieldPosition = key
+      // Leave the native editor at 16 CSS pixels to avoid iOS zoom on focus.
+      Object.assign(field.style, { left: (x - 60) * unit + 'px', top: (y - 12) * unit + 'px',
+        transform: 'scale(' + unit / 2 + ')' })
+      field.hidden = false
+    }
+  }
+  field.addEventListener('input', () => {
+    if (!room.canType || playing()) return
+    const id = field.value.split('#').pop().toUpperCase().replace(/[\s-]/g, '')
+    field.value = [...id].filter(c => alphabet.includes(c)).join('').slice(0, 6)
+    if (field.value.length === 6 && field.value !== code) open(field.value, false)
+  })
+  field.addEventListener('keydown', e => {
+    if (e.key === 'Escape' || e.key === 'Enter') field.blur()
+  })
+
+  function available(id) {
+    return !id || (!room.seat && (!room.status || (host() && !guests[id])))
+  }
+  function local(id, active) {
+    if (!available(id)) return
+    if (host()) take(id, active)
+    else setPerson(fight.state, id, active)
+  }
+  function take(id, active) {
+    if (room.people[id] === active) return
+    room.people[id] = active
+    if (playing()) room.sync.take(id, active)
+    if (active) play('cry', fight.gulls[id].x, id)
+    roster()
+  }
+  function roster() {
+    for (const link of guests) if (link) send(link, 'roster', {
+      id: link.id, people: room.people, ...round
+    })
+  }
+  function start() {
+    if (playing() || (fight.phase === 'won' && fight.age < 1.5)) return
+    entry()
+    if (host()) {
+      room.markedUntil = 960
+      fight.start(room.sync, room.people)
+      round = { n: room.sync.match, again: fight.rematch, winner: fight.lastWinner, wins: [...fight.wins] }
+      roster()
+      for (const link of guests) if (link) link.heard = now()
+    } else {
+      room.seat = 0
+      fight.start(null, inputs.map(Boolean))
+    }
+    inputs[0].slide(true, 126)
+  }
+  function press(name) {
+    if (playing()) return
+    if (name === 'x') close()
+    else if (name === 'friends' && !room.status) open(random(6), true)
+    else if (name === 'share' && room.connected) share()
+    else if (name === 'play' || name === 'again') {
+      if (room.status === 'friend') send(upstream, 'play', { n: room.sync.match })
+      else if (!room.status || host()) start()
+    }
+  }
+
+  async function share() {
+    const link = url
+    try {
+      if (navigator.share) return await navigator.share({ text: 'Fry Fight · ' + code, url: link })
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(link)
+      else {
+        const field = document.createElement('textarea')
+        field.style.cssText = 'position:fixed;opacity:0'
+        field.value = link
+        document.body.append(field)
+        try {
+          field.select()
+          if (!document.execCommand('copy')) return
+        } finally { field.remove() }
+      }
+      if (link === url) copiedUntil = now() + 2000
+    } catch { /* Cancelled share or clipboard access denied. */ }
+  }
+  async function print(link) {
+    try {
+      const { default: qrcode } = await import('./game/vendor/qrcode.mjs')
+      const font = '16px "Press Start 2P"'
+      const loaded = await document.fonts.load(font).catch(() => [])
+      if (link !== url) return
+      const qr = qrcode(0, 'L')
+      qr.addData(link)
+      qr.make()
+      const n = qr.getModuleCount(), inset = (111 - n * 3) / 2
+      if (inset < 0) return
+      const sheet = document.createElement('canvas')
+      sheet.width = paper.width
+      sheet.height = paper.height + 26
+      const ctx = sheet.getContext('2d')
+      if (loaded.length) {
+        ctx.font = font
+        ctx.fillStyle = '#2b1626'
+        for (let x = -2; x <= 2; x++) for (let y = -2; y <= 2; y++) ctx.fillText(code, 20 + x, 20 + y)
+        ctx.fillStyle = '#fff1c8'
+        ctx.fillText(code, 20, 20)
+      }
+      ctx.translate(0, 26)
+      ctx.drawImage(paper, 0, 0)
+      ctx.fillStyle = 'rgb(43,22,38)'
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+        if (qr.isDark(y, x)) ctx.fillRect(12 + inset + x * 3, 8 + inset + y * 3, 3, 3)
+      }
+      room.qr = sheet
+    } catch { /* The link can still be shared. */ }
+  }
+
+  function close(message = '') {
+    entry()
+    const seat = room.seat
+    room.status = message
+    clearInterval(timer)
+    for (const link of links) drop(link)
+    const old = peer
+    peer = upstream = room.sync = room.qr = code = url = null
+    old?.destroy()
+    guests.fill(null)
+    returning.clear()
+    room.seat = 0
+    room.people = inputs.map(Boolean)
+    if (message) timer = setTimeout(() => close(), message === 'full' ? 3000 : 4000)
+    if (playing() && seat) {
+      // Keep the exact fight, including the friend's own color and score.
+      room.seat = seat
+      room.offline = [null, null, null]
+      room.offline[seat] = inputs[0]
+      for (let i = 0; i < 3; i++) setPerson(fight.state, i, i === seat)
+    }
+    if (location.hash) history.replaceState(null, '', address())
+  }
+  function open(id, hosting) {
+    close()
+    if (!hosting) fight.waitForRoom()
+    code = id
+    registered = false
+    token = random(16)
+    url = address() + '#' + code
+    history.replaceState(null, '', url)
+    room.status = hosting ? 'host' : 'finding'
+    room.people = hosting ? inputs.map(Boolean) : [true, false, false]
+    room.sync = hosting ? makeSync(0) : null
+    round = { n: 0, again: false, winner: -1, wins: [...fight.wins] }
+    nextTry = copiedUntil = lastSent = 0
+    deadline = now() + 120000
+    if (hosting) print(url)
+    timer = setInterval(check, 250)
+    check()
+  }
+  function invitation() {
+    const id = location.hash.slice(1)
+    if (valid(id, 6) && !playing() && id !== code) open(id, false)
+    else if (!id && room.status && !playing()) close()
+  }
+  window.addEventListener('hashchange', invitation)
+  window.addEventListener('pageshow', check)
+  window.addEventListener('pagehide', e => {
+    if (!e.persisted && upstream) send(upstream, 'leave')
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) check()
+  })
+
+  async function connect(session) {
+    try {
+      if (!window.Peer) await import('./game/vendor/peerjs.min.js')
+      if (token !== session || !code) return
+      if (!peer || peer.destroyed) {
+        const p = peer = host() ? new Peer(prefix + code) : new Peer()
+        p.on('connection', conn => {
+          if (peer === p && host()) attach(conn)
+          else conn.close()
+        })
+        p.on('open', () => {
+          if (p !== peer) return
+          registered = true
+          if (!host() && !upstream) dial()
+        })
+        p.on('error', error => {
+          if (p !== peer) return
+          if (error.type === 'unavailable-id' && host() && !registered && !links.size && !room.sync.match) {
+            open(random(6), true)
+          }
+        })
+      } else if (peer.disconnected) peer.reconnect()
+      else if (peer.open && !host() && !upstream) dial()
+    } catch { /* Try again on the next two-second beat. */ }
+  }
+  function dial() {
+    try {
+      attach(peer.connect(prefix + code, { reliable: true, serialization: 'json' }))
+    } catch { /* Signaling may have gone away during the call. */ }
+  }
+  function attach(conn) {
+    if (!conn) return
+    const link = { conn, heard: now(), id: null, finished: 0 }
+    links.add(link)
+    conn.on('close', () => drop(link))
+    conn.on('error', () => drop(link))
+    conn.on('data', msg => { if (links.has(link) && msg?.v === version) message(link, msg) })
+    conn.on('open', () => {
+      if (!links.has(link)) return
+      try {
+        const channel = link.channel = conn.peerConnection.createDataChannel('fight', {
+          negotiated: true, id: 77, ordered: false, maxRetransmits: 0
+        })
+        channel.onmessage = e => receive(link, e.data)
+        channel.onclose = channel.onerror = () => drop(link)
+        if (!host()) send(link, 'hello', { token })
+      } catch { drop(link) }
+    })
+  }
+  function drop(link) {
+    if (!links.delete(link)) return
+    if (upstream === link) upstream = null
+    if (guests[link.id] === link) {
+      guests[link.id] = null
+      if (host()) {
+        returning.set(link.token, { seat: link.id, until: now() + 3000 })
+        take(link.id, false)
+      }
+    }
+    link.channel?.close()
+    link.conn.close()
+  }
+  function send(link, type, fields) {
+    if (!link?.conn.open) return
+    try { link.conn.send({ v: version, type, ...fields }) }
+    catch { drop(link) }
+  }
+  function message(link, m) {
+    if (!link.channel) return
+    if (host()) {
+      if (m.type === 'hello' && !link.id && valid(m.token, 16)) {
+        if (guests.some(g => g?.token === m.token)) return drop(link)
+        const was = returning.get(m.token)
+        const seats = was?.seat === 2 ? [2, 1] : [1, 2]
+        const id = seats.find(i => !inputs[i] && !guests[i])
+        if (!id) {
+          send(link, 'full')
+          setTimeout(() => drop(link), 1000)
+          return
+        }
+        guests[id] = link
+        returning.delete(m.token)
+        Object.assign(link, { id, token: m.token, heard: now() })
+        take(id, true)
+      }
+      if (!link.id) return
+      if (m.type === 'leave') return drop(link)
+      if (m.type === 'play' && m.n === room.sync.match) start()
+      if (m.type === 'done' && m.n === room.sync.match && room.sync.over) link.finished = m.n
+      if (m.type === 'here' && !playing()) {
+        link.heard = now()
+        take(link.id, true)
+      }
+      return
+    }
+    if (upstream && upstream !== link) return
+    if (m.type === 'full' && !upstream && !playing()) return close('full')
+    if (m.type === 'here' && upstream && !playing()) lastHost = now()
+    if (m.type !== 'roster' || ![1, 2].includes(m.id) || !trio(m.people, boolean) || !m.people[0] ||
+        !count(m.n) || !boolean(m.again) || !actor(m.winner) || !trio(m.wins, x => count(x) && x < 10000)) return
+    if (!upstream) {
+      if (playing() && (m.id !== room.seat || m.n !== room.sync.match)) return drop(link)
+      upstream = link
+      link.id = 0
+      room.status = 'friend'
+      room.seat = m.id
+      if (!playing()) room.sync = makeSync(m.id)
+      lastPacket = -1
+      print(url)
+      for (const other of links) if (other !== link) drop(other)
+    }
+    if (room.seat !== m.id || m.n < room.sync.match) return
+    lastHost = now()
+    round = { n: m.n, again: m.again, winner: m.winner, wins: m.wins }
+    for (const id of [1, 2]) {
+      if (m.people[id] && !room.people[id]) play('cry', fight.gulls[id].x, id)
+    }
+    room.people = m.people
+  }
+
+  function check() {
+    if (!code) return
+    const time = now()
+    for (const [key, seat] of returning) if (time >= seat.until) returning.delete(key)
+    for (const link of links) {
+      if (link.id == null && time - link.heard > 12000) drop(link)
+      else if (host() && link.id && time - link.heard > 1000) take(link.id, false)
+      if (link.id != null && !playing()) send(link, 'here')
+    }
+    if (room.status === 'friend' && time - lastHost > 3000) {
+      if (playing()) return close()
+      if (upstream) drop(upstream)
+      room.status = 'finding'
+      deadline = time + 120000
+    }
+    if (room.status === 'finding' && time >= deadline) return close('lost')
+    if (time >= nextTry && (!peer?.open || peer.disconnected || (!host() && !upstream))) {
+      nextTry = time + 2000
+      connect(token)
+    }
+  }
+
+  function frame(seconds) {
+    const visible = room.qr && room.connected &&
+      (fight.phase === 'title' || (fight.phase === 'won' && fight.age >= 1.5))
+    if (!visible || !showing) room.drop = 0
+    showing = !!visible
+    if (visible && room.drop < .48) {
+      room.drop += seconds
+      if (room.drop >= .48) play('thud', 550, 380)
+    }
+    const sync = room.sync
+    if (!room.connected || !sync?.match) return
+    const time = now()
+    if (sync.over && time - lastSent < 250) return
+    lastSent = time
+    // speak() includes a correction every sixth call. Alternate the order
+    // so with two guests those corrections don't all go to the same seat.
+    reverse = !reverse
+    if (host()) {
+      transmit(guests[reverse ? 2 : 1])
+      transmit(guests[reverse ? 1 : 2])
+    } else transmit(upstream)
+
+    function transmit(link) {
+      const ch = link?.channel
+      if (ch?.readyState !== 'open' || ch.bufferedAmount > 20000) return
+      if (sync.over && (!host() || link.finished === sync.match)) return
+      const p = sync.speak(time, link.id)
+      if (p.s) p.s = { ...p.s, events: [] }
+      try { ch.send(JSON.stringify({ v: version, ...p })) }
+      catch { drop(link) }
+    }
+  }
+  function receive(link, data) {
+    if (!links.has(link) || link.id == null || typeof data !== 'string' || data.length > 16384) return
+    let p
+    try { p = JSON.parse(data) } catch { return }
+    const sync = room.sync, time = now()
+    if (p?.v !== version || p.n !== round.n || !p.n || !count(p.t)) return
+    if (host()) {
+      if (sync.over || !stamp(p.c) || !buttons(p.b) || p.t > sync.state.tick + 120) return
+      link.heard = time
+      take(link.id, true)
+      sync.hear(p, time, link.id)
+      return
+    }
+    const first = sync.match !== p.n
+    if (link !== upstream || (!first && (sync.over || (p.t < lastPacket && !p.o))) ||
+        !trio(p.h, h => count(h) && h <= p.t) || !trio(p.b, buttons) || !boolean(p.o) ||
+        (p.c != null && (!stamp(p.c) || !stamp(p.w))) ||
+        ((first || p.o || p.t > sync.state.tick + 240) && !p.s) ||
+        (p.s !== undefined && !snapshot(p.s, p.t, p.o))) return
+    lastPacket = p.t
+    lastHost = time
+    sync.hear(p, time)
+    if (first) {
+      room.markedUntil = sync.state.tick + 960
+      fight.wins = [...round.wins]
+      fight.join(sync, round.again, round.winner)
+      inputs[0].slide(true, 126)
+    }
+    if (sync.over) send(upstream, 'done', { n: p.n })
+  }
+
+  // copyFight traverses every key, so only the simulation's exact shape can
+  // reach it. The only optional property is the attack held during hit-stop.
+  const boolean = x => typeof x === 'boolean'
+  const count = x => Number.isInteger(x) && x >= 0 && x < 1e7
+  const actor = x => x === -1 || x === 0 || x === 1 || x === 2
+  const trio = (x, test) => Array.isArray(x) && x.length === 3 && x.every(test)
+  const stamp = x => Number.isFinite(x) && x >= 0 && x < 1e12
+  function buttons(x) {
+    if (typeof x !== 'string' || x.length > 40) return false
+    for (let i = 0; i < x.length; i++) {
+      const bits = x.charCodeAt(i) - 48
+      if (bits < 0 || bits > 30 || (bits & 3) === 3) return false
+    }
+    return true
+  }
+  function shape(x, model) {
+    if (typeof model === 'number') return Number.isFinite(x) && Math.abs(x) <= 4294967296
+    if (typeof model !== 'object') return typeof x === typeof model
+    if (Array.isArray(model)) return Array.isArray(x) && model.length === x.length && model.every((v, i) => shape(x[i], v))
+    if (!x || typeof x !== 'object' || Array.isArray(x)) return false
+    for (const key in x) if (!Object.hasOwn(model, key) &&
+        !(key === 'impact' && 'mode' in model && (x.impact === 'dive' || x.impact === 'lunge'))) return false
+    for (const key in model) if (!shape(x[key], model[key])) return false
+    return true
+  }
+  function snapshot(s, tick, over) {
+    if (!shape(s, initial) || !count(s.tick) || s.tick > tick || s.tick < tick - syncLate ||
+        !s.people[0] || !actor(s.winner) || !actor(s.fry.owner) || !actor(s.fry.projectile) ||
+        ![0, 1, 2].includes(s.pursuer) || !s.scores.every(x => count(x) && x <= fullBox) ||
+        (over && (s.tick !== tick || s.winner < 0)) ||
+        (s.winner >= 0 && (s.winner !== s.fry.owner || s.scores[s.winner] !== fullBox))) return false
+    return s.gulls.every((g, i) => g.id === i && Math.abs(g.facing) === 1 && count(g.timer) &&
+      count(g.flaps) && g.distance >= 0 && g.idle >= 0 && g.glide >= 0 && g.jumpHeight >= 0 &&
+      (s.fry.owner !== i || !g.freeze) && g.x >= 34 && g.x <= 606 && g.y >= 72 && g.y <= deck.y &&
+      (!g.freeze || g.mode === 'hit' || g.impact) &&
+      (s.fry.owner === i ? ['free', 'windup'] : ['free', 'brake', 'lunge', 'dive', 'stuck', 'dizzy', 'hit', 'throw']).includes(g.mode))
+  }
+  invitation()
+  return room
+}
+
+
 // All timing outside the simulation, including interpolation, Web Audio,
 // weather-dependent effects and the one-display-frame flash, lives here.
 function makeFight(play, inputs) {
-  const state = newFight()
+  let state = newFight()
   let effects = state.gulls.map(gullEffects)
   const gulls = state.gulls.map(g => ({
     sheet: g.id, pixels: new Float32Array(4096), count: 0, x: g.x, y: g.y, drift: 0,
@@ -1860,7 +2619,8 @@ function makeFight(play, inputs) {
   const awning = layout.platforms[1]
   let crumbs = fryEffects()
   const match = {
-    update, start, state, gulls, fry, hits, flights, springs, dipAt, phase: 'title', age: 0, time: 0, beat: 0,
+    update, start, join, waitForRoom, gulls, fry, hits, flights, springs, dipAt, phase: 'title', age: 0, time: 0, beat: 0,
+    get state() { return state },
     wins: [0, 0, 0], pops: [-1, -1, -1], rematch: false,
     get victoryTime() { return match.age - .75 * Math.min(.6, match.age) },
     get gasping() { return slow > 0 },
@@ -1881,8 +2641,9 @@ function makeFight(play, inputs) {
     return clamp(Math.round(dip), -1, 2)
   }
 
-  function sendCrumb(g, full) {
-    const p = carryPoint(g, gullFrame(g, true))
+  function sendCrumb(g, full, origin) {
+    // A replay can find a fill just before a steal, after the holder moved on.
+    const p = state.fry.owner === g.id ? carryPoint(g, gullFrame(g, true)) : origin
     flights.push({ id: g.id, x: clamp(p.x, 2, 637), y: p.y, full, bend: between(-28, 28),
       start: match.time, arrival: match.time + .62, wind: 0 })
     // Carry the fractional tick forward so nine departures take one second.
@@ -1901,8 +2662,12 @@ function makeFight(play, inputs) {
     const fx = effects[id]
     const g = state.gulls[id]
     switch (type) {
+      case 'gasp':
+        slow = .35
+        return
       case 'fill':
-        sendCrumb(g, true)
+        if (value === 8 && match.room?.sync && match.phase !== 'won') return
+        sendCrumb(g, true, { x, y })
         match.pops[id] = match.time
         play('fill', 320 + (id - 1) * 58, value, Math.max(...state.scores) > 7 * fryTicks)
         return
@@ -1926,7 +2691,9 @@ function makeFight(play, inputs) {
         play(type, x, value, id)
         return
       case 'bonk': {
-        inputs[id]?.rumble?.()
+        const seat = match.room?.seat || 0
+        if (id === seat) inputs[0]?.rumble?.()
+        else if (!seat && id) inputs[id]?.rumble?.()
         const a = state.gulls[attacker]
         const dive = kind === 'dive', thrown = kind === 'throw'
         const cx = thrown ? x - value * 10 : a.x + a.facing * (dive ? 38 : 43)
@@ -1960,12 +2727,26 @@ function makeFight(play, inputs) {
     play(type, x, id)
   }
 
-  function start() {
+  function waitForRoom() {
+    away[1] = away[2] = 1
+    if (match.phase === 'title') return
+    state = newFight()
+    match.phase = 'title'
+    match.age = 0
+    match.rematch = false
+    fry.count = fry.echoes.length = hits.length = flights.length = springs.length = 0
+    fry.heat = 0
+    effects = state.gulls.map(gullEffects)
+    for (const p of gulls) p.count = 0
+  }
+
+  function start(sync, people = state.people) {
     match.lastWinner = state.winner
     match.rematch = match.phase === 'won'
-    const next = newFight((Math.random() * 4294967296) >>> 0, match.rematch, state.people)
+    const next = newFight((Math.random() * 4294967296) >>> 0, match.rematch, people)
     if (!match.rematch) {
       for (const g of next.gulls) {
+        if (sync || away[g.id]) continue // Flying in or out is a pose, never a spawn point.
         const p = gulls[g.id]
         g.lastX = g.x = p.x
         g.facing = p.facing
@@ -1976,16 +2757,32 @@ function makeFight(play, inputs) {
       }
       play('toss', 320)
     }
-    Object.assign(state, next)
+    if (sync) {
+      sync.begin(sync.match + 1, next)
+      state = sync.state
+    } else Object.assign(state, next)
+    resetView()
+  }
+
+  function join(sync, rematch, lastWinner) {
+    state = sync.state
+    match.lastWinner = lastWinner
+    match.rematch = rematch
+    if (!rematch && state.tick < 60) play('toss', 320)
+    resetView()
+  }
+
+  function resetView() {
     effects = state.gulls.map(gullEffects)
     crumbs = fryEffects()
     for (const p of gulls) p.pop = p.drift = 0
     flights.length = hits.length = springs.length = fry.echoes.length = 0
     fry.drift = fry.heat = slow = kick = lift = echo = 0
     match.phase = 'match'
-    match.age = remainder = 0
+    match.age = state.tick * dt
+    remainder = 0
     match.pops.fill(-1)
-    play('whistle', 320, match.rematch)
+    if (state.tick < 60) play('whistle', 320, match.rematch)
   }
 
   function finish() {
@@ -1994,6 +2791,7 @@ function makeFight(play, inputs) {
     const point = carryPoint(g, gullFrame(g, true))
     crumbs.scatter(point.x, point.y, 56, 32, 3.7)
     match.phase = 'won'
+    if (match.room?.sync) event({ type: 'fill', id: winner, value: 8 })
     match.wins[winner]++
     match.age = kick = slow = 0
     const others = state.gulls.filter(p => p !== g).sort((a, b) => a.x - b.x)
@@ -2010,11 +2808,12 @@ function makeFight(play, inputs) {
     p.drift = airborne ? Math.max(-8, p.drift + wind * dt) : Math.min(0, p.drift + 65 * dt)
   }
 
-  function update(seconds, wet, wind = 0) {
+  function advance(seconds, wet, wind) {
+    const sync = match.room?.sync, seat = match.room?.seat || 0
     frameCost += .06 * (seconds - frameCost)
     const gasp = Math.min(slow, seconds)
     slow -= gasp
-    seconds -= .6 * gasp
+    if (!sync?.seat) seconds -= .6 * gasp
     const before = match.victoryTime
     match.age += seconds
     if (match.phase === 'title') {
@@ -2035,14 +2834,18 @@ function makeFight(play, inputs) {
       return seconds
     }
     for (const pose of gulls) pose.white = false
-    remainder += seconds
-    while (remainder + 1e-10 >= dt) {
+    if (sync) {
+      for (const e of sync.replay()) event(e, wet)
+      remainder = sync.due(seconds, performance.now()) * dt
+    } else remainder += seconds
+    while (remainder + 1e-10 >= dt && state.winner < 0) {
       match.time += dt
       ageEffects(wind)
       const f = state.fry, owner = f.owner
-      inputs[0]?.sample?.(state)
-      for (const e of stepFight(state, inputs)) event(e, wet)
-      if (owner >= 0 && f.owner !== owner && state.scores[owner] >= 6 * fryTicks) slow = .35
+      inputs[0]?.sample?.(state, seat)
+      const events = sync ? sync.step(inputs[0], { 1: inputs[1], 2: inputs[2] })
+        : stepFight(state, seat ? match.room.offline : inputs)
+      for (const e of events) event(e, wet)
       if (f.owner >= 0 && (owner !== f.owner || state.tick >= lift)) sendCrumb(state.gulls[f.owner], false)
       const held = f.owner < 0 ? 0 : (state.tick - f.heldSince) * dt
       fry.heat = smooth(0, 6, held)
@@ -2064,21 +2867,21 @@ function makeFight(play, inputs) {
       }
       crumbs.step(state, wind, true, held)
       remainder -= dt
-      if (state.winner >= 0) {
-        finish()
-        remainder = 0
-        break
-      }
     }
-    const mix = remainder / dt
+    if (state.winner >= 0 && (!sync || sync.over)) {
+      finish()
+      remainder = 0
+    }
+    const mix = sync ? 1 : remainder / dt
     const lerp = (a, b) => Math.round(a + (b - a) * mix)
     const f = state.fry
     for (const g of state.gulls) {
       const pose = gulls[g.id]
       pose.holding = f.owner === g.id
       pose.winding = g.mode === 'windup'
-      pose.x = lerp(g.lastX, g.x)
-      pose.y = lerp(g.lastY, g.y)
+      const n = sync?.nudge[g.id]
+      pose.x = lerp(g.lastX, g.x) + Math.round(n?.x || 0)
+      pose.y = lerp(g.lastY, g.y) + Math.round(n?.y || 0)
       pose.facing = g.facing
       pose.surface = below(pose.x, pose.y)
       pose.x = Math.max(34, pose.x + Math.round(pose.drift))
@@ -2090,7 +2893,8 @@ function makeFight(play, inputs) {
       pose.frame = g.freeze && g.mode !== 'hit' ? gullArt.frames[g.impact][0] : gullFrame(g, pose.holding)
       pose.rotation = g.mode === 'hit' ? (Math.floor(g.timer / 17) * -g.facing + 16) % 4 : 0
       pose.dim = g.mode !== 'hit' && g.mode !== 'dizzy' && g.shield > 0 && Math.floor(g.shield / 18) % 2 === 1
-      pose.marker = g.marker > 0
+      pose.marker = g.id === seat ? g.marker > 0 || (sync && state.tick < match.room.markedUntil)
+        : !seat && inputs[g.id] && g.marker > 0
       pose.bob = Math.round(Math.sin(state.tick * dt * 8) * 3)
       effects[g.id].plot(pose, g.mode === 'dive')
       if (g.mode === 'dizzy') stars(pose, g.timer)
@@ -2103,14 +2907,51 @@ function makeFight(play, inputs) {
       fry.y = point.y
       fry.turn = point.angle
     } else {
-      fry.x = Math.max(34, lerp(f.lastX, f.x) + Math.round(fry.drift))
-      fry.y = lerp(f.lastY, f.y)
+      const n = sync?.nudge[3]
+      fry.x = Math.max(34, lerp(f.lastX, f.x) + Math.round(fry.drift + (n?.x || 0)))
+      fry.y = lerp(f.lastY, f.y) + Math.round(n?.y || 0)
       fry.turn = (lerp(f.lastAngle, f.angle) % 48 + 48) % 48
     }
     fry.spin = f.projectile < 0 ? 0 : Math.abs(f.spin)
     crumbs.plot(fry)
     if (match.phase === 'won') celebration(match)
     return seconds
+  }
+  // The roster only stages the gulls. A bot can already be stepping under
+  // its entrance, and a friend taking over in play never moves its body.
+  const away = [0, 0, 0]
+  function update(seconds, wet, wind = 0) {
+    const elapsed = advance(seconds, wet, wind)
+    const room = match.room
+    for (const id of [1, 2]) {
+      const p = gulls[id]
+      const leaving = room?.status && !room.people[id] &&
+        (match.phase === 'title' || (match.phase === 'won' && match.age > 1.4))
+      const before = away[id]
+      if (!before && !leaving) continue
+      const t = away[id] = clamp(before + (leaving ? 1 : -1) * seconds / .68, 0, 1)
+      if (!t || p.holding || (match.phase === 'match' && state.tick > 180)) {
+        away[id] = 0
+        effects[id].puff(p.x, p.y, 0, 1.4, wet)
+        continue
+      }
+      const dir = id === 1 ? 1 : -1
+      p.x += Math.round(((dir > 0 ? 710 : -70) - p.x) * t * t)
+      p.y -= Math.round(118 * t + 65 * Math.sin(Math.PI * t))
+      p.facing = leaving ? dir : -dir
+      const frames = gullArt.frames
+      p.frame = [frames.flapUp, frames.flapLevel, frames.flapDown, frames.flapLevel][Math.floor(t * 12) % 4][0]
+      p.count = p.rotation = 0
+      p.marker = false
+    }
+    if (match.phase === 'title' || match.phase === 'won') {
+      for (const id of [1, 2]) {
+        const p = gulls[id]
+        effects[id].step(seconds, p.x, p.y, 0, false, wind)
+        if (match.phase === 'title' || match.victoryTime >= 1.55) effects[id].plot(p, false)
+      }
+    }
+    return elapsed
   }
   return match
 }
@@ -2380,18 +3221,40 @@ function makeBoard(fight, controls, signs) {
     const { left, right, top } = controls.bounds
     const mid = Math.round(board.x + (left + right) / 2) + shakeX
     const edge = Math.ceil(board.y + top) + shakeY
-    const { state, age, phase, rematch, wins } = fight
+    const { state, age, phase, rematch, wins, room: lobby } = fight
     const won = phase === 'won', intro = phase === 'title'
     board.count = 0
     board.title = null
+    board.code = null
     controls.showSign()
+    let entry
 
-    function button(name, y, enabled) {
-      const { width, height } = signs[name][0]
-      const x = mid - Math.floor(width / 2)
-      if (enabled) controls.showSign(x - board.x - shakeX, y - board.y - shakeY, width, height)
-      const pressed = enabled && controls.down
-      tile(name, x, y + (pressed ? 2 : 0), enabled ? pressed ? .65 : 1 : 2.6)
+    function buttons(first, y, enabled) {
+      const names = lobby.connected ? [first, 'share', 'x'] : lobby.status ? ['x'] : [first, 'friends']
+      const width = names.reduce((sum, name) => sum + signs[name][0].width + 8, -8)
+      let x = mid - Math.floor(width / 2)
+      if (enabled && lobby.connected && lobby.qr) {
+        const bx = Math.min(487, Math.floor(board.x + right - 139))
+        const t = Math.min(1, lobby.drop / .48)
+        const by = deck.y + 3 - 149 - Math.round((1 - t * t) * 296)
+        board.code = { x: bx, y: by - 26, image: lobby.qr }
+        x = Math.min(x, bx - width - 6 + shakeX)
+      }
+      const line = lobby.line || (first === 'play' && 'rule')
+      const center = x + Math.floor(width / 2)
+      if (enabled && lobby.canType) {
+        const offset = first === 'play' ? 46 : 69
+        entry = [center - board.x - shakeX + offset, y - board.y - shakeY + 57]
+      }
+      if (line) tile(line, (first === 'play' ? mid : center) - (signs[line][0].width >> 1) - (entry && first === 'again' ? 67 : 0),
+        y + (first === 'play' ? -16 : 46))
+      for (const name of names) {
+        const { width, height } = signs[name][0]
+        if (enabled) controls.showSign(name, x - board.x - shakeX, y - board.y - shakeY, width, height)
+        const pressed = enabled && controls.down === name
+        tile(name, x, y + (pressed ? 2 : 0), enabled ? pressed ? .65 : 1 : 2.6)
+        x += width + 8
+      }
     }
 
     if (intro || (!won && !rematch && age < .63)) {
@@ -2404,9 +3267,8 @@ function makeBoard(fight, controls, signs) {
       const ignition = intro ? age : 2
       board.title = { x, y, ignition }
       tile('title', x - 92, y, 1, ignition)
-      tile('rule', mid - 75, y + 117)
-      button('play', y + 133, intro)
-      if (intro) return
+      buttons('play', y + 133, intro)
+      if (intro) return lobby.entry(entry)
     }
 
     const winner = won ? state.winner : fight.lastWinner
@@ -2424,7 +3286,8 @@ function makeBoard(fight, controls, signs) {
     const drop = won || rematch ? 1 : smooth(.38, .82, age)
     const topY = edge + 12 - Math.round(104 * (1 - drop))
     const rows = Math.ceil((wins[winner] || 0) / 4)
-    const buttonY = Math.min(91, edge + 86) + 79
+    // Leave space above the gulls for the invite line after a win.
+    const buttonY = Math.min(91, edge + 86) + (lobby.connected ? 63 : 79)
     const centerY = buttonY - 79 - 6 * Math.max(0, rows - 1)
     const room = Math.floor((right - left) / 2) - 24
     for (let id = 0; id < 3; id++) {
@@ -2445,6 +3308,9 @@ function makeBoard(fight, controls, signs) {
       const y = Math.round(topY + move * (centerY - topY) - hop - bounce)
       const frame = Math.floor(state.scores[id] * 7 / fryTicks)
       tile('boxes', x - 24, y, 1 + warmth, 2, frame + id * 57)
+      if (!won && lobby.connected && id === lobby.seat && state.tick < lobby.markedUntil) {
+        tile('you', x - 5, y + 68 + 6 * Math.ceil(wins[id] / 4))
+      }
       for (const bit of fight.flights) {
         if (bit.id === id && fight.time < bit.arrival) arc(bit, x, y + 47)
       }
@@ -2457,8 +3323,9 @@ function makeBoard(fight, controls, signs) {
     }
     if (won && age >= 1.5) {
       const y = buttonY - Math.round(236 * (1 - smooth(1.5, 1.84, age)))
-      button('again', y, true)
+      buttons('again', y, true)
     }
+    lobby.entry(entry)
   }
 
   // Launch from a fixed world position. Resolve the other end against the
@@ -2556,7 +3423,9 @@ function matchWakeLock() {
 
 
 function makeControls(icons) {
-  const [ring, foot, footDown, jump, jumpDown, toss, tossDown, bite, biteDown, ...labels] = icons
+  const [ring, foot, footDown, jump, jumpDown, toss, tossDown] = icons
+  const bites = icons.slice(7, 13), labels = icons.slice(13)
+  let seat = 0
   const state = { direction: 0, held: false, pressed: false, action: false, resize, carry, slide, showSign,
     sample, playSign, use, playing: false, down: false, paused: false, pad: { direction: 0, held: false } }
   const keys = new Set()
@@ -2570,27 +3439,30 @@ function makeControls(icons) {
   pad.append(...icons)
   document.body.append(pad)
 
-  function carry(pose) {
-    if (holding === pose.holding && winding === pose.winding) return
+  function carry(pose, id = 0) {
+    if (seat === id && holding === pose.holding && winding === pose.winding) return
+    seat = id
     holding = pose.holding
     winding = pose.winding
     refresh()
   }
 
-  let sign, signId, offset
-  function showSign(x, y, width, height) {
-    sign = width ? { x, y, width, height } : null
+  const signs = new Map()
+  let pressedSign, signId, offset
+  function showSign(name, x, y, width, height) {
+    if (name) signs.set(name, { x, y, width, height })
+    else signs.clear()
   }
   function onSign(e) {
-    if (!sign) return false
-    const dx = e.clientX / unit - sign.x, dy = e.clientY / unit - sign.y
-    return dx >= -2 && dx < sign.width + 2 && dy >= -2 && dy < sign.height + 2
+    for (const [name, sign] of signs) {
+      const dx = e.clientX / unit - sign.x, dy = e.clientY / unit - sign.y
+      if (dx >= -2 && dx < sign.width + 2 && dy >= -2 && dy < sign.height + 2) return name
+    }
   }
-  function playSign() {
-    if (!sign || state.paused) return
-    sign = null
-    state.start()
-    slide(true, 126)
+  function playSign(name = signs.has('play') ? 'play' : 'again') {
+    if (!signs.has(name) || state.paused) return
+    signs.clear()
+    state.start(name)
   }
 
   // One lesson per device family. Switching to touch hides the hints
@@ -2664,7 +3536,7 @@ function makeControls(icons) {
       const label = labels[group + i]
       const x = i === 0 ? left + 52 : i === 1 ? right - 52 : throwX
       const y = bottom - (i === 2 ? 121 : 61) + 160 * Math.max(0, age / .2) ** 2
-      const icon = i === 0 ? ring : i === 1 ? jump : bite
+      const icon = i === 0 ? ring : i === 1 ? jump : bites[seat * 2]
       icon.hidden = label.hidden = false
       place(icon, x, y)
       if (i === 0) {
@@ -2695,8 +3567,8 @@ function makeControls(icons) {
     place(moving ? footDown : foot, x + slide, y)
     place(jump.hidden ? jumpDown : jump, right - 52, bottom - 47)
     const downAction = winding || throwId != null
-    const icon = holding ? (downAction ? tossDown : toss) : (downAction ? biteDown : bite)
-    for (const button of [toss, tossDown, bite, biteDown]) button.hidden = button !== icon
+    const icon = holding ? (downAction ? tossDown : toss) : bites[seat * 2 + +downAction]
+    for (const button of [toss, tossDown, ...bites]) button.hidden = button !== icon
     place(icon, throwX, throwY)
   }
 
@@ -2710,18 +3582,18 @@ function makeControls(icons) {
 
   // Resolve the screen point against the current camera on every tick.
   // Brake at the stopping distance of the ordinary direction buttons.
-  function sample(fight) {
-    const g = fight.gulls[0]
+  function sample(fight, id = 0) {
+    const g = fight.gulls[id]
     const leftKey = keys.has('ArrowLeft') || keys.has('KeyA')
     const rightKey = keys.has('ArrowRight') || keys.has('KeyD')
     let dir = rightKey - leftKey || state.pad.direction
     let held = jumpId != null || state.pad.held || keys.has('Space') || keys.has('KeyW') || keys.has('ArrowUp')
     if (point && (point.drag || point.age >= .18)) {
       const dx = point.x / unit + state.camera.x - g.x
-      const stop = .05 * g.vx ** 2 / (fight.fry.owner === 0 ? 150 : 175)
+      const stop = .05 * g.vx ** 2 / (fight.fry.owner === id ? 150 : 175)
       if (!dir && Math.abs(dx) > 1 + (g.vx * dx > 0 ? stop : 0)) dir = Math.sign(dx)
       const high = point.y / unit + state.camera.y < g.y + gullArt.body.y[0]
-      const flaps = fight.fry.owner === 0 ? carryBoosts : freeBoosts
+      const flaps = fight.fry.owner === id ? carryBoosts : freeBoosts
       if (high && g.mode === 'free' && !g.freeze &&
           (g.grounded || (g.vy >= 0 && g.flaps < flaps.length && g.y > 72))) state.pressed = true
       held = true
@@ -2745,16 +3617,16 @@ function makeControls(icons) {
   const touching = () => moveId != null || jumpId != null || throwId != null
   window.addEventListener('contextmenu', e => e.preventDefault())
   window.addEventListener('pointerdown', e => {
-    if (state.paused) return
+    if (state.paused || e.target.tagName === 'INPUT') return
     const touch = e.pointerType === 'touch'
     if (touch || !touching()) use(touch ? 'touch' : 'point')
     if (!touch) idle = 0
     if (state.playing && e.pointerType === 'mouse' && e.button === 2) biteAt(e.clientX)
     if (e.button !== 0) return
     if (!state.playing) {
-      if (signId == null && onSign(e)) {
+      if (signId == null && (pressedSign = onSign(e))) {
         signId = e.pointerId
-        state.down = true
+        state.down = pressedSign
         capture(e)
       }
       return
@@ -2794,7 +3666,7 @@ function makeControls(icons) {
       // sends a pointermove, not a second pointerdown.
       if (state.playing && e.pointerType === 'mouse' && e.button === 2 && (e.buttons & 2)) biteAt(e.clientX)
     }
-    if (e.pointerId === signId) state.down = onSign(e)
+    if (e.pointerId === signId) state.down = onSign(e) === pressedSign && pressedSign
     if (e.pointerId === point?.id) track(e)
     if (e.pointerId !== moveId) return
     use('touch')
@@ -2807,7 +3679,7 @@ function makeControls(icons) {
     if (e.pointerId === signId) {
       signId = null
       state.down = false
-      if (e.type === 'pointerup' && onSign(e)) playSign()
+      if (e.type === 'pointerup' && onSign(e) === pressedSign) playSign(pressedSign)
       return
     }
     if (e.pointerId === point?.id) {
@@ -2826,6 +3698,7 @@ function makeControls(icons) {
   for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) window.addEventListener(name, release)
   const bindings = { KeyA: 0, KeyD: 0, ArrowLeft: 0, ArrowRight: 0, Space: 1, KeyW: 1, ArrowUp: 1, KeyJ: 2, KeyX: 2 }
   function key(e) {
+    if (e.target.tagName === 'INPUT') return
     const action = bindings[e.code]
     if (action == null && e.code !== 'Enter') return
     e.preventDefault()
@@ -2871,7 +3744,7 @@ function makeGamepads(inputs, fight, unlock) {
       controls.rumble = null
     } else {
       inputs[id] = null
-      setPerson(fight.state, id, false)
+      fight.room.local(id, false)
     }
   }
   window.addEventListener('gamepaddisconnected', e => {
@@ -2885,7 +3758,8 @@ function makeGamepads(inputs, fight, unlock) {
     if (!pads) return
     for (let id = 0; id < 3; id++) {
       const slot = slots[id]
-      if (slot && !pads.some((p, i) => p && p.connected !== false && (p.index ?? i) === slot.index)) leave(id)
+      if (slot && (!fight.room.available(id) ||
+          !pads.some((p, i) => p && p.connected !== false && (p.index ?? i) === slot.index))) leave(id)
     }
     for (const [i, pad] of pads.entries()) {
       if (!pad || pad.connected === false) continue
@@ -2893,12 +3767,12 @@ function makeGamepads(inputs, fight, unlock) {
       const buttons = pad.buttons
       let id = slots.findIndex(slot => slot?.index === index)
       if (id < 0) {
-        id = slots.indexOf(null)
+        id = slots.findIndex((slot, i) => !slot && fight.room.available(i))
         if (id < 0 || (id > 0 && !buttons.some(pressed))) continue
         const slot = slots[id] = { index, direction: 0, buttons: 0 }
         if (id > 0) {
           inputs[id] = { direction: 0, held: false, pressed: false, action: false }
-          setPerson(fight.state, id, true)
+          fight.room.local(id, true)
         }
         inputs[id].rumble = () => rumble(slot)
       }
@@ -3106,7 +3980,7 @@ function makeMusic() {
 
 // Unlock inside a user gesture. Keep one context across interruptions and
 // discard any delayed effects when leaving the page, including thunder.
-function enableSound(music) {
+function enableSound(music, seat = () => 0) {
   // Asked for right away, so the very first PLAY already has its sounds.
   const recorded = fetch('game/sounds/effects.wav').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)
   let context, mix, active = false, paused = false
@@ -3115,7 +3989,7 @@ function enableSound(music) {
     try {
       context ??= new AudioContext({ latencyHint: 'interactive' })
       context.resume().catch(() => {}) // Safari can require the end of a touch.
-      mix ??= pierMix(context, music, recorded)
+      mix ??= pierMix(context, music, recorded, seat)
       if (!active) mix.fadeIn()
       active = true
     } catch {
@@ -3152,7 +4026,7 @@ function enableSound(music) {
 
 const masterLevel = .65
 
-function pierMix(ctx, music, recorded) {
+function pierMix(ctx, music, recorded, seat) {
   // Independent randomness keeps sound from changing weather or animation.
   let seed = Date.now() >>> 0
   function random(low, high) {
@@ -3252,7 +4126,8 @@ function pierMix(ctx, music, recorded) {
   // Red, the small green one and the big sailor each have their own voice.
   // Your own gull is louder than the others.
   const throat = id => [1, 1.2, .83][id] ?? 1
-  const mine = (id, level) => id ? level - 6 : level
+  const mine = (id, level) => id === seat() ? level : level - 6
+  const cry = (x, id) => clip('cry', x, mine(id, -24), throat(id))
 
   function contact(x, surface, wet, height, id) {
     const crate = surface.name?.endsWith('crate')
@@ -3401,7 +4276,7 @@ function pierMix(ctx, music, recorded) {
     for (const source of playing) source.stop()
     playing.clear()
   }
-  return { fadeIn, silence, update, contact, jump, flap, skid, wave, thunder, chomp, toss, thud,
+  return { fadeIn, silence, update, contact, jump, cry, flap, skid, wave, thunder, chomp, toss, thud,
     lunge, dive, bonk, stuck, pop, dizzy, whistle, fill }
 }
 
@@ -3423,13 +4298,17 @@ const [images, sprites, [frySheet], [hitSheet], [marker], icons, signs] = await 
   loadArt('fx', ['hit']),
   loadArt('ui', ['you']),
   loadArt('ui', ['move-ring', 'move-foot', 'move-foot-down', 'jump', 'jump-down',
-    'throw', 'throw-down', 'bite-red', 'bite-red-down',
+    'throw', 'throw-down', 'bite-red', 'bite-red-down', 'bite-green', 'bite-green-down',
+    'bite-sailor', 'bite-sailor-down',
     'key-move', 'key-jump', 'key-bite', 'pad-move', 'pad-jump', 'pad-bite']),
-  Promise.all(['title', 'play', 'again', 'turn', 'rule', 'boxes', 'win'].map(async (name, i) => {
-    const sign = 'sign-' + name
-    return [name, await loadArt('ui', i < 4 ? [sign, sign + '-glow'] : [name])]
+  Promise.all(['sign-title', 'sign-play', 'sign-again', 'sign-turn', 'sign-friends', 'sign-share', 'sign-x',
+    'rule', 'boxes', 'win', 'code-board', 'line-share', 'line-copied', 'line-finding', 'line-full', 'line-lost'
+  ].map(async name => {
+    const sign = name.startsWith('sign-')
+    return [sign ? name.slice(5) : name, await loadArt('ui', sign ? [name, name + '-glow'] : [name])]
   })).then(Object.fromEntries)
 ])
+signs.you = [marker]
 
 const gl = canvas.getContext('webgl2', {
   alpha: false, depth: false, stencil: false, antialias: false
@@ -3441,18 +4320,22 @@ let render = renderer(gl, images, sprites, frySheet, hitSheet, marker, signs)
 
 const controls = makeControls(icons)
 const music = makeMusic()
-const play = enableSound(music)
+const play = enableSound(music, () => room.seat)
 const inputs = [controls, null, null]
 const fight = makeFight(play, inputs)
+const room = fight.room = makeRoom(fight, inputs, play, signs['code-board'][0])
 const pollPads = makeGamepads(inputs, fight, play.unlock)
 const stayAwake = matchWakeLock()
-const [gull] = fight.gulls
+const ownGull = () => fight.gulls[room.seat]
 const board = makeBoard(fight, controls, signs)
 controls.camera = board
-controls.start = () => {
-  enterLandscape()
-  fight.start()
-  stayAwake(true)
+controls.start = name => {
+  if (name === 'play' || name === 'again') enterLandscape()
+  room.press(name)
+  if (fight.phase === 'match') {
+    controls.slide(true, 126)
+    stayAwake(true)
+  }
 }
 let follow, lastTime, portrait = false, turnTime = 0, liftTime = 1
 function resize() {
@@ -3504,7 +4387,7 @@ function resize() {
     oldX = dx
     oldY = dy
   }
-  follow(gull)
+  follow(ownGull())
 }
 resize()
 new ResizeObserver(resize).observe(document.body)
@@ -3556,6 +4439,8 @@ function turnSign(seconds) {
 // The clock driving waves and lights never resets at a dissolve.
 function advance(seconds) {
   const dt = fight.update(seconds, mood.night + mood.storm, -Math.min(35, weather.gust * 48))
+  room.frame(seconds)
+  const gull = ownGull()
   elapsed += dt
   const best = Math.max(...fight.state.scores)
   const sky = fight.phase === 'won' ? 0 : best >= 6 * fryTicks ? 2 : best >= 3 * fryTicks ? 1 : 0
@@ -3567,7 +4452,7 @@ function advance(seconds) {
   weather.update(elapsed, dt, mood, target === 2, fight)
   stayAwake(fight.phase === 'match')
   controls.slide(fight.phase === 'match', Math.round(126 * (1 - smooth(0, .37, fight.age))), seconds)
-  controls.carry(gull)
+  controls.carry(gull, room.seat)
   syncBeat(fight, music.update(seconds, mood, fight, best))
   play('update', elapsed, mood, weather, gull, fight.fry)
   follow(gull)

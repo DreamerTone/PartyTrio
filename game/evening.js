@@ -15,13 +15,17 @@ const [images, sprites, [frySheet], [hitSheet], [marker], icons, signs] = await 
   loadArt('fx', ['hit']),
   loadArt('ui', ['you']),
   loadArt('ui', ['move-ring', 'move-foot', 'move-foot-down', 'jump', 'jump-down',
-    'throw', 'throw-down', 'bite-red', 'bite-red-down',
+    'throw', 'throw-down', 'bite-red', 'bite-red-down', 'bite-green', 'bite-green-down',
+    'bite-sailor', 'bite-sailor-down',
     'key-move', 'key-jump', 'key-bite', 'pad-move', 'pad-jump', 'pad-bite']),
-  Promise.all(['title', 'play', 'again', 'turn', 'rule', 'boxes', 'win'].map(async (name, i) => {
-    const sign = 'sign-' + name
-    return [name, await loadArt('ui', i < 4 ? [sign, sign + '-glow'] : [name])]
+  Promise.all(['sign-title', 'sign-play', 'sign-again', 'sign-turn', 'sign-friends', 'sign-share', 'sign-x',
+    'rule', 'boxes', 'win', 'code-board', 'line-share', 'line-copied', 'line-finding', 'line-full', 'line-lost'
+  ].map(async name => {
+    const sign = name.startsWith('sign-')
+    return [sign ? name.slice(5) : name, await loadArt('ui', sign ? [name, name + '-glow'] : [name])]
   })).then(Object.fromEntries)
 ])
+signs.you = [marker]
 
 const gl = canvas.getContext('webgl2', {
   alpha: false, depth: false, stencil: false, antialias: false
@@ -33,18 +37,22 @@ let render = renderer(gl, images, sprites, frySheet, hitSheet, marker, signs)
 
 const controls = makeControls(icons)
 const music = makeMusic()
-const play = enableSound(music)
+const play = enableSound(music, () => room.seat)
 const inputs = [controls, null, null]
 const fight = makeFight(play, inputs)
+const room = fight.room = makeRoom(fight, inputs, play, signs['code-board'][0])
 const pollPads = makeGamepads(inputs, fight, play.unlock)
 const stayAwake = matchWakeLock()
-const [gull] = fight.gulls
+const ownGull = () => fight.gulls[room.seat]
 const board = makeBoard(fight, controls, signs)
 controls.camera = board
-controls.start = () => {
-  enterLandscape()
-  fight.start()
-  stayAwake(true)
+controls.start = name => {
+  if (name === 'play' || name === 'again') enterLandscape()
+  room.press(name)
+  if (fight.phase === 'match') {
+    controls.slide(true, 126)
+    stayAwake(true)
+  }
 }
 let follow, lastTime, portrait = false, turnTime = 0, liftTime = 1
 function resize() {
@@ -96,7 +104,7 @@ function resize() {
     oldX = dx
     oldY = dy
   }
-  follow(gull)
+  follow(ownGull())
 }
 resize()
 new ResizeObserver(resize).observe(document.body)
@@ -148,6 +156,8 @@ function turnSign(seconds) {
 // The clock driving waves and lights never resets at a dissolve.
 function advance(seconds) {
   const dt = fight.update(seconds, mood.night + mood.storm, -Math.min(35, weather.gust * 48))
+  room.frame(seconds)
+  const gull = ownGull()
   elapsed += dt
   const best = Math.max(...fight.state.scores)
   const sky = fight.phase === 'won' ? 0 : best >= 6 * fryTicks ? 2 : best >= 3 * fryTicks ? 1 : 0
@@ -159,7 +169,7 @@ function advance(seconds) {
   weather.update(elapsed, dt, mood, target === 2, fight)
   stayAwake(fight.phase === 'match')
   controls.slide(fight.phase === 'match', Math.round(126 * (1 - smooth(0, .37, fight.age))), seconds)
-  controls.carry(gull)
+  controls.carry(gull, room.seat)
   syncBeat(fight, music.update(seconds, mood, fight, best))
   play('update', elapsed, mood, weather, gull, fight.fry)
   follow(gull)

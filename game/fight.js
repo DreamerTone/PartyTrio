@@ -91,6 +91,7 @@ function stepFight(s, inputs) {
   s.events.length = 0
   if (s.winner >= 0) return s.events
   s.tick++
+  const previous = s.fry.owner
   // Decide before anyone moves. No bot sees a later state than a human.
   for (const g of s.gulls) {
     if (!inputs[g.id]) botButtons(s, g, s.brains[g.id])
@@ -99,6 +100,9 @@ function stepFight(s, inputs) {
   stepFry(s)
   for (const g of s.gulls) resolveAttack(s, g)
   const holder = s.fry.owner
+  if (previous >= 0 && holder !== previous && s.scores[previous] >= 6 * fryTicks) {
+    emit(s, s.gulls[previous], 'gasp')
+  }
   if (holder >= 0) {
     const score = ++s.scores[holder]
     if (score % fryTicks === 0) emit(s, s.gulls[holder], 'fill', score / fryTicks)

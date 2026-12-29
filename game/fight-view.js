@@ -1,7 +1,7 @@
 // All timing outside the simulation, including interpolation, Web Audio,
 // weather-dependent effects and the one-display-frame flash, lives here.
 function makeFight(play, inputs) {
-  const state = newFight()
+  let state = newFight()
   let effects = state.gulls.map(gullEffects)
   const gulls = state.gulls.map(g => ({
     sheet: g.id, pixels: new Float32Array(4096), count: 0, x: g.x, y: g.y, drift: 0,
@@ -13,7 +13,8 @@ function makeFight(play, inputs) {
   const awning = layout.platforms[1]
   let crumbs = fryEffects()
   const match = {
-    update, start, state, gulls, fry, hits, flights, springs, dipAt, phase: 'title', age: 0, time: 0, beat: 0,
+    update, start, join, waitForRoom, gulls, fry, hits, flights, springs, dipAt, phase: 'title', age: 0, time: 0, beat: 0,
+    get state() { return state },
     wins: [0, 0, 0], pops: [-1, -1, -1], rematch: false,
     get victoryTime() { return match.age - .75 * Math.min(.6, match.age) },
     get gasping() { return slow > 0 },
@@ -34,8 +35,9 @@ function makeFight(play, inputs) {
     return clamp(Math.round(dip), -1, 2)
   }
 
-  function sendCrumb(g, full) {
-    const p = carryPoint(g, gullFrame(g, true))
+  function sendCrumb(g, full, origin) {
+    // A replay can find a fill just before a steal, after the holder moved on.
+    const p = state.fry.owner === g.id ? carryPoint(g, gullFrame(g, true)) : origin
     flights.push({ id: g.id, x: clamp(p.x, 2, 637), y: p.y, full, bend: between(-28, 28),
       start: match.time, arrival: match.time + .62, wind: 0 })
     // Carry the fractional tick forward so nine departures take one second.
@@ -54,8 +56,12 @@ function makeFight(play, inputs) {
     const fx = effects[id]
     const g = state.gulls[id]
     switch (type) {
+      case 'gasp':
+        slow = .35
+        return
       case 'fill':
-        sendCrumb(g, true)
+        if (value === 8 && match.room?.sync && match.phase !== 'won') return
+        sendCrumb(g, true, { x, y })
         match.pops[id] = match.time
         play('fill', 320 + (id - 1) * 58, value, Math.max(...state.scores) > 7 * fryTicks)
         return
@@ -79,7 +85,9 @@ function makeFight(play, inputs) {
         play(type, x, value, id)
         return
       case 'bonk': {
-        inputs[id]?.rumble?.()
+        const seat = match.room?.seat || 0
+        if (id === seat) inputs[0]?.rumble?.()
+        else if (!seat && id) inputs[id]?.rumble?.()
         const a = state.gulls[attacker]
         const dive = kind === 'dive', thrown = kind === 'throw'
         const cx = thrown ? x - value * 10 : a.x + a.facing * (dive ? 38 : 43)
@@ -113,12 +121,26 @@ function makeFight(play, inputs) {
     play(type, x, id)
   }
 
-  function start() {
+  function waitForRoom() {
+    away[1] = away[2] = 1
+    if (match.phase === 'title') return
+    state = newFight()
+    match.phase = 'title'
+    match.age = 0
+    match.rematch = false
+    fry.count = fry.echoes.length = hits.length = flights.length = springs.length = 0
+    fry.heat = 0
+    effects = state.gulls.map(gullEffects)
+    for (const p of gulls) p.count = 0
+  }
+
+  function start(sync, people = state.people) {
     match.lastWinner = state.winner
     match.rematch = match.phase === 'won'
-    const next = newFight((Math.random() * 4294967296) >>> 0, match.rematch, state.people)
+    const next = newFight((Math.random() * 4294967296) >>> 0, match.rematch, people)
     if (!match.rematch) {
       for (const g of next.gulls) {
+        if (sync || away[g.id]) continue // Flying in or out is a pose, never a spawn point.
         const p = gulls[g.id]
         g.lastX = g.x = p.x
         g.facing = p.facing
@@ -129,16 +151,32 @@ function makeFight(play, inputs) {
       }
       play('toss', 320)
     }
-    Object.assign(state, next)
+    if (sync) {
+      sync.begin(sync.match + 1, next)
+      state = sync.state
+    } else Object.assign(state, next)
+    resetView()
+  }
+
+  function join(sync, rematch, lastWinner) {
+    state = sync.state
+    match.lastWinner = lastWinner
+    match.rematch = rematch
+    if (!rematch && state.tick < 60) play('toss', 320)
+    resetView()
+  }
+
+  function resetView() {
     effects = state.gulls.map(gullEffects)
     crumbs = fryEffects()
     for (const p of gulls) p.pop = p.drift = 0
     flights.length = hits.length = springs.length = fry.echoes.length = 0
     fry.drift = fry.heat = slow = kick = lift = echo = 0
     match.phase = 'match'
-    match.age = remainder = 0
+    match.age = state.tick * dt
+    remainder = 0
     match.pops.fill(-1)
-    play('whistle', 320, match.rematch)
+    if (state.tick < 60) play('whistle', 320, match.rematch)
   }
 
   function finish() {
@@ -147,6 +185,7 @@ function makeFight(play, inputs) {
     const point = carryPoint(g, gullFrame(g, true))
     crumbs.scatter(point.x, point.y, 56, 32, 3.7)
     match.phase = 'won'
+    if (match.room?.sync) event({ type: 'fill', id: winner, value: 8 })
     match.wins[winner]++
     match.age = kick = slow = 0
     const others = state.gulls.filter(p => p !== g).sort((a, b) => a.x - b.x)
@@ -163,11 +202,12 @@ function makeFight(play, inputs) {
     p.drift = airborne ? Math.max(-8, p.drift + wind * dt) : Math.min(0, p.drift + 65 * dt)
   }
 
-  function update(seconds, wet, wind = 0) {
+  function advance(seconds, wet, wind) {
+    const sync = match.room?.sync, seat = match.room?.seat || 0
     frameCost += .06 * (seconds - frameCost)
     const gasp = Math.min(slow, seconds)
     slow -= gasp
-    seconds -= .6 * gasp
+    if (!sync?.seat) seconds -= .6 * gasp
     const before = match.victoryTime
     match.age += seconds
     if (match.phase === 'title') {
@@ -188,14 +228,18 @@ function makeFight(play, inputs) {
       return seconds
     }
     for (const pose of gulls) pose.white = false
-    remainder += seconds
-    while (remainder + 1e-10 >= dt) {
+    if (sync) {
+      for (const e of sync.replay()) event(e, wet)
+      remainder = sync.due(seconds, performance.now()) * dt
+    } else remainder += seconds
+    while (remainder + 1e-10 >= dt && state.winner < 0) {
       match.time += dt
       ageEffects(wind)
       const f = state.fry, owner = f.owner
-      inputs[0]?.sample?.(state)
-      for (const e of stepFight(state, inputs)) event(e, wet)
-      if (owner >= 0 && f.owner !== owner && state.scores[owner] >= 6 * fryTicks) slow = .35
+      inputs[0]?.sample?.(state, seat)
+      const events = sync ? sync.step(inputs[0], { 1: inputs[1], 2: inputs[2] })
+        : stepFight(state, seat ? match.room.offline : inputs)
+      for (const e of events) event(e, wet)
       if (f.owner >= 0 && (owner !== f.owner || state.tick >= lift)) sendCrumb(state.gulls[f.owner], false)
       const held = f.owner < 0 ? 0 : (state.tick - f.heldSince) * dt
       fry.heat = smooth(0, 6, held)
@@ -217,21 +261,21 @@ function makeFight(play, inputs) {
       }
       crumbs.step(state, wind, true, held)
       remainder -= dt
-      if (state.winner >= 0) {
-        finish()
-        remainder = 0
-        break
-      }
     }
-    const mix = remainder / dt
+    if (state.winner >= 0 && (!sync || sync.over)) {
+      finish()
+      remainder = 0
+    }
+    const mix = sync ? 1 : remainder / dt
     const lerp = (a, b) => Math.round(a + (b - a) * mix)
     const f = state.fry
     for (const g of state.gulls) {
       const pose = gulls[g.id]
       pose.holding = f.owner === g.id
       pose.winding = g.mode === 'windup'
-      pose.x = lerp(g.lastX, g.x)
-      pose.y = lerp(g.lastY, g.y)
+      const n = sync?.nudge[g.id]
+      pose.x = lerp(g.lastX, g.x) + Math.round(n?.x || 0)
+      pose.y = lerp(g.lastY, g.y) + Math.round(n?.y || 0)
       pose.facing = g.facing
       pose.surface = below(pose.x, pose.y)
       pose.x = Math.max(34, pose.x + Math.round(pose.drift))
@@ -243,7 +287,8 @@ function makeFight(play, inputs) {
       pose.frame = g.freeze && g.mode !== 'hit' ? gullArt.frames[g.impact][0] : gullFrame(g, pose.holding)
       pose.rotation = g.mode === 'hit' ? (Math.floor(g.timer / 17) * -g.facing + 16) % 4 : 0
       pose.dim = g.mode !== 'hit' && g.mode !== 'dizzy' && g.shield > 0 && Math.floor(g.shield / 18) % 2 === 1
-      pose.marker = g.marker > 0
+      pose.marker = g.id === seat ? g.marker > 0 || (sync && state.tick < match.room.markedUntil)
+        : !seat && inputs[g.id] && g.marker > 0
       pose.bob = Math.round(Math.sin(state.tick * dt * 8) * 3)
       effects[g.id].plot(pose, g.mode === 'dive')
       if (g.mode === 'dizzy') stars(pose, g.timer)
@@ -256,14 +301,51 @@ function makeFight(play, inputs) {
       fry.y = point.y
       fry.turn = point.angle
     } else {
-      fry.x = Math.max(34, lerp(f.lastX, f.x) + Math.round(fry.drift))
-      fry.y = lerp(f.lastY, f.y)
+      const n = sync?.nudge[3]
+      fry.x = Math.max(34, lerp(f.lastX, f.x) + Math.round(fry.drift + (n?.x || 0)))
+      fry.y = lerp(f.lastY, f.y) + Math.round(n?.y || 0)
       fry.turn = (lerp(f.lastAngle, f.angle) % 48 + 48) % 48
     }
     fry.spin = f.projectile < 0 ? 0 : Math.abs(f.spin)
     crumbs.plot(fry)
     if (match.phase === 'won') celebration(match)
     return seconds
+  }
+  // The roster only stages the gulls. A bot can already be stepping under
+  // its entrance, and a friend taking over in play never moves its body.
+  const away = [0, 0, 0]
+  function update(seconds, wet, wind = 0) {
+    const elapsed = advance(seconds, wet, wind)
+    const room = match.room
+    for (const id of [1, 2]) {
+      const p = gulls[id]
+      const leaving = room?.status && !room.people[id] &&
+        (match.phase === 'title' || (match.phase === 'won' && match.age > 1.4))
+      const before = away[id]
+      if (!before && !leaving) continue
+      const t = away[id] = clamp(before + (leaving ? 1 : -1) * seconds / .68, 0, 1)
+      if (!t || p.holding || (match.phase === 'match' && state.tick > 180)) {
+        away[id] = 0
+        effects[id].puff(p.x, p.y, 0, 1.4, wet)
+        continue
+      }
+      const dir = id === 1 ? 1 : -1
+      p.x += Math.round(((dir > 0 ? 710 : -70) - p.x) * t * t)
+      p.y -= Math.round(118 * t + 65 * Math.sin(Math.PI * t))
+      p.facing = leaving ? dir : -dir
+      const frames = gullArt.frames
+      p.frame = [frames.flapUp, frames.flapLevel, frames.flapDown, frames.flapLevel][Math.floor(t * 12) % 4][0]
+      p.count = p.rotation = 0
+      p.marker = false
+    }
+    if (match.phase === 'title' || match.phase === 'won') {
+      for (const id of [1, 2]) {
+        const p = gulls[id]
+        effects[id].step(seconds, p.x, p.y, 0, false, wind)
+        if (match.phase === 'title' || match.victoryTime >= 1.55) effects[id].plot(p, false)
+      }
+    }
+    return elapsed
   }
   return match
 }

@@ -1,6 +1,6 @@
 // Unlock inside a user gesture. Keep one context across interruptions and
 // discard any delayed effects when leaving the page, including thunder.
-function enableSound(music) {
+function enableSound(music, seat = () => 0) {
   // Asked for right away, so the very first PLAY already has its sounds.
   const recorded = fetch('game/sounds/effects.wav').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)
   let context, mix, active = false, paused = false
@@ -9,7 +9,7 @@ function enableSound(music) {
     try {
       context ??= new AudioContext({ latencyHint: 'interactive' })
       context.resume().catch(() => {}) // Safari can require the end of a touch.
-      mix ??= pierMix(context, music, recorded)
+      mix ??= pierMix(context, music, recorded, seat)
       if (!active) mix.fadeIn()
       active = true
     } catch {
@@ -46,7 +46,7 @@ function enableSound(music) {
 
 const masterLevel = .65
 
-function pierMix(ctx, music, recorded) {
+function pierMix(ctx, music, recorded, seat) {
   // Independent randomness keeps sound from changing weather or animation.
   let seed = Date.now() >>> 0
   function random(low, high) {
@@ -146,7 +146,8 @@ function pierMix(ctx, music, recorded) {
   // Red, the small green one and the big sailor each have their own voice.
   // Your own gull is louder than the others.
   const throat = id => [1, 1.2, .83][id] ?? 1
-  const mine = (id, level) => id ? level - 6 : level
+  const mine = (id, level) => id === seat() ? level : level - 6
+  const cry = (x, id) => clip('cry', x, mine(id, -24), throat(id))
 
   function contact(x, surface, wet, height, id) {
     const crate = surface.name?.endsWith('crate')
@@ -295,6 +296,6 @@ function pierMix(ctx, music, recorded) {
     for (const source of playing) source.stop()
     playing.clear()
   }
-  return { fadeIn, silence, update, contact, jump, flap, skid, wave, thunder, chomp, toss, thud,
+  return { fadeIn, silence, update, contact, jump, cry, flap, skid, wave, thunder, chomp, toss, thud,
     lunge, dive, bonk, stuck, pop, dizzy, whistle, fill }
 }

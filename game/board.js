@@ -7,18 +7,40 @@ function makeBoard(fight, controls, signs) {
     const { left, right, top } = controls.bounds
     const mid = Math.round(board.x + (left + right) / 2) + shakeX
     const edge = Math.ceil(board.y + top) + shakeY
-    const { state, age, phase, rematch, wins } = fight
+    const { state, age, phase, rematch, wins, room: lobby } = fight
     const won = phase === 'won', intro = phase === 'title'
     board.count = 0
     board.title = null
+    board.code = null
     controls.showSign()
+    let entry
 
-    function button(name, y, enabled) {
-      const { width, height } = signs[name][0]
-      const x = mid - Math.floor(width / 2)
-      if (enabled) controls.showSign(x - board.x - shakeX, y - board.y - shakeY, width, height)
-      const pressed = enabled && controls.down
-      tile(name, x, y + (pressed ? 2 : 0), enabled ? pressed ? .65 : 1 : 2.6)
+    function buttons(first, y, enabled) {
+      const names = lobby.connected ? [first, 'share', 'x'] : lobby.status ? ['x'] : [first, 'friends']
+      const width = names.reduce((sum, name) => sum + signs[name][0].width + 8, -8)
+      let x = mid - Math.floor(width / 2)
+      if (enabled && lobby.connected && lobby.qr) {
+        const bx = Math.min(487, Math.floor(board.x + right - 139))
+        const t = Math.min(1, lobby.drop / .48)
+        const by = deck.y + 3 - 149 - Math.round((1 - t * t) * 296)
+        board.code = { x: bx, y: by - 26, image: lobby.qr }
+        x = Math.min(x, bx - width - 6 + shakeX)
+      }
+      const line = lobby.line || (first === 'play' && 'rule')
+      const center = x + Math.floor(width / 2)
+      if (enabled && lobby.canType) {
+        const offset = first === 'play' ? 46 : 69
+        entry = [center - board.x - shakeX + offset, y - board.y - shakeY + 57]
+      }
+      if (line) tile(line, (first === 'play' ? mid : center) - (signs[line][0].width >> 1) - (entry && first === 'again' ? 67 : 0),
+        y + (first === 'play' ? -16 : 46))
+      for (const name of names) {
+        const { width, height } = signs[name][0]
+        if (enabled) controls.showSign(name, x - board.x - shakeX, y - board.y - shakeY, width, height)
+        const pressed = enabled && controls.down === name
+        tile(name, x, y + (pressed ? 2 : 0), enabled ? pressed ? .65 : 1 : 2.6)
+        x += width + 8
+      }
     }
 
     if (intro || (!won && !rematch && age < .63)) {
@@ -31,9 +53,8 @@ function makeBoard(fight, controls, signs) {
       const ignition = intro ? age : 2
       board.title = { x, y, ignition }
       tile('title', x - 92, y, 1, ignition)
-      tile('rule', mid - 75, y + 117)
-      button('play', y + 133, intro)
-      if (intro) return
+      buttons('play', y + 133, intro)
+      if (intro) return lobby.entry(entry)
     }
 
     const winner = won ? state.winner : fight.lastWinner
@@ -51,7 +72,8 @@ function makeBoard(fight, controls, signs) {
     const drop = won || rematch ? 1 : smooth(.38, .82, age)
     const topY = edge + 12 - Math.round(104 * (1 - drop))
     const rows = Math.ceil((wins[winner] || 0) / 4)
-    const buttonY = Math.min(91, edge + 86) + 79
+    // Leave space above the gulls for the invite line after a win.
+    const buttonY = Math.min(91, edge + 86) + (lobby.connected ? 63 : 79)
     const centerY = buttonY - 79 - 6 * Math.max(0, rows - 1)
     const room = Math.floor((right - left) / 2) - 24
     for (let id = 0; id < 3; id++) {
@@ -72,6 +94,9 @@ function makeBoard(fight, controls, signs) {
       const y = Math.round(topY + move * (centerY - topY) - hop - bounce)
       const frame = Math.floor(state.scores[id] * 7 / fryTicks)
       tile('boxes', x - 24, y, 1 + warmth, 2, frame + id * 57)
+      if (!won && lobby.connected && id === lobby.seat && state.tick < lobby.markedUntil) {
+        tile('you', x - 5, y + 68 + 6 * Math.ceil(wins[id] / 4))
+      }
       for (const bit of fight.flights) {
         if (bit.id === id && fight.time < bit.arrival) arc(bit, x, y + 47)
       }
@@ -84,8 +109,9 @@ function makeBoard(fight, controls, signs) {
     }
     if (won && age >= 1.5) {
       const y = buttonY - Math.round(236 * (1 - smooth(1.5, 1.84, age)))
-      button('again', y, true)
+      buttons('again', y, true)
     }
+    lobby.entry(entry)
   }
 
   // Launch from a fixed world position. Resolve the other end against the

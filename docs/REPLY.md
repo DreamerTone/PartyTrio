@@ -1,7 +1,7 @@
-# Job 8 done
+# Job 9 done
 
-- The pier fits short and wide screens. Turning upright pauses play. Night lights pulse a third brighter.
-- Touch, keys, mouse and Pencil share Red. Key and controller hints drop away as you use them.
-- Three controllers can join. Hits rumble the right controller and bots return on disconnect.
+- FRIENDS opens a room. At the owner’s request, ENTER CODE accepts the six characters above the QR board.
+- Friends can join mid-fight, start a rematch and keep playing with bots if the host drops.
+- Three WebKit players agreed on scores with 120 ms delay and 3% packet loss. I left sync.js unchanged.
 
-I used WebKit and Chromium with simulated devices and controllers. Physical Pencil input, rumble, wake lock and Android full screen still need a hardware check.
+I used local signaling with real WebRTC channels. Public PeerJS and physical iPad sharing still need a check.

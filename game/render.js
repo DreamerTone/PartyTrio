@@ -38,6 +38,7 @@ uniform sampler2D art, closeLight, nearLight, midLight, farLight, signs;
 uniform vec2 shake;
 uniform float dim;
 uniform ivec4 turn; // top left on canvas, frame in atlas
+uniform ivec3 codeBoard;
 out vec4 result;
 vec3 notice(vec3 c, ivec2 p) {
   if (p.x < -7 || p.x >= 139 || p.y < -7 || p.y >= 99) return c;
@@ -74,6 +75,14 @@ void main() {
   edge.x = clamp(edge.x, -.5, .5);
   c *= 1. - .14 * smoothstep(.14, .48, dot(edge,edge));
   c *= 1. - (2. / 3.) * smoothstep(0., 110., outside);
+  // Paper and ink stay readable even through lightning, spray and bloom.
+  if (codeBoard.z >= 0) {
+    ivec2 p = ivec2(gl_FragCoord.x, size.y - gl_FragCoord.y) - codeBoard.xy;
+    if (p.x >= 0 && p.y >= 0 && p.x < 135 && p.y < 175) {
+      vec4 ink = texelFetch(signs, ivec2(0, codeBoard.z) + p, 0);
+      c = mix(c, ink.rgb, ink.a);
+    }
+  }
   if (turn.y > -99) c = notice(c * dim, ivec2(gl_FragCoord.x, size.y - gl_FragCoord.y) - turn.xy);
   result = vec4(c, 1.);
 }`
@@ -179,7 +188,7 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
   const sheets = sprites.map(([paint, normal]) => [sprite(paint), sprite(normal), fryTexture, arrow, star])
   // Stack the interface strips once. Signs have their own emission mask
   // immediately to the right of the paint. The other sprites never bloom.
-  const atlas = [texture(signs.boxes[0].width, Object.values(signs).reduce((sum, [img]) => sum + img.height, 0),
+  const atlas = [texture(signs.boxes[0].width, Object.values(signs).reduce((sum, [img]) => sum + img.height, 26),
     null, gl.NEAREST)]
   const tiles = {}
   let row = 0
@@ -187,7 +196,7 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
     tiles[name] = { row, width: img.width, height: img.height, mask: mask ? img.width : 0 }
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, row, gl.RGBA, gl.UNSIGNED_BYTE, img)
     if (mask) gl.texSubImage2D(gl.TEXTURE_2D, 0, img.width, row, gl.RGBA, gl.UNSIGNED_BYTE, mask)
-    row += img.height
+    row += img.height + (name === 'code-board' ? 26 : 0)
   }
   const ui = program(uiShader, ['sheet'])
   const dest = ui.uniform('dest'), source = ui.uniform('source'), mask = ui.uniform('maskOffset')
@@ -226,6 +235,8 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
   const combine = program(finish, ['art', 'closeLight', 'nearLight', 'midLight', 'farLight', 'signs'])
   const shake = combine.uniform('shake')
   const turn = combine.uniform('turn'), dim = combine.uniform('dim')
+  const codeBoard = combine.uniform('codeBoard')
+  let printed
   const lighting = [scene.textures[0], ...levels.map(level => level.textures[0]), ...atlas]
   // Extend the scene and its glow buffers together. Sprite coordinates,
   // simulation, weather masks and the source art stay exactly 640 wide.
@@ -506,6 +517,16 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
       src = level
     }
     pass(combine, output, lighting)
+    const code = board.code
+    if (code) {
+      const row = tiles['code-board'].row
+      if (printed !== code.image) {
+        gl.activeTexture(gl.TEXTURE0 + lighting.length - 1)
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, row, gl.RGBA, gl.UNSIGNED_BYTE, code.image)
+        printed = code.image
+      }
+      gl.uniform3i(codeBoard, side + code.x, code.y, row)
+    } else gl.uniform3i(codeBoard, 0, 0, -1)
     const notice = board.turn
     if (notice) {
       gl.uniform4i(turn, side + notice.x, notice.y, 132 * notice.frame, tiles.turn.row)

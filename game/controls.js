@@ -1,5 +1,7 @@
 function makeControls(icons) {
-  const [ring, foot, footDown, jump, jumpDown, toss, tossDown, bite, biteDown, ...labels] = icons
+  const [ring, foot, footDown, jump, jumpDown, toss, tossDown] = icons
+  const bites = icons.slice(7, 13), labels = icons.slice(13)
+  let seat = 0
   const state = { direction: 0, held: false, pressed: false, action: false, resize, carry, slide, showSign,
     sample, playSign, use, playing: false, down: false, paused: false, pad: { direction: 0, held: false } }
   const keys = new Set()
@@ -13,27 +15,30 @@ function makeControls(icons) {
   pad.append(...icons)
   document.body.append(pad)
 
-  function carry(pose) {
-    if (holding === pose.holding && winding === pose.winding) return
+  function carry(pose, id = 0) {
+    if (seat === id && holding === pose.holding && winding === pose.winding) return
+    seat = id
     holding = pose.holding
     winding = pose.winding
     refresh()
   }
 
-  let sign, signId, offset
-  function showSign(x, y, width, height) {
-    sign = width ? { x, y, width, height } : null
+  const signs = new Map()
+  let pressedSign, signId, offset
+  function showSign(name, x, y, width, height) {
+    if (name) signs.set(name, { x, y, width, height })
+    else signs.clear()
   }
   function onSign(e) {
-    if (!sign) return false
-    const dx = e.clientX / unit - sign.x, dy = e.clientY / unit - sign.y
-    return dx >= -2 && dx < sign.width + 2 && dy >= -2 && dy < sign.height + 2
+    for (const [name, sign] of signs) {
+      const dx = e.clientX / unit - sign.x, dy = e.clientY / unit - sign.y
+      if (dx >= -2 && dx < sign.width + 2 && dy >= -2 && dy < sign.height + 2) return name
+    }
   }
-  function playSign() {
-    if (!sign || state.paused) return
-    sign = null
-    state.start()
-    slide(true, 126)
+  function playSign(name = signs.has('play') ? 'play' : 'again') {
+    if (!signs.has(name) || state.paused) return
+    signs.clear()
+    state.start(name)
   }
 
   // One lesson per device family. Switching to touch hides the hints
@@ -107,7 +112,7 @@ function makeControls(icons) {
       const label = labels[group + i]
       const x = i === 0 ? left + 52 : i === 1 ? right - 52 : throwX
       const y = bottom - (i === 2 ? 121 : 61) + 160 * Math.max(0, age / .2) ** 2
-      const icon = i === 0 ? ring : i === 1 ? jump : bite
+      const icon = i === 0 ? ring : i === 1 ? jump : bites[seat * 2]
       icon.hidden = label.hidden = false
       place(icon, x, y)
       if (i === 0) {
@@ -138,8 +143,8 @@ function makeControls(icons) {
     place(moving ? footDown : foot, x + slide, y)
     place(jump.hidden ? jumpDown : jump, right - 52, bottom - 47)
     const downAction = winding || throwId != null
-    const icon = holding ? (downAction ? tossDown : toss) : (downAction ? biteDown : bite)
-    for (const button of [toss, tossDown, bite, biteDown]) button.hidden = button !== icon
+    const icon = holding ? (downAction ? tossDown : toss) : bites[seat * 2 + +downAction]
+    for (const button of [toss, tossDown, ...bites]) button.hidden = button !== icon
     place(icon, throwX, throwY)
   }
 
@@ -153,18 +158,18 @@ function makeControls(icons) {
 
   // Resolve the screen point against the current camera on every tick.
   // Brake at the stopping distance of the ordinary direction buttons.
-  function sample(fight) {
-    const g = fight.gulls[0]
+  function sample(fight, id = 0) {
+    const g = fight.gulls[id]
     const leftKey = keys.has('ArrowLeft') || keys.has('KeyA')
     const rightKey = keys.has('ArrowRight') || keys.has('KeyD')
     let dir = rightKey - leftKey || state.pad.direction
     let held = jumpId != null || state.pad.held || keys.has('Space') || keys.has('KeyW') || keys.has('ArrowUp')
     if (point && (point.drag || point.age >= .18)) {
       const dx = point.x / unit + state.camera.x - g.x
-      const stop = .05 * g.vx ** 2 / (fight.fry.owner === 0 ? 150 : 175)
+      const stop = .05 * g.vx ** 2 / (fight.fry.owner === id ? 150 : 175)
       if (!dir && Math.abs(dx) > 1 + (g.vx * dx > 0 ? stop : 0)) dir = Math.sign(dx)
       const high = point.y / unit + state.camera.y < g.y + gullArt.body.y[0]
-      const flaps = fight.fry.owner === 0 ? carryBoosts : freeBoosts
+      const flaps = fight.fry.owner === id ? carryBoosts : freeBoosts
       if (high && g.mode === 'free' && !g.freeze &&
           (g.grounded || (g.vy >= 0 && g.flaps < flaps.length && g.y > 72))) state.pressed = true
       held = true
@@ -188,16 +193,16 @@ function makeControls(icons) {
   const touching = () => moveId != null || jumpId != null || throwId != null
   window.addEventListener('contextmenu', e => e.preventDefault())
   window.addEventListener('pointerdown', e => {
-    if (state.paused) return
+    if (state.paused || e.target.tagName === 'INPUT') return
     const touch = e.pointerType === 'touch'
     if (touch || !touching()) use(touch ? 'touch' : 'point')
     if (!touch) idle = 0
     if (state.playing && e.pointerType === 'mouse' && e.button === 2) biteAt(e.clientX)
     if (e.button !== 0) return
     if (!state.playing) {
-      if (signId == null && onSign(e)) {
+      if (signId == null && (pressedSign = onSign(e))) {
         signId = e.pointerId
-        state.down = true
+        state.down = pressedSign
         capture(e)
       }
       return
@@ -237,7 +242,7 @@ function makeControls(icons) {
       // sends a pointermove, not a second pointerdown.
       if (state.playing && e.pointerType === 'mouse' && e.button === 2 && (e.buttons & 2)) biteAt(e.clientX)
     }
-    if (e.pointerId === signId) state.down = onSign(e)
+    if (e.pointerId === signId) state.down = onSign(e) === pressedSign && pressedSign
     if (e.pointerId === point?.id) track(e)
     if (e.pointerId !== moveId) return
     use('touch')
@@ -250,7 +255,7 @@ function makeControls(icons) {
     if (e.pointerId === signId) {
       signId = null
       state.down = false
-      if (e.type === 'pointerup' && onSign(e)) playSign()
+      if (e.type === 'pointerup' && onSign(e) === pressedSign) playSign(pressedSign)
       return
     }
     if (e.pointerId === point?.id) {
@@ -269,6 +274,7 @@ function makeControls(icons) {
   for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) window.addEventListener(name, release)
   const bindings = { KeyA: 0, KeyD: 0, ArrowLeft: 0, ArrowRight: 0, Space: 1, KeyW: 1, ArrowUp: 1, KeyJ: 2, KeyX: 2 }
   function key(e) {
+    if (e.target.tagName === 'INPUT') return
     const action = bindings[e.code]
     if (action == null && e.code !== 'Enter') return
     e.preventDefault()
