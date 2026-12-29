@@ -3,8 +3,8 @@
 1. Kit and Boardwalk — live
 2. Fry Fight — live
 3. Stack Shack — live
-4. Pass the Smudge — checking
-5. Fishy Business — waiting
+4. Pass the Smudge — live
+5. Fishy Business — checking
 6. Cloudflare room server (local, disabled) — waiting
 7. Rigged — waiting
 8. Backseat Drivers — waiting

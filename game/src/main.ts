@@ -151,6 +151,7 @@ function start(mode: 'join' | 'host' | 'solo', code: string) {
         Math.min(0.1, (now - lastSample) * 0.001),
         controls.yaw,
       )
+    if (controls.enabled && controls.holdingAction) motion.held = true
     lastSample = now
     if (choice) {
       motion.choice = choice
@@ -245,7 +246,7 @@ function render(now: number) {
       s.game
         ? s.phase === 'warm'
           ? 'Practice • ' + Math.ceil(s.time) + 's'
-          : 'Round ' + s.round + ' / ' + rules?.rounds
+          : 'Round ' + s.round + ' / ' + (rules?.length?.(s) ?? rules?.rounds)
         : s.players.filter((p) => !p.bot).length +
             ' of 3 friends' +
             (s.players.some((p) => p.bot) ? ' + bots' : ''),

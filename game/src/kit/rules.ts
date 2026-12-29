@@ -248,6 +248,8 @@ export interface Rules {
   rounds: number
   coop: boolean
   unscored?: boolean
+  total?: boolean
+  length?(s: State): number
   twists: string[]
   pictures: string[]
   start(s: State): void
@@ -265,7 +267,9 @@ export async function loadGame(name: string) {
 export function register(name: string, rules: Rules) {
   games.set(name, rules)
 }
-export function picker(s: State) {
+export function picker(s: State, rules = games.get(s.game)) {
+  if (rules?.total)
+    return s.players.reduce((a, b) => (a.score <= b.score ? a : b))
   return s.players.reduce((a, b) =>
     a.rounds < b.rounds || (a.rounds === b.rounds && a.score < b.score) ? a : b,
   )
@@ -278,12 +282,13 @@ export function finishRound(s: State, winner: string, why: string) {
     p.vote = ''
   }
   announce(s, 'win', why)
-  if (s.round >= rules.rounds) {
+  if (s.round >= (rules.length?.(s) ?? rules.rounds)) {
     s.phase = 'results'
     s.time = 0
     if (rules.unscored) return
-    const best = Math.max(...s.players.map((p) => p.rounds))
-    const tied = s.players.filter((p) => p.rounds === best)
+    const points = (p: Player) => (rules.total ? p.score : p.rounds)
+    const best = Math.max(...s.players.map(points))
+    const tied = s.players.filter((p) => points(p) === best)
     s.winner = rules.coop
       ? best > rules.rounds / 2
         ? 'team'
@@ -313,7 +318,7 @@ function next(s: State, r: Rules) {
   for (const p of s.players) {
     p.vote = ''
     p.cool = 0
-    p.score = 0
+    if (!r.total || s.round === 1) p.score = 0
   }
   r.start(s)
   announce(s, 'vote', 'Round ' + s.round)

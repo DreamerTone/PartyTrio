@@ -98,10 +98,16 @@ function keyHint(index: number) {
   return `<kbd aria-hidden="true">${code[index]}</kbd>`
 }
 
-function resultView(s: State, me: Player, fact: (p: Player) => string) {
+function resultView(
+  s: State,
+  me: Player,
+  fact: (p: Player) => string,
+  rules?: Rules,
+) {
+  const points = (p: Player) => (rules?.total ? p.score : p.rounds)
   const standings = [...s.players].sort(
     (a, b) =>
-      b.rounds - a.rounds ||
+      points(b) - points(a) ||
       Number(b.id === s.winner) - Number(a.id === s.winner),
   )
   const rows = standings
@@ -109,7 +115,7 @@ function resultView(s: State, me: Player, fact: (p: Player) => string) {
       const won = p.id === s.winner || s.winner === 'team'
       return `<div class="pt-score-row ${won ? 'pt-winner' : ''}">
       <strong>${label(p)}</strong><span>${escape(fact(p))}</span>
-      ${s.game === 'Pass the Smudge' ? '' : `<b>${p.rounds} ${p.rounds === 1 ? 'win' : 'wins'}</b>`}
+      ${rules?.unscored ? '' : rules?.total ? `<b>${p.score} ${p.score === 1 ? 'coin' : 'coins'}</b>` : `<b>${p.rounds} ${p.rounds === 1 ? 'win' : 'wins'}</b>`}
     </div>`
     })
     .join('')
@@ -127,7 +133,7 @@ function resultView(s: State, me: Player, fact: (p: Player) => string) {
 }
 
 function twistView(s: State, me: Player, rules: Rules) {
-  const chooser = picker(s)
+  const chooser = picker(s, rules)
   const canPick = rules.coop || me.id === chooser.id
   const title = rules.coop
     ? 'Vote together'
@@ -185,7 +191,7 @@ export function rounds(
       el('skipWarm').onclick = () => submit('skip')
     }
     if (s.phase === 'twist' && rules) mount.innerHTML = twistView(s, me, rules)
-    if (s.phase === 'results') mount.innerHTML = resultView(s, me, fact)
+    if (s.phase === 'results') mount.innerHTML = resultView(s, me, fact, rules)
     if (mount.childElementCount) {
       for (const button of mount.querySelectorAll<HTMLButtonElement>(
         '[data-choice]',

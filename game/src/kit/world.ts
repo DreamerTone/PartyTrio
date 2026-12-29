@@ -17,6 +17,9 @@ export interface View {
   dispose?(): void
   jump?: string
   studio?: boolean
+  closeup?: boolean
+  arrange?(s: State, me: Player, positions: T.Vector3[]): void
+  visible?(s: State, p: Player, me: Player): boolean
   constrain?(pos: T.Vector3, s: State): void
   fact(p: Player): string
 }
@@ -161,7 +164,7 @@ export function play(
     const pos = a.group.position,
       local = p === me,
       loaded = s.loaded === p.id
-    a.group.visible = !loaded
+    a.group.visible = !loaded && (view?.visible?.(s, p, me) ?? true)
     const m = Math.hypot(p.vx, p.vz)
     // Local movement starts between packets and converges to the host.
     if (local && !loaded && p.cool < 1.1) {
@@ -176,6 +179,11 @@ export function play(
     a.group.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * blend
     a.animate(t, m, p.ground ? 0 : 1, p.emote)
   })
+  view?.arrange?.(
+    s,
+    me,
+    s.players.map((p) => avatars.get(p.id)!.group.position),
+  )
   const hud = view?.update(t, s, me, c.device, c.yaw)
   const pos = avatars.get(me.id)!.group.position
   focused +=
@@ -186,7 +194,9 @@ export function play(
     aim.lerp(
       v.set(s.focus.x, s.focus.y, s.focus.z),
       focused *
-        (s.game ? Math.min(0.35, 1.25 / Math.max(1, aim.distanceTo(v))) : 1),
+        (s.game && !view?.closeup
+          ? Math.min(0.35, 1.25 / Math.max(1, aim.distanceTo(v)))
+          : 1),
     )
   const r =
     (s.game ? focused * 3 : 0) +
@@ -201,6 +211,11 @@ export function play(
       r,
   )
   if (s.focus) cam.lerp(v.set(6, 3.2, 6), focused * (s.game ? 0.14 : 1))
+  if (view?.closeup && focused > 0) {
+    // A short shared cut to the opening lid, facing away from the dock edge.
+    cam.lerp(v.set(1.35, 2.65, 4.7), focused)
+    aim.y += focused * 0.64
+  }
   camera.position.copy(aim).add(cam)
   camera.userData.reach = cam.length()
   camera.lookAt(aim)
@@ -212,7 +227,7 @@ export function play(
     v.y += 2.6
     v.project(camera)
     tag.hidden =
-      Boolean(view?.studio) ||
+      Boolean(view?.studio || (view?.closeup && focused > 0.3)) ||
       p.id === me.id ||
       !group.visible ||
       v.z > 1 ||

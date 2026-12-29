@@ -1,9 +1,7 @@
 # Party Trio
 
-[Play here](https://dreamertone.github.io/PartyTrio/). Try Stack Shack first. Pick a critter, make a room and tap the code to share the link or QR. Walk together to the food truck, left of center. Read the burger picture from bottom to top. One cook can handle the buns while another runs the grill. Win five of nine rounds together.
+[Play here](https://dreamertone.github.io/PartyTrio/). Try Pass the Smudge first. Make a room, tap the code for a link or QR, then meet at the center studio. Walk to your easel. Keep your subject secret and draw before time runs out. After five swaps, guess aloud and walk through the gallery. You can write your own subjects in the second round.
 
-The Boardwalk and Fry Fight are also open. At the red pier, throw your fry ahead before a friend knocks it loose. Solo brings two bots.
+The Boardwalk, Fry Fight and Stack Shack are open too. Solo brings two bots. Twelve games remain boarded and the optional server comes later. No setup needed yet. The friends tests used separate browsers on one machine. Finger and pen tests were simulated.
 
-Thirteen games remain boarded. No setup needed yet. Tests used separate browsers on one machine and emulated touch. Real phones and different networks need a try.
-
-With friends, notice whether you can read the tall orders, whether a thrown patty is worth the risk, and how it feels to rejoin a room.
+With friends, notice whether five seconds is enough to remember the drawing, how the brush feels on a real iPad, and whether rejoining works across your networks.

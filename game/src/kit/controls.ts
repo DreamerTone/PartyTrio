@@ -36,6 +36,7 @@ export class Controls {
   pitch = 0.31
   device: Device = navigator.maxTouchPoints > 0 ? 'touch' : 'keys'
   private active = true
+  private mouseAction?: number
   private ui = document.createElement('div')
   private hints: HTMLElement
   private stick: HTMLElement
@@ -116,6 +117,7 @@ export class Controls {
 
   private reset = () => {
     this.keys.clear()
+    this.mouseAction = undefined
     this.padButtons = 0
     this.pending = idle()
     this.trailing = undefined
@@ -181,7 +183,10 @@ export class Controls {
       button.classList.add('pt-held')
     } else if (e.pointerType === 'mouse') {
       this.device = 'keys'
-      if (e.button === 0) this.press('action')
+      if (e.button === 0) {
+        this.press('action')
+        this.mouseAction = e.pointerId
+      }
       if (e.button === 2) this.press('special')
       return
     } else {
@@ -239,6 +244,7 @@ export class Controls {
     }
   }
   private release(id: number) {
+    if (this.mouseAction === id) this.mouseAction = undefined
     if (this.thumb?.id === id) {
       this.thumb = undefined
       this.stickX = this.stickZ = 0
@@ -331,6 +337,7 @@ export class Controls {
 
   get holdingAction() {
     return (
+      this.mouseAction !== undefined ||
       this.keys.has('KeyE') ||
       Boolean(this.padButtons & 4) ||
       [...this.buttons.values()].some((b) => b.dataset.ptButton === 'action')

@@ -6,6 +6,7 @@ export type Input = {
   z: number
   jump: boolean
   action: boolean
+  held?: boolean
   special: boolean
   emote: number
   choice?: string
@@ -77,7 +78,12 @@ export const names = [
   'Petty Gods',
   'Spin Cycle',
 ]
-export const open: string[] = ['Fry Fight', 'Stack Shack', 'Pass the Smudge']
+export const open: string[] = [
+  'Fry Fight',
+  'Stack Shack',
+  'Pass the Smudge',
+  ...(import.meta.env.DEV ? ['Fishy Business'] : []),
+]
 export const doors = names.map((name, i) => ({
   name,
   x: i < 5 ? (i - 2) * 8 : i < 10 ? -20 : 20,

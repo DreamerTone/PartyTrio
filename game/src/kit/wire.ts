@@ -19,6 +19,7 @@ export class Controller {
       x: Number.isFinite(input.x) ? Math.max(-1, Math.min(1, input.x)) : 0,
       z: Number.isFinite(input.z) ? Math.max(-1, Math.min(1, input.z)) : 0,
       jump: input.jump === true || before.jump,
+      held: input.held === true || undefined,
       action: input.action === true || before.action,
       special: input.special === true || before.special,
       emote:
@@ -46,7 +47,7 @@ export class Controller {
   read(now = performance.now(), timeout = 2050) {
     if (now - this.last > timeout) return
     const pending = this.pending
-    this.pending = { ...idle(), x: pending.x, z: pending.z }
+    this.pending = { ...idle(), x: pending.x, z: pending.z, held: pending.held }
     return now - this.last > 500 ? idle() : pending
   }
 }

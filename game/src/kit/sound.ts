@@ -222,6 +222,23 @@ function schedule() {
     const chord = chords[(bar + seed) % 4]
     const hz = (m: number) => 440 * 2 ** ((m + (seed % 7) - 69) / 12)
     const at = next + (board && step % 2 ? 0.034 : 0)
+    if (track === 'Fishy Business') {
+      // Pizzicato bass with a muted reed answering on the off-beat.
+      const bass = hz(chord[0] - 12)
+      const pulse = step === 0 || step === 3 || step === 6
+      if (pulse) {
+        play(at, [bass * 1.17, bass, 0.28, 0.22, 'triangle'])
+        play(at, [420, 1250, 0.042, 0.031, 'noise'])
+      } else if (step % 2 === 1) {
+        const tone = hz(chord[beat % 3] + (bar % 2 ? 12 : 0))
+        play(at, [tone * 1.04, tone, 0.32, 0.037, 'square'])
+        play(at, [tone * 1.995, tone * 2, 0.41, 0.039])
+      }
+      if (!step && bar === 3) play(at, [158, 146, 1.32, 0.089, 'triangle'])
+      beat++
+      next += 0.292
+      continue
+    }
     if (track === 'Pass the Smudge') {
       const arp = [0, 2, 1, 3, 0, 1, 2, 3][step]
       const n = hz(chord[arp] + (step % 3 === 2 ? 24 : 12))
