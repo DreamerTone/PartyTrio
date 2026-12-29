@@ -61,6 +61,6 @@ Numbers are art pixels and seconds. They're a good start. Adjust them if somethi
 - Draw him and the effects into their own layer at art size, then blend that layer into the scene. Three gulls and a moving glowing fry will use the same layer later.
 - Keep 60 frames a second on an iPad.
 
-## Before you publish
+## Before you push
 
-Play him with two real touches at once for a few minutes in all three skies: run, turn, tap jumps, held jumps, flaps, glides, every platform, both edges. Put your screenshots next to the target pictures. Fix whatever feels slow, slippery or stuck. Then publish, update `docs/NOTES.md`, say how to try it in three short lines, and stop.
+Play him with two real touches at once for a few minutes in all three skies: run, turn, tap jumps, held jumps, flaps, glides, every platform, both edges. Put your screenshots next to the target pictures. Fix whatever feels slow, slippery or stuck. Then update `docs/NOTES.md`, run the build, push, say how to try it in three short lines, and stop.
