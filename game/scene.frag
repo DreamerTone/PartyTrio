@@ -168,7 +168,8 @@ vec3 sky(vec2 p, inout vec3 lamp) {
   vec2 rim = p + .5 - wheel.xy;
   float r = length(rim);
   if (r > wheel.z - 7. && r < wheel.z + 2. && max(lamp.r, lamp.b) > 0.) {
-    float chase = .5 + .5 * cos(3. * atan(rim.y, rim.x) - time * 3.6);
+    float angle = 3. * atan(rim.y, rim.x);
+    float chase = .5 + .5 * mix(cos(angle - time * 3.6), cos(angle - rhythm.z), night - storm);
     chase = sq(chase);
     c *= .72 + .59 * chase;
     lamp *= .38 + 1.1 * chase;

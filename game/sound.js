@@ -1,13 +1,13 @@
 // Unlock inside a user gesture. Keep one context across interruptions and
 // discard any delayed effects when leaving the page, including thunder.
-function enableSound() {
+function enableSound(music) {
   let context, mix, active = false
   function start() {
     if (document.hidden || (active && context.state === 'running')) return
     try {
       context ??= new AudioContext({ latencyHint: 'interactive' })
       context.resume().catch(() => {}) // Safari can require the end of a touch.
-      mix ??= pierMix(context)
+      mix ??= pierMix(context, music)
       if (!active) mix.fadeIn()
       active = true
     } catch {
@@ -35,7 +35,7 @@ function enableSound() {
   }
 }
 
-function pierMix(ctx) {
+function pierMix(ctx, music) {
   // Independent randomness keeps sound from changing weather or animation.
   let seed = Date.now() >>> 0
   function random(low, high) {
@@ -51,6 +51,7 @@ function pierMix(ctx) {
   limiter.ratio.value = 4
   limiter.release.value = .22
   master.connect(limiter).connect(ctx.destination)
+  music?.connect(ctx, master)
   const playing = new Set()
 
   // The audio thread filters one shared noise buffer. Independent offsets
@@ -111,7 +112,7 @@ function pierMix(ctx) {
   function call(x, distant, id = 0, sad = false) {
     const pitch = random(725, 910) * (distant ? 1.1 : [1, 1.28, .74][id]) * (sad ? .74 : 1)
     const duration = random(.25, .34) * (distant ? 1.65 : sad ? 1.35 : 1)
-    const level = distant ? .014 : id ? .026 : .043
+    const level = distant ? .014 : id ? .051 : .078
     const repeat = distant && random(0, 1) < .56
     const calls = repeat ? 2 : 1
     for (let n = 0; n < calls; n++) {
@@ -181,9 +182,9 @@ function pierMix(ctx) {
     hit(x, 'bandpass', 2200, 440, .2, .39, .03, 0, 2)
   }
   function bonk(x) {
-    hit(x, 'sine', 340, 64, .19, .24, .004)
-    hit(x, 'triangle', 1190, 380, .052, .13, .006)
-    hit(x, 'lowpass', 1850, 180, .35, .18, .005)
+    hit(x, 'sine', 340, 64, .22, .24, .004)
+    hit(x, 'triangle', 1190, 380, .06, .13, .006)
+    hit(x, 'lowpass', 1850, 180, .4, .18, .005)
     for (let i = 0; i < 4; i++) {
       hit(x + random(-38, 38), 'bandpass', 1900, 640, .14, .16, .023, .03 + i * .048)
     }
@@ -203,9 +204,9 @@ function pierMix(ctx) {
   const dizzy = (x, id) => call(x, false, id, true)
   function thud(x, speed) {
     const weight = clamp(speed / 570, .07, 1)
-    hit(x, 'sine', 154, 55, .135 * weight, .31, .009)
-    hit(x, 'lowpass', 740, 180, .42 * weight, .24, .007)
-    hit(x, 'bandpass', 1270, 510, .19 * weight, .15, .012)
+    hit(x, 'sine', 154, 55, .17 * weight, .31, .009)
+    hit(x, 'lowpass', 740, 180, .54 * weight, .24, .007)
+    hit(x, 'bandpass', 1270, 510, .24 * weight, .15, .012)
   }
   function chomp(x) {
     hit(x, 'triangle', 390, 145, .057, .13, .006)

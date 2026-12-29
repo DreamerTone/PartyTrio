@@ -4,6 +4,7 @@ uniform highp sampler2D sheet;
 uniform ivec2 source, dest;
 uniform int maskOffset;
 uniform float power, ignition;
+uniform vec2 titlePulse;
 layout(location=0) out vec4 result;
 layout(location=1) out vec4 glow;
 
@@ -13,10 +14,17 @@ void main() {
   result = texelFetch(sheet, uv, 0);
   if (result.a == 0.) discard;
   glow = vec4(0.);
-  if (maskOffset == 0) return;
+  if (maskOffset == 0) {
+    if (power > 1.) {
+      vec3 warm = vec3(1., .54, .08) * (power - 1.) * result.r;
+      result.rgb += (1. - result.rgb) * warm;
+      glow = vec4(.35 * warm, 1.);
+    }
+    return;
+  }
   vec4 tube = texelFetch(sheet, uv + ivec2(maskOffset, 0), 0);
   if (tube.a == 0.) return;
-  float light = power;
+  float light = power + (p.y < 65 ? titlePulse.x : titlePulse.y);
   if (ignition < 2.) {
     // Each tube catches, stutters once, then stays on.
     int letter = p.y < 65 ? (p.x < 77 ? 0 : p.x < 106 ? 1 : 2)

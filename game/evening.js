@@ -31,7 +31,8 @@ canvas.height = h
 let render = renderer(gl, images, sprites, frySheet, hitSheet, marker, signs)
 
 const controls = makeControls(icons)
-const play = enableSound()
+const music = makeMusic()
+const play = enableSound(music)
 const fight = makeFight(play, [controls, null, null])
 const [gull] = fight.gulls
 const board = makeBoard(fight, controls, signs)
@@ -123,12 +124,18 @@ function frame(ms) {
   weather.update(elapsed, dt, mood, target === 2, fight)
   controls.slide(fight.phase === 'match', Math.round(126 * (1 - smooth(0, .37, fight.age))))
   controls.carry(gull)
+  syncBeat(fight, music.update(seconds, mood, fight, best))
   play('update', elapsed, mood, weather, gull, fight.fry)
   follow(gull)
   render(elapsed, mood, weather, fight, board)
+  if (!musicRequested) {
+    musicRequested = true
+    setTimeout(music.load, 0)
+  }
   handle = requestAnimationFrame(frame)
 }
 
+let musicRequested = false
 let handle = requestAnimationFrame(frame)
 document.addEventListener('visibilitychange', () => {
   cancelAnimationFrame(handle)

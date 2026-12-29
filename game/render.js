@@ -168,6 +168,16 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
   const ui = program(uiShader, ['sheet'])
   const dest = ui.uniform('dest'), source = ui.uniform('source'), mask = ui.uniform('maskOffset')
   const power = ui.uniform('power'), ignition = ui.uniform('ignition')
+  const titlePulse = ui.uniform('titlePulse')
+  const rhythm = new Float32Array(3)
+  function dance(beat) {
+    // Peak on the beat with a short pickup and a longer decay.
+    for (let i = 0; i < 2; i++) {
+      const t = (beat + i) % 2
+      rhythm[i] = 1 - smooth(0, .8, t) + smooth(1.91, 2, t)
+    }
+    rhythm[2] = Math.floor(beat * 2) % 8 * Math.PI / 4
+  }
   function tile(name, x, y, level = 1, age = 2, frame = 0) {
     const t = tiles[name]
     const box = name === 'boxes'
@@ -178,6 +188,8 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
     gl.uniform1i(mask, t.mask)
     gl.uniform1f(power, level)
     gl.uniform1f(ignition, age)
+    const swell = name === 'title' ? .22 : 0
+    gl.uniform2f(titlePulse, swell * rhythm[0], swell * rhythm[1])
     paint()
   }
   const scene = target(w, h, 2)
@@ -232,6 +244,7 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
     gl.uniform1i(location('fries'), lights.findIndex(l => l.kind === 'neon-fries'))
     gl.uniform1i(location('fish'), lights.findIndex(l => l.kind === 'neon-fish'))
     const clock = location('time'), blend = location('night'), storm = location('storm')
+    const beat = location('rhythm')
     const flash = location('flash'), strike = location('strike')
     const dip = location('dip'), sputter = location('sputter')
     const fry = location('fry')
@@ -242,6 +255,7 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
       gl.uniform4fv(pos, positions)
       gl.uniform4fv(rgb, colors)
       gl.uniform1f(clock, time)
+      gl.uniform3fv(beat, rhythm)
       gl.uniform1f(blend, mood.night + mood.storm)
       gl.uniform1f(storm, mood.storm)
       gl.uniform1f(flash, fx.flash * mood.storm)
@@ -285,7 +299,7 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
           const t = sign.ignition - i * .107
           if (t >= 0 && (t <= .044 || t >= .089)) lit++
         }
-        return lit / (end - first)
+        return lit / (end - first) * (1 + .22 * rhythm[first === 0 ? 0 : 1])
       }
       add(sign.x, sign.y + 44, 202, .48 * power(0, 3) * smooth(-58, 0, sign.y), 1, .55, .03)
       add(sign.x, sign.y + 84, 194, .94 * power(3, 8) * smooth(-100, -40, sign.y), 1, .04, .39)
@@ -383,6 +397,7 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
   const emission = [scene.textures[1]]
   return (time, mood, fx, fight, board) => {
     const { gulls, fry, kick, hits } = fight
+    dance(fight.beat)
     const dx = kick ? -kick : fx.shake[0], dy = fx.shake[1]
     pass(ui, actors, atlas)
     gl.clear(gl.COLOR_BUFFER_BIT)

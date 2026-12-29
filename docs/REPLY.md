@@ -1,9 +1,7 @@
-# Job 6 done
+# Job 7 done
 
-- Gold crumbs fly to the carrier’s box and still arrive after a steal.
-- Hits flash, kick and scatter feathers. Losing the fry at six or more slows the whole pier.
-- The fry heats up, the awning springs and the storm washes over the boards.
+- Nine larger gold crumbs a second leave glowing trails and warm the box as they land.
+- The song follows the sky, dips on a gasp, rises at seven and gives way to the winner’s tune.
+- The title, pier lights, wheel and idle gulls keep the beat even with sound off.
 
-Wind moves the picture by up to eight pixels so replays stay in sync. The distant boat, gulls and moths reuse tiny details from the supplied pier and hit art.
-
-I checked browser playback and individual frames. I couldn’t verify 60 fps on a physical iPad.
+I checked playback in WebKit and Chromium. I couldn’t check the mix on physical iPad speakers.

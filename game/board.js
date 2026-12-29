@@ -1,7 +1,7 @@
 // Screen-space art uses the camera's actual pixel origin. Convert to world
 // texels once here, including the inverse of the last pass's shake.
 function makeBoard(fight, controls, signs) {
-  const board = { x: 0, y: 0, draw, pixels: new Float32Array(2048), count: 0 }
+  const board = { x: 0, y: 0, draw, pixels: new Float32Array(4096), count: 0 }
 
   function draw(tile, shakeX, shakeY) {
     const { left, right, top } = controls.bounds
@@ -58,15 +58,17 @@ function makeBoard(fight, controls, signs) {
       const x = mid + Math.round(lane + (side - lane) * slide)
       const since = fight.time - fight.pops[id]
       const hop = since < .3 ? Math.sin(Math.PI * since / .3) * 8 : 0
-      let bounce = 0
+      let bounce = 0, warmth = 0
       for (const bit of fight.flights) {
         if (bit.id !== id) continue
         const t = (fight.time - bit.arrival) / .13
-        if (t >= 0 && t <= 1) bounce += (bit.full ? 7 : 2) * Math.sin(t * Math.PI)
+        if (t < 0 || t > 1) continue
+        bounce += (bit.full ? 7 : 2) * Math.sin(t * Math.PI)
+        warmth = Math.max(warmth, (bit.full ? 1 : .58) * (1 - smooth(.1, .8, t)))
       }
       const y = Math.round(topY + move * (centerY - topY) - hop - bounce)
       const frame = Math.floor(state.scores[id] * 7 / fryTicks)
-      tile('boxes', x - 24, y, 1, 2, frame + id * 57)
+      tile('boxes', x - 24, y, 1 + warmth, 2, frame + id * 57)
       for (const bit of fight.flights) {
         if (bit.id === id && fight.time < bit.arrival) arc(bit, x, y + 47)
       }
@@ -87,24 +89,33 @@ function makeBoard(fight, controls, signs) {
   // current camera every frame, even after a steal or a victory slide.
   function arc(bit, x, y) {
     const { full, start, arrival, bend, wind } = bit
-    const elapsed = (fight.time - start) / (arrival - start)
-    const tail = full ? 10 : 5
-    for (let i = tail; i >= 0; i--) {
-      const t = Math.max(0, elapsed - i * .008)
-      const dx = x - bit.x
-      const px = Math.round(bit.x + dx * t * t + (bend * t + wind) * (1 - t))
-      const py = Math.round(bit.y + (y - bit.y) * t - 125 * t * (1 - t))
-      const radius = i ? 0 : full ? 4 : 2
-      for (let d = -radius; d <= radius; d++) {
-        const span = Math.max(0, radius - Math.abs(d))
-        for (let j = -span; j <= span; j++) {
-          const k = board.count++ * 4
-          board.pixels[k] = px + j
-          board.pixels[k + 1] = py + d
-          const r = Math.abs(d) + Math.abs(j)
-          board.pixels[k + 2] = i ? 5 : r === radius ? 9 : r <= +full ? 8 : 5
-          board.pixels[k + 3] = 1 - i / (tail + 1)
-        }
+    const t = (fight.time - start) / (arrival - start)
+    const dx = x - bit.x, dy = y - bit.y
+    const px = Math.round(bit.x + dx * t * t + (bend * t + wind) * (1 - t))
+    const py = Math.round(bit.y + dy * t - 125 * t * (1 - t))
+    function point(u, v, type, alpha = 1) {
+      const k = board.count++ * 4
+      board.pixels[k] = px + u
+      board.pixels[k + 1] = py + v
+      board.pixels[k + 2] = type
+      board.pixels[k + 3] = alpha
+    }
+    // Walk the tangent in single texels. A short arc still gets a full tail.
+    const vx = 2 * dx * t + bend * (1 - 2 * t) - wind
+    const vy = dy - 125 * (1 - 2 * t)
+    const stride = Math.max(1, Math.abs(vx), Math.abs(vy))
+    const length = full ? 14 : 10
+    for (let i = length; i > 0; i--) {
+      point(-Math.round(i * vx / stride), -Math.round(i * vy / stride), 5, 1 - .86 * i / length)
+    }
+    // A 4 by 3 gold center and dark amber edge against the sun path.
+    const radius = full ? 4 : 2
+    for (let v = -radius; v <= radius; v++) {
+      const span = full ? radius - Math.abs(v) : Math.abs(v) === 2 ? 1 : 2
+      for (let u = -span; u <= span + (full ? 0 : 1); u++) {
+        const rim = Math.abs(v) === radius || u === -span || u === span + (full ? 0 : 1)
+        const hot = full ? Math.abs(u) + Math.abs(v) <= 2 : v === 0 && (u === 0 || u === 1)
+        point(u, v, rim ? 9 : hot ? 8 : 5)
       }
     }
   }

@@ -13,9 +13,10 @@ function makeFight(play, inputs) {
   const awning = layout.platforms[1]
   let crumbs = fryEffects()
   const match = {
-    update, start, state, gulls, fry, hits, flights, springs, dipAt, phase: 'title', age: 0, time: 0,
+    update, start, state, gulls, fry, hits, flights, springs, dipAt, phase: 'title', age: 0, time: 0, beat: 0,
     wins: [0, 0, 0], pops: [-1, -1, -1], rematch: false,
     get victoryTime() { return match.age - .75 * Math.min(.6, match.age) },
+    get gasping() { return slow > 0 },
     get kick() {
       const t = match.time - impact
       return t < .045 ? kick : t < .2 ? Math.round(kick * Math.cos(47 * (t - .045)) * (.2 - t) / .155) : 0
@@ -37,7 +38,8 @@ function makeFight(play, inputs) {
     const p = carryPoint(g, gullFrame(g, true))
     flights.push({ id: g.id, x: clamp(p.x, 2, 637), y: p.y, full, bend: between(-28, 28),
       start: match.time, arrival: match.time + .62, wind: 0 })
-    lift = match.time + .14
+    // Carry the fractional tick forward so nine departures take one second.
+    lift = (full || state.tick - lift > 1 ? state.tick : lift) + 240 / 9
   }
 
   function ageEffects(wind) {
@@ -192,7 +194,7 @@ function makeFight(play, inputs) {
       const f = state.fry, owner = f.owner
       for (const e of stepFight(state, inputs)) event(e, wet)
       if (owner >= 0 && f.owner !== owner && state.scores[owner] >= 6 * fryTicks) slow = .35
-      if (f.owner >= 0 && (owner !== f.owner || match.time >= lift)) sendCrumb(state.gulls[f.owner], false)
+      if (f.owner >= 0 && (owner !== f.owner || state.tick >= lift)) sendCrumb(state.gulls[f.owner], false)
       const held = f.owner < 0 ? 0 : (state.tick - f.heldSince) * dt
       fry.heat = smooth(0, 6, held)
       drift(fry, wind, f.owner < 0 && f.rest < 0 && f.y < deck.y - 30)
@@ -262,6 +264,21 @@ function makeFight(play, inputs) {
     return seconds
   }
   return match
+}
+
+// Only change idle artwork, after collision and pickup tests have finished.
+function syncBeat(fight, beat) {
+  fight.beat = beat
+  const index = Math.floor(beat * 4 + 2.5) % 4
+  for (const p of fight.gulls) {
+    const frames = p.holding ? gullArt.carry.stand : gullArt.frames.stand
+    if (!frames.includes(p.frame)) continue
+    p.frame = frames[index]
+    if (p.holding) {
+      const { x, y, angle } = carryPoint(p, p.frame)
+      Object.assign(fight.fry, { x, y, turn: angle })
+    }
+  }
 }
 
 // The opening and victory poses never run the hit or pickup tests.

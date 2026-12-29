@@ -18,6 +18,7 @@ const source = [
   read('fight-view.js'),
   read('board.js'),
   read('controls.js'),
+  read('music.js'),
   read('sound.js'),
   read('evening.js'),
 ].join('\n\n')
