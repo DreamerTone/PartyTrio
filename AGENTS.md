@@ -15,14 +15,15 @@ The first game is Fry Fight: gulls fight over one giant glowing fry on a pier, s
 
 An earlier version had 15 games built in one night. The owner said it looked ugly, the controls were confusing and the rules were unclear. So:
 
-- **Look.** Nothing that looks like a placeholder goes live. The pictures in `docs/look/` are the target: `sunset.png`, `night.png` and `storm.png`. Put your screenshot next to them and fix whatever is worse before you publish. Never redraw in code what you can cut out of finished art.
+- **Look.** Nothing that looks like a placeholder goes live. The pictures in `docs/look/` are the target. `sunset.png`, `night.png` and `storm.png` show the mood with gulls and the fry in it. `scene-sunset.png`, `scene-night.png` and `scene-storm.png` are still tests made from the real pieces. Put your screenshot next to them and fix whatever is worse before you publish.
 - **Controls.** As few as possible. A button only appears once it does something. The player's character never moves by itself.
 - **Words.** Almost none. Anything written on screen is six words at most and can only mean one thing. Each thing has one name, used everywhere.
 
 ## Pixel art
 
 - Fine, detailed pixel art. Every pixel on screen is the same size, scaled up by a whole number, with crisp edges.
-- All sprites share one palette.
+- Finished art lives in `game/art/`. Use it exactly as it is: don't redraw, smooth, recolor or resize it. If something needs art that isn't there, say so instead of drawing it in code.
+- The world is 640 by 427 art pixels. `game/art/pier/layout.json` says where everything is. The three piers share one outline, so only the light changes between them.
 - Light, glow, haze and bloom can be smooth and sit on top of the pixels. Only things that give off light should glow. The picture stays sharp and keeps real darks.
 - No emoji, no default fonts, no smooth vector shapes.
 

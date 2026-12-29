@@ -1,0 +1,235 @@
+{
+  "units": "art pixels, x from the left, y from the top",
+  "canvas": [
+    640,
+    427
+  ],
+  "sun": {
+    "x": 401.7,
+    "y": 137.5,
+    "r": 44
+  },
+  "moon": {
+    "x": 502,
+    "y": 36
+  },
+  "wheel": {
+    "x": 233.8,
+    "y": 117.2,
+    "r": 26
+  },
+  "lighthouse": {
+    "x": 603.4,
+    "y": 117
+  },
+  "horizon": 149,
+  "floor": {
+    "back": 263,
+    "feet": 284,
+    "front": 297,
+    "beamBottom": 327
+  },
+  "waterline": 384,
+  "posts": [
+    [
+      8,
+      42
+    ],
+    [
+      105,
+      147
+    ],
+    [
+      226,
+      267
+    ],
+    [
+      328,
+      370
+    ],
+    [
+      423,
+      466
+    ],
+    [
+      553,
+      596
+    ]
+  ],
+  "platforms": [
+    {
+      "name": "stand roof",
+      "x": [
+        0,
+        184
+      ],
+      "y": 134
+    },
+    {
+      "name": "striped awning",
+      "x": [
+        432,
+        590
+      ],
+      "y": 159
+    },
+    {
+      "name": "small crate",
+      "x": [
+        512,
+        554
+      ],
+      "y": 243
+    },
+    {
+      "name": "middle crate",
+      "x": [
+        548,
+        596
+      ],
+      "y": 227
+    },
+    {
+      "name": "top crate",
+      "x": [
+        590,
+        635
+      ],
+      "y": 198
+    }
+  ],
+  "lights": [
+    {
+      "kind": "bulb",
+      "x": 27.5,
+      "y": 67.5,
+      "color": "#ffd98a",
+      "radius": 46
+    },
+    {
+      "kind": "bulb",
+      "x": 41.5,
+      "y": 77,
+      "color": "#ffd98a",
+      "radius": 46
+    },
+    {
+      "kind": "bulb",
+      "x": 58.5,
+      "y": 83,
+      "color": "#ffd98a",
+      "radius": 46
+    },
+    {
+      "kind": "bulb",
+      "x": 30,
+      "y": 161.5,
+      "color": "#ffd98a",
+      "radius": 46
+    },
+    {
+      "kind": "bulb",
+      "x": 51.5,
+      "y": 165.5,
+      "color": "#ffd98a",
+      "radius": 46
+    },
+    {
+      "kind": "bulb",
+      "x": 73.5,
+      "y": 164,
+      "color": "#ffd98a",
+      "radius": 46
+    },
+    {
+      "kind": "bulb",
+      "x": 90.5,
+      "y": 158.5,
+      "color": "#ffd98a",
+      "radius": 46
+    },
+    {
+      "kind": "bulb",
+      "x": 111,
+      "y": 163.5,
+      "color": "#ffd98a",
+      "radius": 46
+    },
+    {
+      "kind": "bulb",
+      "x": 136.5,
+      "y": 161.5,
+      "color": "#ffd98a",
+      "radius": 46
+    },
+    {
+      "kind": "bulb",
+      "x": 458,
+      "y": 193.5,
+      "color": "#ffd98a",
+      "radius": 46
+    },
+    {
+      "kind": "bulb",
+      "x": 478.5,
+      "y": 198.5,
+      "color": "#ffd98a",
+      "radius": 46
+    },
+    {
+      "kind": "bulb",
+      "x": 498,
+      "y": 194,
+      "color": "#ffd98a",
+      "radius": 46
+    },
+    {
+      "kind": "bulb",
+      "x": 592,
+      "y": 167.5,
+      "color": "#ffd98a",
+      "radius": 46
+    },
+    {
+      "kind": "bulb",
+      "x": 610,
+      "y": 163.5,
+      "color": "#ffd98a",
+      "radius": 46
+    },
+    {
+      "kind": "bulb",
+      "x": 633.5,
+      "y": 173,
+      "color": "#ffd98a",
+      "radius": 46
+    },
+    {
+      "kind": "neon-fries",
+      "x": 51,
+      "y": 200,
+      "color": "#ff3d8b",
+      "radius": 80
+    },
+    {
+      "kind": "neon-fish",
+      "x": 541,
+      "y": 203,
+      "color": "#35e6ff",
+      "radius": 80
+    },
+    {
+      "kind": "window",
+      "x": 130,
+      "y": 205,
+      "color": "#ffb45e",
+      "radius": 70
+    }
+  ],
+  "waves": {
+    "width": 530,
+    "small": 38,
+    "medium": 73,
+    "big": 156
+  }
+}
