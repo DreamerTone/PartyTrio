@@ -17,6 +17,9 @@ export interface View {
   dispose?(): void
   // Optional live picture-in-picture. Measure both passes against the same phone budget.
   feed?(): { camera: T.Camera; rect: DOMRect } | undefined
+  // A curved world supplies its own horizon and inverse surface coordinates.
+  up?: T.Vector3
+  onMap?(v: T.Vector3): T.Vector3
   jump?: string
   studio?: boolean
   closeup?: boolean
@@ -145,6 +148,7 @@ export function clear() {
   camera.updateProjectionMatrix()
 }
 export function preview(t: number) {
+  camera.up.set(0, 1, 0)
   const a = actor('preview', profile, 0, false)
   a.group.position.set(-4, 0, 12)
   a.group.rotation.y = Math.PI - 0.31 + Math.sin(t * 0.85) * 0.21
@@ -257,6 +261,8 @@ export function play(
   view?.camera?.(aim, cam, c.yaw, c.pitch, focused)
   camera.position.copy(aim).add(cam)
   camera.userData.reach = cam.length()
+  camera.up.set(0, 1, 0)
+  if (view?.up) camera.up.copy(view.up)
   camera.lookAt(aim)
   camera.updateMatrixWorld()
   const tags: T.Vector3[] = []
@@ -322,5 +328,6 @@ export function play(
   return hud
 }
 export function position(id: string) {
-  return avatars.get(id)?.group.position.clone()
+  const pos = avatars.get(id)?.group.position.clone()
+  return pos && view?.onMap ? view.onMap(pos) : pos
 }

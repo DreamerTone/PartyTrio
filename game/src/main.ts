@@ -123,7 +123,9 @@ function start(mode: 'join' | 'host' | 'solo', code: string) {
         (s.phase === 'warm' || s.phase === 'play')
       ) {
         const local = s.players.find((p) => p.id === user)!
-        controls.face(s.phase === 'play' ? local.angle : 0)
+        controls.face(
+          s.phase === 'play' && s.game !== 'Petty Gods' ? local.angle : 0,
+        )
       }
       // Games with separate starting islands can orient each practice camera
       // once, when the worker has finished setting up the spawns.
@@ -259,7 +261,11 @@ function render(now: number) {
       s.game
         ? s.phase === 'warm'
           ? 'Practice • ' + Math.ceil(s.time) + 's'
-          : 'Round ' + s.round + ' / ' + (rules?.length?.(s) ?? rules?.rounds)
+          : s.game === 'Petty Gods'
+            ? s.data.free
+              ? 'Sandbox'
+              : 'Season ' + s.round + ' / 9'
+            : 'Round ' + s.round + ' / ' + (rules?.length?.(s) ?? rules?.rounds)
         : s.players.filter((p) => !p.bot).length +
             ' of 3 friends' +
             (s.players.some((p) => p.bot) ? ' + bots' : ''),

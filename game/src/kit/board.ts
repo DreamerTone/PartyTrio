@@ -224,6 +224,63 @@ function shop(parent: T.Object3D, i: number) {
       pi / 4,
     )
   }
+  if (active && name === 'Petty Gods') {
+    b.setFrame(0.05, height + 1.411, -1.412, 0, 0, 0.387)
+    b.add(shape.sphere, 0x45acf1, 0, 0, 0, 1.383, 1.362, 1.362, 0.049)
+    b.add(
+      shape.ball,
+      0x82cf46,
+      -0.636,
+      0.444,
+      0.873,
+      0.715,
+      0.501,
+      0.421,
+      0.029,
+      0,
+      -0.511,
+      -0.576,
+    )
+    b.add(
+      shape.ball,
+      0x54d475,
+      0.594,
+      -0.253,
+      1.025,
+      0.567,
+      0.672,
+      0.384,
+      0.028,
+      0,
+      0.689,
+      0.67,
+    )
+    b.add(
+      new T.TorusGeometry(2.063, 0.16, 6, 24),
+      gold,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      0.039,
+      1.297,
+    )
+    b.setFrame()
+    for (const sign of [-1, 1])
+      b.add(
+        new T.OctahedronGeometry(1),
+        cream,
+        sign * 1.375,
+        height + 2.609,
+        -0.907,
+        0.216,
+        0.371,
+        0.218,
+        0.03,
+      )
+  }
   if (active && name === 'Inside Job') {
     b.setFrame(-0.06, height + 1.63, -1.532, 0, 0, 0.61)
     b.box(gold, -0.59, 0, 0, 3.34, 0.442, 0.46, 0.04)

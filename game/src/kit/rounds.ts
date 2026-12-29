@@ -58,6 +58,7 @@ function label(p: Player) {
   return escape(p.profile.name) + (p.bot ? ' · Bot' : '')
 }
 function outcome(s: State, final: boolean) {
+  if (s.game === 'Petty Gods' && s.data.free) return 'Daydream over'
   if (s.game === 'Pass the Smudge')
     return final ? 'Our gallery' : 'Gallery complete!'
   if (s.game === 'Rigged' && !final && !s.winner)
@@ -110,27 +111,42 @@ function resultView(
   rules?: Rules,
 ) {
   const points = (p: Player) => (rules?.total ? p.score : p.rounds)
-  const unit = rules?.total
-    ? s.game === 'Fishy Business'
-      ? 'coin'
-      : s.game === 'Side Hustle'
-        ? 'dollar'
-        : 'point'
-    : s.game === 'Inside Job'
-      ? 'job'
-      : s.game === 'Deep Trouble'
-        ? 'dig'
-        : s.game === 'Meltdown'
-          ? 'tub'
-          : 'win'
-  const standings = [...s.players].sort(
-    (a, b) =>
-      points(b) - points(a) ||
-      Number(b.id === s.winner) - Number(a.id === s.winner),
-  )
+  const gods = s.game === 'Petty Gods',
+    sandbox = gods && s.data.free
+  const unit = gods
+    ? 'villager'
+    : rules?.total
+      ? s.game === 'Fishy Business'
+        ? 'coin'
+        : s.game === 'Side Hustle'
+          ? 'dollar'
+          : 'point'
+      : s.game === 'Inside Job'
+        ? 'job'
+        : s.game === 'Deep Trouble'
+          ? 'dig'
+          : s.game === 'Meltdown'
+            ? 'tub'
+            : 'win'
+  const standings = sandbox
+    ? s.players
+    : [...s.players].sort(
+        (a, b) =>
+          points(b) - points(a) ||
+          Number(b.id === s.winner) - Number(a.id === s.winner),
+      )
   const bonus = s.game === 'Inside Job' && s.data.best >= 4
-  const reason =
-    s.game === 'Inside Job'
+  const reason = gods
+    ? sandbox
+      ? 'Your little people wave goodbye'
+      : standings[0].score === standings[1].score
+        ? 'Tribes share the lead'
+        : 'Biggest tribe • ' +
+          standings[0].score +
+          ' villagers • ' +
+          (standings[0].score - standings[1].score) +
+          ' ahead'
+    : s.game === 'Inside Job'
       ? me.rounds +
         ' / 9 jobs • ' +
         (me.rounds < 5
@@ -163,7 +179,7 @@ function resultView(
       const won = p.id === s.winner || s.winner === 'team'
       return `<div class="pt-score-row ${won ? 'pt-winner' : ''}">
       <strong>${label(p)}</strong><span>${escape(fact(p))}</span>
-      ${rules?.unscored ? '' : `<b>${points(p)} ${unit}${points(p) === 1 ? '' : 's'}</b>`}
+      ${sandbox || rules?.unscored ? '' : `<b>${points(p)} ${unit}${points(p) === 1 ? '' : 's'}</b>`}
     </div>`
     })
     .join('')
@@ -172,7 +188,7 @@ function resultView(
       <h2>${outcome(s, true)}</h2>
       ${reason ? '<strong class="pt-reason">' + escape(reason) + '</strong>' : ''}
       <div class="pt-standings">${rows}</div>
-      <div class="pt-reward">✦ ${earn(me, bonus)}</div>
+      ${sandbox ? '' : '<div class="pt-reward">✦ ' + earn(me, bonus) + '</div>'}
       <div class="row">
         <button data-choice="again" class="primary">${keyHint(0)} Again</button>
         <button data-choice="board" class="teal">${keyHint(1)} Boardwalk</button>

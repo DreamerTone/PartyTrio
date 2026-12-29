@@ -154,10 +154,7 @@
   [data-game='Inside Job']:has(.ij-screen) #aim {
     bottom: max(env(safe-area-inset-bottom), 2.2%);
   }
-  [data-game='Inside Job']:has(.ij-screen):has(
-      .pt-input:not([data-device='touch'])
-    )
-    #aim {
-    bottom: 13.8%;
+  body:has(.pt-input:not([data-device='touch'])) [data-game='Inside Job'] #aim {
+    bottom: max(16.5%, calc(env(safe-area-inset-bottom) + 67px));
   }
 }

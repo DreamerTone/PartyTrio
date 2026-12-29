@@ -353,6 +353,41 @@ const effects: Record<string, Note[]> = {
     [690, 1273, 0.429, 0.075, 'noise'],
     [133, 84, 0.144, 0.149, 'triangle', 0.31],
   ],
+  rain: [0, 1, 2, 3, 4].map((n) => [
+    782 + 129 * n,
+    371 + 66 * n,
+    0.112,
+    0.111,
+    'sine',
+    0.049 * n,
+  ]),
+  seed: [
+    [183, 487, 0.092, 0.16],
+    [512, 1144, 0.163, 0.086, 'triangle', 0.047],
+  ],
+  cow: [
+    [128, 166, 0.172, 0.116, 'triangle'],
+    [154, 93, 0.373, 0.141, 'triangle', 0.131],
+    [879, 896, 0.129, 0.049, 'sine', 0.196],
+  ],
+  bridge: [139, 165, 179, 211].map((n, i) => [
+    n * 1.89,
+    n,
+    0.135,
+    0.144,
+    'triangle',
+    i * 0.069,
+  ]),
+  bolt: [
+    [6776, 561, 0.452, 0.231, 'noise'],
+    [311, 40, 0.375, 0.185, 'triangle'],
+    [151, 36, 0.599, 0.128, 'triangle', 0.224],
+  ],
+  frog: [
+    [104, 278, 0.143, 0.137, 'triangle'],
+    [230, 69, 0.175, 0.117, 'square', 0.094],
+    [356, 106, 0.276, 0.126, 'triangle', 0.226],
+  ],
   ping: [
     [987, 987, 0.163, 0.12],
     [1975, 1975, 0.46, 0.069, 'sine', 0.087],
@@ -523,6 +558,33 @@ function schedule() {
       }
       next += step % 2 ? 0.196 : 0.221
       beat++
+      continue
+    }
+    if (track === 'Petty Gods') {
+      // A lilting harp in six, with a small wooden flute hiding in the arpeggios.
+      const ix = beat % 6,
+        root = [48, 53, 57, 55, 52, 50, 53, 55][Math.floor(beat / 6) % 8]
+      const minor = [50, 52, 57].includes(root)
+      const tune = [0, 7, minor ? 15 : 16, 19, 12, 7][ix]
+      const f = hz(root + tune)
+      play(at, [f * 1.034, f, 0.53, 0.058, 'triangle'])
+      play(at, [f * 2, f * 2, 0.158, 0.019])
+      if (!ix) {
+        const low = hz(root - 12)
+        play(at, [low, low, 0.864, 0.106])
+      }
+      if (ix === 3) play(at, [163, 76, 0.186, 0.075, 'triangle'])
+      if (ix === 2 || ix === 5) play(at, [4177, 2137, 0.112, 0.043, 'noise'])
+      const top = [76, 79, 0, 84, 81, 0, 76, 0, 72, 74, 76, 79, 0, 0, 77, 0][
+        Math.floor(beat / 3) % 16
+      ]
+      if (top && beat % 3 === 0 && beat % 144 < 96) {
+        const n = hz(top - (beat % 96 < 48 ? 0 : 12))
+        play(at, [n * 0.979, n, 0.485, 0.049, 'sine', 0.033])
+        play(at, [n * 0.51, n * 0.5, 0.328, 0.022, 'triangle', 0.043])
+      }
+      beat++
+      next += 0.192
       continue
     }
     if (track === 'Inside Job') {

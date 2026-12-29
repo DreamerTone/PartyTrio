@@ -14,6 +14,6 @@
 12. Meltdown — live
 13. Side Hustle — live
 14. Deep Trouble — live
-15. Inside Job — checking
-16. Petty Gods — waiting
+15. Inside Job — live
+16. Petty Gods — checking
 17. Spin Cycle — waiting
