@@ -4,7 +4,7 @@ The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge, Fishy Business, Rigged, 
 
 ## In progress
 
-Job 16 Petty Gods. The ten-minute race and untimed free play are built. The block match finished 84/86/89 and polished race 80/83/84. First review passed 1 to 5, 9 and 10. All 265 tests passed. Finish 6 to 8 with node tests/god-devices.mjs, node tests/god-matches.mjs and node tests/god-matches.mjs --free before opening the door. Use game/test-results/god-{new,vt,build,tally,devices,matches,free}.log and god-new-*.png in this workspace. Inside Job narrow keyboard overlap fixed locally and covered by tests/job-keys.mjs, to go out with the next build.
+Petty Gods passed all ten checks in docs/checks/petty-gods.md. Door open in the build. Push, check the current script and play the public door in Chromium. Once verified, mark it live and begin the next job in docs/QUEUE.md. Read any new feedback before starting.
 
 ## How to continue
 

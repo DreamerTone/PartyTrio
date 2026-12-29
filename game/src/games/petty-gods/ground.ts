@@ -14,13 +14,13 @@ const biomes = [
 export function ground(scene: T.Scene) {
   const geo = new T.BufferGeometry()
   const ocean = new T.Mesh(
-    new T.SphereGeometry(radius - 0.219, 96, 44),
+    new T.SphereGeometry(radius - 0.219, 72, 36),
     new T.MeshToonMaterial({ color: 0x31c8ee, gradientMap: toon.gradientMap }),
   )
   ocean.receiveShadow = true
   scene.add(ocean)
   const outline = new T.Mesh(
-    new T.SphereGeometry(radius - 0.134, 72, 36),
+    new T.SphereGeometry(radius - 0.134, 56, 28),
     new T.MeshBasicMaterial({ color: ink, side: T.BackSide }),
   )
   scene.add(outline)

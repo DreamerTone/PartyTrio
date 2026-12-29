@@ -479,3 +479,50 @@ it('gives identical harvests, food, homes and population to mirrored human play 
     expect(s.players[0].score).toBeGreaterThan(20)
   }
 })
+
+it('resolves simultaneous frog casts for every god even with three frog parades', () => {
+  for (const n of [2, 3]) {
+    for (const twist of [-1, 5]) {
+      const { s, d, step } = room(n, 1, twist)
+      for (const [j, t] of d.tribes.entries()) {
+        t.power = 5
+        const target = d.tribes[(j + 1) % n].home - 24
+        Object.assign(s.players[j], pos(target))
+      }
+      const drop = { action: true }
+      step(1, drop, drop, drop)
+      const count = twist === 5 ? 3 : 1
+      const amounts = d.tribes.map(
+        (_, i) => d.frogs.filter((f) => f.owner === i).length,
+      )
+      console.log(n, 'casters, twist', twist, 'frogs from each seat', amounts)
+      expect(amounts).toEqual(Array(n).fill(count))
+      step(30)
+      expect(d.tribes.every((t) => !d.tiles[t.home - 24].farm)).toBe(true)
+      expect(d.tribes.map((t) => t.grudge)).toEqual(
+        d.tribes.map((_, n0) => (n0 + n - 1) % n),
+      )
+      step(120)
+      expect(d.frogs.length).toBe(0)
+    }
+  }
+})
+
+it('uses the same granary balances when retaliations land at mealtime', () => {
+  for (const n of [2, 3]) {
+    const { d, step } = room(n)
+    d.tick = 239
+    d.tribes.forEach((t, j) => {
+      t.food = 5
+      t.grudge = (j + 1) % n
+      t.revenge = 240
+    })
+    step(1)
+    console.log(
+      'After simultaneous raids',
+      d.tribes.map((t) => [t.food, t.pop]),
+    )
+    expect(d.tribes.map((t) => t.food)).toEqual(Array(n).fill(4))
+    expect(d.tribes.map((t) => t.pop)).toEqual(Array(n).fill(4))
+  }
+})

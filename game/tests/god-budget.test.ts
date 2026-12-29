@@ -47,7 +47,14 @@ it('fits the entire sphere, crowded fields, full herd, frogs, busy weather and e
         to: t.home,
         job: 'build',
       }))
-      d.frogs.push({ owner: i, from: t.home, to: t.home + 1, age: 12, hops: 3 })
+      for (let j = 0; j < 3; j++)
+        d.frogs.push({
+          owner: i,
+          from: t.home + j,
+          to: t.home + j + 1,
+          age: 12,
+          hops: 3,
+        })
     })
     for (let j = 0; j < 9; j++)
       d.drops.push({ at: 96 + j, age: j * 3, power: j % 6, owner: j % 3 })

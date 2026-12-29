@@ -245,7 +245,7 @@ async function match(launch, n, free) {
           frame((time) =>
             sessionStorage.roomLag
               ? draw(time)
-              : setTimeout(() => draw(performance.now()), 230),
+              : setTimeout(() => draw(performance.now()), 390),
           )
       }
       await page.addInitScript(throttle)

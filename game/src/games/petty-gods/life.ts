@@ -66,11 +66,11 @@ export function life(scene: T.Scene) {
   const cow = part(c.body, 24),
     head = part(c.head, 24),
     tail = part(c.tail, 24)
-  const frog = part(f.body, 3),
-    eye = part(f.eye, 6),
-    tongue = part(f.tongue, 3)
-  const arm = part(f.arm, 6),
-    leg = part(f.leg, 6)
+  const frog = part(f.body, 9),
+    eye = part(f.eye, 18),
+    tongue = part(f.tongue, 9)
+  const arm = part(f.arm, 18),
+    leg = part(f.leg, 18)
   const shadow = part(
     new Batch().add(
       new T.CircleGeometry(1, 12),
@@ -84,7 +84,7 @@ export function life(scene: T.Scene) {
       0,
       -Math.PI / 2,
     ),
-    48,
+    54,
     new T.MeshBasicMaterial({
       color: ink,
       transparent: true,

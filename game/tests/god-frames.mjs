@@ -4,7 +4,13 @@ import { session, setup } from './rigged-devices.mjs'
 const bare = process.argv.includes('--blocks')
 const prefix =
   'test-results/god-' +
-  (bare ? 'block-' : process.argv.includes('--recheck') ? 'new-' : '')
+  (process.argv.includes('--final')
+    ? 'finish-'
+    : bare
+      ? 'block-'
+      : process.argv.includes('--recheck')
+        ? 'new-'
+        : '')
 let seed = 61939
 const rng = () => (seed = (Math.imul(1103515245, seed) + 12345) >>> 0) / 2 ** 32
 await harness(async (launch) => {

@@ -277,7 +277,9 @@ function cast(s: State, n: number, at: number) {
       break
     }
     case 5:
-      d.frogs.length = 0
+      // One active summon per god. Casting in the same tick must not
+      // consume another player's miracle, even in the three-frog season.
+      d.frogs = d.frogs.filter((f) => f.owner !== n)
       for (const i of twist === 5 ? plus[at].slice(0, 3) : [at])
         d.frogs.push({ from: i, to: i, age: 0, owner: n, hops: 5 })
       msg = twist === 5 ? 'Frog parade!' : 'Giant frog!'
@@ -311,7 +313,7 @@ function hop(s: State, f: Frog) {
   f.to =
     options.find((i) => d.tiles[i].cow) ??
     options.find((i) => d.tiles[i].farm) ??
-    options[(d.tick + f.hops + f.owner) % options.length]
+    options[(d.tick + f.hops) % options.length]
 }
 
 // Each plan takes one step down the shortest open path. A bridge or a thaw
@@ -321,6 +323,33 @@ const queue = new Uint8Array(216),
 function walkable(a: Tile) {
   return (a.land || a.bridge || a.ice) && !a.fire
 }
+// Settle simultaneous raids against the same store levels, before any
+// tribe eats or builds. A raid cannot take another raid's proceeds.
+function settle(s: State, d: Planet) {
+  const due = d.tribes.filter((t) => t.grudge >= 0 && d.tick >= t.revenge)
+  if (!due.length) return
+  const shares = d.tribes.map((v, i) => {
+    const count = due.filter((t) => t.grudge === i).length
+    return count ? Math.min(6, Math.floor(v.food / count)) : 0
+  })
+  for (const t of due) {
+    const n = d.tribes.indexOf(t),
+      other = t.grudge
+    const stolen = shares[other]
+    d.tribes[other].food -= stolen
+    t.food += stolen
+    note(d, other, 'Raid! Lost ' + stolen + ' food')
+    announce(
+      s,
+      'grab',
+      s.players[n].profile.name +
+        ' raided ' +
+        s.players[other].profile.name +
+        '!',
+    )
+  }
+}
+
 function work(s: State, n: number) {
   const d: Planet = s.data,
     t = d.tribes[n]
@@ -388,18 +417,6 @@ function work(s: State, n: number) {
           target = queue[j]
       }
       if (d.tick >= t.revenge) {
-        const stolen = Math.min(rival.food, 6)
-        rival.food -= stolen
-        t.food += stolen
-        note(d, t.grudge, 'Raid! Lost ' + stolen + ' food')
-        announce(
-          s,
-          'grab',
-          s.players[n].profile.name +
-            ' raided ' +
-            s.players[t.grudge].profile.name +
-            '!',
-        )
         t.grudge = -1
         t.revenge = 0
       }
@@ -537,6 +554,7 @@ function step(s: State, inputs: Record<string, Input>) {
   }
   if (d.tick % 30 === 0) {
     weather(s)
+    settle(s, d)
     d.tribes.forEach((_, n) => work(s, n))
   }
   const steps = 30 - (d.tick % 30)

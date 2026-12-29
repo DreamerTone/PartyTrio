@@ -70,6 +70,17 @@ async function select(ctx, s, name) {
     if (!changing.length) break
     const before = s
     s = await tap(ctx, changing, 'special', warm)
+    // With three software-rendered windows, the guest's sampled control
+    // can arrive one host snapshot later. Do not send a second press.
+    for (
+      let f = 0;
+      f < 3 &&
+      changing.some((a) => tribe(s, a).power === tribe(before, a).power);
+      f++
+    ) {
+      console.log('Waiting for the sampled power change', f)
+      s = await ctx.tick(2)
+    }
     for (const a of changing)
       assert.equal(
         tribe(s, a).power,
@@ -120,7 +131,11 @@ async function cast(ctx, s, name, shot) {
     if (name === 'Bridge') assert.ok(tile.bridge)
     if (name === 'Bolt') assert.ok(tile.fire, 'The rival forest caught fire')
   }
-  if (name === 'Frog') assert.ok(after.data.frogs.length > 0)
+  if (name === 'Frog') {
+    const owners = after.data.frogs.map((f) => f.owner)
+    for (const a of people) assert.ok(owners.includes(a.seat))
+    console.log('Independent frog casts from seats', owners)
+  }
   if (shot) await shot(warm ? 'practice-' + name : name)
   return after
 }
