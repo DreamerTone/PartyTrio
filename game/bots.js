@@ -41,7 +41,10 @@ function runAway(s, g, b, green) {
   b.goal = b.lane > 0 ? 567 : 72
   const close = distance < 112
   const high = g.y > 180 && (g.x > 366 || g.x < 223)
-  if (close && b.attack <= s.tick && randomFight(s) < (green ? .17 : .38)) {
+  const cornered = distance < 68 && !g.shield && !disabled(threat) &&
+    (threat.mode === 'dive' || threat.mode === 'lunge' ||
+      (!g.grounded && g.flaps >= 2) || (g.grounded && threat.grounded))
+  if (cornered && b.attack <= s.tick && randomFight(s) < (green ? .13 : .21)) {
     b.goal = g.x + 130 * (g.x < 140 ? 1 : g.x > 500 ? -1 : Math.sign(threat.x - g.x) || b.lane)
     b.input.action = true
     b.attack = s.tick + 310
@@ -67,17 +70,22 @@ function pursue(s, g, b, target, green) {
   }
   const dx = target.x - g.x, dy = target.y - g.y
   const dist = Math.abs(dx)
-  const ready = s.tick >= b.attack && !target.shield && (!red || s.tick >= s.nextRush)
+  const behind = Math.max(...s.scores) - s.scores[target.id]
+  // Stay on the leader. With a fry or more to make up, the carrier
+  // gets a longer run before the next committed bite.
+  const wait = behind === 0 ? 332 : behind > fryTicks ? 650 : 490
+  const ready = s.tick - s.fry.heldSince >= wait && s.tick >= b.attack &&
+    !target.shield && (!red || s.tick >= s.nextRush)
   const side = Math.sign(dx) || g.facing
   const error = (randomFight(s) - .5) * (green ? 60 : 44)
   b.goal = target.x + clamp(target.vx * .19, -30, 30) + error
   const lunge = g.grounded && dist < 86 + error && Math.abs(dy) < 30
   const dive = !g.grounded && dy > 18 && Math.abs(dist - dy) < 57 + error
-  if (ready && (lunge || dive) && randomFight(s) < (green ? .60 : .88)) {
+  if (ready && (lunge || dive) && randomFight(s) < (green ? .66 : .90)) {
     b.goal = g.x + side * 75
     b.input.action = true
     b.jump = b.hold = 0
-    b.attack = s.tick + 220 + Math.floor(randomFight(s) * 155)
+    b.attack = s.tick + 405 + Math.floor(randomFight(s) * 155)
     if (red) s.nextRush = s.tick + 235
   } else if (dy < -46 && dist < 195) {
     planJump(s, g, b, dy < -115 ? 3 : dy < -75 ? 2 : 1)
@@ -86,10 +94,14 @@ function pursue(s, g, b, target, green) {
   }
 }
 
+function reaction(s, g) {
+  // A trailing bot is quicker to commit to the next interception.
+  return 60 + Math.floor((s.scores[g.id] < Math.max(...s.scores) ? 13 : 37) * randomFight(s))
+}
+
 function think(s, g, b) {
   const green = g.id === 1
-  const delay = 60 + Math.floor(37 * randomFight(s))
-  b.think = s.tick + delay
+  b.think = s.tick + reaction(s, g)
   if (disabled(g) || g.mode === 'dive' || g.mode === 'lunge') return
   const owner = s.fry.owner
   if (g.id === owner) {
@@ -97,15 +109,21 @@ function think(s, g, b) {
   } else if (owner < 0) {
     const point = landingPoint(s.fry)
     const dx = Math.abs(point.x - g.x)
-    b.goal = point.x + (randomFight(s) - .5) * (green ? 17 : 44)
-    const up = g.y - point.y
-    if (up > 30 && dx < 193) planJump(s, g, b, up > 115 ? 3 : up > 75 ? 2 : 0)
-    else if (green && dx < 146 && s.fry.y < g.y - 76 && s.fry.vy > 0) planJump(s, g, b, 0)
-    if (green && dx > 48 && dx < 102 && Math.abs(up) < 24 && g.grounded &&
-        s.tick > b.attack && randomFight(s) < .42) {
-      b.input.action = true
-      b.attack = s.tick + 335
+    const gap = s.scores[g.id] - s.scores[0]
+    const hangBack = gap > fryTicks * .22 && !g.shield
+    b.goal = point.x + (randomFight(s) - .5) * (!s.live ? 72 : green ? 17 : 44)
+    if (hangBack && s.live && s.fry.rest < 0) {
+      // With a lead, wait for the bounce unless protected after a hit.
+      b.goal += Math.sign(g.x - point.x) * 86
     }
+    const up = g.y - point.y
+    if (gap < 0 && s.live && g.grounded && dx > 53 && dx < 100 &&
+        Math.abs(up) < 24 && s.fry.vy > 230 && s.tick >= b.attack) {
+      b.input.action = true
+      b.attack = s.tick + 405
+    } else if (up > 30 && dx < 193) planJump(s, g, b, up > 115 ? 3 : up > 75 ? 2 : 0)
+    else if (s.live && !hangBack && (green || gap < 0) &&
+        dx < 146 && s.fry.y < g.y - 76 && s.fry.vy > 0) planJump(s, g, b, 0)
   } else {
     pursue(s, g, b, s.gulls[owner], green)
   }
@@ -132,7 +150,7 @@ function botButtons(s, g, b) {
   keys.pressed = keys.action = false
   if (s.fry.owner !== b.owner) {
     b.owner = s.fry.owner
-    b.think = s.tick + 60 + Math.floor(37 * randomFight(s))
+    b.think = s.tick + reaction(s, g)
     b.lane = 0
   }
   if (s.tick >= b.think) think(s, g, b)

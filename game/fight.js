@@ -1,9 +1,12 @@
+const fryTicks = 3 * 240, fullBox = 8 * fryTicks
+
 // A save point is just this object. One tick consumes three button samples.
 // A null sample delegates those buttons to the corresponding local bot.
-function newFight(seed = 0x50494552) {
+function newFight(seed = 0x50494552, rematch = false) {
   return {
-    tick: 0, seed, fry: newFry(), events: [],
-    gulls: [newGull(0, 204, 1), newGull(1, 456, -1), newGull(2, 104, 1)],
+    tick: 0, seed, fry: newFry(rematch), events: [],
+    scores: [0, 0, 0], winner: -1, live: false,
+    gulls: [newGull(0, 246, 1), newGull(1, 406, -1), newGull(2, 326, -1)],
     brains: [newBrain(0), newBrain(1), newBrain(2)],
     pursuer: 0, pursuitUntil: 0, nextRush: 0
   }
@@ -32,8 +35,9 @@ function strikeGull(s, g, dir, attacker) {
   g.apex = g.y
   g.coyote = g.glide = g.skid = g.buffer = g.stroke = g.distance = 0
   g.freeze = 14
+  g.shield = 720
   emit(s, g, 'bonk', dir)
-  if (g.id === 0 && attacker !== 0) s.nextRush = s.tick + 410
+  if (g.id === 0 && attacker !== 0) s.nextRush = s.tick + 1510
 }
 
 function resolveAttack(s, a) {
@@ -42,7 +46,7 @@ function resolveAttack(s, a) {
   let target, nearest = diving ? 54 : 59
   // Sweep forward from the chest through the beak, never behind the tail.
   for (const g of s.gulls) {
-    if (g === a || g.shield || g.freeze || g.mode === 'hit' || g.mode === 'dizzy') continue
+    if (!s.live || g === a || g.shield || g.freeze || g.mode === 'hit' || g.mode === 'dizzy') continue
     const distance = (g.x - a.x) * a.facing
     const drop = g.y - a.y
     if (distance < -6 || distance > nearest || drop < -27 || drop > (diving ? 42 : 31)) continue
@@ -72,8 +76,9 @@ function resolveAttack(s, a) {
 }
 
 function stepFight(s, inputs) {
-  s.tick++
   s.events.length = 0
+  if (s.winner >= 0) return s.events
+  s.tick++
   // Decide before anyone moves. No bot sees a later state than a human.
   for (const g of s.gulls) {
     if (!inputs[g.id]) botButtons(s, g, s.brains[g.id])
@@ -81,5 +86,11 @@ function stepFight(s, inputs) {
   for (const g of s.gulls) stepGull(s, g, inputs[g.id] || s.brains[g.id].input)
   stepFry(s)
   for (const g of s.gulls) resolveAttack(s, g)
+  const holder = s.fry.owner
+  if (holder >= 0) {
+    const score = ++s.scores[holder]
+    if (score % fryTicks === 0) emit(s, s.gulls[holder], 'fill', score / fryTicks)
+    if (score === fullBox) s.winner = holder
+  }
   return s.events
 }

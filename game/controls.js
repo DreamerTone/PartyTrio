@@ -1,6 +1,7 @@
 function makeControls(icons) {
   const [ring, foot, footDown, jump, jumpDown, toss, tossDown, bite, biteDown] = icons
-  const state = { direction: 0, held: false, pressed: false, action: false, resize, carry }
+  const state = { direction: 0, held: false, pressed: false, action: false, resize, carry, slide, showSign,
+    playing: false, down: false }
   const keys = new Set()
   let moveId, jumpId, center, thumb, row, unit, left, right, top, bottom
   let throwId, throwX, throwY, holding = false, winding = false
@@ -10,7 +11,38 @@ function makeControls(icons) {
     winding = pose.winding
     refresh()
   }
-  document.body.append(...icons)
+  const pad = document.createElement('div')
+  pad.style.cssText = 'position:absolute;inset:0;pointer-events:none'
+  pad.hidden = true
+  pad.append(...icons)
+  document.body.append(pad)
+
+  let sign, signId, offset
+  function showSign(x, y, width, height) {
+    sign = width ? { x, y, width, height } : null
+  }
+  function onSign(e) {
+    if (!sign) return false
+    const dx = e.clientX / unit - sign.x, dy = e.clientY / unit - sign.y
+    return dx >= -2 && dx < sign.width + 2 && dy >= -2 && dy < sign.height + 2
+  }
+  function slide(playing, distance) {
+    if (playing !== state.playing) {
+      reset()
+      state.playing = playing
+      pad.hidden = !playing
+    }
+    if (distance !== offset) {
+      offset = distance
+      pad.style.transform = 'translateY(' + offset * unit + 'px)'
+    }
+  }
+  function playSign() {
+    if (!sign) return
+    sign = null
+    state.start()
+    slide(true, 126)
+  }
 
   // Keep the pad on a physical pixel boundary, even when the world is cropped.
   function resize(scale) {
@@ -20,6 +52,8 @@ function makeControls(icons) {
     top = Math.ceil(parseFloat(style.paddingTop) / unit)
     right = Math.floor((document.body.clientWidth - parseFloat(style.paddingRight)) / unit)
     bottom = Math.floor((document.body.clientHeight - parseFloat(style.paddingBottom)) / unit)
+    state.bounds = { left, top, right, bottom }
+    offset = null
     for (const icon of icons) icon.style.width = icon.naturalWidth * unit + 'px'
     throwX = right - 104
     throwY = bottom - 91
@@ -57,6 +91,8 @@ function makeControls(icons) {
   function reset() {
     keys.clear()
     moveId = jumpId = throwId = null
+    signId = null
+    state.down = false
     state.action = false
     state.pressed = false
     refresh()
@@ -64,6 +100,14 @@ function makeControls(icons) {
 
   window.addEventListener('pointerdown', e => {
     if (e.button !== 0) return
+    if (!state.playing) {
+      if (signId == null && onSign(e)) {
+        signId = e.pointerId
+        state.down = true
+        canvas.setPointerCapture(signId)
+      }
+      return
+    }
     if (e.clientX < innerWidth / 2) {
       if (moveId != null) return
       moveId = e.pointerId
@@ -82,6 +126,7 @@ function makeControls(icons) {
     refresh()
   })
   window.addEventListener('pointermove', e => {
+    if (e.pointerId === signId) state.down = onSign(e)
     if (e.pointerId !== moveId) return
     thumb = e.clientX / unit
     center = clamp(center, thumb - 12, thumb + 12)
@@ -89,6 +134,12 @@ function makeControls(icons) {
     refresh()
   })
   function release(e) {
+    if (e.pointerId === signId) {
+      signId = null
+      state.down = false
+      if (e.type === 'pointerup' && onSign(e)) playSign()
+      return
+    }
     if (e.pointerId === moveId) moveId = null
     else if (e.pointerId === jumpId) jumpId = null
     else if (e.pointerId === throwId) throwId = null
@@ -99,6 +150,13 @@ function makeControls(icons) {
     window.addEventListener(name, release)
   }
   function key(e) {
+    if (!state.playing) {
+      if (e.code === 'Enter' || e.code === 'Space') {
+        e.preventDefault()
+        if (!e.repeat && e.type === 'keydown') playSign()
+      }
+      return
+    }
     if (!['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyJ', 'KeyX'].includes(e.code)) return
     e.preventDefault()
     if (e.repeat) return

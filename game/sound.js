@@ -219,6 +219,27 @@ function pierMix(ctx) {
     hit(x, 'bandpass', 210, 1280, .34, .26, .054)
     hit(x, 'lowpass', 590, 165, .29, .21, .027)
   }
+  function whistle(x, dropping) {
+    const start = dropping ? 0 : .62
+    hit(x, 'sine', 1740, 380, .026, .71, .3, start)
+    hit(x, 'bandpass', 2120, 610, .11, .68, .35, start, 4)
+  }
+  function fill(x, number) {
+    const hz = 523.25 * 2 ** ([0, 2, 4, 5, 7, 9, 11, 12][number - 1] / 12)
+    const now = ctx.currentTime
+    for (const ratio of [1, 2]) {
+      const v = voice(x, 'sine', hz * ratio, 0, now, .34)
+      v.gain.setValueAtTime(0, now)
+      v.gain.linearRampToValueAtTime(.067 / (ratio * ratio), now + .008)
+      v.gain.exponentialRampToValueAtTime(.0001, now + .33)
+    }
+    if (number === 8) {
+      hit(x, 'bandpass', 740, 3000, .28, .38, .016)
+      for (const [i, ratio] of [1.25, 1.5, 2].entries()) {
+        hit(x, 'triangle', hz * ratio, hz * ratio, .044, .55, .009, (i + 1) * .105)
+      }
+    }
+  }
   function wave(x, giant, scale) {
     if (giant) {
       hit(x, 'lowpass', 275, 64, 1.15, 1.7, .034)
@@ -322,5 +343,5 @@ function pierMix(ctx) {
     playing.clear()
   }
   return { fadeIn, silence, update, contact, jump, flap, skid, wave, thunder, chomp, toss, thud,
-    lunge, dive, bonk, stuck, pop, dizzy }
+    lunge, dive, bonk, stuck, pop, dizzy, whistle, fill }
 }

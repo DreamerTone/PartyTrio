@@ -1,16 +1,17 @@
 # Party Trio
 
-- Red, Green and Sailor fight continuously over one glowing fry. The player controls Red. There is no score, title screen or end yet.
-- The evening advances automatically. Sunset and neon night hold for 20 seconds each. The storm builds over eight seconds, holds for 30, then clears to sunset.
+- Fry Fight opens on the three gulls at sunset. PLAY starts the match. Hold the fry for 24 seconds in total to fill your box and win. AGAIN starts a fresh match. Gold fries below each box count wins until reload.
+- The leading box changes the sky. Three fries bring night and six bring the storm. The eighth wins. Sunset returns during the celebration.
 - The owner wants detailed pixel art, no clutter and no explanatory UI. The old collection had confusing controls and too many games at once.
-- The scene, gull and fry stills in `docs/look/` are the visual references. The owner likes the glow in `night.png` and wants the storm to be the big finish and the water to keep its color around the posts.
-- `game/evening.js` loads the artwork, fits the screen in physical pixels and runs the clock. On cropped screens the view leaves extra room near the fry.
-- `game/controls.js` tracks both thumbs. Slide on the left to run. Tap on the right to jump or flap and hold to glide. The bite button lunges on the ground, dives in the air and changes to throw when carrying. Keyboard controls are A/D or arrows, Space and J or X.
-- `game/fight.js` owns the plain, serializable state, seeded randomness and hit resolution. `stepFight(state, inputs)` advances 1/240 second. Send Red, Green and Sailor a direction, pressed, held and action flag each tick. A null input uses that gull's bot.
-- `game/bots.js` plans taps and runs with a 0.25–0.40 second reaction delay. Green pursues loose fries and seeks height. Sailor hunts the carrier from above. They take turns pursuing Red.
+- The title, match, scene, gull and fry stills in `docs/look/` are the visual references. The owner likes the glow in `night.png` and wants the storm to be the big finish and the water to keep its color around the posts.
+- `game/evening.js` loads the artwork, fits the screen in physical pixels and runs the clock. On cropped screens the view leaves extra room near the fry. Hiding the page pauses the match.
+- `game/controls.js` handles the sign taps and both thumbs. Enter or Space activates PLAY and AGAIN. During a match you control Red. Slide on the left to run. Tap on the right to jump or flap and hold to glide. The bite button lunges on the ground, dives in the air and changes to throw when carrying. Keyboard controls are A/D or arrows, Space and J or X.
+- `game/fight.js` owns the plain, serializable state, seeded randomness and hit resolution. `stepFight(state, inputs)` advances 1/240 second. Send Red, Green and Sailor a direction, pressed, held and action flag each tick. A null input uses that gull's bot. Scores are ticks in possession. Every 720 ticks completes a fry and the state stops on the winning tick.
+- `game/bots.js` plans taps and runs with a 0.25–0.40 second reaction delay. Green pursues loose fries and seeks height. Sailor hunts the carrier from above. They take turns pursuing Red, pressure a leading carrier, and save throws for close calls. Hits give three seconds of protection from the moment of impact.
 - `game/gull.js` handles movement, one-way landings, attacks and animation. Carrying means speed 150, a 66-pixel jump, two flaps of 36 and 26 pixels and no glide. Everyone reaches x 34–606.
-- `game/fry.js` handles the rotating fry, automatic pickup, bounces, throws and spills. The thrower waits 0.3 seconds. After a hit the victim waits 0.6 seconds and the others wait 0.12.
-- `game/fight-view.js` interpolates poses and turns events into particles, hit flashes, shake and sound. A bobbing arrow marks Red for four seconds at first and 1.5 seconds after getting back up.
+- `game/fry.js` handles the rotating fry, automatic pickup, bounces, throws and spills. The opening kick and rematch drop must touch the deck before pickup. The thrower waits 0.3 seconds. After a hit the victim waits 0.6 seconds and the others wait 0.12.
+- `game/fight-view.js` interpolates poses and turns events into particles, hit flashes, shake and sound. It also stages the opening, quarter-speed burst and victory poses. A bobbing arrow marks Red for four seconds at first and 1.5 seconds after getting back up.
+- `game/board.js` anchors the signs and score boxes to the visible safe area. `game/ui.frag` draws the interface from one atlas before the gulls, using each neon sign’s glow mask.
 - `game/art/gull/gull.json` maps all three sheets to the fry's center and turn. Mirror the x offset and use (24 − turn) modulo 48 for left.
 - `game/sound.js` starts stereo Web Audio on the first gesture and suspends when hidden. It follows the weather, gulls and fry. Each gull has a voice. The bots have quieter wings and footsteps.
 - `game/weather.js` moves the wave rows, times impacts at the posts and simulates rain, spray, ripples and lightning. Four coverage masks share one texture.

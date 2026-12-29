@@ -7,14 +7,18 @@ const loadArt = (folder, names) => Promise.all(names.map(async name => {
   await image.decode()
   return image
 }))
-const [images, sprites, [frySheet], [marker], icons] = await Promise.all([
+const [images, sprites, [frySheet], [marker], icons, signs] = await Promise.all([
   loadArt('pier', [...looks.flatMap(look => layers.map(layer => layer + '-' + look)),
     'wave-small', 'wave-medium', 'wave-big']),
   Promise.all(['red', 'green', 'sailor'].map(name => loadArt('gull', [name, name + '-light']))),
   loadArt('fry', ['fry']),
   loadArt('ui', ['you']),
   loadArt('ui', ['move-ring', 'move-foot', 'move-foot-down', 'jump', 'jump-down',
-    'throw', 'throw-down', 'bite-red', 'bite-red-down'])
+    'throw', 'throw-down', 'bite-red', 'bite-red-down']),
+  Promise.all(['title', 'play', 'again', 'rule', 'boxes', 'win'].map(async (name, i) => {
+    const sign = 'sign-' + name
+    return [name, await loadArt('ui', i < 3 ? [sign, sign + '-glow'] : [name])]
+  })).then(Object.fromEntries)
 ])
 
 const gl = canvas.getContext('webgl2', {
@@ -23,12 +27,14 @@ const gl = canvas.getContext('webgl2', {
 const [w, h] = layout.canvas
 canvas.width = w
 canvas.height = h
-let render = renderer(gl, images, sprites, frySheet, marker)
+let render = renderer(gl, images, sprites, frySheet, marker, signs)
 
 const controls = makeControls(icons)
 const play = enableSound()
 const fight = makeFight(play, [controls, null, null])
 const [gull] = fight.gulls
+const board = makeBoard(fight, controls, signs)
+controls.start = fight.start
 let follow
 function resize() {
   const width = Math.round(document.body.clientWidth * devicePixelRatio)
@@ -51,8 +57,17 @@ function resize() {
     const fry = fight.fry
     const near = fry.visible ? 1 - smooth(90, 200, Math.hypot(fry.x - x, fry.y - y)) : 0
     const reach = 47 + Math.round(47 * near)
-    const dx = clamp(clamp(left, (x + reach) * scale - width, (x - reach) * scale), 0, w * scale - width)
-    const dy = clamp(clamp(top, (y + 16) * scale - height, (y - 90 - Math.round(9 * near)) * scale), 0, spare)
+    let dx = clamp(clamp(left, (x + reach) * scale - width, (x - reach) * scale), 0, w * scale - width)
+    let dy = clamp(clamp(top, (y + 16) * scale - height, (y - 90 - Math.round(9 * near)) * scale), 0, spare)
+    // Keep the stage above the gulls clear on short Safari viewports.
+    const framing = fight.phase === 'title' ? 1 : fight.phase === 'won'
+      ? smooth(0, 1.12, fight.age) : 1 - smooth(0, .86, fight.age)
+    const snap = (n, max) => clamp(Math.round(n / scale), 0, Math.floor(max / scale)) * scale
+    dx = snap(dx + (left - dx) * framing, w * scale - width)
+    const stageTop = clamp((28 - controls.bounds.top) * scale, 0, top)
+    dy = snap(dy + (stageTop - dy) * framing, spare)
+    board.x = dx / scale
+    board.y = dy / scale
     if (dx !== oldX) canvas.style.left = css(-dx)
     if (dy !== oldY) canvas.style.top = css(-dy)
     oldX = dx
@@ -66,9 +81,7 @@ window.addEventListener('resize', resize)
 document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false })
 
 const weather = makeWeather(play)
-const hold = [20, 20, 30]
-const dissolve = [6, 6, 8]
-let elapsed = 0, lastTime, rest = hold[0], target = 0, progress = 1, duration
+let elapsed = 0, lastTime, target = 0, progress = 1, duration
 let mood = { night: 0, storm: 0, wind: 0, rain: 0, swell: 0 }
 let from
 
@@ -77,7 +90,6 @@ function change(next, seconds) {
   target = next
   duration = seconds
   progress = 0
-  rest = hold[next]
 }
 
 function transition(t) {
@@ -95,33 +107,39 @@ function transition(t) {
 
 // The clock driving waves and lights never resets at a dissolve.
 function frame(ms) {
-  const dt = lastTime == null ? 0 : Math.min(.1, (ms - lastTime) / 1000)
+  if (document.hidden) return
+  const seconds = lastTime == null ? 0 : Math.min(.1, (ms - lastTime) / 1000)
   lastTime = ms
+  const dt = fight.update(seconds, mood.night + mood.storm)
   elapsed += dt
+  const best = Math.max(...fight.state.scores)
+  const sky = fight.phase === 'won' ? 0 : best >= 6 * fryTicks ? 2 : best >= 3 * fryTicks ? 1 : 0
+  if (sky !== target) change(sky, [1.45, 6, 5][sky])
   if (progress < 1) {
     progress = Math.min(1, progress + dt / duration)
     transition(progress)
-  } else if ((rest -= dt) <= 0) {
-    const next = (target + 1) % looks.length
-    change(next, dissolve[next])
   }
   weather.update(elapsed, dt, mood, target === 2)
-  fight.update(dt, mood.night + mood.storm)
+  controls.slide(fight.phase === 'match', Math.round(126 * (1 - smooth(0, .37, fight.age))))
   controls.carry(gull)
   play('update', elapsed, mood, weather, gull, fight.fry)
   follow(gull)
-  render(elapsed, mood, weather, fight.gulls, fight.fry, fight.kick)
+  render(elapsed, mood, weather, fight.gulls, fight.fry, fight.kick, board)
   handle = requestAnimationFrame(frame)
 }
 
 let handle = requestAnimationFrame(frame)
-document.addEventListener('visibilitychange', () => { lastTime = null })
+document.addEventListener('visibilitychange', () => {
+  cancelAnimationFrame(handle)
+  lastTime = null
+  if (!document.hidden && !gl.isContextLost()) handle = requestAnimationFrame(frame)
+})
 canvas.addEventListener('webglcontextlost', e => {
   e.preventDefault()
   cancelAnimationFrame(handle)
 })
 canvas.addEventListener('webglcontextrestored', () => {
-  render = renderer(gl, images, sprites, frySheet, marker)
+  render = renderer(gl, images, sprites, frySheet, marker, signs)
   lastTime = null
   handle = requestAnimationFrame(frame)
 })

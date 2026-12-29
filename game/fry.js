@@ -1,10 +1,11 @@
 const fryGravity = 1080, radians = Math.PI / 24
 
-function newFry() {
+function newFry(rematch) {
+  const y = rematch ? -42 : deck.y - 9
   return {
-    x: 320, y: -42, angle: 9, lastX: 320, lastY: -42, lastAngle: 9,
-    vx: 0, vy: 0, spin: 58, visible: false, rest: -1,
-    owner: -1, projectile: -1, blocked: [0, 0, 0], looseAt: 0
+    x: 320, y, angle: 0, lastX: 320, lastY: y, lastAngle: 0,
+    vx: 0, vy: rematch ? 45 : -710, spin: 58, visible: true, rest: -1,
+    owner: -1, heldSince: 0, projectile: -1, blocked: [0, 0, 0], looseAt: 0
   }
 }
 
@@ -35,7 +36,10 @@ function throwFry(s, g) {
 function spillFry(s, g) {
   const f = s.fry
   const p = carryPoint(g, gullFrame(g, true))
-  releaseFry(f, p.x, p.y, p.angle, 0, -Math.sqrt(2 * fryGravity * 90), g.facing * 65)
+  // Vary the scramble without launching a rooftop spill out of view.
+  const height = clamp(p.y - 36, 32, 145)
+  releaseFry(f, p.x, p.y, p.angle, (randomFight(s) - .5) * 630,
+    -Math.sqrt(2 * fryGravity * height), g.facing * 65)
   f.blocked[g.id] = s.tick + 144
   f.looseAt = s.tick + 29
   emit(s, f, 'spill')
@@ -103,13 +107,12 @@ function travelFry(f, step, s) {
 
 function stepFry(s) {
   const f = s.fry
-  if (s.tick < 149 || f.owner >= 0) return
-  f.visible = true
+  if (f.owner >= 0) return
   f.lastX = f.x
   f.lastY = f.y
   f.lastAngle = f.angle
-  travelFry(f, dt, s)
-  if (s.tick < f.looseAt) return
+  if (travelFry(f, dt, s)) s.live = true
+  if (!s.live || s.tick < f.looseAt) return
   const c = Math.cos(f.angle * radians), sn = Math.sin(f.angle * radians)
   const body = gullArt.body
   for (const g of s.gulls) {
@@ -125,6 +128,7 @@ function stepFry(s) {
       f.looseAt = s.tick + 29
     } else {
       f.owner = g.id
+      f.heldSince = s.tick
       f.projectile = -1
       if (biting) g.vx = g.vy = 0
       setMove(g, 'free')

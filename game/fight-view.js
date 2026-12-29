@@ -2,19 +2,29 @@
 // weather-dependent effects and the one-display-frame flash, lives here.
 function makeFight(play, inputs) {
   const state = newFight()
-  const effects = state.gulls.map(gullEffects)
+  let effects = state.gulls.map(gullEffects)
   const gulls = state.gulls.map(g => ({
     sheet: g.id, pixels: new Float32Array(4096), count: 0, x: g.x, y: g.y,
     frame: gullFrame(g, false), facing: g.facing, holding: false, winding: false, pop: 0
   }))
-  const fry = { visible: false, x: 320, y: -42, pixels: new Float32Array(512), count: 0 }
-  const crumbs = fryEffects()
+  const fry = { visible: false, x: 320, y: -42, pixels: new Float32Array(1024), count: 0 }
+  let crumbs = fryEffects()
+  const match = {
+    update, start, state, gulls, fry, phase: 'title', age: 0, time: 0,
+    wins: [0, 0, 0], pops: [-1, -1, -1], rematch: false,
+    get victoryTime() { return match.age - .75 * Math.min(.6, match.age) },
+    get kick() { return kickTime > .045 ? 2 * kick : kickTime > 0 ? kick : 0 }
+  }
   let remainder = 0, kick = 0, kickTime = 0
 
   function event({ id, type, x, y, value }, wet) {
     const fx = effects[id]
     const g = state.gulls[id]
     switch (type) {
+      case 'fill':
+        match.pops[id] = match.time
+        play('fill', 320 + (id - 1) * 58, value)
+        return
       case 'start':
         fx.puff(x, y, -g.facing, .75, wet)
         return
@@ -57,10 +67,71 @@ function makeFight(play, inputs) {
     play(type, x, id)
   }
 
+  function start() {
+    match.lastWinner = state.winner
+    match.rematch = match.phase === 'won'
+    const next = newFight((Math.random() * 4294967296) >>> 0, match.rematch)
+    if (!match.rematch) {
+      for (const g of next.gulls) {
+        const p = gulls[g.id]
+        g.lastX = g.x = p.x
+        g.facing = p.facing
+        if (p.y < deck.y) {
+          g.grounded = false
+          g.lastY = g.y = g.apex = p.y
+        }
+      }
+      play('toss', 320)
+    }
+    Object.assign(state, next)
+    effects = state.gulls.map(gullEffects)
+    crumbs = fryEffects()
+    for (const p of gulls) p.pop = 0
+    match.phase = 'match'
+    match.age = remainder = kickTime = 0
+    match.pops.fill(-1)
+    play('whistle', 320, match.rematch)
+  }
+
+  function finish() {
+    const winner = state.winner
+    const g = state.gulls[winner]
+    const point = carryPoint(g, gullFrame(g, true))
+    crumbs.scatter(point.x, point.y, 56, 32, 3.7)
+    match.phase = 'won'
+    match.wins[winner]++
+    match.age = kickTime = 0
+    const others = state.gulls.filter(p => p !== g).sort((a, b) => a.x - b.x)
+    // A short victory leap brings even a rooftop finish into the frame.
+    for (const bird of state.gulls) {
+      const x = bird === g ? 320 : bird === others[0] ? 218 : 422
+      gulls[bird.id].endX = x
+    }
+  }
+
   function update(seconds, wet) {
+    const before = match.victoryTime
+    match.age += seconds
+    if (match.phase === 'title') {
+      opening(match)
+      return seconds
+    }
+    if (match.phase === 'won') {
+      seconds = match.victoryTime - before
+      match.time += seconds
+      remainder += seconds
+      while (remainder >= dt) {
+        crumbs.step(state, false)
+        remainder -= dt
+      }
+      crumbs.plot(fry)
+      celebration(match)
+      return seconds
+    }
     for (const pose of gulls) pose.white = false
     remainder += seconds
     while (remainder + 1e-10 >= dt) {
+      match.time += dt
       kickTime -= dt
       for (const e of stepFight(state, inputs)) event(e, wet)
       for (const input of inputs) {
@@ -73,6 +144,11 @@ function makeFight(play, inputs) {
       }
       crumbs.step(state)
       remainder -= dt
+      if (state.winner >= 0) {
+        finish()
+        remainder = 0
+        break
+      }
     }
     const mix = remainder / dt
     const lerp = (a, b) => Math.round(a + (b - a) * mix)
@@ -91,7 +167,7 @@ function makeFight(play, inputs) {
       if (pose.pop && g.grounded && g.mode === 'free') pose.y -= Math.round(6 * Math.sin(pose.pop * Math.PI / 36))
       pose.frame = g.freeze && g.mode !== 'hit' ? gullArt.frames[g.impact][0] : gullFrame(g, pose.holding)
       pose.rotation = g.mode === 'hit' ? (Math.floor(g.timer / 17) * -g.facing + 16) % 4 : 0
-      pose.dim = g.shield > 0 && Math.floor(g.shield / 18) % 2 === 1
+      pose.dim = g.mode !== 'hit' && g.mode !== 'dizzy' && g.shield > 0 && Math.floor(g.shield / 18) % 2 === 1
       pose.marker = g.marker > 0
       pose.bob = Math.round(Math.sin(state.tick * dt * 8) * 3)
       effects[g.id].plot(pose)
@@ -111,8 +187,58 @@ function makeFight(play, inputs) {
     }
     fry.spin = f.projectile < 0 ? 0 : Math.abs(f.spin)
     crumbs.plot(fry)
+    if (match.phase === 'won') celebration(match)
+    return seconds
   }
-  return { update, state, gulls, fry, get kick() { return kickTime > .045 ? 2 * kick : kickTime > 0 ? kick : 0 } }
+  return match
+}
+
+// The opening and victory poses never run the hit or pickup tests.
+function opening({ gulls, fry, state, age }) {
+  const frames = gullArt.frames
+  for (const p of gulls) {
+    const g = state.gulls[p.sheet]
+    const t = (age + 5.6 - g.id * 1.44) % 5.6
+    const step = smooth(.65, 1.16, t)
+    const hop = smooth(2.1, 2.47, t)
+    const height = Math.round(48 * hop * (1 - hop))
+    p.x = g.x + Math.round((g.id === 2 ? 5 : 12) * g.facing * (step - hop))
+    p.y = deck.y - height
+    p.surface = deck
+    p.facing = g.id === 2 && t > 1.35 && t < 4.25 ? 1 : g.facing
+    p.frame = frames.stand[Math.floor(t * 4) % 4]
+    if (step > 0 && step < 1) p.frame = frames.run[Math.floor(step * 4)]
+    if ((t > 1.93 && t < 2.11) || (t > 2.46 && t < 2.56)) p.frame = frames.crouch[0]
+    if (height) p.frame = hop < .5 ? frames.rise[0] : frames.fall[0]
+    if (t > 3.55 && t < 3.67) p.frame = frames.blink[0]
+  }
+  Object.assign(fry, { x: 320, y: deck.y - 9, turn: 0, visible: true, spin: 0 })
+}
+
+function celebration({ state, victoryTime: t, gulls, fry }) {
+  const frames = gullArt.frames
+  fry.visible = false
+  fry.spin = 0
+  for (const p of gulls) {
+    const g = state.gulls[p.sheet]
+    const won = p.sheet === state.winner
+    const f = Math.min(1, t / (won ? .73 : .6))
+    p.x = Math.round(g.x + (p.endX - g.x) * smooth(0, 1, f))
+    p.y = Math.round(g.y + (deck.y - g.y) * f * f - 4 * Math.min(g.y - 72, won ? 44 : 22) * f * (1 - f))
+    p.surface = deck
+    p.rotation = p.count = 0
+    p.white = p.winding = p.holding = p.marker = p.dim = false
+    p.facing = won ? g.facing : Math.sign(320 - p.endX)
+    if (won) p.frame = frames.win[Math.floor(t * 5) % 2]
+    else if (f < 1) {
+      p.frame = frames.hit[0]
+      p.rotation = (Math.floor(4 * f) * p.facing + 4) % 4
+    } else if (t < 1.55) {
+      p.frame = frames.dizzy[Math.floor(t * 9) % 2]
+      stars(p, t * 240)
+    } else if (t < 1.68) p.frame = frames.crouch[0]
+    else p.frame = frames.stand[Math.floor(t * 4) % 4]
+  }
 }
 
 function stars(pose, timer) {
@@ -141,14 +267,15 @@ function fryEffects() {
   function scatter(cx, cy, n, spread, force) {
     for (let i = 0; i < n && crumbs.length < 64; i++) {
       crumbs.push({ x: cx + between(-spread, spread), y: cy + between(-5, 4),
-        vx: between(-46, 46) * force, vy: between(-83, -12) * force,
-        life: between(.23, .54), size: Math.random() < .3 ? 2 : 1 })
+        vx: between(-46, 46) * force, vy: between(-83, force > 2 ? 24 : -12) * force,
+        life: force > 2 ? between(.62, 1.36) : between(.23, .54),
+        size: (Math.random() < .3 ? 2 : 1) * (force > 2 ? 2 : 1) })
     }
   }
-  function step(s) {
+  function step(s, trailing = true) {
     const f = s.fry, g = s.gulls[f.owner]
     const moving = g ? g.vx || g.vy || g.mode === 'windup' : f.rest < 0 || f.vx
-    if (f.visible && moving && (trail -= dt) <= 0) {
+    if (trailing && f.visible && moving && (trail -= dt) <= 0) {
       const p = g ? carryPoint(g, gullFrame(g, true)) : f
       scatter(p.x, p.y, 1, 28, .5)
       trail = between(.028, .067)
@@ -167,8 +294,8 @@ function fryEffects() {
     for (const bit of crumbs) {
       for (let j = 0; j < bit.size; j++) {
         const i = pose.count++ * 4
-        pose.pixels[i] = Math.round(bit.x) + j
-        pose.pixels[i + 1] = Math.round(bit.y)
+        pose.pixels[i] = Math.round(bit.x) + j % 2
+        pose.pixels[i + 1] = Math.round(bit.y) + Math.floor(j / 2)
         pose.pixels[i + 2] = 5
         pose.pixels[i + 3] = Math.min(1, bit.life * 4) * (j ? .72 : 1)
       }

@@ -142,7 +142,6 @@ function stepGull(s, g, input) {
       emit(s, g, 'skid')
     } else {
       if (g.mode === 'dizzy') {
-        g.shield = 240
         if (g.id === 0) g.marker = 360
       }
       if (g.mode === 'stuck') {

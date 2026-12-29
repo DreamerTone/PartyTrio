@@ -68,7 +68,7 @@ void main() {
   gl_Position = vec4(uv * 2. - 1., 0., 1.);
 }`
 
-function renderer(gl, images, sprites, frySheet, marker) {
+function renderer(gl, images, sprites, frySheet, marker, signs) {
   const [w, h] = layout.canvas
   gl.disable(gl.DITHER)
   gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
@@ -153,6 +153,33 @@ function renderer(gl, images, sprites, frySheet, marker) {
   const sprite = img => texture(img.width, img.height, img, gl.NEAREST)
   const fryTexture = sprite(frySheet), arrow = sprite(marker)
   const sheets = sprites.map(([paint, normal]) => [sprite(paint), sprite(normal), fryTexture, arrow])
+  // Stack the interface strips once. Signs have their own emission mask
+  // immediately to the right of the paint. The other sprites never bloom.
+  const atlas = [texture(signs.boxes[0].width, Object.values(signs).reduce((sum, [img]) => sum + img.height, 0),
+    null, gl.NEAREST)]
+  const tiles = {}
+  let row = 0
+  for (const [name, [img, mask]] of Object.entries(signs)) {
+    tiles[name] = { row, width: img.width, height: img.height, mask: mask ? img.width : 0 }
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, row, gl.RGBA, gl.UNSIGNED_BYTE, img)
+    if (mask) gl.texSubImage2D(gl.TEXTURE_2D, 0, img.width, row, gl.RGBA, gl.UNSIGNED_BYTE, mask)
+    row += img.height
+  }
+  const ui = program(uiShader, ['sheet'])
+  const dest = ui.uniform('dest'), source = ui.uniform('source'), mask = ui.uniform('maskOffset')
+  const power = ui.uniform('power'), ignition = ui.uniform('ignition')
+  function tile(name, x, y, level = 1, age = 2, frame = 0) {
+    const t = tiles[name]
+    const box = name === 'boxes'
+    const sx = frame % 19 * 48, sy = t.row + Math.floor(frame / 19) * 64
+    gl.viewport(x, y, box ? 48 : t.width, box ? 64 : t.height)
+    gl.uniform2i(dest, x, y)
+    gl.uniform2i(source, sx, sy)
+    gl.uniform1i(mask, t.mask)
+    gl.uniform1f(power, level)
+    gl.uniform1f(ignition, age)
+    paint()
+  }
   const scene = target(w, h, 2)
   const half = target(Math.ceil(w / 2), Math.ceil(h / 2))
   const levels = [2, 4, 8, 16].map(k => target(Math.ceil(w / k), Math.ceil(h / k)))
@@ -292,11 +319,15 @@ function renderer(gl, images, sprites, frySheet, marker) {
 
   const paint = () => gl.drawArrays(gl.TRIANGLES, 0, 3)
   const emission = [scene.textures[1]]
-  return (time, mood, fx, gulls, fry, kick = 0) => {
+  return (time, mood, fx, gulls, fry, kick, board) => {
     updateLights(fry)
-    pass(actor, actors, sheets[0])
+    const dx = kick ? -kick : fx.shake[0], dy = fx.shake[1]
+    pass(ui, actors, atlas)
     gl.clear(gl.COLOR_BUFFER_BIT)
+    board.draw(tile, dx, dy)
+    pass(actor, actors, sheets[0])
     actorLight(time, mood, fx)
+    drawPoints(board)
     for (const gull of gulls) drawPoints(gull)
     drawPoints(fry)
     if (fry.visible) drawFry(fry)
@@ -345,7 +376,7 @@ function renderer(gl, images, sprites, frySheet, marker) {
       src = level
     }
     pass(combine, output, lighting)
-    gl.uniform2f(shake, kick ? -kick : fx.shake[0], fx.shake[1])
+    gl.uniform2f(shake, dx, dy)
     paint()
   }
 }
