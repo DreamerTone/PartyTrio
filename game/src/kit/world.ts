@@ -11,6 +11,7 @@ export interface View {
     s: State,
     me: Player,
     device: Controls['device'],
+    yaw: number,
   ): [string, string, string, string]
   fact(p: Player): string
 }
@@ -168,22 +169,30 @@ export function play(
     a.group.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * blend
     a.animate(t, m, p.ground ? 0 : 1, p.emote)
   })
+  const hud = view?.update(t, s, me, c.device, c.yaw)
   const pos = avatars.get(me.id)!.group.position
   focused +=
     ((s.focusTime > 0 && s.focus ? 1 : 0) - focused) * (1 - Math.exp(-9 * dt))
   aim.copy(pos)
   aim.y += 1.14
-  if (s.focus) aim.lerp(v.set(s.focus.x, s.focus.y, s.focus.z), focused)
-  const r = innerWidth > innerHeight ? 5.65 : 7.6
+  if (s.focus)
+    aim.lerp(
+      v.set(s.focus.x, s.focus.y, s.focus.z),
+      focused * (s.game ? 0.45 : 1),
+    )
+  const r =
+    (s.game ? focused * 3 : 0) +
+    (innerWidth > innerHeight ? (s.game ? 7.8 : 5.65) : 7.6)
   cam.set(
-    Math.sin(c.yaw) * Math.cos(c.pitch) * r,
-    Math.sin(c.pitch) * r,
-    Math.cos(c.yaw) * Math.cos(c.pitch) * r,
+    Math.sin(c.yaw) * Math.cos(c.pitch + (s.game ? 0.14 : 0)) * r,
+    Math.sin(c.pitch + (s.game ? 0.14 : 0)) * r,
+    Math.cos(c.yaw) * Math.cos(c.pitch + (s.game ? 0.14 : 0)) * r,
   )
-  if (s.focus) cam.lerp(v.set(6, 3.2, 6), focused)
+  if (s.focus) cam.lerp(v.set(6, 3.2, 6), focused * (s.game ? 0.14 : 1))
   camera.position.copy(aim).add(cam)
   camera.lookAt(aim)
   camera.updateMatrixWorld()
+  const tags: T.Vector3[] = []
   for (const p of s.players) {
     const { group, tag } = avatars.get(p.id)!
     v.copy(group.position)
@@ -195,8 +204,15 @@ export function play(
       v.z > 1 ||
       v.z < 0 ||
       Math.abs(v.x) > 0.96 ||
-      Math.abs(v.y) > 0.96
+      Math.abs(v.y) > 0.86 ||
+      v.y > (s.game ? 0.56 : 0.67) ||
+      tags.some(
+        (t) =>
+          Math.abs(t.y - v.y) * innerHeight < 54 &&
+          Math.abs(t.x - v.x) * innerWidth < 185,
+      )
     if (!tag.hidden) {
+      tags.push(v.clone())
       const str = p.profile.name + (p.bot ? ' • Bot' : '')
       if (tag.textContent !== str) tag.textContent = str
       tag.style.transform =
@@ -208,4 +224,8 @@ export function play(
     }
   }
   renderer.render(arena, camera)
+  return hud
+}
+export function position(id: string) {
+  return avatars.get(id)?.group.position.clone()
 }

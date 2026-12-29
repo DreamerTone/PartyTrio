@@ -14,7 +14,15 @@ import {
 import { Controls } from './kit/controls'
 import { sound, music } from './kit/sound'
 import { Room } from './kit/room'
-import { preview, clear, swap, play, stats, activity } from './kit/world'
+import {
+  position,
+  preview,
+  clear,
+  swap,
+  play,
+  stats,
+  activity,
+} from './kit/world'
 import { rounds } from './kit/rounds'
 
 let controls: Controls, room: Room | undefined
@@ -108,6 +116,14 @@ function start(mode: 'join' | 'host' | 'solo', code: string) {
         controls.pitch = 0.31
         dialog()
       }
+      if (
+        s.game &&
+        s.phase !== state?.phase &&
+        (s.phase === 'warm' || s.phase === 'play')
+      ) {
+        const local = s.players.find((p) => p.id === user)!
+        controls.face(s.phase === 'play' ? local.angle : 0)
+      }
       if (s.eventId !== eventId) {
         eventId = s.eventId
         sound(s.event)
@@ -144,6 +160,7 @@ function start(mode: 'join' | 'host' | 'solo', code: string) {
         },
         stats,
         controls,
+        position: () => position(id),
         advance: (n: number) => room!.advance(n),
       },
     })
@@ -168,7 +185,7 @@ function boardHud(s: State, p: Player): [string, string, string, string] {
         : 'Step closer to vote'
       : d.name + ' • Coming soon'
   if (ball) tip = 'Kick the beach ball!'
-  if (s.loaded)
+  if (s.loaded && !d)
     tip = loaded
       ? 'Launch in ' + Math.ceil(s.loadTime) + '…'
       : (q?.profile.name || 'Friend') + ' is loaded • Fire the cannon!'
@@ -195,9 +212,10 @@ function render(now: number) {
     const blocked = rounds(s, me, rules, select, (p) => view?.fact(p) || '')
     controls.enabled = !blocked && !el('modal').childElementCount
     el('hud').hidden = blocked
+    el('hud').classList.toggle('match', Boolean(s.game))
     const i = motion
     const [action, special, aim, info] =
-      view?.update(now * 0.001, s, me, controls.device) || boardHud(s, me)
+      play(s, me, i, controls, now * 0.001, dt) || boardHud(s, me)
     controls.update(action, special)
     label('place', s.game || 'The Boardwalk')
     label(
@@ -213,7 +231,6 @@ function render(now: number) {
     label('event', s.newsTime > 0 ? s.news : '')
     label('aim', aim)
     if (el('gameInfo').innerHTML !== info) el('gameInfo').innerHTML = info
-    play(s, me, i, controls, now * 0.001, dt)
   }
   requestAnimationFrame(render)
 }

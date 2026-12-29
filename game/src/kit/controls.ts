@@ -102,6 +102,11 @@ export class Controls {
     this.ui.hidden = !value
     this.reset()
   }
+  face(angle: number) {
+    this.trailing = undefined
+    this.yaw = angle
+    this.pitch = 0.31
+  }
   dispose() {
     this.enabled = false
     this.events.abort()

@@ -48,7 +48,9 @@ function simulate() {
       const sample = ctl.read(now)
       if (sample) inputs[id] = sample
     }
+    const phase = world.phase
     tick(world, inputs)
+    if (phase !== world.phase) extra = 0
     if (++steps % 2 === 0 || solo) changed = true
   }
   if (changed) self.postMessage(world)

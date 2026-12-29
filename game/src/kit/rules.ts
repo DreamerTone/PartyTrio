@@ -376,7 +376,13 @@ export function tick(s: State, inputs: Record<string, Input>) {
     p.bot = !inputs[p.id]
     p.cool = Math.max(0, p.cool - dt)
     if ((p.mood -= dt) <= 0) p.emote = 0
-    const i = inputs[p.id] || (r ? r.bot(s, p, n) : lobbyBot(s, p, n))
+    const i =
+      inputs[p.id] ||
+      (r
+        ? s.phase === 'warm' && !s.data.started
+          ? idle()
+          : r.bot(s, p, n)
+        : lobbyBot(s, p, n))
     if (i.emote) {
       p.emote = i.emote
       p.mood = 1.5

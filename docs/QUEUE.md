@@ -1,7 +1,7 @@
 # Overnight queue
 
-1. Kit and Boardwalk — checking
-2. Fry Fight — waiting
+1. Kit and Boardwalk — live
+2. Fry Fight — checking
 3. Stack Shack — waiting
 4. Pass the Smudge — waiting
 5. Fishy Business — waiting
