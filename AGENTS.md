@@ -2,6 +2,8 @@
 
 A 2D pixel art party game for two or three friends, each on their own device. It's being built one small piece at a time, and the owner plays every piece before the next one starts.
 
+The first game is Fry Fight: gulls fight over one giant glowing fry on a pier, seen from the side, all on one screen. A match goes through one evening on the same pier: sunset, then neon night, then a storm.
+
 ## How we work
 
 - Do only what the current message asks for, and do it really well. Don't start the next piece. Don't add extra modes, menus, buttons or rules. If you have an idea, put it in one line at the end of your reply.
@@ -13,7 +15,7 @@ A 2D pixel art party game for two or three friends, each on their own device. It
 
 An earlier version had 15 games built in one night. The owner said it looked ugly, the controls were confusing and the rules were unclear. So:
 
-- **Look.** Nothing that looks like a placeholder goes live. If `docs/look.png` exists, it's the target. Put your screenshot next to it and fix whatever is worse before you publish.
+- **Look.** Nothing that looks like a placeholder goes live. The pictures in `docs/look/` are the target: `sunset.png`, `night.png` and `storm.png`. Put your screenshot next to them and fix whatever is worse before you publish. Never redraw in code what you can cut out of finished art.
 - **Controls.** As few as possible. A button only appears once it does something. The player's character never moves by itself.
 - **Words.** Almost none. Anything written on screen is six words at most and can only mean one thing. Each thing has one name, used everywhere.
 
