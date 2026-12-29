@@ -2855,6 +2855,12 @@ function pierMix(ctx, music) {
   music?.connect(ctx, master)
   const playing = new Set()
 
+  // How far each sound has to be lifted to stand clear of the song. Measured
+  // as the loudest 50 ms of each one against the song's average.
+  const lift = { bonk: 5.6, whistle: 5.6, fill: 12, chomp: 10, toss: 5, thud: 4, lunge: 10, dive: 5.6,
+    stuck: 9, pop: 16, jump: 4, flap: 3.5, skid: 4.8, contact: 5, dizzy: 2.8 }
+  let push = 1
+
   // The audio thread filters one shared noise buffer. Independent offsets
   // and playback rates keep the two sides of the surf out of phase.
   const noise = ctx.createBuffer(1, 131072, 32000)
@@ -2897,6 +2903,7 @@ function pierMix(ctx, music) {
 
   // A rounded attack and an exponential tail, returning to zero before stop.
   function hit(x, type, from, to, level, length, attack, delay = 0, q = .75) {
+    level *= push
     const at = ctx.currentTime + delay
     const pitch = random(.945, 1.055)
     const v = voice(x, type, from * pitch, q, at, length)
@@ -2916,6 +2923,8 @@ function pierMix(ctx, music) {
     const level = distant ? .014 : id ? .051 : .078
     const repeat = distant && random(0, 1) < .56
     const calls = repeat ? 2 : 1
+    const before = push
+    push = lift.dizzy
     for (let n = 0; n < calls; n++) {
       const delay = n * duration * 1.12
       const at = ctx.currentTime + delay
@@ -2933,6 +2942,7 @@ function pierMix(ctx, music) {
       }
       hit(x, 'bandpass', base * 1.7, base, level * 2, duration, .065, delay, 3)
     }
+    push = before
   }
 
   function contact(x, surface, wet, height, id) {
@@ -3032,7 +3042,7 @@ function pierMix(ctx, music) {
     for (const ratio of [1, 2]) {
       const v = voice(x, 'sine', hz * ratio, 0, now, .34)
       v.gain.setValueAtTime(0, now)
-      v.gain.linearRampToValueAtTime(.067 / (ratio * ratio), now + .008)
+      v.gain.linearRampToValueAtTime(.067 * push / (ratio * ratio), now + .008)
       v.gain.exponentialRampToValueAtTime(.0001, now + .33)
     }
     if (number === 8) {
@@ -3144,8 +3154,15 @@ function pierMix(ctx, music) {
     for (const source of playing) source.stop()
     playing.clear()
   }
-  return { fadeIn, silence, update, contact, jump, flap, skid, wave, thunder, chomp, toss, thud,
-    lunge, dive, bonk, stuck, pop, dizzy, whistle, fill }
+  const sounds = { contact, jump, flap, skid, chomp, toss, thud, lunge, dive, bonk, stuck, pop, dizzy, whistle, fill }
+  for (const [name, play] of Object.entries(sounds)) {
+    sounds[name] = (...args) => {
+      push = lift[name]
+      play(...args)
+      push = 1
+    }
+  }
+  return { fadeIn, silence, update, wave, thunder, ...sounds }
 }
 
 
