@@ -1,6 +1,6 @@
 const clamp = (v, low, high) => Math.max(low, Math.min(high, v))
 
-function makeGull() {
+function makeGull(play) {
   const { frames, runStep } = gullArt
   const floor = { y: layout.floor.feet, x: [0, layout.canvas[0]] }
   const dt = 1 / 240, speed = 175, rise = 160 / (.34 * .34), fall = 1780
@@ -22,6 +22,7 @@ function makeGull() {
   }
 
   function launch() {
+    play?.('jump', x)
     vy = -rise * .34
     jumping = true
     takeoff = y
@@ -37,6 +38,7 @@ function makeGull() {
       if (vx * dir < 0) {
         if (grounded && Math.abs(vx) > speed * .7) {
           skid = .085
+          play?.('skid', x, wet)
           effects.puff(x, y, -dir, 1.15, wet)
         }
         vx = 0
@@ -52,6 +54,7 @@ function makeGull() {
   function step(input, wet) {
     lastX = x
     lastY = y
+    const lastFrame = Math.floor(distance / runStep)
     steer(input.direction, wet)
     const ground = below(x, y)
     if (grounded && ground.y > y) {
@@ -72,6 +75,7 @@ function makeGull() {
         stroke = .2
         glide = buffer = 0
         effects.feathers(x, y, pose.facing)
+        play?.('flap', x, flaps)
       } else if (vy >= 0 && ground.y - y <= reach) buffer = .12
     }
     if (!grounded) {
@@ -98,6 +102,7 @@ function makeGull() {
       apex = Math.min(y, apex)
       if (vy >= 0 && y >= ground.y) {
         y = ground.y
+        play?.('contact', x, ground, wet, y - apex)
         effects.puff(x, y, 0, .72 + Math.min(1, (y - apex) / 145), wet)
         grounded = true
         vy = flaps = stroke = glide = 0
@@ -105,6 +110,12 @@ function makeGull() {
         if (buffer > 0) launch()
         apex = y
       }
+    }
+    // Run frames 1 and 5 plant the alternating feet. Use the same
+    // distance clock as the animation even if a draw frame was skipped.
+    const frame = Math.floor(distance / runStep)
+    if (grounded && skid <= 0 && crouch <= 0 && frame !== lastFrame && frame % 4 === 1) {
+      play?.('contact', x, ground, wet)
     }
     idle = grounded && !vx ? idle + dt : 0
     if (idle > blink + .12) {

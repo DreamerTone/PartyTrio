@@ -1,7 +1,7 @@
-# Job 2 part 1 done
+# Job 2 done
 
-- `docs/look/gull/painted-action.png` has all eight red-cap poses.
-- `docs/look/gull/painted-parts.png` has the four gulls, fry and both cartons.
-- The 10-minute schedule is active. Sound is next.
+- Both painted sheets are in `docs/look/gull/`.
+- Surf, weather, neon and gull sounds follow the action in stereo.
+- Web Audio starts on the first gesture and pauses when hidden.
 
-I kept the closest matches from three image-tool passes. Allow slight variations in the magenta and in the standing bodies when extracting the sprites.
+The best of three image-tool passes still has slight variations in the magenta and standing bodies. I checked audio levels over seven evenings and tested playback in Chromium and WebKit. Physical iPad sound and performance remain unverified.

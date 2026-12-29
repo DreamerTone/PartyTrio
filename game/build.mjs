@@ -12,6 +12,7 @@ const source = [
   read('weather.js'),
   read('gull.js'),
   read('controls.js'),
+  read('sound.js'),
   read('evening.js'),
 ].join('\n\n')
 writeFileSync(new URL('../index.html', import.meta.url),

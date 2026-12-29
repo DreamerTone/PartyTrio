@@ -6,7 +6,7 @@ function smooth(a, b, x) {
 }
 const between = (a, b) => a + (b - a) * Math.random()
 
-function makeWeather() {
+function makeWeather(play) {
   const { posts, floor, platforms, waves } = layout
   const width = waves.width
   // Four independent coverage masks in one texture. Only the bolt emits.
@@ -112,6 +112,7 @@ function makeWeather() {
   }
 
   function burst(x, y, giant, scale) {
+    play?.('wave', x, giant, scale)
     const count = giant ? 850 : 96 * scale
     const spread = giant ? 49 : 11
     for (let i = 0; i < count; i++) {
@@ -251,6 +252,7 @@ function makeWeather() {
       const x = between(373, 460), y = between(37, 77)
       const top = x + between(-94, 62)
       state.strike = [top, y]
+      play?.('thunder', x)
       channel = []
       arc(top, y, x, layout.horizon, 255)
       echo = Math.random() < .64

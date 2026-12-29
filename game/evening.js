@@ -23,7 +23,8 @@ canvas.height = h
 let render = renderer(gl, images, sprites)
 
 const controls = makeControls(icons)
-const player = makeGull()
+const play = enableSound()
+const player = makeGull(play)
 let follow
 function resize() {
   const width = Math.round(document.body.clientWidth * devicePixelRatio)
@@ -56,7 +57,7 @@ new ResizeObserver(resize).observe(document.body)
 window.addEventListener('resize', resize)
 document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false })
 
-const weather = makeWeather()
+const weather = makeWeather(play)
 const hold = [20, 20, 30]
 const dissolve = [6, 6, 8]
 let elapsed = 0, lastTime, rest = hold[0], target = 0, progress = 1, duration
@@ -98,6 +99,7 @@ function frame(ms) {
   }
   weather.update(elapsed, dt, mood, target === 2)
   const gull = player.update(dt, controls, mood.night + mood.storm)
+  play('update', elapsed, mood, weather, gull)
   follow(gull)
   render(elapsed, mood, weather, gull)
   handle = requestAnimationFrame(frame)
