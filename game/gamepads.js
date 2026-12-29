@@ -38,7 +38,8 @@ function makeGamepads(inputs, fight, unlock) {
       if (slot && (!fight.room.available(id) ||
           !pads.some((p, i) => p && p.connected !== false && (p.index ?? i) === slot.index))) leave(id)
     }
-    for (const [i, pad] of pads.entries()) {
+    for (let i = 0; i < pads.length; i++) {
+      const pad = pads[i]
       if (!pad || pad.connected === false) continue
       const index = pad.index ?? i
       const buttons = pad.buttons

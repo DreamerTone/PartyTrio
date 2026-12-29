@@ -29,9 +29,9 @@ function makeRoom(fight, inputs, play, paper) {
 
   // The printed code, a scan, and a pasted share link all use the same id.
   const field = document.querySelector('#invite')
-  let fieldPosition
-  function entry(position) {
-    if (!position || inputs[0].paused) {
+  let fieldX, fieldY, fieldUnit
+  function entry(x, y) {
+    if (x == null || inputs[0].paused) {
       if (!field.hidden) {
         field.blur()
         field.hidden = true
@@ -40,10 +40,10 @@ function makeRoom(fight, inputs, play, paper) {
       return
     }
     const unit = parseFloat(canvas.style.height) / layout.canvas[1]
-    const [x, y] = position
-    const key = [x, y, unit].join()
-    if (field.hidden || key !== fieldPosition) {
-      fieldPosition = key
+    if (field.hidden || x !== fieldX || y !== fieldY || unit !== fieldUnit) {
+      fieldX = x
+      fieldY = y
+      fieldUnit = unit
       // Leave the native editor at 16 CSS pixels to avoid iOS zoom on focus.
       Object.assign(field.style, { left: (x - 60) * unit + 'px', top: (y - 12) * unit + 'px',
         transform: 'scale(' + unit / 2 + ')' })
@@ -398,19 +398,25 @@ function makeRoom(fight, inputs, play, paper) {
     // so with two guests those corrections don't all go to the same seat.
     reverse = !reverse
     if (host()) {
-      transmit(guests[reverse ? 2 : 1])
-      transmit(guests[reverse ? 1 : 2])
-    } else transmit(upstream)
+      transmit(guests[reverse ? 2 : 1], sync, time)
+      transmit(guests[reverse ? 1 : 2], sync, time)
+    } else transmit(upstream, sync, time)
+  }
 
-    function transmit(link) {
-      const ch = link?.channel
-      if (ch?.readyState !== 'open' || ch.bufferedAmount > 20000) return
-      if (sync.over && (!host() || link.finished === sync.match)) return
-      const p = sync.speak(time, link.id)
-      if (p.s) p.s = { ...p.s, events: [] }
-      try { ch.send(JSON.stringify({ v: version, ...p })) }
-      catch { drop(link) }
+  // JSON is sent immediately. Keep one envelope per channel and leave local
+  // sounds and effects out of the host's correction.
+  const noEvents = []
+  function transmit(link, sync, time) {
+    const ch = link?.channel
+    if (ch?.readyState !== 'open' || ch.bufferedAmount > 20000) return
+    if (sync.over && (!host() || link.finished === sync.match)) return
+    const p = sync.speak(time, link.id, link.packet ??= { v: version })
+    if (p.s) {
+      p.s = Object.assign(link.snapshot ??= {}, p.s)
+      p.s.events = noEvents
     }
+    try { ch.send(JSON.stringify(p)) }
+    catch { drop(link) }
   }
   function receive(link, data) {
     if (!links.has(link) || link.id == null || typeof data !== 'string' || data.length > 16384) return
@@ -461,24 +467,30 @@ function makeRoom(fight, inputs, play, paper) {
   function shape(x, model) {
     if (typeof model === 'number') return Number.isFinite(x) && Math.abs(x) <= 4294967296
     if (typeof model !== 'object') return typeof x === typeof model
-    if (Array.isArray(model)) return Array.isArray(x) && model.length === x.length && model.every((v, i) => shape(x[i], v))
+    if (Array.isArray(model)) {
+      if (!Array.isArray(x) || model.length !== x.length) return false
+      for (let i = 0; i < model.length; i++) if (!shape(x[i], model[i])) return false
+      return true
+    }
     if (!x || typeof x !== 'object' || Array.isArray(x)) return false
     for (const key in x) if (!Object.hasOwn(model, key) &&
         !(key === 'impact' && 'mode' in model && (x.impact === 'dive' || x.impact === 'lunge'))) return false
     for (const key in model) if (!shape(x[key], model[key])) return false
     return true
   }
+  const carrying = ['free', 'windup']
+  const chasing = ['free', 'brake', 'lunge', 'dive', 'stuck', 'dizzy', 'hit', 'throw']
   function snapshot(s, tick, over) {
     if (!shape(s, initial) || !count(s.tick) || s.tick > tick || s.tick < tick - syncLate ||
         !s.people[0] || !actor(s.winner) || !actor(s.fry.owner) || !actor(s.fry.projectile) ||
-        ![0, 1, 2].includes(s.pursuer) || !s.scores.every(x => count(x) && x <= fullBox) ||
+        !count(s.pursuer) || s.pursuer > 2 || !s.scores.every(x => count(x) && x <= fullBox) ||
         (over && (s.tick !== tick || s.winner < 0)) ||
         (s.winner >= 0 && (s.winner !== s.fry.owner || s.scores[s.winner] !== fullBox))) return false
     return s.gulls.every((g, i) => g.id === i && Math.abs(g.facing) === 1 && count(g.timer) &&
       count(g.flaps) && g.distance >= 0 && g.idle >= 0 && g.glide >= 0 && g.jumpHeight >= 0 &&
       (s.fry.owner !== i || !g.freeze) && g.x >= 34 && g.x <= 606 && g.y >= 72 && g.y <= deck.y &&
       (!g.freeze || g.mode === 'hit' || g.impact) &&
-      (s.fry.owner === i ? ['free', 'windup'] : ['free', 'brake', 'lunge', 'dive', 'stuck', 'dizzy', 'hit', 'throw']).includes(g.mode))
+      (s.fry.owner === i ? carrying : chasing).includes(g.mode))
   }
   invitation()
   return room

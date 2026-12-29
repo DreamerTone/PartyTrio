@@ -12,6 +12,7 @@ uniform int gullCount, margin;
 bool wing;
 uniform vec3 shadow[3]; // x, y, height above the surface
 uniform bool cloth;
+uniform bool reducedWater, sparseDust;
 uniform float swing[18];
 uniform vec2 title;
 uniform vec2 boat;
@@ -222,7 +223,9 @@ vec3 sea(vec2 p, inout vec3 lamp) {
   float depth = p.y - horizon;
   float size = smoothstep(0., 240., depth);
   vec4 swell = field(vec2(p.x * .023 - .46 * time, depth * .29 + time * .33));
-  vec4 chop = field(vec2(p.x * .064 + time * .74, depth * .83 - .52 * time));
+  // Keep the painted texels at full resolution. On slower devices use
+  // the broad wave field for both scales of chop and reflection.
+  vec4 chop = reducedWater ? swell.brga : field(vec2(p.x * .064 + time * .74, depth * .83 - .52 * time));
   float wave = sin(p.x * .054 + depth * 1.17 - time * 1.4 + 3. * swell.r);
   float drift = (wave * .52 + swell.g - .5 + (chop.b - .5) * .83);
   float offset = round(drift * (.88 + 2.7 * size + 1.24 * wind) * smoothstep(0., 12., depth));
@@ -275,7 +278,7 @@ vec3 sea(vec2 p, inout vec3 lamp) {
   // Mirror the posts and braces. Near their feet the ripples are tight;
   // deeper rows break up into longer shards of the deck and lamplight.
   float z = p.y - line;
-  float jitter = field(vec2(p.x * .38 - time * .84, p.y + time * .5)).b - .5;
+  float jitter = (reducedWater ? swell.r : field(vec2(p.x * .38 - time * .84, p.y + time * .5)).b) - .5;
   float dx = (jitter * 5. + drift * 3. + (chop.r - .5) * 6.) * (1. + z * .057);
   float x = clamp(round(p.x + dx), 0., float(textureSize(artwork, 0).x - 1));
   float y = line - 1. - floor(max(0., z * 2. + (jitter + crest) * (3. + z * .5)));
@@ -321,6 +324,7 @@ vec3 foam(vec3 c, vec2 p) {
 float dust(vec2 p) {
   vec2 tile = vec2(32., 25.);
   vec4 seed = field(floor(p / tile) + .5);
+  if (sparseDust && seed.r < .5) return 0.;
   float age = fract(time * (.09 + .1 * seed.g) + seed.r);
   vec2 mote = vec2(3. + age * 22. + seed.b * 4.,
                    7. + seed.a * 14. - age * 6. + 2. * sin(time * .87 + seed.b * 20.));
@@ -352,7 +356,7 @@ vec3 mist(vec3 c, vec2 p, float base) {
   if (abs(z) > 2.4) return c;
   vec2 q = vec2(p.x * .014 + time * .81, z * .49);
   vec4 fog = field(q);
-  float curl = field(q * 2.8 + vec2(time * .49, time * .23)).g;
+  float curl = reducedWater ? fog.g : field(q * 2.8 + vec2(time * .49, time * .23)).g;
   float veil = (1. - smoothstep(.05, 1.48, abs(z + (curl - .5) * 1.32)))
              * smoothstep(.25, .94, fog.r * .75 + curl * .25);
   return mix(c, vec3(.56, .79, .91), wind * veil * (.33 + .16 * flash));

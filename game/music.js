@@ -97,11 +97,11 @@ function makeMusic() {
   function arrange(now, mood, high, gasp) {
     const { tracks, volume, cutoff } = loop
     const { night, storm } = mood
-    const weights = [1 - night - storm, night, storm]
     for (let i = 0; i < tracks.length; i++) {
       const track = tracks[i]
-      if (!track || track.weight === weights[i]) continue
-      track.weight = weights[i]
+      const weight = i === 0 ? 1 - night - storm : i === 1 ? night : storm
+      if (!track || track.weight === weight) continue
+      track.weight = weight
       const level = levels[i] * Math.sqrt(Math.max(0, track.weight))
       track.volume.setTargetAtTime(level, now, .01)
     }

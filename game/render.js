@@ -5,15 +5,23 @@ void main() {
   gl_Position = vec4(uv * 2.0 - 1.0, 0., 1.);
 }`
 
-// Average the four emission texels before any blur, so even a lone light
-// in the distance contributes regardless of its position on the pixel grid.
+// Each linear sample averages a 2x2 block. In the smaller glow buffers
+// cover all four blocks so even a lone distant lamp still contributes.
 const reduce = `#version 300 es
 precision highp float;
 in vec2 uv;
 uniform sampler2D light;
+uniform bool compact;
 out vec4 result;
 void main() {
-  result = texture(light, uv);
+  if (!compact) {
+    result = texture(light, uv);
+    return;
+  }
+  vec2 d = 1. / vec2(textureSize(light, 0));
+  vec2 e = vec2(d.x, -d.y);
+  result = .25 * (texture(light, uv+d) + texture(light, uv-d)
+                + texture(light, uv+e) + texture(light, uv-e));
 }`
 
 const blur = `#version 300 es
@@ -226,10 +234,12 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
     paint()
   }
   const scene = target(w, h, 2)
-  const half = target(Math.ceil(w / 2), Math.ceil(h / 2))
+  const reduced = target(Math.ceil(w / 2), Math.ceil(h / 2))
+  let glowScale = 1
   const levels = [2, 4, 8, 16].map(k => target(Math.ceil(w / k), Math.ceil(h / k)))
   const output = { width: w, height: h, fbo: null }
   const down = program(reduce, ['light'])
+  const compact = down.uniform('compact')
   const soft = program(blur, ['light'])
   const step = soft.uniform('stepSize')
   const combine = program(finish, ['art', 'closeLight', 'nearLight', 'midLight', 'farLight', 'signs'])
@@ -240,8 +250,10 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
   const lighting = [scene.textures[0], ...levels.map(level => level.textures[0]), ...atlas]
   // Extend the scene and its glow buffers together. Sprite coordinates,
   // simulation, weather masks and the source art stay exactly 640 wide.
-  function fit(target, width) {
+  function fit(target, width, height) {
+    if (target.width === width && target.height === height) return
     target.width = width
+    target.height = height
     for (const t of target.textures) {
       gl.bindTexture(gl.TEXTURE_2D, t)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, target.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
@@ -250,7 +262,7 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
   const { sun, moon, wheel, lighthouse, floor, lights } = layout
   const draw = program(sceneShader, ['artwork', 'waves', 'columns', 'weather', 'noiseMap', 'actors', 'actorGlow'])
   const u = draw.uniform
-  const margin = u('margin')
+  const margin = u('margin'), reducedWater = u('reducedWater'), sparseDust = u('sparseDust')
   const sceneLight = lightUniforms(u)
   const shadows = new Float32Array(3 * 3), ledges = new Float32Array(3 * 2)
   const shadow = u('shadow[0]'), ledge = u('ledge[0]'), gullCount = u('gullCount')
@@ -310,32 +322,39 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
       gl.uniform1f(sputter, fx.sputter)
     }
   }
+  function addLight(x, y, radius, strength, r, g, b) {
+    const j = lightCount++ * 4
+    positions[j] = x
+    positions[j + 1] = y
+    positions[j + 2] = radius
+    positions[j + 3] = strength
+    colors[j] = r
+    colors[j + 1] = g
+    colors[j + 2] = b
+  }
+  for (let i = 0; i < lights.length; i++) {
+    const j = i * 4, rgb = parseInt(lights[i].color.slice(1), 16)
+    colors[j] = (rgb >> 16) / 255
+    colors[j + 1] = ((rgb >> 8) & 255) / 255
+    colors[j + 2] = (rgb & 255) / 255
+    colors[j + 3] = +(lights[i].kind === 'bulb')
+  }
   function updateLights({ fry, hits, time }, sign, clock, fx) {
     for (let i = 0; i < lights.length; i++) {
-      const { x, y, radius, color, kind, power = 1 } = lights[i]
-      const rgb = parseInt(color.slice(1), 16)
+      const { x, y, radius, kind, power = 1 } = lights[i]
       const j = i * 4
       swing[i] = kind === 'bulb' ? Math.round(fx.gust * (2.3 * Math.sin(5 * clock - x * .032) - .65)) : 0
       positions[j] = x + swing[i]
       positions[j + 1] = y
       positions[j + 2] = radius
       positions[j + 3] = power
-      colors[j] = (rgb >> 16) / 255
-      colors[j + 1] = ((rgb >> 8) & 255) / 255
-      colors[j + 2] = (rgb & 255) / 255
-      colors[j + 3] = +(kind === 'bulb')
     }
     // Keep the moving light independent of the pier's electrical circuits.
     lightCount = lights.length
-    function add(x, y, radius, strength, r, g, b) {
-      const j = lightCount++ * 4
-      positions.set([x, y, radius, strength], j)
-      colors.set([r, g, b, 0], j)
-    }
-    add(fry.x, fry.y, 130, fry.visible ? 1 + .65 * fry.heat : 0, 1, .71, .24)
+    addLight(fry.x, fry.y, 130, fry.visible ? 1 + .65 * fry.heat : 0, 1, .71, .24)
     for (const hit of hits) {
       const t = time - hit.start
-      add(hit.x, hit.y, 89, 1.7 * (1 - smooth(.043, .15, t)), 1, .64, .29)
+      addLight(hit.x, hit.y, 89, 1.7 * (1 - smooth(.043, .15, t)), 1, .64, .29)
     }
     if (sign) {
       // The two rows follow the same ignition sequence as the neon tubes.
@@ -347,8 +366,8 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
         }
         return lit / (end - first) * (1 + .22 * rhythm[first === 0 ? 0 : 1])
       }
-      add(sign.x, sign.y + 44, 202, .48 * power(0, 3) * smooth(-58, 0, sign.y), 1, .55, .03)
-      add(sign.x, sign.y + 84, 194, .94 * power(3, 8) * smooth(-100, -40, sign.y), 1, .04, .39)
+      addLight(sign.x, sign.y + 44, 202, .48 * power(0, 3) * smooth(-58, 0, sign.y), 1, .55, .03)
+      addLight(sign.x, sign.y + 84, 194, .94 * power(3, 8) * smooth(-100, -40, sign.y), 1, .04, .39)
     }
   }
 
@@ -396,10 +415,11 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
     paint()
   }
 
+  const mothLamps = [5, 10]
   function moths(time, night) {
     if (night <= 0) return
     // Use the tiny gold flecks on the final frame as fluttering motes.
-    for (const i of [5, 10]) {
+    for (const i of mothLamps) {
       const t = time * 4.4 + i
       const x = Math.round(lights[i].x + 17 * Math.sin(t) + 3 * Math.cos(t * 2.6))
       const y = Math.round(lights[i].y + 7 * Math.sin(2 * t) - 4 * Math.cos(.7 * t))
@@ -441,12 +461,17 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
 
   const paint = () => gl.drawArrays(gl.TRIANGLES, 0, 3)
   const emission = [scene.textures[1]]
-  return (time, mood, fx, fight, board) => {
-    if (output.width !== gl.drawingBufferWidth) {
+  return (time, mood, fx, fight, board, quality = 0) => {
+    const scale = quality >= 1 ? 2 : 1
+    if (output.width !== gl.drawingBufferWidth || glowScale !== scale) {
       output.width = gl.drawingBufferWidth
-      fit(scene, output.width)
-      fit(half, Math.ceil(output.width / 2))
-      levels.forEach((level, i) => fit(level, Math.ceil(output.width / (2 << i))))
+      glowScale = scale
+      fit(scene, output.width, h)
+      fit(reduced, Math.ceil(output.width / (2 * scale)), Math.ceil(h / (2 * scale)))
+      for (let i = 0; i < levels.length; i++) {
+        const factor = (2 << i) * scale
+        fit(levels[i], Math.ceil(output.width / factor), Math.ceil(h / factor))
+      }
     }
     const side = (output.width - w) / 2
     const { gulls, fry, kick, hits } = fight
@@ -485,6 +510,8 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
     for (const hit of hits) drawHit(hit, fight.time)
     pass(draw, scene, sources)
     gl.uniform1i(margin, side)
+    gl.uniform1i(reducedWater, quality >= 2)
+    gl.uniform1i(sparseDust, quality >= 3)
     sceneLight(time, mood, fx)
     bay(time)
     gl.uniform1i(gullCount, gulls.length)
@@ -506,12 +533,13 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, fx.mask)
     }
     paint()
-    pass(down, half, emission)
+    pass(down, reduced, emission)
+    gl.uniform1i(compact, scale === 2)
     paint()
-    let src = half
+    let src = reduced
     for (const level of levels) {
       pass(soft, level, src.textures)
-      const radius = src === half ? 1.33 : 1.5
+      const radius = (src === reduced ? 1.33 : 1.5) / scale
       gl.uniform2f(step, radius / src.width, radius / src.height)
       paint()
       src = level

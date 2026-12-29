@@ -1,7 +1,7 @@
 // One fight shared by up to three devices. Every device runs all of it, and
 // only buttons travel. When somebody's buttons arrive late, the last moments
 // are replayed with them. The host's fight is the truth and sets the clock.
-// No network, no screen and no sound in here: see docs/NEXT.md for the rest.
+// room.js owns the connections. The simulation only sees button samples.
 const syncSpan = 96 // ticks kept for a replay, .4 s
 const syncLate = 60 // the host stops waiting for late buttons after .25 s
 
@@ -36,6 +36,10 @@ function makeSync(seat) {
     input: { direction: 0, held: false, pressed: false, action: false }
   }))
   const played = new Map(), orders = [], offsets = []
+  const samples = [null, null, null], before = new Float64Array(8)
+  const sorted = [], codes = [], quiet = []
+  const ascending = (a, b) => a - b
+  let offset
   let dirty = Infinity, clock = 0, packets = 0, waited = 0
   const sync = {
     state, seat, match: 0, over: false, nudge: [0, 1, 2, 3].map(() => ({ x: 0, y: 0 })),
@@ -73,8 +77,8 @@ function makeSync(seat) {
   // How many ticks this frame owes. Friends lean towards the host's clock, so
   // when the host's fight slows down for a moment, theirs does too.
   function due(seconds, now) {
+    const fade = Math.exp(-seconds * 13)
     for (const n of sync.nudge) {
-      const fade = Math.exp(-seconds * 13)
       n.x *= fade
       n.y *= fade
     }
@@ -87,7 +91,7 @@ function makeSync(seat) {
     waited = 0
     clock += seconds * 240
     if (!hosting && offsets.length) {
-      const goal = [...offsets].sort((a, b) => a - b)[offsets.length >> 1] + now * .24
+      const goal = offset + now * .24
       const error = goal - clock
       clock += Math.abs(error) > 72 ? error : error * Math.min(1, seconds * 8)
     }
@@ -96,10 +100,10 @@ function makeSync(seat) {
 
   // One tick with your own buttons. The host can add friends who play on his
   // screen with their own controller: `others` holds their buttons by seat.
-  function step(input, others = {}) {
+  function step(input, others) {
     press(seat, input)
-    if (hosting) for (const id in others) if (others[id]) press(+id, others[id])
-    return advance()
+    if (hosting && others) for (let id = 1; id < 3; id++) if (others[id]) press(id, others[id])
+    return advance(quiet)
   }
 
   function press(id, input) {
@@ -108,12 +112,17 @@ function makeSync(seat) {
     lane.heard = tick
   }
 
-  function advance() {
+  function advance(news) {
     copyFight(state, saves[state.tick % syncSpan])
     const tick = state.tick + 1
     for (const o of orders) if (o.tick === tick) setPerson(state, o.id, o.person)
-    const inputs = lanes.map((lane, id) => state.people[id] ? buttons(lane, tick) : null)
-    return stepFight(state, inputs).filter(e => isNew(e, tick)).map(e => ({ ...e }))
+    for (let i = 0; i < lanes.length; i++) samples[i] = state.people[i] ? buttons(lanes[i], tick) : null
+    // Each event is already a fresh object. Most ticks have none at all.
+    for (const e of stepFight(state, samples)) if (isNew(e, tick)) {
+      if (news === quiet) news = []
+      news.push(e)
+    }
+    return news
   }
 
   // Until the real ones arrive, somebody keeps doing what he was doing.
@@ -137,19 +146,25 @@ function makeSync(seat) {
   }
 
   function replay() {
-    if (dirty > state.tick) return []
-    const save = saves[(dirty - 1) % syncSpan], until = state.tick, news = []
+    if (dirty > state.tick) return quiet
+    const save = saves[(dirty - 1) % syncSpan], until = state.tick
     const from = dirty - 1
     dirty = Infinity
-    if (save.tick !== from) return news
-    const before = [...state.gulls, state.fry].map(({ x, y }) => ({ x, y }))
+    if (save.tick !== from) return quiet
+    let news = quiet
+    for (let i = 0; i < sync.nudge.length; i++) {
+      const p = state.gulls[i] ?? state.fry
+      before[2 * i] = p.x
+      before[2 * i + 1] = p.y
+    }
     copyFight(save, state)
-    while (state.tick < until && state.winner < 0) news.push(...advance())
+    while (state.tick < until && state.winner < 0) news = advance(news)
     // The picture slides from where somebody was drawn to where he really is.
-    for (const [i, p] of [...state.gulls, state.fry].entries()) {
+    for (let i = 0; i < sync.nudge.length; i++) {
+      const p = state.gulls[i] ?? state.fry
       const n = sync.nudge[i]
-      n.x += before[i].x - p.x
-      n.y += before[i].y - p.y
+      n.x += before[i * 2] - p.x
+      n.y += before[i * 2 + 1] - p.y
       if (Math.hypot(n.x, n.y) > 90) n.x = n.y = 0
     }
     return news
@@ -172,7 +187,7 @@ function makeSync(seat) {
   // The last tick nobody's buttons can change any more.
   function settled() {
     let tick = state.tick
-    for (const id of [1, 2]) if (state.people[id]) tick = Math.min(tick, lanes[id].heard)
+    for (let id = 1; id < 3; id++) if (state.people[id]) tick = Math.min(tick, lanes[id].heard)
     return Math.max(tick, state.tick - syncLate)
   }
 
@@ -212,32 +227,45 @@ function makeSync(seat) {
       const trip = Math.max(0, now - packet.c - packet.w)
       offsets.push(packet.t + trip * .12 - now * .24)
       if (offsets.length > 9) offsets.shift()
+      sorted.length = offsets.length
+      for (let i = 0; i < offsets.length; i++) sorted[i] = offsets[i]
+      offset = sorted.sort(ascending)[sorted.length >> 1]
     }
-    for (const id of [0, 1, 2]) if (id !== seat && packet.b[id]) accept(id, packet.h[id], packet.b[id])
+    for (let id = 0; id < 3; id++) if (id !== seat && packet.b[id]) accept(id, packet.h[id], packet.b[id])
     if (packet.o) sync.over = true
   }
 
   const friends = []
   function lastButtons(lane) {
     const last = Math.min(lane.heard, state.tick)
-    let codes = ''
-    for (let tick = Math.max(1, last - 39); tick <= last; tick++) codes += String.fromCharCode(48 + lane.real[tick & 511])
-    return codes
+    codes.length = 0
+    for (let tick = Math.max(1, last - 39); tick <= last; tick++) codes.push(48 + lane.real[tick & 511])
+    return String.fromCharCode(...codes)
   }
 
   // What to send, once a frame: the host to every friend, a friend to the host.
-  function speak(now, to) {
-    if (!hosting) return { n: sync.match, t: state.tick, c: now, b: lastButtons(lanes[seat]) }
+  function speak(now, to, packet = {}) {
+    packet.n = sync.match
+    packet.t = state.tick
+    if (!hosting) {
+      packet.c = now
+      packet.b = lastButtons(lanes[seat])
+      return packet
+    }
     const friend = friends[to] ??= {}
-    const packet = {
-      n: sync.match, t: state.tick, c: friend.stamp, w: now - friend.at, o: sync.over,
-      h: lanes.map(lane => Math.min(lane.heard, state.tick)),
-      b: lanes.map((lane, id) => id !== to && state.people[id] ? lastButtons(lane) : '')
+    packet.c = friend.stamp
+    packet.w = now - friend.at
+    packet.o = sync.over
+    packet.h ??= []
+    packet.b ??= []
+    for (let i = 0; i < lanes.length; i++) {
+      packet.h[i] = Math.min(lanes[i].heard, state.tick)
+      packet.b[i] = i !== to && state.people[i] ? lastButtons(lanes[i]) : ''
     }
     if (friend.match !== sync.match || sync.over || ++packets % 6 === 0) {
       const tick = settled()
       packet.s = tick === state.tick || sync.over ? state : saves[tick % syncSpan]
-    }
+    } else if (packet.s) packet.s = undefined
     return packet
   }
 

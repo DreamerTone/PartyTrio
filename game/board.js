@@ -2,6 +2,13 @@
 // texels once here, including the inverse of the last pass's shake.
 function makeBoard(fight, controls, signs) {
   const board = { x: 0, y: 0, draw, pixels: new Float32Array(4096), count: 0 }
+  const title = {}, code = {}
+  function row(...names) {
+    return { names, width: names.reduce((sum, name) => sum + signs[name][0].width + 8, -8) }
+  }
+  const local = { play: row('play', 'friends'), again: row('again', 'friends') }
+  const online = { play: row('play', 'share', 'x'), again: row('again', 'share', 'x') }
+  const close = row('x')
 
   function draw(tile, shakeX, shakeY) {
     const { left, right, top } = controls.bounds
@@ -13,26 +20,29 @@ function makeBoard(fight, controls, signs) {
     board.title = null
     board.code = null
     controls.showSign()
-    let entry
+    let entryX, entryY
 
     function buttons(first, y, enabled) {
-      const names = lobby.connected ? [first, 'share', 'x'] : lobby.status ? ['x'] : [first, 'friends']
-      const width = names.reduce((sum, name) => sum + signs[name][0].width + 8, -8)
+      const { names, width } = lobby.connected ? online[first] : lobby.status ? close : local[first]
       let x = mid - Math.floor(width / 2)
       if (enabled && lobby.connected && lobby.qr) {
         const bx = Math.min(487, Math.floor(board.x + right - 139))
         const t = Math.min(1, lobby.drop / .48)
         const by = deck.y + 3 - 149 - Math.round((1 - t * t) * 296)
-        board.code = { x: bx, y: by - 26, image: lobby.qr }
+        code.x = bx
+        code.y = by - 26
+        code.image = lobby.qr
+        board.code = code
         x = Math.min(x, bx - width - 6 + shakeX)
       }
       const line = lobby.line || (first === 'play' && 'rule')
       const center = x + Math.floor(width / 2)
       if (enabled && lobby.canType) {
         const offset = first === 'play' ? 46 : 69
-        entry = [center - board.x - shakeX + offset, y - board.y - shakeY + 57]
+        entryX = center - board.x - shakeX + offset
+        entryY = y - board.y - shakeY + 57
       }
-      if (line) tile(line, (first === 'play' ? mid : center) - (signs[line][0].width >> 1) - (entry && first === 'again' ? 67 : 0),
+      if (line) tile(line, (first === 'play' ? mid : center) - (signs[line][0].width >> 1) - (entryX != null && first === 'again' ? 67 : 0),
         y + (first === 'play' ? -16 : 46))
       for (const name of names) {
         const { width, height } = signs[name][0]
@@ -51,10 +61,13 @@ function makeBoard(fight, controls, signs) {
       const swing = intro ? 2 * Math.sin(age * 1.8) : 19 * Math.sin(lift * Math.PI)
       const x = mid + Math.round(swing)
       const ignition = intro ? age : 2
-      board.title = { x, y, ignition }
+      title.x = x
+      title.y = y
+      title.ignition = ignition
+      board.title = title
       tile('title', x - 92, y, 1, ignition)
       buttons('play', y + 133, intro)
-      if (intro) return lobby.entry(entry)
+      if (intro) return lobby.entry(entryX, entryY)
     }
 
     const winner = won ? state.winner : fight.lastWinner
@@ -111,7 +124,15 @@ function makeBoard(fight, controls, signs) {
       const y = buttonY - Math.round(236 * (1 - smooth(1.5, 1.84, age)))
       buttons('again', y, true)
     }
-    lobby.entry(entry)
+    lobby.entry(entryX, entryY)
+  }
+
+  function point(x, y, type, alpha = 1) {
+    const k = board.count++ * 4
+    board.pixels[k] = x
+    board.pixels[k + 1] = y
+    board.pixels[k + 2] = type
+    board.pixels[k + 3] = alpha
   }
 
   // Launch from a fixed world position. Resolve the other end against the
@@ -122,20 +143,13 @@ function makeBoard(fight, controls, signs) {
     const dx = x - bit.x, dy = y - bit.y
     const px = Math.round(bit.x + dx * t * t + (bend * t + wind) * (1 - t))
     const py = Math.round(bit.y + dy * t - 125 * t * (1 - t))
-    function point(u, v, type, alpha = 1) {
-      const k = board.count++ * 4
-      board.pixels[k] = px + u
-      board.pixels[k + 1] = py + v
-      board.pixels[k + 2] = type
-      board.pixels[k + 3] = alpha
-    }
     // Walk the tangent in single texels. A short arc still gets a full tail.
     const vx = 2 * dx * t + bend * (1 - 2 * t) - wind
     const vy = dy - 125 * (1 - 2 * t)
     const stride = Math.max(1, Math.abs(vx), Math.abs(vy))
     const length = full ? 14 : 10
     for (let i = length; i > 0; i--) {
-      point(-Math.round(i * vx / stride), -Math.round(i * vy / stride), 5, 1 - .86 * i / length)
+      point(px - Math.round(i * vx / stride), py - Math.round(i * vy / stride), 5, 1 - .86 * i / length)
     }
     // A 4 by 3 gold center and dark amber edge against the sun path.
     const radius = full ? 4 : 2
@@ -144,24 +158,19 @@ function makeBoard(fight, controls, signs) {
       for (let u = -span; u <= span + (full ? 0 : 1); u++) {
         const rim = Math.abs(v) === radius || u === -span || u === span + (full ? 0 : 1)
         const hot = full ? Math.abs(u) + Math.abs(v) <= 2 : v === 0 && (u === 0 || u === 1)
-        point(u, v, rim ? 9 : hot ? 8 : 5)
+        point(px + u, py + v, rim ? 9 : hot ? 8 : 5)
       }
     }
   }
 
   function scatter(x, y, t, puff) {
-    for (let i = 0; i < (puff ? 30 : 9); i++) {
-      const j = board.count++ * 4
+    for (let i = 0; i < (puff ? 30 : 9) * fight.density; i++) {
       const speed = 35 + (i * 23) % 77
-      board.pixels[j] = Math.round(x + (8 + t * speed) * Math.cos(i * 2.4))
-      board.pixels[j + 1] = Math.round(y + (puff ? speed * t * Math.sin(i * 2.4) : t * (185 * t - speed)))
-      board.pixels[j + 2] = puff ? 1 : 5
-      board.pixels[j + 3] = 1 - smooth(.16, .42, t)
-      if (puff) {
-        board.pixels.copyWithin(j + 4, j, j + 4)
-        board.pixels[j + 4]++
-        board.count++
-      }
+      const px = Math.round(x + (8 + t * speed) * Math.cos(i * 2.4))
+      const py = Math.round(y + (puff ? speed * t * Math.sin(i * 2.4) : t * (185 * t - speed)))
+      const alpha = 1 - smooth(.16, .42, t)
+      point(px, py, puff ? 1 : 5, alpha)
+      if (puff) point(px + 1, py, 1, alpha)
     }
   }
 

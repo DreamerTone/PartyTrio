@@ -1,33 +1,33 @@
 # Party Trio
 
-- Fry Fight opens on the three gulls at sunset. PLAY starts the match. Hold the fry for 24 seconds in total to fill your box and win. AGAIN starts a fresh match. Gold fries below each box count wins until reload.
-- The leading box changes the sky. Three fries bring night and six bring the storm. The eighth wins. Sunset returns during the celebration.
-- The owner wants detailed pixel art, no clutter and no explanatory UI. The old collection had confusing controls and too many games at once.
-- The title, match, scene, gull and fry stills in `docs/look/` are the visual references. The owner likes the glow in `night.png` and wants the storm to be the big finish and the water to keep its color around the posts.
-- `game/evening.js` loads the artwork, fits the screen in whole physical pixels and runs the clock. Hiding the page or turning upright pauses play and audio. The turn sign alternates every 0.6 seconds.
-- `game/screen.js` requests a screen wake lock during matches and asks Android for landscape full screen on PLAY.
-- `game/controls.js` handles the signs and the local gull’s controls. Slide on the left to run. Tap on the right to jump or flap and hold to glide. Bite lunges on the ground, dives in the air and changes to throw when carrying.
-- Enter, Space or a click activates PLAY and AGAIN. A/D or arrows move, Space/W/Up jumps and J/X bites. Hold a mouse or Pencil point to steer and fly. Tap to bite toward it. The last device used selects the buttons or first-match hints.
-- `game/gamepads.js` pairs the first controller with the local gull. On the host, further controllers take free seats on a button press. Disconnecting gives that gull back to its bot. The controller of a gull that gets hit rumbles where supported.
-- FRIENDS opens a room. The owner asked for a code friends can type as well as scan. ENTER CODE accepts the six characters above the QR board or a pasted link. SHARE sends the link and code or copies the link. X returns to local play.
-- `game/room.js` loads PeerJS, qrcode and the Press Start 2P font only for rooms. The hash is the room id. The host assigns seats over reliable JSON and exchanges fight packets on unordered channel 77. The QR board is drawn after the lighting pass.
-- `game/sync.js` replays late inputs and corrects the simulation to the host. The view eases corrections, uses events for the gasp and waits for confirmation to celebrate. A silent friend gets a bot after one second. After three seconds without the host, friends continue locally with their own gull.
-- `newFight(seed, rematch, people)` copies the three player flags into the state. They default to `[true, false, false]`. Use `setPerson` on joins and departures.
-- `game/fight.js` owns the plain, serializable state, seeded randomness and hit resolution. `stepFight(state, inputs)` advances 1/240 second. Send Red, Green and Sailor a direction, pressed, held and action flag each tick. A null input uses that gull's bot. Scores are ticks in possession. Every 720 ticks completes a fry and the state stops on the winning tick.
-- `game/bots.js` plans taps and runs with a 0.25–0.40 second reaction delay. Green pursues loose fries and seeks height. Sailor hunts the carrier from above. They take turns pursuing people, pressure a leading carrier and save throws for close calls. Hits give three seconds of protection from the moment of impact.
-- `game/gull.js` handles movement, one-way landings, attacks and animation. Carrying means speed 150, a 66-pixel jump, two flaps of 36 and 26 pixels and no glide. Everyone reaches x 34–606.
-- `game/fry.js` handles the rotating fry, automatic pickup, bounces, throws and spills. The opening kick and rematch drop must touch the deck before pickup. The thrower waits 0.3 seconds. After a hit the victim waits 0.6 seconds and the others wait 0.12.
-- `game/fight-view.js` interpolates poses and stages the opening and celebration. A bobbing arrow marks each person’s gull for four seconds on joining and 1.5 seconds after getting back up.
-- Hit events name the attacker and move. The view handles the five-frame impact, kick, feathers, dive streaks, throw trail, fry heat and landings. Losing the fry with six or more filled slots slows the scene to 40% for 0.35 seconds. Wind offsets stay within eight pixels of the simulated bodies.
-- `game/board.js` anchors the signs and score boxes to the visible safe area. Nine gold crumbs per second fly to the original carrier’s box, even after a steal. `game/ui.frag` warms the box on arrival and lights the signs through their glow masks.
-- `game/art/gull/gull.json` maps all three sheets to the fry's center and turn. Mirror the x offset and use (24 − turn) modulo 48 for left.
-- `game/sound.js` starts stereo Web Audio on the first gesture and suspends when hidden. It follows the weather, gulls and fry. Each gull has a voice. The bots have quieter wings and footsteps.
-- `game/music.js` loads the four tracks after the title appears. The three 128 BPM loops share a start time and follow the sky with equal-power fades. The music dips on a gasp, rises a semitone at seven fries and gives way to the winner’s tune.
-- The audio clock drives the signs, bulbs, wheel and standing gull frames. Without sound, the display clock keeps the beat. Neither affects `stepFight`.
-- `game/weather.js` moves the wave rows, times impacts at the posts and simulates rain, spray, runoff, ripples and lightning. Four coverage masks share one texture. The fourth channel of the wave heights carries the awning dip.
-- `game/render.js` sets up WebGL 2, animates the bay and bulbs and blooms the lights from half to sixteenth size. The twelve paintings share one texture array. The scene uses seven samplers and the actor pass uses five.
-- `game/actor.frag` draws the fry behind all three gulls, Red in front and the impact star on top. The glow buffer marks silhouettes for lightning shadows. The pier and gulls share the lights in `game/lighting.glsl`, including the fry, title and impacts.
-- `game/scene.frag` draws shadows and wet reflections, then blends the actors behind the front waves, spray and near rain. On wide screens only the scenery and weather mirror past the edges. The final pass shades the outer 110 pixels.
-- The sunset floor is dry. At night and in the storm, each entry in `layout.lights` casts a broken streak. Update its `x`, `y` or optional `power` before rendering to move or dim it.
-- `game/page.html` and `game/manifest.webmanifest` set up Safari and the Home Screen.
-- Run `node game/build.mjs` to regenerate the root `index.html`. Serve the repository under `/PartyTrio/`. Claude reviews `fry-fight` before merging to `main` for GitHub Pages.
+Fry Fight is the first game. PLAY starts a match with three gulls. People can take over from bots on the same screen or join from a room. AGAIN starts a new match. Gold fries beneath the boxes count wins until reload.
+
+The owner wants detailed pixel art, few controls and almost no words. The old collection had too many games at once and confusing controls. Use the stills in `docs/look/` for comparison. Keep the neon glow, clean water around the posts and a big storm finish.
+
+## What the next game can share
+
+- Run `node game/build.mjs` after editing `game/`. It inlines the scripts, shaders, layout, sound cues and loading box in the root `index.html`. Serve the repo under `/PartyTrio/`. Claude reviews `fry-fight` and merges to `main` for GitHub Pages.
+- `page.html` and `manifest.webmanifest` set up Safari, Home Screen icons and landscape display. Update the title, description and `art/share.png` for link previews.
+- `evening.js` loads the art in parallel. Each eighth decoded advances `ui/loading.png` one frame. Each failed picture gets two retries 700 ms apart. The first painted frame dismisses the box and starts music loading.
+- `resize` fits the 640 × 427 world to whole physical pixels. Short screens follow the local gull. Wide screens mirror scenery at the sides. `controls.bounds` gives the safe area in art pixels for `board.js` and touch targets.
+- `screen.js` requests Android landscape and a match wake lock. Turning upright pauses play and audio. Hiding the page stops the frame loop. On WebGL restoration, `evening.js` rebuilds the renderer from decoded art and keeps the room, clock and fight.
+- `makeFrameBudget` measures display frames separately from game time. A two-second mean above 19 ms halves glow dimensions, then weather detail, then particle counts. Fifteen smooth seconds restore one step, at most once per match.
+- `controls.js` samples direction, held, pressed and action. Clear pressed and action after each tick. Slide on the left to run, tap on the right to jump or flap, and hold to glide. The attack button changes from bite to throw when carrying.
+- Enter or Space starts play. A/D or arrows move, Space/W/Up jumps and J/X attacks. Hold a mouse or Pencil point to steer and fly. Tap to attack toward it. Replace the gull steering logic and button pictures for a different character.
+- `gamepads.js` polls once per frame. The first controller drives the local character. On the host, further controllers claim free seats on a press. Disconnects return those seats to bots. Rumble follows the player who got hit.
+- `room.js` loads PeerJS, QR generation and the pixel font on demand. FRIENDS creates a room. The owner wanted a typed alternative to scanning, so ENTER CODE accepts the six characters above the QR or a pasted link. SHARE sends or copies the link. X leaves.
+- Change the peer ID prefix for a different game. The hash carries the public code. A session token lets a reloading friend reclaim their seat. A full room rechecks for three seconds. A silent friend gets a bot after a second. Three seconds without the host during play returns friends to local play.
+- Use reliable messages for seats and rounds. Unordered WebRTC channel 77 sends recent inputs and host corrections. Keep packet validation in `room.js` in step with the game's state and version.
+- `sync.js` keeps 96 ticks for replay and accepts late inputs on the host for 60 ticks. Each player simulates the full match. The host sets time and confirms the winner. Adapt state copying, seat changes, event IDs and on-screen correction offsets to the next simulation.
+- `sound.js` unlocks Web Audio on a gesture, pans by position and suspends on hide. `sounds/effects.json` indexes the clips in `effects.wav`. Keep the mixer and replace game-specific cues and generated ambience.
+- `music.js` starts three synchronized 128 BPM loops, crossfades with the sky and plays a separate win track. Audio time drives visual beats, with display time as a silent fallback. Neither clock changes simulation results.
+
+## Fry Fight
+
+- `fight.js` owns the serializable state and seeded randomness. `newFight(seed, rematch, people, ease)` starts a round. `stepFight(state, inputs)` advances 1/240 second. A null input delegates to `bots.js`. Solo losses raise ease and wins lower it, saved locally.
+- `gull.js` handles motion, one-way landings, attacks and frames. `fry.js` handles pickup, throws and spills. `art/gull/gull.json` locates the fry in each pose. Carrying slows running and limits flight to two flaps without gliding.
+- Every 720 ticks of possession fills one slot. The leader brings night at three slots and the storm at six. Eight slots (24 seconds total) win. The celebration returns to sunset.
+- `fight-view.js` interpolates poses, eases replay corrections and stages impacts, slow motion and celebrations. `board.js` draws signs, boxes and flying crumbs. A scoring crumb always reaches the original carrier's box.
+- `weather.js` handles waves, spray, rain, runoff and lightning. Four masks share a texture. The fourth wave-height channel carries the awning dip. Weather and fight effects reuse particles.
+- `render.js` packs the twelve pier paintings into one WebGL 2 texture array. `actor.frag` draws the fry, gulls and hits. `ui.frag` lights signs and boxes. The QR board goes on after lighting.
+- `lighting.glsl` shares lights across the pier and actors. `scene.frag` draws the water, shadows and wet floor. Move or dim a light in `art/pier/layout.json` with x, y or power. Its reflection follows at night and in the storm. Sunset stays dry.

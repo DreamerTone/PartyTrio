@@ -48,7 +48,9 @@ const gl = canvas.getContext('webgl2', {
 const [w, h] = layout.canvas
 canvas.width = w
 canvas.height = h
-let render = renderer(gl, images, sprites, frySheet, hitSheet, marker, signs)
+const makeRenderer = () => renderer(gl, images, sprites, frySheet, hitSheet, marker, signs)
+let render = makeRenderer()
+const budget = makeFrameBudget()
 
 const controls = makeControls(icons)
 const music = makeMusic()
@@ -64,10 +66,7 @@ controls.camera = board
 controls.start = name => {
   if (name === 'play' || name === 'again') enterLandscape()
   room.press(name)
-  if (fight.phase === 'match') {
-    controls.slide(true, 126)
-    stayAwake(true)
-  }
+  if (fight.phase === 'match') stayAwake(true)
 }
 let follow, lastTime, portrait = false, turnTime = 0, liftTime = 1
 function resize() {
@@ -98,6 +97,7 @@ function resize() {
   // Widen the margin continuously on approach and release so a catch or
   // throw at a cropped edge never jumps the camera.
   let oldX, oldY
+  const snap = (n, max) => clamp(Math.round(n / scale), 0, Math.floor(max / scale)) * scale
   follow = ({ x, y }) => {
     const fry = fight.fry
     const near = fry.visible ? 1 - smooth(90, 200, Math.hypot(fry.x - x, fry.y - y)) : 0
@@ -107,7 +107,6 @@ function resize() {
     // Keep the stage above the gulls clear on short Safari viewports.
     const framing = fight.phase === 'title' ? 1 : fight.phase === 'won'
       ? smooth(0, 1.12, fight.age) : 1 - smooth(0, .86, fight.age)
-    const snap = (n, max) => clamp(Math.round(n / scale), 0, Math.floor(max / scale)) * scale
     dx = side ? -side * scale : snap(dx + (left - dx) * framing, w * scale - width)
     const stage = Math.max(28 - controls.bounds.top, 290 - controls.bounds.bottom)
     const stageTop = clamp(stage * scale, 0, top)
@@ -151,6 +150,7 @@ function transition(t) {
   ramp('swell', +entering, entering ? .21 : .08, entering ? .95 : .83)
 }
 
+const turnNotice = {}
 function turnSign(seconds) {
   if (portrait) turnTime += seconds
   else liftTime += seconds
@@ -161,15 +161,16 @@ function turnSign(seconds) {
   const { left, top, right, bottom } = controls.bounds
   const t = liftTime / .46
   const y = board.y + (top + bottom) / 2 - 46
-  board.turn = {
-    x: Math.round(board.x + (left + right) / 2 - 66 + 15 * Math.sin(5 * t)),
-    y: Math.round(y + 9 * Math.sin(t * Math.PI) - (y + 100) * t * t),
-    frame: Math.floor(turnTime / .6) % 2, dim: .4 + .6 * smooth(0, .85, t)
-  }
+  board.turn = turnNotice
+  turnNotice.x = Math.round(board.x + (left + right) / 2 - 66 + 15 * Math.sin(5 * t))
+  turnNotice.y = Math.round(y + 9 * Math.sin(t * Math.PI) - (y + 100) * t * t)
+  turnNotice.frame = Math.floor(turnTime / .6) % 2
+  turnNotice.dim = .4 + .6 * smooth(0, .85, t)
 }
 
 // The clock driving waves and lights never resets at a dissolve.
 function advance(seconds) {
+  fight.density = budget.level >= 3 ? .5 : 1
   const dt = fight.update(seconds, mood.night + mood.storm, -Math.min(35, weather.gust * 48))
   room.frame(seconds)
   const gull = ownGull()
@@ -181,7 +182,7 @@ function advance(seconds) {
     progress = Math.min(1, progress + dt / duration)
     transition(progress)
   }
-  weather.update(elapsed, dt, mood, target === 2, fight)
+  weather.update(elapsed, dt, mood, target === 2, fight, budget.level >= 2)
   stayAwake(fight.phase === 'match')
   controls.slide(fight.phase === 'match', Math.round(126 * (1 - smooth(0, .37, fight.age))), seconds)
   controls.carry(gull, room.seat)
@@ -191,7 +192,8 @@ function advance(seconds) {
 }
 
 function frame(ms) {
-  if (document.hidden) return
+  if (document.hidden || !render || gl.isContextLost()) return
+  if (!portrait) budget.sample(ms, fight.phase === 'match', lastTime == null)
   const seconds = lastTime == null ? 0 : (ms - lastTime) / 1000
   lastTime = ms
   if (!portrait) {
@@ -199,7 +201,7 @@ function frame(ms) {
     advance(Math.min(.1, seconds))
   } else if (!musicRequested) advance(0)
   turnSign(seconds)
-  render(elapsed, mood, weather, fight, board)
+  render(elapsed, mood, weather, fight, board, budget.level)
   if (!musicRequested) {
     box.className = 'done'
     setTimeout(() => box.remove(), 400)
@@ -210,18 +212,26 @@ function frame(ms) {
 }
 
 let musicRequested = false
+// Safari can show a cached page before or after restoring its GPU resources.
+// Keep one frame loop and rebuild only the GPU side, including room artwork.
 let handle = requestAnimationFrame(frame)
-document.addEventListener('visibilitychange', () => {
+function suspendFrames() {
   cancelAnimationFrame(handle)
   lastTime = null
-  if (!document.hidden && !gl.isContextLost()) handle = requestAnimationFrame(frame)
-})
+}
+function resumeFrames() {
+  suspendFrames()
+  if (document.hidden || gl.isContextLost()) return
+  resize()
+  render ??= makeRenderer()
+  handle = requestAnimationFrame(frame)
+}
+document.addEventListener('visibilitychange', resumeFrames)
+window.addEventListener('pagehide', suspendFrames)
+window.addEventListener('pageshow', resumeFrames)
 canvas.addEventListener('webglcontextlost', e => {
   e.preventDefault()
-  cancelAnimationFrame(handle)
+  suspendFrames()
+  render = null
 })
-canvas.addEventListener('webglcontextrestored', () => {
-  render = renderer(gl, images, sprites, frySheet, hitSheet, marker, signs)
-  lastTime = null
-  handle = requestAnimationFrame(frame)
-})
+canvas.addEventListener('webglcontextrestored', resumeFrames)

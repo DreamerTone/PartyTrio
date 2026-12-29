@@ -23,22 +23,37 @@ function makeControls(icons) {
     refresh()
   }
 
-  const signs = new Map()
-  let pressedSign, signId, offset
+  const signs = []
+  let signCount = 0, pressedSign, signId, offset
   function showSign(name, x, y, width, height) {
-    if (name) signs.set(name, { x, y, width, height })
-    else signs.clear()
+    if (!name) {
+      signCount = 0
+      return
+    }
+    const sign = signs[signCount++] ??= {}
+    sign.name = name
+    sign.x = x
+    sign.y = y
+    sign.width = width
+    sign.height = height
   }
   function onSign(e) {
-    for (const [name, sign] of signs) {
+    for (let i = 0; i < signCount; i++) {
+      const sign = signs[i]
       const dx = e.clientX / unit - sign.x, dy = e.clientY / unit - sign.y
-      if (dx >= -2 && dx < sign.width + 2 && dy >= -2 && dy < sign.height + 2) return name
+      if (dx >= -2 && dx < sign.width + 2 && dy >= -2 && dy < sign.height + 2) return sign.name
     }
   }
-  function playSign(name = signs.has('play') ? 'play' : 'again') {
-    if (!signs.has(name) || state.paused) return
-    signs.clear()
-    state.start(name)
+  function playSign(name) {
+    if (state.paused) return
+    for (let i = 0; i < signCount; i++) {
+      const current = signs[i].name
+      if (name ? current === name : current === 'play' || current === 'again') {
+        signCount = 0
+        state.start(current)
+        return
+      }
+    }
   }
 
   // One lesson per device family. Switching to touch hides the hints

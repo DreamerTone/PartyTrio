@@ -1,7 +1,7 @@
-# Job 9 done
+# Job 10 done
 
-- FRIENDS opens a room. At the owner’s request, ENTER CODE accepts the six characters above the QR board.
-- Friends can join mid-fight, start a rematch and keep playing with bots if the host drops.
-- Three WebKit players agreed on scores with 120 ms delay and 3% packet loss. I left sync.js unchanged.
+- Slow frames now reduce glow, weather and particles in order. The fight stays unchanged.
+- Drawing, storm effects and online replay reuse buffers. The notes cover what the next game can share.
+- The title, room and match recover after graphics loss, including the room QR code.
 
-I used local signaling with real WebRTC channels. Public PeerJS and physical iPad sharing still need a check.
+I used WebKit and Chromium with simulated inputs and local WebRTC signaling. Physical iPad play and public PeerJS routing remain unverified.

@@ -79,7 +79,7 @@ function pierMix(ctx, music, recorded, seat) {
     stereo.pan.value = pan(x)
     volume.connect(stereo).connect(master)
     let source, frequency
-    if (type === 'sine' || type === 'triangle') {
+    if (type === 'triangle') {
       source = ctx.createOscillator()
       source.type = type
       frequency = source.frequency
@@ -117,7 +117,6 @@ function pierMix(ctx, music, recorded, seat) {
     v.gain.linearRampToValueAtTime(level * random(.91, 1.05), at + attack)
     v.gain.exponentialRampToValueAtTime(level * .005, at + length)
     v.gain.linearRampToValueAtTime(0, at + length + .008)
-    return v
   }
 
   // Everything the gulls do is one stretch of game/sounds/effects.wav.
@@ -145,7 +144,8 @@ function pierMix(ctx, music, recorded, seat) {
 
   // Red, the small green one and the big sailor each have their own voice.
   // Your own gull is louder than the others.
-  const throat = id => [1, 1.2, .83][id] ?? 1
+  const pitches = [1, 1.2, .83]
+  const throat = id => pitches[id] ?? 1
   const mine = (id, level) => id === seat() ? level : level - 6
   const cry = (x, id) => clip('cry', x, mine(id, -24), throat(id))
 
