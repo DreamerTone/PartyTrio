@@ -17,13 +17,13 @@ float voltage(bool left) {
   float dropout = .65 * pulse(t, .20, .078) + .96 * pulse(t, .5, .16);
   float buzz = sin(time * 11. + (left ? 0. : 2.7)) + .32 * sin(time * 37.);
   float fault = sputter * smoothstep(.32, 1., buzz);
-  float swell = (left ? rhythm.x : rhythm.y) * (.03 + .17 * night - .09 * storm);
+  float swell = (left ? rhythm.x : rhythm.y) * (.03 * (1. - night) + (night - storm) / 3. + .11 * storm);
   return (1. + swell) * (1. + night * (hum - dropout)) * (1. - .88 * fault) * (1. - .84 * dip);
 }
 
 float bulbFlicker(int i) {
   float phase = float(i) * 8.71;
   float beat = ((i & 1) == 0 ? rhythm.x : rhythm.y);
-  float swell = beat * (.015 * (1. - night) + .10 * (night - storm));
+  float swell = beat * (.015 * (1. - night) + (night - storm) / 6.);
   return swell + .043 * sin(time * 5.6 + phase) + .028 * sin(time * 14.1 + phase * 2.7);
 }

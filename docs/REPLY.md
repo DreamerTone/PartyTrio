@@ -1,7 +1,7 @@
-# Job 7 done
+# Job 8 done
 
-- Nine larger gold crumbs a second leave glowing trails and warm the box as they land.
-- The song follows the sky, dips on a gasp, rises at seven and gives way to the winner’s tune.
-- The title, pier lights, wheel and idle gulls keep the beat even with sound off.
+- The pier fits short and wide screens. Turning upright pauses play. Night lights pulse a third brighter.
+- Touch, keys, mouse and Pencil share Red. Key and controller hints drop away as you use them.
+- Three controllers can join. Hits rumble the right controller and bots return on disconnect.
 
-I checked playback in WebKit and Chromium. I couldn’t check the mix on physical iPad speakers.
+I used WebKit and Chromium with simulated devices and controllers. Physical Pencil input, rumble, wake lock and Android full screen still need a hardware check.

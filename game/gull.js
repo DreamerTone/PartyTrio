@@ -11,13 +11,13 @@ function below(x, y) {
   return surface
 }
 
-function newGull(id, x, facing) {
+function newGull(id, x, facing, person) {
   return {
     id, x, y: deck.y, lastX: x, lastY: deck.y, vx: 0, vy: 0, facing,
     grounded: true, jumping: false, jumpHeight: 80, takeoff: deck.y, apex: deck.y,
     coyote: 0, buffer: 0, flaps: 0, stroke: 0, glide: 0, crouch: 0, skid: 0,
     distance: 0, idle: 0, blink: 2.7 + id * .44,
-    mode: 'free', timer: 0, freeze: 0, shield: 0, marker: id === 0 ? 960 : 0
+    mode: 'free', timer: 0, freeze: 0, shield: 0, marker: person ? 960 : 0
   }
 }
 
@@ -141,9 +141,7 @@ function stepGull(s, g, input) {
       setMove(g, 'brake', 34)
       emit(s, g, 'skid')
     } else {
-      if (g.mode === 'dizzy') {
-        if (g.id === 0) g.marker = 360
-      }
+      if (g.mode === 'dizzy' && s.people[g.id]) g.marker = Math.max(g.marker, 360)
       if (g.mode === 'stuck') {
         emit(s, g, 'pop')
         g.crouch = .065

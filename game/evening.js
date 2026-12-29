@@ -15,10 +15,11 @@ const [images, sprites, [frySheet], [hitSheet], [marker], icons, signs] = await 
   loadArt('fx', ['hit']),
   loadArt('ui', ['you']),
   loadArt('ui', ['move-ring', 'move-foot', 'move-foot-down', 'jump', 'jump-down',
-    'throw', 'throw-down', 'bite-red', 'bite-red-down']),
-  Promise.all(['title', 'play', 'again', 'rule', 'boxes', 'win'].map(async (name, i) => {
+    'throw', 'throw-down', 'bite-red', 'bite-red-down',
+    'key-move', 'key-jump', 'key-bite', 'pad-move', 'pad-jump', 'pad-bite']),
+  Promise.all(['title', 'play', 'again', 'turn', 'rule', 'boxes', 'win'].map(async (name, i) => {
     const sign = 'sign-' + name
-    return [name, await loadArt('ui', i < 3 ? [sign, sign + '-glow'] : [name])]
+    return [name, await loadArt('ui', i < 4 ? [sign, sign + '-glow'] : [name])]
   })).then(Object.fromEntries)
 ])
 
@@ -33,15 +34,34 @@ let render = renderer(gl, images, sprites, frySheet, hitSheet, marker, signs)
 const controls = makeControls(icons)
 const music = makeMusic()
 const play = enableSound(music)
-const fight = makeFight(play, [controls, null, null])
+const inputs = [controls, null, null]
+const fight = makeFight(play, inputs)
+const pollPads = makeGamepads(inputs, fight, play.unlock)
+const stayAwake = matchWakeLock()
 const [gull] = fight.gulls
 const board = makeBoard(fight, controls, signs)
-controls.start = fight.start
-let follow
+controls.camera = board
+controls.start = () => {
+  enterLandscape()
+  fight.start()
+  stayAwake(true)
+}
+let follow, lastTime, portrait = false, turnTime = 0, liftTime = 1
 function resize() {
   const width = Math.round(document.body.clientWidth * devicePixelRatio)
   const height = Math.round(document.body.clientHeight * devicePixelRatio)
-  const scale = Math.ceil(Math.max(width / w, height / h))
+  const scale = Math.max(Math.ceil(height / h), Math.floor(Math.min(width / 560, height / 290)),
+    Math.ceil(devicePixelRatio))
+  const side = Math.max(0, Math.ceil((width / scale - w) / 2))
+  if (canvas.width !== w + 2 * side) canvas.width = w + 2 * side
+  board.rows = Math.floor(height / scale)
+  if (portrait !== (height > width)) {
+    portrait = height > width
+    if (portrait) turnTime = 0
+    liftTime = 0
+    lastTime = null
+    play.pause(portrait)
+  }
   const spare = h * scale - height
   // Favor the sea slightly, while keeping the crescent in the shorter Safari view.
   const top = Math.round(spare / 2 + Math.min(spare * .06, scale * 1.5))
@@ -49,9 +69,9 @@ function resize() {
   // Keep the GPU surface at art size. The compositor repeats each texel
   // scale times on both axes, with the origin on a physical pixel boundary.
   const css = n => n / devicePixelRatio + 'px'
-  canvas.style.width = css(w * scale)
+  canvas.style.width = css(canvas.width * scale)
   canvas.style.height = css(h * scale)
-  controls.resize(scale)
+  controls.resize(scale, portrait)
   // Widen the margin continuously on approach and release so a catch or
   // throw at a cropped edge never jumps the camera.
   let oldX, oldY
@@ -65,12 +85,13 @@ function resize() {
     const framing = fight.phase === 'title' ? 1 : fight.phase === 'won'
       ? smooth(0, 1.12, fight.age) : 1 - smooth(0, .86, fight.age)
     const snap = (n, max) => clamp(Math.round(n / scale), 0, Math.floor(max / scale)) * scale
-    dx = snap(dx + (left - dx) * framing, w * scale - width)
-    const stageTop = clamp((28 - controls.bounds.top) * scale, 0, top)
+    dx = side ? -side * scale : snap(dx + (left - dx) * framing, w * scale - width)
+    const stage = Math.max(28 - controls.bounds.top, 290 - controls.bounds.bottom)
+    const stageTop = clamp(stage * scale, 0, top)
     dy = snap(dy + (stageTop - dy) * framing, spare)
     board.x = dx / scale
     board.y = dy / scale
-    if (dx !== oldX) canvas.style.left = css(-dx)
+    if (dx !== oldX) canvas.style.left = css(-dx - side * scale)
     if (dy !== oldY) canvas.style.top = css(-dy)
     oldX = dx
     oldY = dy
@@ -83,7 +104,7 @@ window.addEventListener('resize', resize)
 document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false })
 
 const weather = makeWeather(play)
-let elapsed = 0, lastTime, target = 0, progress = 1, duration
+let elapsed = 0, target = 0, progress = 1, duration
 let mood = { night: 0, storm: 0, wind: 0, rain: 0, swell: 0 }
 let from
 
@@ -107,11 +128,25 @@ function transition(t) {
   ramp('swell', +entering, entering ? .21 : .08, entering ? .95 : .83)
 }
 
+function turnSign(seconds) {
+  if (portrait) turnTime += seconds
+  else liftTime += seconds
+  if (liftTime >= .46) {
+    board.turn = null
+    return
+  }
+  const { left, top, right, bottom } = controls.bounds
+  const t = liftTime / .46
+  const y = board.y + (top + bottom) / 2 - 46
+  board.turn = {
+    x: Math.round(board.x + (left + right) / 2 - 66 + 15 * Math.sin(5 * t)),
+    y: Math.round(y + 9 * Math.sin(t * Math.PI) - (y + 100) * t * t),
+    frame: Math.floor(turnTime / .6) % 2, dim: .4 + .6 * smooth(0, .85, t)
+  }
+}
+
 // The clock driving waves and lights never resets at a dissolve.
-function frame(ms) {
-  if (document.hidden) return
-  const seconds = lastTime == null ? 0 : Math.min(.1, (ms - lastTime) / 1000)
-  lastTime = ms
+function advance(seconds) {
   const dt = fight.update(seconds, mood.night + mood.storm, -Math.min(35, weather.gust * 48))
   elapsed += dt
   const best = Math.max(...fight.state.scores)
@@ -122,11 +157,23 @@ function frame(ms) {
     transition(progress)
   }
   weather.update(elapsed, dt, mood, target === 2, fight)
-  controls.slide(fight.phase === 'match', Math.round(126 * (1 - smooth(0, .37, fight.age))))
+  stayAwake(fight.phase === 'match')
+  controls.slide(fight.phase === 'match', Math.round(126 * (1 - smooth(0, .37, fight.age))), seconds)
   controls.carry(gull)
   syncBeat(fight, music.update(seconds, mood, fight, best))
   play('update', elapsed, mood, weather, gull, fight.fry)
   follow(gull)
+}
+
+function frame(ms) {
+  if (document.hidden) return
+  const seconds = lastTime == null ? 0 : (ms - lastTime) / 1000
+  lastTime = ms
+  if (!portrait) {
+    pollPads()
+    advance(Math.min(.1, seconds))
+  } else if (!musicRequested) advance(0)
+  turnSign(seconds)
   render(elapsed, mood, weather, fight, board)
   if (!musicRequested) {
     musicRequested = true

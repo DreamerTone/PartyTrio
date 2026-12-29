@@ -2,14 +2,22 @@ const fryTicks = 3 * 240, fullBox = 8 * fryTicks
 
 // A save point is just this object. One tick consumes three button samples.
 // A null sample delegates those buttons to the corresponding local bot.
-function newFight(seed = 0x50494552, rematch = false) {
+function newFight(seed = 0x50494552, rematch = false, people = [true, false, false]) {
   return {
-    tick: 0, seed, fry: newFry(rematch), events: [],
+    tick: 0, seed, people: [...people], fry: newFry(rematch), events: [],
     scores: [0, 0, 0], winner: -1, live: false,
-    gulls: [newGull(0, 246, 1), newGull(1, 406, -1), newGull(2, 326, -1)],
+    gulls: [246, 406, 326].map((x, id) => newGull(id, x, id ? -1 : 1, people[id])),
     brains: [newBrain(0), newBrain(1), newBrain(2)],
     pursuer: 0, pursuitUntil: 0, nextRush: 0
   }
+}
+
+function setPerson(s, id, active) {
+  if (s.people[id] === active) return
+  s.people[id] = active
+  s.gulls[id].marker = active ? 960 : 0
+  s.pursuitUntil = 0
+  if (!active) s.brains[id] = newBrain(id)
 }
 
 function randomFight(s) {
@@ -41,7 +49,7 @@ function strikeGull(s, g, dir, attacker) {
   const hit = emit(s, g, 'bonk', dir)
   hit.attacker = attacker
   hit.kind = s.fry.projectile === attacker ? 'throw' : s.gulls[attacker].mode
-  if (g.id === 0 && attacker !== 0) s.nextRush = s.tick + 1510
+  if (s.people[g.id] && !s.people[attacker]) s.nextRush = s.tick + 1510
 }
 
 function resolveAttack(s, a) {

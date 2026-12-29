@@ -79,6 +79,7 @@ function makeFight(play, inputs) {
         play(type, x, value, id)
         return
       case 'bonk': {
+        inputs[id]?.rumble?.()
         const a = state.gulls[attacker]
         const dive = kind === 'dive', thrown = kind === 'throw'
         const cx = thrown ? x - value * 10 : a.x + a.facing * (dive ? 38 : 43)
@@ -115,7 +116,7 @@ function makeFight(play, inputs) {
   function start() {
     match.lastWinner = state.winner
     match.rematch = match.phase === 'won'
-    const next = newFight((Math.random() * 4294967296) >>> 0, match.rematch)
+    const next = newFight((Math.random() * 4294967296) >>> 0, match.rematch, state.people)
     if (!match.rematch) {
       for (const g of next.gulls) {
         const p = gulls[g.id]
@@ -192,6 +193,7 @@ function makeFight(play, inputs) {
       match.time += dt
       ageEffects(wind)
       const f = state.fry, owner = f.owner
+      inputs[0]?.sample?.(state)
       for (const e of stepFight(state, inputs)) event(e, wet)
       if (owner >= 0 && f.owner !== owner && state.scores[owner] >= 6 * fryTicks) slow = .35
       if (f.owner >= 0 && (owner !== f.owner || state.tick >= lift)) sendCrumb(state.gulls[f.owner], false)

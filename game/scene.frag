@@ -8,7 +8,8 @@ uniform sampler2D waves, columns, weather, noiseMap, actors, actorGlow;
 uniform vec3 stripSize, scroll, wheel;
 uniform float wind, rain, swell, horizon, line, feet;
 uniform vec2 moon, beacon, boards, posts[6], ledge[3];
-uniform int gullCount;
+uniform int gullCount, margin;
+bool wing;
 uniform vec3 shadow[3]; // x, y, height above the surface
 uniform bool cloth;
 uniform float swing[18];
@@ -82,6 +83,7 @@ vec3 wetWood(vec3 c, vec2 p) {
     float core = exp(-sq(x * (4.3 + 3.2 * grain.g)));
     vec3 hue = lightColors[i].rgb;
     if (i == fry) {
+      if (wing) continue;
       // The low, moving light also catches water in the darker grain.
       float reach = 1. - smoothstep(70., 245., feet - source.y);
       gold = hue * (1.06 * pool + .26 * core) + vec3(.40, .32, .16) * core * dashes;
@@ -104,7 +106,7 @@ vec3 wetWood(vec3 c, vec2 p) {
   c += (1. - c) * vec3(.48, .68, 1.) * flash * (.16 + .43 * wet);
   // Short, inverted fragments of the lit sprite break at the same grain
   // and plank seams as the reflected signs. Jumping lifts it out of view.
-  if (p.y >= feet) {
+  if (!wing && p.y >= feet) {
     float z = p.y - feet;
     vec2 q = vec2(p.x + jitter, feet - 1. - floor(z * 4.5));
     vec4 mirror = texelFetch(actors, ivec2(q), 0);
@@ -175,7 +177,7 @@ vec3 sky(vec2 p, inout vec3 lamp) {
     lamp *= .38 + 1.1 * chase;
   }
 
-  if (night < 1. && p.y >= 45. && p.y < 103.) {
+  if (!wing && night < 1. && p.y >= 45. && p.y < 103.) {
     for (int i = 0; i < 3; i++) {
       vec2 d = vec2(abs(p.x - flock[i].x), p.y - flock[i].y);
       if (d.x > 2. || d.y != (d.x == 2. ? flock[i].z : 0.)) continue;
@@ -259,7 +261,7 @@ vec3 sea(vec2 p, inout vec3 lamp) {
       c += (1. - c) * cabin * beam * (1. - smoothstep(1., 27., ship.y));
     }
   }
-  if (abs(p.x - title.x) < 105. && depth < 110.) {
+  if (!wing && abs(p.x - title.x) < 105. && depth < 110.) {
     // Reflect the live tube mask so dark letters leave gaps in the water.
     vec2 uv = vec2(p.x + round(drift * 8. + crest * 13.),
                    title.y + 105. - floor(depth * .92 + crest * 16.));
@@ -416,6 +418,12 @@ float hardShadow(vec2 p) {
 
 void main() {
   vec2 p = floor(gl_FragCoord.xy);
+  // Fold only the painting, its weather and the permanent lights. Keep
+  // the actors, their reflections and their shadows in world space.
+  float width = float(textureSize(artwork, 0).x);
+  p.x -= float(margin);
+  wing = p.x < 0. || p.x >= width;
+  if (wing) p.x = width - .5 - abs(mod(p.x + .5, 2. * width) - width);
   ivec2 pos = ivec2(p);
   ivec2 wood = pierPixel(p);
   vec4 plank = painted(dayPier, wood);
@@ -444,20 +452,20 @@ void main() {
     vec4 source = lights[fry];
     vec2 offset = (p - source.xy) / source.z;
     float r2 = dot(offset, offset);
-    if (r2 < 1. && source.w > 0. && p.y < boards.y) {
+    if (!wing && r2 < 1. && source.w > 0. && p.y < boards.y) {
       float falloff = sq(1. - r2) / (1. + 4. * r2);
       float grain = smoothstep(.035, .47, dot(c, vec3(.3, .45, .25)));
       vec3 warmth = lightColors[fry].rgb * lightColors[fry].rgb;
       c += (1. - c) * warmth * falloff * (.17 + .55 * grain) * mix(.36, 1., night) * source.w;
     }
-    for (int i = fry + 1; i < lightCount; i++) {
+    for (int i = fry + 1; !wing && i < lightCount; i++) {
       vec2 d = (p - lights[i].xy) / lights[i].z;
       float strength = sq(max(0., 1. - dot(d, d))) * lights[i].w;
       c += (1. - c) * lightColors[i].rgb * .42 * strength;
     }
     if (flash > 0.) {
       c = rimLight(c, wood);
-      if (p.y >= feet && p.y < boards.y) c *= 1. - .86 * flash * hardShadow(p);
+      if (!wing && p.y >= feet && p.y < boards.y) c *= 1. - .86 * flash * hardShadow(p);
     }
   } else {
     if (p.y < horizon) {
@@ -478,7 +486,7 @@ void main() {
     if (rain > 0.) c = mix(c, vec3(.67, .83, .97), drops.r * rain);
   }
   if (abs(p.y - line) <= 4. && storm < 1.) c = mix(foam(c, p), c, storm);
-  for (int i = 0; i < gullCount; i++) {
+  for (int i = 0; !wing && i < gullCount; i++) {
     vec2 d = p - shadow[i].xy;
     if (solid && abs(d.y) < 6. && p.x >= ledge[i].x && p.x <= ledge[i].y) {
       float contact = 1. - smoothstep(0., 170., shadow[i].z);
@@ -486,9 +494,11 @@ void main() {
       c *= 1. - (.14 + .5 * contact) * (1. - smoothstep(.12, 1., radius));
     }
   }
-  vec4 actor = texelFetch(actors, pos, 0);
-  c = mix(c, actor.rgb, actor.a);
-  lamp = lamp * (1. - actor.a) + texelFetch(actorGlow, pos, 0).rgb;
+  if (!wing) {
+    vec4 actor = texelFetch(actors, pos, 0);
+    c = mix(c, actor.rgb, actor.a);
+    lamp = lamp * (1. - actor.a) + texelFetch(actorGlow, pos, 0).rgb;
+  }
   if (swell > 0. && p.y > 230.) {
     c = roller(c, p, top.z, scroll.z, stripSize.x + stripSize.y, stripSize.z);
   }

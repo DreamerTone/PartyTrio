@@ -34,9 +34,28 @@ void main() {
 const finish = `#version 300 es
 precision highp float;
 in vec2 uv;
-uniform sampler2D art, closeLight, nearLight, midLight, farLight;
+uniform sampler2D art, closeLight, nearLight, midLight, farLight, signs;
 uniform vec2 shake;
+uniform float dim;
+uniform ivec4 turn; // top left on canvas, frame in atlas
 out vec4 result;
+vec3 notice(vec3 c, ivec2 p) {
+  if (p.x < -7 || p.x >= 139 || p.y < -7 || p.y >= 99) return c;
+  vec4 paint = vec4(0.);
+  if (p.x >= 0 && p.x < 132 && p.y >= 0 && p.y < 92)
+    paint = texelFetch(signs, turn.zw + p, 0);
+  vec3 glow = vec3(0.);
+  for (int i = -6; i <= 6; i += 2) {
+    for (int j = -6; j <= 6; j += 2) {
+      ivec2 q = p + ivec2(i, j);
+      if (q.x < 0 || q.x >= 132 || q.y < 0 || q.y >= 92) continue;
+      glow += texelFetch(signs, turn.zw + q + ivec2(264, 0), 0).rgb
+        * exp(-float(i*i + j*j) / 19.) * .1;
+    }
+  }
+  c = mix(c, paint.rgb, paint.a);
+  return c + (1. - c) * glow;
+}
 void main() {
   vec2 size = vec2(textureSize(art, 0));
   vec2 pos = clamp(vec2(uv.x, 1. - uv.y) + shake / size, .5 / size, 1. - .5 / size);
@@ -50,7 +69,12 @@ void main() {
   float peak = max(glow.r, max(glow.g, glow.b));
   c += (1. - c) * glow / (1. + peak);
   vec2 edge = uv - .5;
+  edge.x *= size.x / 640.;
+  float outside = max(0., abs(edge.x) * 640. - 320.);
+  edge.x = clamp(edge.x, -.5, .5);
   c *= 1. - .14 * smoothstep(.14, .48, dot(edge,edge));
+  c *= 1. - (2. / 3.) * smoothstep(0., 110., outside);
+  if (turn.y > -99) c = notice(c * dim, ivec2(gl_FragCoord.x, size.y - gl_FragCoord.y) - turn.xy);
   result = vec4(c, 1.);
 }`
 
@@ -199,12 +223,23 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
   const down = program(reduce, ['light'])
   const soft = program(blur, ['light'])
   const step = soft.uniform('stepSize')
-  const combine = program(finish, ['art', 'closeLight', 'nearLight', 'midLight', 'farLight'])
+  const combine = program(finish, ['art', 'closeLight', 'nearLight', 'midLight', 'farLight', 'signs'])
   const shake = combine.uniform('shake')
-  const lighting = [scene.textures[0], ...levels.map(level => level.textures[0])]
+  const turn = combine.uniform('turn'), dim = combine.uniform('dim')
+  const lighting = [scene.textures[0], ...levels.map(level => level.textures[0]), ...atlas]
+  // Extend the scene and its glow buffers together. Sprite coordinates,
+  // simulation, weather masks and the source art stay exactly 640 wide.
+  function fit(target, width) {
+    target.width = width
+    for (const t of target.textures) {
+      gl.bindTexture(gl.TEXTURE_2D, t)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, target.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+    }
+  }
   const { sun, moon, wheel, lighthouse, floor, lights } = layout
   const draw = program(sceneShader, ['artwork', 'waves', 'columns', 'weather', 'noiseMap', 'actors', 'actorGlow'])
   const u = draw.uniform
+  const margin = u('margin')
   const sceneLight = lightUniforms(u)
   const shadows = new Float32Array(3 * 3), ledges = new Float32Array(3 * 2)
   const shadow = u('shadow[0]'), ledge = u('ledge[0]'), gullCount = u('gullCount')
@@ -396,6 +431,13 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
   const paint = () => gl.drawArrays(gl.TRIANGLES, 0, 3)
   const emission = [scene.textures[1]]
   return (time, mood, fx, fight, board) => {
+    if (output.width !== gl.drawingBufferWidth) {
+      output.width = gl.drawingBufferWidth
+      fit(scene, output.width)
+      fit(half, Math.ceil(output.width / 2))
+      levels.forEach((level, i) => fit(level, Math.ceil(output.width / (2 << i))))
+    }
+    const side = (output.width - w) / 2
     const { gulls, fry, kick, hits } = fight
     dance(fight.beat)
     const dx = kick ? -kick : fx.shake[0], dy = fx.shake[1]
@@ -428,9 +470,10 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
       shadows[i * 3 + 2] = gull.surface.y - gull.y
       ledges.set(gull.surface.x, i * 2)
     }
-    if (gulls[0].marker) drawMarker(gulls[0])
+    for (const gull of gulls) if (gull.marker) drawMarker(gull)
     for (const hit of hits) drawHit(hit, fight.time)
     pass(draw, scene, sources)
+    gl.uniform1i(margin, side)
     sceneLight(time, mood, fx)
     bay(time)
     gl.uniform1i(gullCount, gulls.length)
@@ -463,6 +506,11 @@ function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
       src = level
     }
     pass(combine, output, lighting)
+    const notice = board.turn
+    if (notice) {
+      gl.uniform4i(turn, side + notice.x, notice.y, 132 * notice.frame, tiles.turn.row)
+      gl.uniform1f(dim, notice.dim)
+    } else gl.uniform4i(turn, 0, -100, 0, 0)
     gl.uniform2f(shake, dx, dy)
     paint()
   }

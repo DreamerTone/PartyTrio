@@ -1,9 +1,9 @@
 // Unlock inside a user gesture. Keep one context across interruptions and
 // discard any delayed effects when leaving the page, including thunder.
 function enableSound(music) {
-  let context, mix, active = false
+  let context, mix, active = false, paused = false
   function start() {
-    if (document.hidden || (active && context.state === 'running')) return
+    if (paused || document.hidden || (active && context.state === 'running')) return
     try {
       context ??= new AudioContext({ latencyHint: 'interactive' })
       context.resume().catch(() => {}) // Safari can require the end of a touch.
@@ -30,9 +30,16 @@ function enableSound(music) {
   document.addEventListener('visibilitychange', () => document.hidden ? stop() : restore())
   window.addEventListener('pagehide', stop)
   window.addEventListener('pageshow', restore)
-  return (event, ...args) => {
+  function play(event, ...args) {
     if (active) mix[event](...args)
   }
+  play.unlock = start
+  play.pause = value => {
+    paused = value
+    if (paused) stop()
+    else restore()
+  }
+  return play
 }
 
 function pierMix(ctx, music) {

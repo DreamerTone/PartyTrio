@@ -23,7 +23,9 @@ function makeBoard(fight, controls, signs) {
 
     if (intro || (!won && !rematch && age < .63)) {
       const lift = intro ? 0 : smooth(.11, .62, age)
-      const y = edge + 1 - Math.round(lift * 185)
+      // On a short phone lose the ropes before sacrificing any lettering.
+      const crop = clamp(290 - (board.rows ?? 427), 0, 19)
+      const y = edge + 1 - crop - Math.round(lift * 185)
       const swing = intro ? 2 * Math.sin(age * 1.8) : 19 * Math.sin(lift * Math.PI)
       const x = mid + Math.round(swing)
       const ignition = intro ? age : 2
@@ -51,10 +53,11 @@ function makeBoard(fight, controls, signs) {
     const rows = Math.ceil((wins[winner] || 0) / 4)
     const buttonY = Math.min(91, edge + 86) + 79
     const centerY = buttonY - 79 - 6 * Math.max(0, rows - 1)
+    const room = Math.floor((right - left) / 2) - 24
     for (let id = 0; id < 3; id++) {
       const move = id === winner ? slide : 0
-      const lane = (id - 1) * 58
-      const side = Math.sign(id - winner) * (id === 1 ? 66 : 124)
+      const lane = (id - 1) * Math.min(58, room)
+      const side = room < 110 ? lane : Math.sign(id - winner) * Math.min(room, id === 1 ? 66 : 124)
       const x = mid + Math.round(lane + (side - lane) * slide)
       const since = fight.time - fight.pops[id]
       const hop = since < .3 ? Math.sin(Math.PI * since / .3) * 8 : 0

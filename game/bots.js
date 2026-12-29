@@ -54,16 +54,16 @@ function runAway(s, g, b, green) {
 }
 
 function pursue(s, g, b, target, green) {
-  const red = target.id === 0
-  if (red && (s.pursuitUntil <= s.tick || disabled(s.gulls[s.pursuer]))) {
-    // One pursuer, one waiting near the opposite landing. Give Red room
-    // to recover and stagger even a change of pursuer.
-    const other = s.gulls[3 - g.id]
-    s.pursuer = !disabled(other) && Math.abs(other.x - target.x) + 60 < Math.abs(g.x - target.x)
+  const person = s.people[target.id]
+  if (person && (s.pursuitUntil <= s.tick || disabled(s.gulls[s.pursuer]))) {
+    // Only a second bot can take over the chase.
+    const other = s.gulls[3 - g.id - target.id]
+    s.pursuer = !s.people[other.id] && !disabled(other) &&
+      Math.abs(other.x - target.x) + 60 < Math.abs(g.x - target.x)
       ? other.id : g.id
     s.pursuitUntil = s.tick + 480
   }
-  if (red && s.pursuer !== g.id) {
+  if (person && s.pursuer !== g.id) {
     b.goal = target.x < 320 ? 463 : 177
     if (Math.abs(b.goal - g.x) < 80 && g.y > 175) planJump(s, g, b, 3)
     return
@@ -75,7 +75,7 @@ function pursue(s, g, b, target, green) {
   // gets a longer run before the next committed bite.
   const wait = behind === 0 ? 332 : behind > fryTicks ? 650 : 490
   const ready = s.tick - s.fry.heldSince >= wait && s.tick >= b.attack &&
-    !target.shield && (!red || s.tick >= s.nextRush)
+    !target.shield && (!person || s.tick >= s.nextRush)
   const side = Math.sign(dx) || g.facing
   const error = (randomFight(s) - .5) * (green ? 60 : 44)
   b.goal = target.x + clamp(target.vx * .19, -30, 30) + error
@@ -86,7 +86,7 @@ function pursue(s, g, b, target, green) {
     b.input.action = true
     b.jump = b.hold = 0
     b.attack = s.tick + 405 + Math.floor(randomFight(s) * 155)
-    if (red) s.nextRush = s.tick + 235
+    if (person) s.nextRush = s.tick + 235
   } else if (dy < -46 && dist < 195) {
     planJump(s, g, b, dy < -115 ? 3 : dy < -75 ? 2 : 1)
   } else if (!green && ready && dist < 202 && dist > 68 && dy > -48) {
@@ -109,7 +109,9 @@ function think(s, g, b) {
   } else if (owner < 0) {
     const point = landingPoint(s.fry)
     const dx = Math.abs(point.x - g.x)
-    const gap = s.scores[g.id] - s.scores[0]
+    let humanScore = -1
+    for (let i = 0; i < 3; i++) if (s.people[i]) humanScore = Math.max(humanScore, s.scores[i])
+    const gap = humanScore < 0 ? 0 : s.scores[g.id] - humanScore
     const hangBack = gap > fryTicks * .22 && !g.shield
     b.goal = point.x + (randomFight(s) - .5) * (!s.live ? 72 : green ? 17 : 44)
     if (hangBack && s.live && s.fry.rest < 0) {
