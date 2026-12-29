@@ -6,7 +6,7 @@
 4. Pass the Smudge — live
 5. Fishy Business — live
 6. Cloudflare room server (tested locally, disabled) — live
-7. Rigged — waiting
+7. Rigged — checking
 8. Backseat Drivers — waiting
 9. Act Natural — waiting
 10. Pillow Fort — waiting

@@ -60,6 +60,8 @@ function label(p: Player) {
 function outcome(s: State, final: boolean) {
   if (s.game === 'Pass the Smudge')
     return final ? 'Our gallery' : 'Gallery complete!'
+  if (s.game === 'Rigged' && !final && !s.winner)
+    return s.news.includes('+1') ? 'Flag shared!' : 'No points'
   if (s.winner === 'team') return final ? 'Team victory!' : 'Team wins!'
   if (!s.winner) return final ? 'So close!' : 'Time’s up!'
   if (s.winner === 'tie') return 'It’s a tie!'
@@ -105,6 +107,11 @@ function resultView(
   rules?: Rules,
 ) {
   const points = (p: Player) => (rules?.total ? p.score : p.rounds)
+  const unit = rules?.total
+    ? s.game === 'Fishy Business'
+      ? 'coin'
+      : 'point'
+    : 'win'
   const standings = [...s.players].sort(
     (a, b) =>
       points(b) - points(a) ||
@@ -115,7 +122,7 @@ function resultView(
       const won = p.id === s.winner || s.winner === 'team'
       return `<div class="pt-score-row ${won ? 'pt-winner' : ''}">
       <strong>${label(p)}</strong><span>${escape(fact(p))}</span>
-      ${rules?.unscored ? '' : rules?.total ? `<b>${p.score} ${p.score === 1 ? 'coin' : 'coins'}</b>` : `<b>${p.rounds} ${p.rounds === 1 ? 'win' : 'wins'}</b>`}
+      ${rules?.unscored ? '' : `<b>${points(p)} ${unit}${points(p) === 1 ? '' : 's'}</b>`}
     </div>`
     })
     .join('')

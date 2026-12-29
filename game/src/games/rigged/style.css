@@ -1,0 +1,117 @@
+[data-game='Rigged'] #gameInfo {
+  position: static;
+  transform: none;
+  font: 400 1em var(--title);
+}
+[data-game='Rigged'] #event {
+  display: none;
+}
+[data-game='Rigged'] #aim {
+  text-align: center;
+  line-height: 1.1;
+  max-width: 50vw;
+}
+.ribbon {
+  position: absolute;
+  top: max(0.5em, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 0.18em;
+  width: 52vw;
+  line-height: 1.1;
+}
+.ribbon div,
+.ribbon span,
+.ribbon em,
+.racers {
+  color: white;
+  background: var(--ink);
+  border-radius: 1.25em;
+  padding: 0.3em 0.95em;
+  border: 2px solid var(--ink);
+  font-style: normal;
+  font-weight: 400;
+}
+.ribbon div {
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+  font-size: 1.13em;
+  padding: 0.23em 0.92em 0.23em 0.26em;
+}
+.ribbon b {
+  border-radius: 1.2em;
+  color: var(--ink);
+  background: #ffda47;
+  font-weight: 400;
+  white-space: nowrap;
+  padding: 0.19em 0.62em;
+}
+.ribbon span {
+  background: #e9fffc;
+  color: var(--ink);
+}
+.ribbon em {
+  background: #ffdf54;
+  color: var(--ink);
+}
+.racers {
+  position: absolute;
+  left: var(--pad);
+  top: 6.2em;
+  width: 11.4em;
+  max-width: 20vw;
+  background: #1b1440ed;
+  border-color: white;
+  box-shadow: 0 0.2em 0 #1b144066;
+  color: #ffed7d;
+  text-align: center;
+  padding: 0.45em 0.75em 0.35em;
+  line-height: 1;
+}
+.racers div {
+  display: flex;
+  align-items: center;
+  margin: 0.38em 0;
+  gap: 0.5em;
+}
+.racers i {
+  width: 0.92em;
+  height: 0.92em;
+  border-radius: 0.4em;
+  border: 1px solid white;
+  flex-shrink: 0;
+}
+.racers span {
+  color: white;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  text-align: left;
+}
+.racers small {
+  display: block;
+  font-size: 0.9em;
+  margin-top: 0.1em;
+  color: #9ef0f5;
+}
+.racers strong {
+  font-size: 1.33em;
+  font-weight: 400;
+  margin-left: auto;
+}
+@media (max-height: 540px) {
+  .ribbon,
+  .racers {
+    font-size: 11px;
+  }
+  .racers {
+    top: 5.6em;
+  }
+  [data-game='Rigged'] #aim {
+    font-size: 11px;
+    max-width: 45vw;
+  }
+}

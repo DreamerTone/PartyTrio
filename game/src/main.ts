@@ -141,6 +141,7 @@ function start(mode: 'join' | 'host' | 'solo', code: string) {
   setInterval(() => {
     const now = performance.now()
     controls.studio = Boolean(activity().view?.studio)
+    controls.forward = Boolean(activity().view?.forward)
     motion = controls.enabled
       ? controls.read((now - lastSample) * 0.001)
       : idle()

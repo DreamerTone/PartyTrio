@@ -80,6 +80,14 @@ function play(
 }
 
 const effects: Record<string, Note[]> = {
+  dash: [
+    [410, 3500, 0.27, 0.22, 'noise'],
+    [90, 625, 0.19, 0.16, 'triangle'],
+  ],
+  guard: [
+    [485, 401, 0.44, 0.12, 'triangle'],
+    [882, 880, 0.34, 0.085, 'sine', 0.06],
+  ],
   brush: [
     [2400, 450, 0.21, 0.068, 'noise'],
     [660, 750, 0.123, 0.066, 'triangle'],
@@ -222,6 +230,29 @@ function schedule() {
     const chord = chords[(bar + seed) % 4]
     const hz = (m: number) => 440 * 2 ** ((m + (seed % 7) - 69) / 12)
     const at = next + (board && step % 2 ? 0.034 : 0)
+    if (track === 'Rigged') {
+      // Bouncing marimba and a rubber bass, with a ratchet before the downbeat.
+      const note = hz(
+        chord[[0, 2, 3, 2, 1, 2, 0, 1][step]] + (bar % 2 ? 12 : 0),
+      )
+      if (step % 2 === 0) {
+        play(at, [169, 47, 0.21, 0.14])
+        play(at, [note * 0.54, note / 2, 0.32, 0.17, 'triangle'])
+      } else {
+        play(at, [note * 2.02, note * 2, 0.21, 0.102])
+        play(at, [note * 3, note * 3.01, 0.105, 0.051, 'triangle'])
+      }
+      if (step === 3 || step === 7) {
+        play(at, [3800, 150, 0.146, 0.076, 'noise'])
+        play(at, [440, 190, 0.12, 0.075, 'triangle', 0.073])
+      }
+      if (step === 7 && bar === 3)
+        for (let j = 1; j <= 3; j++)
+          play(at, [1410, 318, 0.059, 0.062, 'noise', j * 0.045])
+      next += step % 2 ? 0.189 : 0.224
+      beat++
+      continue
+    }
     if (track === 'Fishy Business') {
       // Pizzicato bass with a muted reed answering on the off-beat.
       const bass = hz(chord[0] - 12)

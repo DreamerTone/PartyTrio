@@ -1,16 +1,16 @@
 # Party Trio
 
-The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge and Fishy Business are live at https://dreamertone.github.io/PartyTrio/. Public releases e97b25b, ef3efed, 223f936, 0a920c8 and 3487524 were checked through Chromium on Pages. No REVIEW.md or FEEDBACK.md at the start of the server job.
+The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge and Fishy Business are live at https://dreamertone.github.io/PartyTrio/. Public releases e97b25b, ef3efed, 223f936, 0a920c8 and 3487524 were checked through Chromium on Pages. No REVIEW.md or FEEDBACK.md at the start of Rigged.
 
 ## In progress
 
-Job 6 passed. The optional server is tested locally and off. Check Pages serves the expected new client and blank rooms.json. Read any owner notes, then start Rigged with a half-page design before code. Keep that door development-only until all ten checks pass. Use import.meta.env?.DEV for development doors so the Node server tests can import the shared types.
+Job 7, Rigged, behind a development-only door. The block prototype had a few zero-score matches and too many draw calls. Shorter race clocks, better jump timing and instanced traps are in place. 79 tests passed. Using game/tests/rigged-frames.mjs, rigged-devices.mjs and rigged-matches.mjs in separate Chromium processes. Complete the independent review, record all ten lines in docs/checks/rigged.md, then make the door public, publish and verify it. Next is Backseat Drivers. Read any new owner feedback at each job boundary. Local server client b46e891 is live, the public setting is blank and the optional Worker is off.
 
 ## How to continue
 
 Work under game/. Node 24, npm ci and system Chromium. npm test for rules and bots, npm run e2e for the three-browser room and cannon. The other browser scripts under tests/ use separate Chromium processes and the real worker clock with fixed-step bursts for time skips. Use SwiftShader. Local room tests use a loopback relay. Network and browser commands in this workspace require sandbox escalation. Run browser suites separately when the software GPU is busy.
 
-Publish with npm run publish:pages in game/. Commit game, updated docs, generated root index.html, party-assets and .nojekyll together. Keep older hashed chunks. Pull before pushing to main. Use node tests/live.mjs "Fishy Business" when the public script matches the local build. Eight hourly follow-ups were scheduled for this chat.
+Publish with npm run publish:pages in game/. Commit game, updated docs, generated root index.html, party-assets and .nojekyll together. Keep older hashed chunks. Pull before pushing to main. Use node tests/live.mjs "Rigged" when the public script matches the local build. Eight hourly follow-ups were scheduled for this chat.
 
 ## Decisions and limits
 

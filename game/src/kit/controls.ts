@@ -32,6 +32,7 @@ const touchButton = (key: Button, label: string, icon = '') =>
  * farther apart than a whole tap. Movement is already in world coordinates. */
 export class Controls {
   studio = false
+  forward = false
   yaw = 0
   pitch = 0.31
   device: Device = navigator.maxTouchPoints > 0 ? 'touch' : 'keys'
@@ -304,6 +305,7 @@ export class Controls {
     // heading, taking the short arc even across the -pi/+pi seam.
     const moving = !!(move.x || move.z)
     const auto = !this.look && performance.now() - this.lastLook > 1000
+    if (this.forward && auto && !moving) this.trailing = 0
     if (!moving && auto && this.trailing !== undefined) {
       const delta = this.trailing - this.yaw
       this.yaw +=

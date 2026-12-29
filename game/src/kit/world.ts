@@ -18,6 +18,9 @@ export interface View {
   jump?: string
   studio?: boolean
   closeup?: boolean
+  forward?: boolean
+  observe?(s: State, me: Player): string | undefined
+  eyeFloor?: number
   hideTags?: boolean
   arrange?(s: State, me: Player, positions: T.Vector3[]): void
   visible?(s: State, p: Player, me: Player): boolean
@@ -54,6 +57,7 @@ let mod: Mod | undefined
 function dispose(obj: T.Object3D) {
   obj.traverse((mesh) => {
     if (mesh instanceof T.Mesh) {
+      if (mesh instanceof T.InstancedMesh) mesh.dispose()
       mesh.geometry.dispose()
       mesh.material.map?.dispose()
     }
@@ -158,6 +162,7 @@ export function play(
   dt: number,
 ) {
   if (s.game && !view) return
+  const watching = view?.observe?.(s, me)
   const blend = 1 - Math.exp(-19 * dt)
   if (!game) boardUpdate(t, s)
   s.players.forEach((p, n) => {
@@ -168,7 +173,7 @@ export function play(
     a.group.visible = !loaded && (view?.visible?.(s, p, me) ?? true)
     const m = Math.hypot(p.vx, p.vz)
     // Local movement starts between packets and converges to the host.
-    if (local && !loaded && p.cool < 1.1) {
+    if (!watching && local && !loaded && p.cool < 1.1) {
       pos.x += i.x * 6 * dt
       pos.z += i.z * 6 * dt
     }
@@ -189,7 +194,8 @@ export function play(
   const pos = avatars.get(me.id)!.group.position
   focused +=
     ((s.focusTime > 0 && s.focus ? 1 : 0) - focused) * (1 - Math.exp(-9 * dt))
-  aim.copy(pos)
+  aim.copy((watching && avatars.get(watching)?.group.position) || pos)
+  if (view?.eyeFloor !== undefined) aim.y = Math.max(aim.y, view.eyeFloor)
   aim.y += view?.studio ? 2.01 : 1.14
   if (s.focus)
     aim.lerp(
