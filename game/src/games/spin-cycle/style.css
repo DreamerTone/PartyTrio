@@ -85,16 +85,16 @@
 .sc-sub,
 .sc-clock {
   right: var(--pad);
-  top: calc(var(--sc-base) + 4.11em);
+  top: calc(var(--sc-base) + 4.58em);
   font-size: 0.99em;
 }
 .sc-clock {
-  top: calc(var(--sc-base) + 6.68em);
+  top: calc(var(--sc-base) + 7.12em);
   color: #ffde60;
 }
 .sc-tool {
   left: var(--pad);
-  top: calc(var(--sc-base) + 4.62em);
+  top: calc(var(--sc-base) + 5.62em);
   font-size: 0.96em;
 }
 #hud[data-game='Spin Cycle'] #aim {

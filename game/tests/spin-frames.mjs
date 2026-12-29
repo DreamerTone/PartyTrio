@@ -183,6 +183,24 @@ await harness(async (launch, base) => {
     let s = await ctx.tick(6)
     assert.equal(s.data.save, 7)
     assert.equal(s.data.resume, 0)
+    for (const [width, height] of [
+      [1180, 820],
+      [844, 390],
+    ]) {
+      await page.setViewportSize({ width, height })
+      await shot('offer' + width)
+      const gaps = await page.evaluate(() => {
+        const rect = (q) => document.querySelector(q).getBoundingClientRect()
+        return {
+          chapter: rect('.sc-tool').top - rect('#title').bottom,
+          pause: rect('.sc-sub').top - rect('.corner').bottom,
+          skip: rect('#skipWarm').top - rect('.sc-tool').bottom,
+          guide: rect('#aim').top - rect('.sc-recent').bottom,
+        }
+      })
+      console.log('HUD gaps', width, JSON.stringify(gaps))
+      assert.ok(Object.values(gaps).every((x) => x >= 1))
+    }
     await shot('offer')
     const pad = { x: 6, z: 6 }
     s = await ctx.walk(ctx.people, pad, 1.12)

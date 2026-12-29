@@ -4,7 +4,7 @@ The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge, Fishy Business, Rigged, 
 
 ## In progress
 
-Job 17 Spin Cycle is built behind a dev-only door. Its block version exposed a repeated fall on a failed Catapult shortcut. Requiring the far edge fixed it. Active deliveries and special hazards brought pacing toward an hour, with 50 duos and 50 trios completing every chapter. An early save test returned after a reload to the second chapter. Independent checks 1 to 5, 9 and 10 passed. All 295 tests passed, the polished browser trip took 49m 28s of play. The reviewer got the sentence and buttons, and the warm-up now states when to press the power. Results record individual mishaps and airtime. Finish checks 6 to 8 using game/test-results/spin-{new,rules,soak,strategy3,vt,build,budget,devices,matches}.log and spin-new-*.png. See game/tests/spin-frames.mjs for --resume, --blocks and --recheck. Verify final save, rooms and device evidence before opening. Public link still serves Petty Gods and all earlier games. No other jobs remain after this one.
+Spin Cycle passed all ten checks in docs/checks/spin-cycle.md. Door open in the build. Push, check the current script and play the public door in Chromium. Once verified, mark it live and begin the next job in docs/QUEUE.md. Read any new feedback before starting.
 
 ## How to continue
 
