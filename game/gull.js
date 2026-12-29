@@ -1,14 +1,15 @@
 const clamp = (v, low, high) => Math.max(low, Math.min(high, v))
 
-function makeGull(play) {
-  const { frames, runStep } = gullArt
+function makeGull(play, input, startX, sheet = 0) {
+  const { runStep } = gullArt
   const floor = { y: layout.floor.feet, x: [0, layout.canvas[0]] }
-  const dt = 1 / 240, speed = 175, rise = 160 / (.34 * .34), fall = 1780
-  const boosts = [44, 34, 24]
+  const rise = 160 / (.34 * .34), fall = 1780
+  const freeBoosts = [44, 34, 24], carryBoosts = [36, 26]
+  let windup = 0, throwing = 0, direction = 1, jumpHeight = 80
   const effects = gullEffects()
-  const pose = { x: 320, y: floor.y, facing: 1, frame: frames.stand[0],
+  const pose = { sheet, holding: false, winding: false, x: startX, y: floor.y, facing: 1, frame: gullArt.frames.stand[0],
     surface: floor, pixels: new Float32Array(4096), count: 0 }
-  let x = pose.x, y = pose.y, vx = 0, vy = 0, lastX = x, lastY = y, remainder = 0
+  let x = pose.x, y = pose.y, vx = 0, vy = 0, lastX = x, lastY = y
   let grounded = true, coyote = 0, buffer = 0, jumping = false, takeoff = y
   let flaps = 0, stroke = 0, glide = 0, apex = y, crouch = 0, skid = 0
   let distance = 0, idle = 0, blink = between(2, 4)
@@ -21,17 +22,21 @@ function makeGull(play) {
     return surface
   }
 
-  function launch() {
+  function launch(carrying) {
     play?.('jump', x)
-    vy = -rise * .34
+    jumpHeight = carrying ? 66 : 80
+    vy = -Math.sqrt(2 * rise * jumpHeight)
     jumping = true
     takeoff = y
     grounded = false
     coyote = buffer = crouch = skid = glide = 0
   }
 
-  function steer(dir, wet) {
-    if ((x <= 34 && dir < 0) || (x >= 606 && dir > 0)) dir = 0
+  function steer(dt, dir, wet, carrying, speed) {
+    // Leave room for the tip when running into a wall with a full beak.
+    const edge = carrying ? 90 : 34
+    const left = Math.min(x, edge), right = Math.max(x, layout.canvas[0] - edge)
+    if ((x <= left && dir < 0) || (x >= right && dir > 0)) dir = 0
     if (dir) {
       pose.facing = dir
       if (grounded && !vx) effects.puff(x, y, -dir, .75, wet)
@@ -46,16 +51,25 @@ function makeGull(play) {
     }
     const change = speed * dt / (dir ? .12 : .1)
     vx += clamp(dir * speed - vx, -change, change)
-    x = clamp(x + vx * dt, 34, 606)
-    if (x === 34 || x === 606) vx = 0
+    x = clamp(x + vx * dt, left, right)
+    if (x === left || x === right) vx = 0
     if (grounded) distance += Math.abs(x - lastX)
   }
 
-  function step(input, wet) {
+  function step(dt, wet, fry) {
+    const carrying = fry.owner === gull
+    const speed = carrying ? 150 : 175
+    const boosts = carrying ? carryBoosts : freeBoosts
     lastX = x
     lastY = y
     const lastFrame = Math.floor(distance / runStep)
-    steer(input.direction, wet)
+    steer(dt, input.direction, wet, carrying, speed)
+    if (input.toss && carrying && windup <= 0) {
+      direction = pose.facing
+      windup = .06
+    }
+    input.toss = false
+    if (windup > 0 || throwing > 0) pose.facing = direction
     const ground = below(x, y)
     if (grounded && ground.y > y) {
       grounded = jumping = false
@@ -68,7 +82,7 @@ function makeGull(play) {
       // Reserve taps in the last .12 s of a descent for the landing.
       const free = Math.min(.12, (420 - vy) / fall)
       const reach = free * (vy + .5 * fall * free) + (.12 - free) * 420
-      if (grounded || coyote > 0) launch()
+      if (grounded || coyote > 0) launch(carrying)
       else if (flaps < boosts.length && (vy < 0 || ground.y - y > reach)) {
         vy = -Math.sqrt(2 * rise * boosts[flaps++])
         jumping = false
@@ -80,11 +94,11 @@ function makeGull(play) {
     }
     if (!grounded) {
       if (jumping && !input.held && vy < 0) {
-        // Short taps cap the arc at 40. Ease off a later release near the apex.
-        vy = -Math.sqrt(Math.max(.15 * vy * vy, 2 * rise * (y - takeoff + 40)))
+        // Short taps cap the arc at half height. Ease off a later release near the apex.
+        vy = -Math.sqrt(Math.max(.15 * vy * vy, 2 * rise * (y - takeoff + jumpHeight / 2)))
         jumping = false
       }
-      if (vy >= 0 && input.held && buffer <= 0) {
+      if (!carrying && vy >= 0 && input.held && buffer <= 0) {
         glide += dt
         vy = 70 + 13 * Math.sin(glide * 5)
         y += vy * dt
@@ -95,8 +109,9 @@ function makeGull(play) {
         y += (vy + next) * .5 * dt
         vy = next
       }
-      if (y < 72) {
-        y = 72
+      const ceiling = carrying ? Math.max(72, Math.min(lastY, 96)) : 72
+      if (y < ceiling) {
+        y = ceiling
         vy = 0
       }
       apex = Math.min(y, apex)
@@ -107,7 +122,7 @@ function makeGull(play) {
         grounded = true
         vy = flaps = stroke = glide = 0
         crouch = .07
-        if (buffer > 0) launch()
+        if (buffer > 0) launch(carrying)
         apex = y
       }
     }
@@ -128,41 +143,57 @@ function makeGull(play) {
     crouch -= dt
     skid -= dt
     stroke -= dt
+    throwing -= dt
+    if (windup > 0 && (windup -= dt) <= 0) {
+      fry.release(gull, direction, vx, vy)
+      throwing = .16
+    }
     effects.step(dt, x, y, vx, Math.abs(vx) === speed)
   }
 
-  function animation() {
+  function catchFry() {
+    // A quick return from another gull can interrupt the follow-through.
+    throwing = 0
+    if (x < 80) pose.facing = 1
+    if (x > layout.canvas[0] - 80) pose.facing = -1
+  }
+
+  function animation(holding) {
+    const frames = holding ? gullArt.carry : gullArt.frames
+    if (windup > 0) return frames.windup[0]
+    if (throwing > 0) return frames.throw[0]
     if (grounded) {
       if (skid > 0) return frames.skid[0]
       if (crouch > 0) return frames.crouch[0]
       if (vx) return frames.run[Math.floor(distance / runStep) % frames.run.length]
-      return idle >= blink ? frames.blink[0] : frames.stand[Math.floor(idle * 4) % frames.stand.length]
+      return !holding && idle >= blink ? frames.blink[0] : frames.stand[Math.floor(idle * 4) % frames.stand.length]
     }
     if (stroke > 0) {
       if (stroke > .13) return frames.flapDown[0]
       return stroke > .07 ? frames.flapLevel[0] : frames.flapUp[0]
     }
-    if (glide) return frames.glide[Math.floor(glide * 3) % frames.glide.length]
+    if (!holding && glide) return frames.glide[Math.floor(glide * 3) % frames.glide.length]
     if (vy < -65) return frames.rise[0]
     if (vy < 65) return frames.flapLevel[0]
     return frames.fall[vy > 260 ? 1 : 0]
   }
 
-  function update(seconds, input, wet) {
-    remainder += seconds
-    while (remainder >= dt) {
-      step(input, wet)
-      remainder -= dt
-    }
-    const mix = remainder / dt
+  function draw(mix, holding) {
+    pose.holding = holding
+    pose.winding = windup > 0
     pose.x = Math.round(lastX + (x - lastX) * mix)
     pose.y = Math.round(lastY + (y - lastY) * mix)
     pose.surface = below(pose.x, pose.y)
-    pose.frame = animation()
+    pose.frame = animation(holding)
     effects.plot(pose)
-    return pose
   }
-  return { pose, update }
+  const gull = {
+    pose, step, draw, catchFry,
+    get x() { return x },
+    get y() { return y },
+    get moving() { return !!(vx || vy || windup > 0) }
+  }
+  return gull
 }
 
 function gullEffects() {

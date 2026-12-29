@@ -4,11 +4,12 @@ precision highp sampler2D;
 
 #include "lighting.glsl"
 uniform highp sampler2DArray artwork;
-uniform sampler2D waves, columns, weather, noiseMap, actors;
+uniform sampler2D waves, columns, weather, noiseMap, actors, actorGlow;
 uniform vec3 stripSize, scroll, wheel;
 uniform float wind, rain, swell, horizon, line, feet;
-uniform vec2 moon, beacon, boards, posts[6], ledge;
-uniform vec3 shadow; // x, y, height above the surface
+uniform vec2 moon, beacon, boards, posts[6], ledge[3];
+uniform int gullCount;
+uniform vec3 shadow[3]; // x, y, height above the surface
 
 layout(location=0) out vec4 paint;
 layout(location=1) out vec4 emission;
@@ -54,11 +55,11 @@ vec3 wetWood(vec3 c, vec2 p) {
   float deck = smoothstep(.12, .27, depth) * (1. - .34 * smoothstep(.87, 1., depth));
   float jitter = round((grain.a - .5) * 6. + (ripple.b - .5) * (5. + 4. * storm));
 
-  vec3 reflection = vec3(0.), strings = vec3(0.);
+  vec3 reflection = vec3(0.), strings = vec3(0.), gold = vec3(0.);
   for (int i = 0; i < lightCount; i++) {
     vec4 source = lights[i];
     bool bulb = lightColors[i].a > .5;
-    float radius = source.z * (bulb ? .30 : .50) * (1. + .14 * storm);
+    float radius = i == fry ? 39. : source.z * (bulb ? .30 : .50) * (1. + .14 * storm);
     float dx = p.x + .5 - source.x;
     if (abs(dx) >= radius || p.y < source.y || source.w <= 0.) continue;
     float power = source.w * (1. - .82 * dip);
@@ -75,6 +76,13 @@ vec3 wetWood(vec3 c, vec2 p) {
     float pool = exp(-3.2 * sq(x));
     float core = exp(-sq(x * (4.3 + 3.2 * grain.g)));
     vec3 hue = lightColors[i].rgb;
+    if (i == fry) {
+      // The low, moving light also catches water in the darker grain.
+      float reach = 1. - smoothstep(70., 245., feet - source.y);
+      gold = hue * (1.06 * pool + .26 * core) + vec3(.40, .32, .16) * core * dashes;
+      gold *= source.w * edge * reach * (.73 + .27 * plank) * (.69 + .45 * dashes + .13 * puddle);
+      continue;
+    }
     vec3 streak = hue * hue * (.93 * pool + .93 * core);
     streak += core * smoothstep(.55, .80, facet) * .89;
     if (bulb) strings += power * edge * streak;
@@ -86,6 +94,7 @@ vec3 wetWood(vec3 c, vec2 p) {
   float peak = max(reflection.r, max(reflection.g, reflection.b));
   reflection += strings * (1. - .87 * smoothstep(.12, 1., peak));
   c += (1. - c) * reflection * wet * deck * (night + .31 * storm);
+  c += (1. - c) * min(vec3(1.), gold * night * (.7 + .3 * deck));
   // The lightning is the only broad source above the open deck.
   c += (1. - c) * vec3(.48, .68, 1.) * flash * (.16 + .43 * wet);
   // Short, inverted fragments of the lit sprite break at the same grain
@@ -354,6 +363,15 @@ void main() {
       lamp *= 1. - .82 * dip;
     }
     c = pier(p, c, lamp);
+    vec4 source = lights[fry];
+    vec2 offset = (p - source.xy) / source.z;
+    float r2 = dot(offset, offset);
+    if (r2 < 1. && source.w > 0. && p.y < boards.y) {
+      float falloff = sq(1. - r2) / (1. + 4. * r2);
+      float grain = smoothstep(.035, .47, dot(c, vec3(.3, .45, .25)));
+      vec3 warmth = lightColors[fry].rgb * lightColors[fry].rgb;
+      c += (1. - c) * warmth * falloff * (.17 + .55 * grain) * mix(.36, 1., night);
+    }
     if (flash > 0.) c = rimLight(c, pos);
   } else {
     if (p.y < horizon) {
@@ -374,15 +392,17 @@ void main() {
     if (rain > 0.) c = mix(c, vec3(.67, .83, .97), drops.r * rain);
   }
   if (abs(p.y - line) <= 4. && storm < 1.) c = mix(foam(c, p), c, storm);
-  vec2 d = p - shadow.xy;
-  if (solid && abs(d.y) < 6. && p.x >= ledge.x && p.x <= ledge.y) {
-    float contact = 1. - smoothstep(0., 170., shadow.z);
-    float radius = length(d / (vec2(24., 4.8) * (.4 + .6 * contact)));
-    c *= 1. - (.14 + .5 * contact) * (1. - smoothstep(.12, 1., radius));
+  for (int i = 0; i < gullCount; i++) {
+    vec2 d = p - shadow[i].xy;
+    if (solid && abs(d.y) < 6. && p.x >= ledge[i].x && p.x <= ledge[i].y) {
+      float contact = 1. - smoothstep(0., 170., shadow[i].z);
+      float radius = length(d / (vec2(24., 4.8) * (.4 + .6 * contact)));
+      c *= 1. - (.14 + .5 * contact) * (1. - smoothstep(.12, 1., radius));
+    }
   }
   vec4 actor = texelFetch(actors, pos, 0);
   c = mix(c, actor.rgb, actor.a);
-  lamp *= 1. - actor.a;
+  lamp = lamp * (1. - actor.a) + texelFetch(actorGlow, pos, 0).rgb;
   if (swell > 0. && p.y > 230.) {
     c = roller(c, p, top.z, scroll.z, stripSize.x + stripSize.y, stripSize.z);
   }

@@ -1,7 +1,7 @@
-# Job 2 done
+# Job 3 done
 
-- Both painted sheets are in `docs/look/gull/`.
-- Surf, weather, neon and gull sounds follow the action in stereo.
-- Web Audio starts on the first gesture and pauses when hidden.
+- The giant fry drops, tumbles, bounces and settles on the deck or any platform.
+- Red grabs it on contact, carries the weight and throws by touch, J or X.
+- Gold light, wet reflections, crumbs and stereo sounds follow the fry.
 
-The best of three image-tool passes still has slight variations in the magenta and standing bodies. I checked audio levels over seven evenings and tested playback in Chromium and WebKit. Physical iPad sound and performance remain unverified.
+Red starts left of the drop so the first bounce is visible. The camera and movement limits leave room for the fry at the edges. I played all three skies in WebKit and Chromium. Sound and 60 fps on a physical iPad remain unverified.

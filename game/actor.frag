@@ -3,11 +3,12 @@ precision highp float;
 precision highp sampler2D;
 
 #include "lighting.glsl"
-uniform sampler2D sheet, normals;
+uniform sampler2D sheet, normals, frySheet;
 uniform ivec2 origin, anchor;
 uniform ivec3 pose; // foot x, foot y, facing
 flat in vec2 speck;
-out vec4 result;
+layout(location=0) out vec4 result;
+layout(location=1) out vec4 glow;
 
 // Five bands of incident light. Use the same normal for the ink and rim.
 float facing(vec3 normal, vec3 d) {
@@ -30,6 +31,11 @@ vec3 lit(vec3 base, vec2 normal, float edge) {
     float r2 = dot(d,d) / (source.z * source.z);
     if (r2 >= 1.96 || source.w <= 0.) continue;
     float strength = source.w * (1. - smoothstep(.04, 1.96, r2));
+    if (i == fry) {
+      float warmth = (1. - smoothstep(.02, 1., r2)) * mix(.65, 1.68, night);
+      light += lightColors[i].rgb * facing(n, vec3(d, 15.)) * warmth;
+      continue;
+    }
     if (i == fries || i == fish) strength *= voltage(i == fries);
     bool bulb = lightColors[i].a > .5;
     if (bulb) strength *= (.92 + 2. * bulbFlicker(i)) * .56;
@@ -48,6 +54,21 @@ vec3 lit(vec3 base, vec2 normal, float edge) {
 }
 
 void main() {
+  glow = vec4(0.);
+  if (speck.x == 5.) {
+    result = vec4(1., .79, .27, speck.y);
+    glow = vec4(vec3(1., .52, .065) * speck.y, 1.);
+    return;
+  }
+  if (speck.x == 0. && pose.z == 0) {
+    ivec2 uv = origin + ivec2(gl_FragCoord.xy) - pose.xy + 42;
+    result = texelFetch(frySheet, uv, 0);
+    if (result.a == 0.) discard;
+    // Let the brightest crust feed the bloom. Keep the darker flecks legible.
+    float hot = smoothstep(.21, .90, result.g);
+    glow = vec4(vec3(1., .63, .085) * (.16 + .78 * hot) * mix(.47, 1., night), 1.);
+    return;
+  }
   vec4 ink;
   vec2 normal;
   float edge = 0.;

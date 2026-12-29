@@ -11,6 +11,7 @@ const source = [
   read('render.js'),
   read('weather.js'),
   read('gull.js'),
+  read('fry.js'),
   read('controls.js'),
   read('sound.js'),
   read('evening.js'),

@@ -68,7 +68,7 @@ void main() {
   gl_Position = vec4(uv * 2. - 1., 0., 1.);
 }`
 
-function renderer(gl, images, sprites) {
+function renderer(gl, images, sprites, frySheet) {
   const [w, h] = layout.canvas
   gl.disable(gl.DITHER)
   gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
@@ -148,9 +148,11 @@ function renderer(gl, images, sprites) {
   }
   sources.push(texture(128, 128, noise, gl.LINEAR, gl.REPEAT))
 
-  const actors = target(w, h)
-  sources.push(actors.textures[0])
-  const sheets = sprites.map(img => texture(img.width, img.height, img, gl.NEAREST))
+  const actors = target(w, h, 2)
+  sources.push(...actors.textures)
+  const sprite = img => texture(img.width, img.height, img, gl.NEAREST)
+  const fryTexture = sprite(frySheet)
+  const sheets = sprites.map(([paint, normal]) => [sprite(paint), sprite(normal), fryTexture])
   const scene = target(w, h, 2)
   const half = target(Math.ceil(w / 2), Math.ceil(h / 2))
   const levels = [2, 4, 8, 16].map(k => target(Math.ceil(w / k), Math.ceil(h / k)))
@@ -162,10 +164,11 @@ function renderer(gl, images, sprites) {
   const shake = combine.uniform('shake')
   const lighting = [scene.textures[0], ...levels.map(level => level.textures[0])]
   const { sun, moon, wheel, lighthouse, floor, lights } = layout
-  const draw = program(sceneShader, ['artwork', 'waves', 'columns', 'weather', 'noiseMap', 'actors'])
+  const draw = program(sceneShader, ['artwork', 'waves', 'columns', 'weather', 'noiseMap', 'actors', 'actorGlow'])
   const u = draw.uniform
   const sceneLight = lightUniforms(u)
-  const shadow = u('shadow'), ledge = u('ledge')
+  const shadows = new Float32Array(3 * 3), ledges = new Float32Array(3 * 2)
+  const shadow = u('shadow[0]'), ledge = u('ledge[0]'), gullCount = u('gullCount')
   gl.uniform1f(u('feet'), floor.feet)
   gl.uniform2f(u('moon'), moon.x, moon.y)
   gl.uniform3f(u('wheel'), wheel.x, wheel.y, wheel.r)
@@ -185,9 +188,11 @@ function renderer(gl, images, sprites) {
     const clock = location('time'), blend = location('night'), storm = location('storm')
     const flash = location('flash'), strike = location('strike')
     const dip = location('dip'), sputter = location('sputter')
+    const fry = location('fry')
     const count = location('lightCount'), pos = location('lights[0]'), rgb = location('lightColors[0]')
     return (time, mood, fx) => {
-      gl.uniform1i(count, lights.length)
+      gl.uniform1i(fry, lights.length)
+      gl.uniform1i(count, lights.length + 1)
       gl.uniform4fv(pos, positions)
       gl.uniform4fv(rgb, colors)
       gl.uniform1f(clock, time)
@@ -199,7 +204,7 @@ function renderer(gl, images, sprites) {
       gl.uniform1f(sputter, fx.sputter)
     }
   }
-  function updateLights() {
+  function updateLights(fry) {
     for (let i = 0; i < lights.length; i++) {
       const { x, y, radius, color, kind, power = 1 } = lights[i]
       const rgb = parseInt(color.slice(1), 16)
@@ -213,12 +218,21 @@ function renderer(gl, images, sprites) {
       colors[j + 2] = (rgb & 255) / 255
       colors[j + 3] = +(kind === 'bulb')
     }
+    // Keep the moving light independent of the pier's electrical circuits.
+    const j = lights.length * 4
+    positions[j] = fry.x
+    positions[j + 1] = fry.y
+    positions[j + 2] = 130
+    positions[j + 3] = +fry.visible
+    colors[j] = 1
+    colors[j + 1] = .71
+    colors[j + 2] = .24
   }
 
   gl.uniform3f(u('stripSize'), small, medium, big)
   const scroll = u('scroll'), wind = u('wind'), rain = u('rain'), swell = u('swell')
 
-  const actor = program(actorShader, ['sheet', 'normals'], shader(gl.VERTEX_SHADER, actorVertex))
+  const actor = program(actorShader, ['sheet', 'normals', 'frySheet'], shader(gl.VERTEX_SHADER, actorVertex))
   const actorLight = lightUniforms(actor.uniform)
   const origin = actor.uniform('origin'), pose = actor.uniform('pose')
   const { cell: [cw, ch], anchor: [ax, ay], columns } = gullArt
@@ -232,14 +246,25 @@ function renderer(gl, images, sprites) {
   gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0)
   gl.bindVertexArray(null)
 
-  function drawGull({ x, y, frame, facing, pixels, count }) {
+  function drawPoints({ pixels, count }) {
     if (count) {
+      gl.viewport(0, 0, w, h)
       gl.bindVertexArray(points)
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
       gl.bufferData(gl.ARRAY_BUFFER, pixels, gl.STREAM_DRAW, 0, count * 4)
       gl.drawArrays(gl.POINTS, 0, count)
       gl.bindVertexArray(null)
     }
+  }
+
+  function drawFry({ x, y, turn }) {
+    gl.viewport(x - 42, y - 42, 84, 84)
+    gl.uniform2i(origin, turn % 8 * 84, Math.floor(turn / 8) * 84)
+    gl.uniform3i(pose, x, y, 0)
+    paint()
+  }
+
+  function drawGull({ x, y, frame, facing }) {
     gl.viewport(x - (facing > 0 ? ax : cw - 1 - ax), y - ay, cw, ch)
     gl.uniform2i(origin, frame % columns * cw, Math.floor(frame / columns) * ch)
     gl.uniform3i(pose, x, y, facing)
@@ -258,16 +283,32 @@ function renderer(gl, images, sprites) {
 
   const paint = () => gl.drawArrays(gl.TRIANGLES, 0, 3)
   const emission = [scene.textures[1]]
-  return (time, mood, fx, gull) => {
-    updateLights()
-    pass(actor, actors, sheets)
+  return (time, mood, fx, gulls, fry) => {
+    updateLights(fry)
+    pass(actor, actors, sheets[0])
     gl.clear(gl.COLOR_BUFFER_BIT)
     actorLight(time, mood, fx)
-    drawGull(gull)
+    for (const gull of gulls) drawPoints(gull)
+    drawPoints(fry)
+    if (fry.visible) drawFry(fry)
+    let sheet = 0
+    for (let i = 0; i < gulls.length; i++) {
+      const gull = gulls[i]
+      if (sheet !== gull.sheet) {
+        sheet = gull.sheet
+        pass(actor, actors, sheets[sheet])
+      }
+      drawGull(gull)
+      shadows[i * 3] = gull.x
+      shadows[i * 3 + 1] = gull.surface.y
+      shadows[i * 3 + 2] = gull.surface.y - gull.y
+      ledges.set(gull.surface.x, i * 2)
+    }
     pass(draw, scene, sources)
     sceneLight(time, mood, fx)
-    gl.uniform3f(shadow, gull.x, gull.surface.y, gull.surface.y - gull.y)
-    gl.uniform2fv(ledge, gull.surface.x)
+    gl.uniform1i(gullCount, gulls.length)
+    gl.uniform3fv(shadow, shadows)
+    gl.uniform2fv(ledge, ledges)
     gl.uniform1f(wind, mood.wind)
     gl.uniform1f(rain, mood.rain)
     gl.uniform1f(swell, mood.swell)

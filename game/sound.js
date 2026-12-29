@@ -170,6 +170,24 @@ function pierMix(ctx) {
     hit(x, 'bandpass', 1450, 420, .2, .19, .018, 0, 1.6)
     hit(x, 'bandpass', wet ? 2100 : 780, 330, .13, .15, .024, .032)
   }
+  function thud(x, speed) {
+    const weight = clamp(speed / 570, .07, 1)
+    hit(x, 'sine', 154, 55, .135 * weight, .31, .009)
+    hit(x, 'lowpass', 740, 180, .42 * weight, .24, .007)
+    hit(x, 'bandpass', 1270, 510, .19 * weight, .15, .012)
+  }
+  function chomp(x) {
+    hit(x, 'triangle', 390, 145, .057, .13, .006)
+    // A handful of tiny cracks in quick succession as the crust breaks.
+    for (let i = 0; i < 6; i++) {
+      hit(x, 'bandpass', random(1200, 3050), 700, .16, random(.038, .082),
+        .003, i * .016 + random(0, .008), 1.4)
+    }
+  }
+  function toss(x) {
+    hit(x, 'bandpass', 210, 1280, .34, .26, .054)
+    hit(x, 'lowpass', 590, 165, .29, .21, .027)
+  }
   function wave(x, giant, scale) {
     if (giant) {
       hit(x, 'lowpass', 275, 64, 1.15, 1.7, .034)
@@ -198,13 +216,14 @@ function pierMix(ctx) {
   }))
   const wind = voice(360, 'bandpass', 265, 1.25)
   const glide = voice(320, 'bandpass', 840, .9)
+  const tumble = voice(320, 'bandpass', 540, .94)
   const signs = ['neon-fries', 'neon-fish'].map((kind, i) => {
     const { x } = layout.lights.find(l => l.kind === kind)
     return { x, buzz: voice(x, 'triangle', 119 + i * 2.3), crackling: false }
   })
   let nextCall = random(5, 14), nextDrop = 0, nextMix = 0
 
-  function update(time, mood, weather, gull) {
+  function update(time, mood, weather, gull, fry) {
     const now = ctx.currentTime
     if (now < nextMix) return
     nextMix = now + .028
@@ -231,6 +250,12 @@ function pierMix(ctx) {
     set(glide.gain, gullArt.frames.glide.includes(gull.frame) ? .142 : 0, .04)
     set(glide.frequency, 810 + 170 * Math.sin(time * 5))
     set(glide.pan, pan(gull.x), .04)
+
+    // Two passes of the broad face per revolution, panned with the throw.
+    const broadside = Math.sin(fry.turn * Math.PI / 24) ** 2
+    set(tumble.gain, fry.spin / 76 * (.035 + .121 * broadside), .017)
+    set(tumble.frequency, 330 + 680 * broadside, .019)
+    set(tumble.pan, pan(fry.x), .03)
 
     // Use the two dropout windows and storm fault phase from lighting.glsl.
     for (let i = 0; i < signs.length; i++) {
@@ -265,5 +290,5 @@ function pierMix(ctx) {
     for (const source of playing) source.stop()
     playing.clear()
   }
-  return { fadeIn, silence, update, contact, jump, flap, skid, wave, thunder }
+  return { fadeIn, silence, update, contact, jump, flap, skid, wave, thunder, chomp, toss, thud }
 }

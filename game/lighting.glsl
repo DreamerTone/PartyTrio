@@ -1,7 +1,7 @@
 uniform vec2 strike;
 uniform vec3 sun;
 uniform float time, night, storm, flash, dip, sputter;
-uniform int lightCount, fries, fish;
+uniform int lightCount, fries, fish, fry;
 uniform vec4 lights[24];      // world x, y, radius, power
 uniform vec4 lightColors[24]; // RGB, bulb flag
 

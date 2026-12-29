@@ -1,8 +1,15 @@
-function makeControls([ring, foot, footDown, jump, jumpDown]) {
-  const state = { direction: 0, held: false, pressed: false, resize }
+function makeControls(icons) {
+  const [ring, foot, footDown, jump, jumpDown, toss, tossDown] = icons
+  const state = { direction: 0, held: false, pressed: false, toss: false, resize, carry }
   const keys = new Set()
   let moveId, jumpId, center, thumb, row, unit, left, right, top, bottom
-  const icons = [ring, foot, footDown, jump, jumpDown]
+  let throwId, throwX, throwY, holding = false, winding = false
+  function carry(pose) {
+    if (holding === pose.holding && winding === pose.winding) return
+    holding = pose.holding
+    winding = pose.winding
+    refresh()
+  }
   document.body.append(...icons)
 
   // Keep the pad on a physical pixel boundary, even when the world is cropped.
@@ -14,6 +21,8 @@ function makeControls([ring, foot, footDown, jump, jumpDown]) {
     right = Math.floor((document.body.clientWidth - parseFloat(style.paddingRight)) / unit)
     bottom = Math.floor((document.body.clientHeight - parseFloat(style.paddingBottom)) / unit)
     for (const icon of icons) icon.style.width = icon.naturalWidth * unit + 'px'
+    throwX = right - 104
+    throwY = bottom - 91
     reset()
   }
 
@@ -39,11 +48,16 @@ function makeControls([ring, foot, footDown, jump, jumpDown]) {
     place(ring, x, y)
     place(down ? footDown : foot, x + (moving ? Math.round(slide) : 13 * state.direction), y)
     place(state.held ? jumpDown : jump, right - 52, bottom - 47)
+    const throwing = winding || throwId != null || keys.has('KeyJ') || keys.has('KeyX')
+    toss.hidden = !holding || throwing
+    tossDown.hidden = !holding || !throwing
+    if (holding) place(throwing ? tossDown : toss, throwX, throwY)
   }
 
   function reset() {
     keys.clear()
-    moveId = jumpId = null
+    moveId = jumpId = throwId = null
+    state.toss = false
     state.pressed = false
     refresh()
   }
@@ -55,6 +69,10 @@ function makeControls([ring, foot, footDown, jump, jumpDown]) {
       moveId = e.pointerId
       center = thumb = e.clientX / unit
       row = e.clientY / unit
+    } else if (holding && Math.hypot(e.clientX / unit - throwX, e.clientY / unit - throwY) <= 35) {
+      if (throwId != null) return
+      throwId = e.pointerId
+      state.toss = true
     } else {
       if (jumpId != null) return
       jumpId = e.pointerId
@@ -73,6 +91,7 @@ function makeControls([ring, foot, footDown, jump, jumpDown]) {
   function release(e) {
     if (e.pointerId === moveId) moveId = null
     else if (e.pointerId === jumpId) jumpId = null
+    else if (e.pointerId === throwId) throwId = null
     else return
     refresh()
   }
@@ -80,12 +99,13 @@ function makeControls([ring, foot, footDown, jump, jumpDown]) {
     window.addEventListener(name, release)
   }
   function key(e) {
-    if (!['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) return
+    if (!['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyJ', 'KeyX'].includes(e.code)) return
     e.preventDefault()
     if (e.repeat) return
     if (e.type === 'keydown') {
       keys.add(e.code)
       if (e.code === 'Space') state.pressed = true
+      if (holding && (e.code === 'KeyJ' || e.code === 'KeyX')) state.toss = true
     } else keys.delete(e.code)
     refresh()
   }
