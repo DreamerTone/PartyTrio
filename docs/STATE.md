@@ -1,16 +1,16 @@
 # Party Trio
 
-The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge, Fishy Business, Rigged, Backseat Drivers and Act Natural are live at https://dreamertone.github.io/PartyTrio/. Public releases e97b25b, ef3efed, 223f936, 0a920c8, 3487524, a3ad079, 27e80da, a48c3de were checked through Chromium on Pages. The optional Worker client b46e891 stays off until the owner sets rooms.json.
+The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge, Fishy Business, Rigged, Backseat Drivers, Act Natural and Pillow Fort are live at https://dreamertone.github.io/PartyTrio/. Public releases e97b25b, ef3efed, 223f936, 0a920c8, 3487524, a3ad079, 27e80da, a48c3de, 2b88dd8 were checked through Chromium on Pages. The optional Worker client b46e891 stays off until the owner sets rooms.json.
 
 ## In progress
 
-Pillow Fort passed all ten checks in docs/checks/pillow-fort.md. Door open in the build. Push, check the current script and play the public door in Chromium. Once verified, mark it live and begin the next job in docs/QUEUE.md. Read any new feedback before starting.
+Job 11 Nest Egg is in checks. Keep the door development-only until the fresh review passes. Ran the nine-flight block version with bots, phone and a pair. A spring made early raids too quick. We now play twelve flights with a 46-second horn. Both opening strategies are viable in tests/bridges.test.ts. For final review run npm test, npm run build, node tests/egg-frames.mjs, node tests/egg-devices.mjs then node tests/egg-matches.mjs in game/. Record the review in docs/checks/nest-egg.md. Then switch DEV to open in kit/types, publish, verify the public door and begin Meltdown. No owner notes at the last boundary.
 
 ## How to continue
 
 Work under game/. Node 24, npm ci and system Chromium. npm test for rules and bots, npm run e2e for the three-browser room and cannon. The other browser scripts under tests/ use separate Chromium processes and the real worker clock with fixed-step bursts for time skips. Use SwiftShader. Local room tests use a loopback relay. Network and browser commands in this workspace require sandbox escalation. Run browser suites separately when the software GPU is busy.
 
-Publish with npm run publish:pages in game/. Commit game, updated docs, generated root index.html, party-assets and .nojekyll together. Keep older hashed chunks. Pull before pushing to main. Use node tests/live.mjs "Pillow Fort" when the public script matches the local build. Eight hourly follow-ups were scheduled for this chat.
+Publish with npm run publish:pages in game/. Commit game, updated docs, generated root index.html, party-assets and .nojekyll together. Keep older hashed chunks. Pull before pushing to main. Use node tests/live.mjs "Nest Egg" when the public script matches the local build. Eight hourly follow-ups were scheduled for this chat.
 
 ## Decisions and limits
 
@@ -22,5 +22,6 @@ Publish with npm run publish:pages in game/. Commit game, updated docs, generate
 - Backseat Drivers uses two checkpoint swaps over each of nine deliveries. A roof crew now delivers 108 out of 108 in simulation versus 72 without tools. See docs/checks/backseat-drivers.md for the brake and version mismatch rechecks.
 - Act Natural uses 25 party robots plus two or three disguised players. An errand pays one and catching a player pays two. Parties last up to 50 seconds with a five-second replay. Early knockouts can cut duels short. When nobody can score after the last pie lands the replay starts immediately. In twelve matches duels averaged 497 seconds and trios 539. Two duels finished under eight minutes.
 - In Act Natural the three synchronized browsers tied at 30 and the scripted pair finished in about 7½ minutes by rushing the centre. Local server smoke also passed all seven games. See docs/checks/act-natural.md.
+- Pillow Fort passed and the public bedroom warm-up loaded. All eight games also passed the optional local server check with a guest takeover after 2.04 seconds. Avoid running multiple Chromium suites concurrently. SwiftShader stalled the first duo test.
 - Only the worker loads Vite rules now. Cloudflare bundles each shared game from its rules.ts, with no per-game registration change. See server/README.md and docs/checks/rooms.md. No Cloudflare credentials are needed locally. The owner controls rooms.json at the repo root.
 - See docs/checks for independent evidence and commands. Real iPad, Pencil and home networks remain unverified. Cloudflare stays off until the owner connects it.

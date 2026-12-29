@@ -33,6 +33,7 @@ export interface View {
   eyeFloor?: number
   hideTags?: boolean
   tagArea?(x: number, y: number): boolean
+  hands?(anchors: T.Object3D[]): void
   arrange?(s: State, me: Player, positions: T.Vector3[]): void
   visible?(s: State, p: Player, me: Player): boolean
   constrain?(pos: T.Vector3, s: State): void
@@ -214,6 +215,7 @@ export function play(
     me,
     s.players.map((p) => avatars.get(p.id)!.group.position),
   )
+  view?.hands?.(s.players.map((p) => avatars.get(p.id)!.rightHand))
   const hud = view?.update(t, s, me, c.device, c.yaw)
   const pos = avatars.get(me.id)!.group.position
   focused +=

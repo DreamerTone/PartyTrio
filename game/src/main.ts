@@ -125,6 +125,14 @@ function start(mode: 'join' | 'host' | 'solo', code: string) {
         const local = s.players.find((p) => p.id === user)!
         controls.face(s.phase === 'play' ? local.angle : 0)
       }
+      // Games with separate starting islands can orient each practice camera
+      // once, when the worker has finished setting up the spawns.
+      if (
+        s.phase === 'warm' &&
+        s.data.spawnYaw?.[user] !== undefined &&
+        (state?.phase !== 'warm' || state.data.spawnYaw?.[user] === undefined)
+      )
+        controls.face(s.data.spawnYaw[user])
       if (s.eventId !== eventId) {
         eventId = s.eventId
         sound(s.event)

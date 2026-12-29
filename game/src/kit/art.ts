@@ -524,5 +524,5 @@ export function critter(profile: Profile, index: number, crown: boolean) {
     }
   }
   animate(0, 0, 0, 0)
-  return { group, animate }
+  return { group, animate, rightHand: limbs[1].wing }
 }

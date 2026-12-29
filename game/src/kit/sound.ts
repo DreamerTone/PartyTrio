@@ -80,6 +80,27 @@ function play(
 }
 
 const effects: Record<string, Note[]> = {
+  build: [
+    [320, 127, 0.134, 0.177, 'triangle'],
+    [540, 327, 0.096, 0.132, 'triangle', 0.043],
+    [2540, 260, 0.137, 0.138, 'noise'],
+  ],
+  gear: [
+    [680, 721, 0.22, 0.148, 'triangle'],
+    [1055, 1090, 0.223, 0.09, 'sine', 0.055],
+    [1480, 1590, 0.351, 0.124, 'sine', 0.124],
+  ],
+  bash: [
+    [1400, 164, 0.256, 0.243, 'noise'],
+    [220, 121, 0.114, 0.091, 'triangle', 0.117],
+  ],
+  smash: [
+    [2710, 316, 0.352, 0.344, 'noise'],
+    [196, 66, 0.279, 0.18, 'triangle'],
+    [2600, 1140, 0.106, 0.23, 'noise', 0.177],
+    [725, 2020, 0.23, 0.113, 'sine', 0.252],
+    [1020, 1771, 0.296, 0.111, 'sine', 0.307],
+  ],
   job: [
     [392, 392, 0.168, 0.129, 'triangle'],
     [624, 624, 0.235, 0.138, 'triangle', 0.084],
@@ -289,6 +310,39 @@ function schedule() {
     const chord = chords[(bar + seed) % 4]
     const hz = (m: number) => 440 * 2 ** ((m + (seed % 7) - 69) / 12)
     const at = next + (board && step % 2 ? 0.034 : 0)
+    if (track === 'Nest Egg') {
+      // A whistled round over plucked strings, with a quieter answering voice.
+      const root = [50, 47, 55, 52, 50, 47, 55, 45][Math.floor(beat / 8) % 8]
+      const bass = hz(root + (step % 4 === 0 ? -12 : -5))
+      if (step % 2 === 0) {
+        play(at, [bass * 1.08, bass, 0.382, 0.13, 'triangle'])
+        play(at, [1300, 260, 0.094, 0.06, 'noise'])
+      } else {
+        play(at, [hz(root + 7), hz(root + 7), 0.154, 0.058, 'triangle'])
+        play(at, [
+          hz(root + 14),
+          hz(root + 14),
+          0.169,
+          0.046,
+          'triangle',
+          0.019,
+        ])
+      }
+      const pattern = [
+        74, 78, 81, 0, 83, 81, 78, 74, 71, 0, 74, 78, 0, 0, 0, 0, 74, 71, 67, 0,
+        69, 71, 74, 0, 76, 0, 74, 71, 69, 0, 0, 0,
+      ]
+      const tune = pattern[beat % 32]
+      if (tune && beat % 128 < 96) {
+        const note = hz(tune + (beat % 64 >= 32 ? -5 : 0))
+        play(at, [note * 0.94, note, 0.071, 0.053])
+        play(at, [note, note * 1.008, 0.402, 0.063, 'sine', 0.042])
+        play(at, [note * 2, note * 1.998, 0.135, 0.024, 'triangle', 0.067])
+      } else if (step >= 5) play(at, [1700, 2700, 0.132, 0.042, 'noise'])
+      beat++
+      next += step % 2 ? 0.203 : 0.246
+      continue
+    }
     if (track === 'Pillow Fort') {
       // Toy piano in six with a soft kick and an answering music box.
       const bar = Math.floor(beat / 6) % 4,

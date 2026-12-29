@@ -25,11 +25,12 @@ export class Copies {
       height = size,
       pitch = 0,
       roll = 0,
+      depth = size,
     ) => {
       if (mesh.count >= capacity) return
       this.pose.position.set(x, y, z)
       this.pose.rotation.set(pitch, yaw, roll, 'YXZ')
-      this.pose.scale.set(size, height, size)
+      this.pose.scale.set(size, height, depth)
       this.pose.updateMatrix()
       mesh.setMatrixAt(mesh.count++, this.pose.matrix)
     }

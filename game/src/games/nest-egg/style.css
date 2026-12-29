@@ -1,0 +1,132 @@
+[data-game='Nest Egg'] #gameInfo {
+  position: static;
+  transform: none;
+  font: 400 1em/1.06 var(--title);
+}
+[data-game='Nest Egg'] #event {
+  display: none;
+}
+[data-game='Nest Egg'] #aim {
+  bottom: max(4.35em, 13.7vh);
+  max-width: 46vw;
+  white-space: normal;
+  text-align: center;
+  font: 400 1em var(--title);
+  border: 2px solid #fffcdd;
+}
+.ne-score,
+.ne-info,
+.ne-head {
+  position: absolute;
+}
+.ne-score,
+.ne-info,
+.ne-head > div,
+.ne-head > strong,
+.ne-head > small {
+  color: white;
+  background: #211738ed;
+  border-radius: 1.07em;
+  padding: 0.35em 0.76em;
+  border: 2px solid var(--ink);
+  font-size: 1em;
+}
+.ne-head {
+  display: grid;
+  gap: 0.18em;
+  justify-items: center;
+  top: max(0.5em, env(safe-area-inset-top));
+  width: 54vw;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.ne-head > div {
+  display: flex;
+  align-items: center;
+  padding: 0.08em;
+  gap: 0.69em;
+  font-size: 1.14em;
+}
+.ne-head b {
+  display: block;
+  white-space: nowrap;
+  padding: 0.22em 0.6em;
+  background: #ffd065;
+  color: var(--ink);
+  border-radius: 0.84em;
+}
+.ne-head b:last-child {
+  background: #9fefd8;
+}
+.ne-head > strong {
+  color: var(--ink);
+  background: #fffcdf;
+  font-weight: 400;
+}
+.ne-head > small,
+.ne-score > strong {
+  color: #ffdb6a;
+  font-weight: 400;
+}
+.ne-score,
+.ne-info {
+  top: 5.55em;
+  border-color: #fffcdf;
+  text-align: left;
+}
+.ne-score {
+  left: var(--pad);
+  width: min(9.28em, 19vw);
+}
+.ne-score div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  margin: 0.33em 0 0.1em;
+  border-left: 0.35em solid var(--bird);
+  padding-left: 0.45em;
+}
+.ne-score span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--bird);
+}
+.ne-score small {
+  font-size: 0.9em;
+  color: #fff5ce;
+}
+.ne-score b {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  font-size: 1.34em;
+  margin-left: 0.18em;
+}
+.ne-info {
+  right: var(--pad);
+  display: grid;
+  gap: 0.4em;
+}
+.ne-info span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.62em;
+}
+.ne-info b {
+  color: #ffdb6a;
+}
+.ne-info strong {
+  color: #9fefd8;
+}
+@media (max-height: 540px) {
+  .ne-score,
+  .ne-info,
+  .ne-head {
+    font-size: 11.5px;
+  }
+  [data-game='Nest Egg'] #aim {
+    font-size: 12px;
+    bottom: 15.8%;
+  }
+}

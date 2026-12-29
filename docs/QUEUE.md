@@ -9,8 +9,8 @@
 7. Rigged — live
 8. Backseat Drivers — live
 9. Act Natural — live
-10. Pillow Fort — checking
-11. Nest Egg — waiting
+10. Pillow Fort — live
+11. Nest Egg — checking
 12. Meltdown — waiting
 13. Side Hustle — waiting
 14. Deep Trouble — waiting
