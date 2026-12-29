@@ -56,8 +56,15 @@ await harness(async (launch) => {
   await step(p, 4)
   await p.waitForFunction(() => trio.state.data.stage === 'draw')
   const snap = async (k) => {
-    await p.waitForFunction(()=> document.querySelector('#studio')?.innerText.length)
-    await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+    await p.waitForFunction(
+      () => document.querySelector('#studio')?.innerText.length,
+    )
+    await p.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    )
     const info = await p.evaluate(() => [
       trio.state.phase,
       trio.state.round,

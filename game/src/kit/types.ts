@@ -77,11 +77,7 @@ export const names = [
   'Petty Gods',
   'Spin Cycle',
 ]
-export const open: string[] = [
-  'Fry Fight',
-  'Stack Shack',
-  ...(import.meta.env.DEV ? ['Pass the Smudge'] : []),
-]
+export const open: string[] = ['Fry Fight', 'Stack Shack', 'Pass the Smudge']
 export const doors = names.map((name, i) => ({
   name,
   x: i < 5 ? (i - 2) * 8 : i < 10 ? -20 : 20,
