@@ -29,6 +29,11 @@
       user-select: none;
       background: #060628;
     }
+    body {
+      box-sizing: border-box;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    img { position: absolute; pointer-events: none; image-rendering: pixelated }
     canvas { position: absolute; inset: auto; image-rendering: pixelated }
   </style>
 </head>

@@ -54,7 +54,21 @@ void main() {
   result = vec4(c, 1.);
 }`
 
-function renderer(gl, images) {
+// One-pixel points for effects, then a viewport-sized triangle for the sprite.
+// Like the scene pass the target runs top to bottom until the final flip.
+const actorVertex = `#version 300 es
+layout(location=0) in vec4 particle;
+uniform vec2 size;
+flat out vec2 speck;
+void main() {
+  speck = particle.zw;
+  gl_PointSize = 1.;
+  vec2 uv = particle.z > 0. ? (particle.xy + .5) / size
+                           : vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  gl_Position = vec4(uv * 2. - 1., 0., 1.);
+}`
+
+function renderer(gl, images, sprites) {
   const [w, h] = layout.canvas
   gl.disable(gl.DITHER)
   gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
@@ -67,10 +81,10 @@ function renderer(gl, images) {
   }
 
   const vertex = shader(gl.VERTEX_SHADER, triangle)
-  function program(source, samplers) {
+  function program(source, samplers, vs = vertex) {
     const p = gl.createProgram()
     const fragment = shader(gl.FRAGMENT_SHADER, source)
-    gl.attachShader(p, vertex)
+    gl.attachShader(p, vs)
     gl.attachShader(p, fragment)
     gl.linkProgram(p)
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
@@ -105,9 +119,17 @@ function renderer(gl, images) {
     return { width, height, fbo, textures }
   }
 
-  // 12 painted layers + waves + column heights + weather + noise = 16 units.
-  // Integer fetches keep neighboring strips out of the wave samples.
-  const sources = images.slice(0, 12).map(img => texture(w, h, img, gl.NEAREST))
+  // All twelve paintings have the same dimensions and texel grid.
+  const array = gl.TEXTURE_2D_ARRAY
+  const art = gl.createTexture()
+  gl.bindTexture(array, art)
+  gl.texParameteri(array, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+  gl.texParameteri(array, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+  gl.texStorage3D(array, 1, gl.RGBA8, w, h, 12)
+  images.slice(0, 12).forEach((img, i) => {
+    gl.texSubImage3D(array, 0, 0, 0, i, w, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, img)
+  })
+  const sources = [art]
   const { width, small, medium, big } = layout.waves
   sources.push(texture(width, small + medium + big, null, gl.NEAREST))
   let y = 0
@@ -126,6 +148,9 @@ function renderer(gl, images) {
   }
   sources.push(texture(128, 128, noise, gl.LINEAR, gl.REPEAT))
 
+  const actors = target(w, h)
+  sources.push(actors.textures[0])
+  const sheets = sprites.map(img => texture(img.width, img.height, img, gl.NEAREST))
   const scene = target(w, h, 2)
   const half = target(Math.ceil(w / 2), Math.ceil(h / 2))
   const levels = [2, 4, 8, 16].map(k => target(Math.ceil(w / k), Math.ceil(h / k)))
@@ -136,15 +161,12 @@ function renderer(gl, images) {
   const combine = program(finish, ['art', 'closeLight', 'nearLight', 'midLight', 'farLight'])
   const shake = combine.uniform('shake')
   const lighting = [scene.textures[0], ...levels.map(level => level.textures[0])]
-  const draw = program(sceneShader, [
-    'daySea', 'dayPier', 'daySkyLight', 'dayPierLight',
-    'nightSea', 'nightPier', 'nightSkyLight', 'nightPierLight',
-    'stormSea', 'stormPier', 'stormSkyLight', 'stormPierLight',
-    'waves', 'columns', 'weather', 'noiseMap'
-  ])
-  const u = draw.uniform
   const { sun, moon, wheel, lighthouse, floor, lights } = layout
-  gl.uniform3f(u('sun'), sun.x, sun.y, sun.r)
+  const draw = program(sceneShader, ['artwork', 'waves', 'columns', 'weather', 'noiseMap', 'actors'])
+  const u = draw.uniform
+  const sceneLight = lightUniforms(u)
+  const shadow = u('shadow'), ledge = u('ledge')
+  gl.uniform1f(u('feet'), floor.feet)
   gl.uniform2f(u('moon'), moon.x, moon.y)
   gl.uniform3f(u('wheel'), wheel.x, wheel.y, wheel.r)
   gl.uniform2f(u('beacon'), lighthouse.x, lighthouse.y)
@@ -156,9 +178,27 @@ function renderer(gl, images) {
   // power changes its reflection on the next frame without a new texture.
   const positions = new Float32Array(24 * 4)
   const colors = new Float32Array(positions.length)
-  const lightPos = u('lights[0]'), lightColor = u('lightColors[0]'), lightCount = u('lightCount')
-  gl.uniform1i(u('fries'), lights.findIndex(l => l.kind === 'neon-fries'))
-  gl.uniform1i(u('fish'), lights.findIndex(l => l.kind === 'neon-fish'))
+  function lightUniforms(location) {
+    gl.uniform3f(location('sun'), sun.x, sun.y, sun.r)
+    gl.uniform1i(location('fries'), lights.findIndex(l => l.kind === 'neon-fries'))
+    gl.uniform1i(location('fish'), lights.findIndex(l => l.kind === 'neon-fish'))
+    const clock = location('time'), blend = location('night'), storm = location('storm')
+    const flash = location('flash'), strike = location('strike')
+    const dip = location('dip'), sputter = location('sputter')
+    const count = location('lightCount'), pos = location('lights[0]'), rgb = location('lightColors[0]')
+    return (time, mood, fx) => {
+      gl.uniform1i(count, lights.length)
+      gl.uniform4fv(pos, positions)
+      gl.uniform4fv(rgb, colors)
+      gl.uniform1f(clock, time)
+      gl.uniform1f(blend, mood.night + mood.storm)
+      gl.uniform1f(storm, mood.storm)
+      gl.uniform1f(flash, fx.flash * mood.storm)
+      gl.uniform2fv(strike, fx.strike)
+      gl.uniform1f(dip, fx.dip * mood.storm)
+      gl.uniform1f(sputter, fx.sputter)
+    }
+  }
   function updateLights() {
     for (let i = 0; i < lights.length; i++) {
       const { x, y, radius, color, kind, power = 1 } = lights[i]
@@ -173,15 +213,38 @@ function renderer(gl, images) {
       colors[j + 2] = (rgb & 255) / 255
       colors[j + 3] = +(kind === 'bulb')
     }
-    gl.uniform1i(lightCount, lights.length)
-    gl.uniform4fv(lightPos, positions)
-    gl.uniform4fv(lightColor, colors)
   }
 
   gl.uniform3f(u('stripSize'), small, medium, big)
-  const clock = u('time'), blend = u('night'), storm = u('storm')
   const scroll = u('scroll'), wind = u('wind'), rain = u('rain'), swell = u('swell')
-  const flash = u('flash'), strike = u('strike'), dip = u('dip'), sputter = u('sputter')
+
+  const actor = program(actorShader, ['sheet', 'normals'], shader(gl.VERTEX_SHADER, actorVertex))
+  const actorLight = lightUniforms(actor.uniform)
+  const origin = actor.uniform('origin'), pose = actor.uniform('pose')
+  const { cell: [cw, ch], anchor: [ax, ay], columns } = gullArt
+  gl.uniform2i(actor.uniform('anchor'), ax, ay)
+  gl.uniform2f(actor.uniform('size'), w, h)
+  const points = gl.createVertexArray()
+  const buffer = gl.createBuffer()
+  gl.bindVertexArray(points)
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+  gl.enableVertexAttribArray(0)
+  gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0)
+  gl.bindVertexArray(null)
+
+  function drawGull({ x, y, frame, facing, pixels, count }) {
+    if (count) {
+      gl.bindVertexArray(points)
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+      gl.bufferData(gl.ARRAY_BUFFER, pixels, gl.STREAM_DRAW, 0, count * 4)
+      gl.drawArrays(gl.POINTS, 0, count)
+      gl.bindVertexArray(null)
+    }
+    gl.viewport(x - (facing > 0 ? ax : cw - 1 - ax), y - ay, cw, ch)
+    gl.uniform2i(origin, frame % columns * cw, Math.floor(frame / columns) * ch)
+    gl.uniform3i(pose, x, y, facing)
+    paint()
+  }
 
   function pass(program, dest, inputs) {
     gl.useProgram(program.p)
@@ -189,30 +252,30 @@ function renderer(gl, images) {
     gl.viewport(0, 0, dest.width, dest.height)
     for (let i = 0; i < inputs.length; i++) {
       gl.activeTexture(gl.TEXTURE0 + i)
-      gl.bindTexture(gl.TEXTURE_2D, inputs[i])
+      gl.bindTexture(inputs[i] === art ? array : gl.TEXTURE_2D, inputs[i])
     }
   }
 
   const paint = () => gl.drawArrays(gl.TRIANGLES, 0, 3)
   const emission = [scene.textures[1]]
-  return (time, mood, fx) => {
-    pass(draw, scene, sources)
+  return (time, mood, fx, gull) => {
     updateLights()
-    gl.uniform1f(clock, time)
-    gl.uniform1f(blend, mood.night + mood.storm)
-    gl.uniform1f(storm, mood.storm)
+    pass(actor, actors, sheets)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    actorLight(time, mood, fx)
+    drawGull(gull)
+    pass(draw, scene, sources)
+    sceneLight(time, mood, fx)
+    gl.uniform3f(shadow, gull.x, gull.surface.y, gull.surface.y - gull.y)
+    gl.uniform2fv(ledge, gull.surface.x)
     gl.uniform1f(wind, mood.wind)
     gl.uniform1f(rain, mood.rain)
     gl.uniform1f(swell, mood.swell)
-    gl.uniform1f(flash, fx.flash * mood.storm)
-    gl.uniform1f(dip, fx.dip * mood.storm)
-    gl.uniform1f(sputter, fx.sputter)
     if (mood.wind || mood.storm) {
       gl.uniform3fv(scroll, fx.scroll)
-      gl.uniform2fv(strike, fx.strike)
-      gl.activeTexture(gl.TEXTURE0 + 13)
+      gl.activeTexture(gl.TEXTURE0 + 2)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, 1, gl.RGBA, gl.UNSIGNED_BYTE, fx.heights)
-      gl.activeTexture(gl.TEXTURE0 + 14)
+      gl.activeTexture(gl.TEXTURE0 + 3)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, fx.mask)
     }
     paint()

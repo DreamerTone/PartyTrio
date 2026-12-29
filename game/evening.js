@@ -1,15 +1,18 @@
 const canvas = document.querySelector('canvas')
 const layers = ['bg', 'pier', 'glow-bg', 'glow-pier']
 const looks = ['sunset', 'night', 'storm']
-const images = await Promise.all([
-  ...looks.flatMap(look => layers.map(layer => layer + '-' + look)),
-  'wave-small', 'wave-medium', 'wave-big'
-].map(async name => {
+const loadArt = (folder, names) => Promise.all(names.map(async name => {
   const image = new Image()
-  image.src = 'game/art/pier/' + name + '.png'
+  image.src = 'game/art/' + folder + '/' + name + '.png'
   await image.decode()
   return image
 }))
+const [images, sprites, icons] = await Promise.all([
+  loadArt('pier', [...looks.flatMap(look => layers.map(layer => layer + '-' + look)),
+    'wave-small', 'wave-medium', 'wave-big']),
+  loadArt('gull', ['red', 'red-light']),
+  loadArt('ui', ['move-ring', 'move-foot', 'move-foot-down', 'jump', 'jump-down'])
+])
 
 const gl = canvas.getContext('webgl2', {
   alpha: false, depth: false, stencil: false, antialias: false
@@ -17,8 +20,11 @@ const gl = canvas.getContext('webgl2', {
 const [w, h] = layout.canvas
 canvas.width = w
 canvas.height = h
-let render = renderer(gl, images)
+let render = renderer(gl, images, sprites)
 
+const controls = makeControls(icons)
+const player = makeGull()
+let follow
 function resize() {
   const width = Math.round(document.body.clientWidth * devicePixelRatio)
   const height = Math.round(document.body.clientHeight * devicePixelRatio)
@@ -30,10 +36,20 @@ function resize() {
   // Keep the GPU surface at art size. The compositor repeats each texel
   // scale times on both axes, with the origin on a physical pixel boundary.
   const css = n => n / devicePixelRatio + 'px'
-  Object.assign(canvas.style, {
-    left: css(-left), top: css(-top),
-    width: css(w * scale), height: css(h * scale)
-  })
+  canvas.style.width = css(w * scale)
+  canvas.style.height = css(h * scale)
+  controls.resize(scale)
+  // Keep the centered view until a cropped edge would hide the gull.
+  let oldX, oldY
+  follow = ({ x, y }) => {
+    const dx = clamp(clamp(left, (x + 47) * scale - width, (x - 47) * scale), 0, w * scale - width)
+    const dy = clamp(clamp(top, (y + 16) * scale - height, (y - 76) * scale), 0, spare)
+    if (dx !== oldX) canvas.style.left = css(-dx)
+    if (dy !== oldY) canvas.style.top = css(-dy)
+    oldX = dx
+    oldY = dy
+  }
+  follow(player.pose)
 }
 resize()
 new ResizeObserver(resize).observe(document.body)
@@ -55,14 +71,6 @@ function change(next, seconds) {
   rest = hold[next]
 }
 
-canvas.addEventListener('pointerdown', e => {
-  if (!e.isPrimary || e.button !== 0) return
-  const next = (target + 1) % looks.length
-  // Let the storm roll in even on a tap. A second tap can interrupt it.
-  change(next, next === 2 ? 8 : next === 0 ? 2.5 : .65)
-})
-
-// Start each ramp at the current value, including taps during a transition.
 function transition(t) {
   const entering = target === 2
   const ramp = (key, end, start, stop) => {
@@ -76,7 +84,7 @@ function transition(t) {
   ramp('swell', +entering, entering ? .21 : .08, entering ? .95 : .83)
 }
 
-// The clock driving waves and lights never resets at a dissolve or a tap.
+// The clock driving waves and lights never resets at a dissolve.
 function frame(ms) {
   const dt = lastTime == null ? 0 : Math.min(.1, (ms - lastTime) / 1000)
   lastTime = ms
@@ -89,7 +97,9 @@ function frame(ms) {
     change(next, dissolve[next])
   }
   weather.update(elapsed, dt, mood, target === 2)
-  render(elapsed, mood, weather)
+  const gull = player.update(dt, controls, mood.night + mood.storm)
+  follow(gull)
+  render(elapsed, mood, weather, gull)
   handle = requestAnimationFrame(frame)
 }
 
@@ -100,7 +110,7 @@ canvas.addEventListener('webglcontextlost', e => {
   cancelAnimationFrame(handle)
 })
 canvas.addEventListener('webglcontextrestored', () => {
-  render = renderer(gl, images)
+  render = renderer(gl, images, sprites)
   lastTime = null
   handle = requestAnimationFrame(frame)
 })

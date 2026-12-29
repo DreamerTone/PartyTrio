@@ -29,6 +29,11 @@
       user-select: none;
       background: #060628;
     }
+    body {
+      box-sizing: border-box;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    img { position: absolute; pointer-events: none; image-rendering: pixelated }
     canvas { position: absolute; inset: auto; image-rendering: pixelated }
   </style>
 </head>
@@ -271,7 +276,30 @@ const layout = {
   }
 }
 
-const sceneShader = "#version 300 es\nprecision highp float;\nprecision highp sampler2D;\n\nuniform sampler2D daySea, dayPier, daySkyLight, dayPierLight;\nuniform sampler2D nightSea, nightPier, nightSkyLight, nightPierLight;\nuniform sampler2D stormSea, stormPier, stormSkyLight, stormPierLight;\nuniform sampler2D waves, columns, weather, noiseMap;\nuniform vec3 stripSize, scroll;\nuniform vec2 strike;\nuniform float storm, wind, rain, swell, flash, dip, sputter;\nuniform vec3 sun, wheel;\nuniform vec2 moon, beacon, boards, posts[6];\nuniform int lightCount, fries, fish;\nuniform vec4 lights[24];      // world x, y, radius, power\nuniform vec4 lightColors[24]; // RGB, bulb flag\nuniform float time, night, horizon, line;\n\nlayout(location=0) out vec4 paint;\nlayout(location=1) out vec4 emission;\n\nvec4 field(vec2 p) { return texture(noiseMap, p / 128.); }\nfloat sq(float v) { return v * v; }\nfloat pulse(float t, float at, float width) {\n  return 1. - smoothstep(width * .48, width, abs(t - at));\n}\n\n// Separate circuits. A short sputter and a slower relight, well apart.\nfloat voltage(bool left) {\n  float t = left ? mod(time + 2., 13.7) : mod(time + 5., 17.3);\n  float hum = .023 * sin(48. * time) + .017 * sin(73. * time + (left ? 1. : 3.));\n  float dropout = .65 * pulse(t, .20, .078) + .96 * pulse(t, .5, .16);\n  float buzz = sin(time * 11. + (left ? 0. : 2.7)) + .32 * sin(time * 37.);\n  float fault = sputter * smoothstep(.32, 1., buzz);\n  return (1. + night * (hum - dropout)) * (1. - .88 * fault) * (1. - .84 * dip);\n}\n\nfloat bulbFlicker(int i) {\n  float phase = float(i) * 8.71;\n  return .043 * sin(time * 5.6 + phase) + .028 * sin(time * 14.1 + phase * 2.7);\n}\n\nvec3 stormWood(ivec2 pos) {\n  vec3 wood = texelFetch(stormPier, pos, 0).rgb;\n  // Three cyan highlights remain in the storm PNG between the stalls.\n  // Borrow unlit grain from the same plank only on those bright pixels,\n  // before projecting lights. The floor edges and dark seams stay intact.\n  if (float(pos.y) <= boards.x + 1. || float(pos.y) >= boards.y) return wood;\n  int x = pos.x;\n  bool highlight = (x >= 170 && x < 204) || (x >= 283 && x < 306)\n                || (x >= 383 && x < 407);\n  if (highlight && wood.b - wood.r > .26) {\n    int offset = x < 204 ? 45 : -47;\n    return texelFetch(stormPier, pos + ivec2(offset, 0), 0).rgb;\n  }\n  return wood;\n}\n\nvec3 wetWood(vec3 c, vec2 p) {\n  if (night == 0.) return c;\n\n  // The wood grain is fixed. Only the water caught in it moves.\n  vec4 grain = field(vec2(p.x * .135, p.y * 2. + .5));\n  vec4 ripple = field(vec2(p.x * .095 - time * .71, p.y * 1.4 + time * .38));\n  float plank = smoothstep(.065, .32, dot(c, vec3(.25, .5, .25)));\n  float facet = .42 * grain.r + .40 * ripple.g + .18 * grain.b;\n  float dashes = smoothstep(.33, .70, facet);\n  float puddle = storm * smoothstep(.27, .77, ripple.r);\n  float wet = (.15 + .85 * plank) * (.24 + 1.15 * dashes + .44 * puddle);\n  float depth = (p.y - boards.x) / (boards.y - boards.x);\n  float deck = smoothstep(.12, .27, depth) * (1. - .34 * smoothstep(.87, 1., depth));\n  float jitter = round((grain.a - .5) * 6. + (ripple.b - .5) * (5. + 4. * storm));\n\n  vec3 reflection = vec3(0.), strings = vec3(0.);\n  for (int i = 0; i < lightCount; i++) {\n    vec4 source = lights[i];\n    bool bulb = lightColors[i].a > .5;\n    float radius = source.z * (bulb ? .30 : .50) * (1. + .14 * storm);\n    float dx = p.x + .5 - source.x;\n    if (abs(dx) >= radius || p.y < source.y || source.w <= 0.) continue;\n    float power = source.w * (1. - .82 * dip);\n    if (i == fries || i == fish) power *= voltage(i == fries);\n    if (bulb) {\n      float height = max(0., boards.x - source.y);\n      power *= (.92 + 2. * bulbFlicker(i)) * (.13 + .32 * (1. - smoothstep(70., 200., height)));\n    }\n\n    // Broad color with a narrow specular core. Break the core into short\n    // horizontal facets without letting the footprint wander off the light.\n    float edge = 1. - smoothstep(.55, 1., abs(dx) / radius);\n    float x = (dx + jitter * (bulb ? .6 : 1.)) / radius;\n    float pool = exp(-3.2 * sq(x));\n    float core = exp(-sq(x * (4.3 + 3.2 * grain.g)));\n    vec3 hue = lightColors[i].rgb;\n    vec3 streak = hue * hue * (.93 * pool + .93 * core);\n    streak += core * smoothstep(.55, .80, facet) * .89;\n    if (bulb) strings += power * edge * streak;\n    else reflection += power * edge * streak;\n  }\n\n  // A line of bulbs crosses the fries sign. Keep its hot pink visible\n  // through the overlap, letting the gold show through as the sign dips.\n  float peak = max(reflection.r, max(reflection.g, reflection.b));\n  reflection += strings * (1. - .87 * smoothstep(.12, 1., peak));\n  c += (1. - c) * reflection * wet * deck * (night + .31 * storm);\n  // The lightning is the only broad source above the open deck.\n  c += (1. - c) * vec3(.48, .68, 1.) * flash * (.16 + .43 * wet);\n  return c;\n}\n\nvec3 pier(vec2 p, vec3 c, inout vec3 lamp) {\n  if (p.y >= boards.x && p.y < boards.y) return wetWood(c, p);\n  if (p.y >= boards.y) return c;\n\n  bool left = p.x < wheel.x;\n  vec2 signDist = abs(p - lights[left ? fries : fish].xy);\n  vec2 extent = left ? vec2(20., 26.) : vec2(26., 13.);\n  if (all(lessThanEqual(signDist, extent + 3.))) {\n    float v = voltage(left);\n    float tube = smoothstep(.02, .2, max(lamp.r, lamp.b));\n    float spill = 1. - smoothstep(.45, 1.1, length(signDist / extent));\n    // The timber still catches light from the other stalls during a blink.\n    c *= 1. + (v - 1.) * max(tube * .64, spill * .25);\n    lamp *= v;\n  } else if (lamp.r > 0.) {\n    for (int i = 0; i < lightCount; i++) {\n      if (lightColors[i].a < .5) continue;\n      vec2 d = p - lights[i].xy;\n      if (dot(d,d) < 49.) {\n        float flicker = bulbFlicker(i);\n        lamp *= .92 + flicker * 2.;\n        c *= .99 + flicker * .48;\n        break;\n      }\n    }\n  }\n  return c;\n}\n\nvec3 sky(vec2 p, inout vec3 lamp) {\n  vec3 warm = texelFetch(daySea, ivec2(p), 0).rgb;\n  vec3 cool = texelFetch(nightSea, ivec2(p), 0).rgb;\n  vec3 gold = texelFetch(daySkyLight, ivec2(p), 0).rgb;\n  vec3 neon = texelFetch(nightSkyLight, ivec2(p), 0).rgb;\n  // Match the large solar disc's intensity to the much sparser pin lights.\n  if (distance(p, sun.xy) < sun.z + 2.) gold *= .117;\n  if (p.y < wheel.y - wheel.z && distance(p, moon) > 16. && neon.b > 0.) {\n    float seed = field(floor(p * .25) + .5).g;\n    float wave = .5 + .5 * sin(time * (1.4 + seed * 2.1) + 57. * seed);\n    float twinkle = .44 + .56 * wave;\n    cool *= twinkle;\n    neon *= twinkle;\n  }\n  vec3 c = mix(warm, cool, night);\n  lamp = mix(gold, neon, night);\n  if (storm > 0.) {\n    c += storm * (texelFetch(stormSea, ivec2(p), 0).rgb - cool);\n    lamp += storm * (texelFetch(stormSkyLight, ivec2(p), 0).rgb - neon);\n    lamp *= 1. - .46 * dip;\n  }\n\n  vec2 rim = p + .5 - wheel.xy;\n  float r = length(rim);\n  if (r > wheel.z - 7. && r < wheel.z + 2. && max(lamp.r, lamp.b) > 0.) {\n    float chase = .5 + .5 * cos(3. * atan(rim.y, rim.x) - time * 3.6);\n    chase = sq(chase);\n    c *= .72 + .59 * chase;\n    lamp *= .38 + 1.1 * chase;\n  }\n\n  // The light fans out from the lantern, narrowing as it turns away.\n  if (abs(p.y - beacon.y) < 50. && abs(p.x - beacon.x) < 175.) {\n    float a = time * .63;\n    float reach = cos(a);\n    vec2 d = p + .5 - beacon;\n    float along = -d.x * sign(reach);\n    float farEnd = 170. * abs(reach);\n    float width = 1.3 + max(along, 0.) * .072;\n    float axis = d.y + along * (.085 + .15 * sin(a));\n    float cone = 1. - smoothstep(.18, 1., abs(axis) / width);\n    float air = smoothstep(0., 4., along) * (1. - smoothstep(.1, 1., along / max(1., farEnd)));\n    vec3 source = mix(texelFetch(daySkyLight, ivec2(beacon), 0).rgb,\n                      texelFetch(nightSkyLight, ivec2(beacon), 0).rgb, night);\n    if (storm > 0.) source += storm * (texelFetch(stormSkyLight, ivec2(beacon), 0).rgb\n                                     - texelFetch(nightSkyLight, ivec2(beacon), 0).rgb);\n    c += (1. - c) * source * (mix(.13, .34, night) * abs(reach) * air * cone);\n  }\n  return c;\n}\n\n// Short glints on the painted sun path. Their centers lie on the art grid.\nfloat glint(vec2 p) {\n  vec2 tile = vec2(13., 8.);\n  vec4 random = field(floor(p / tile) + .5);\n  vec2 center = floor(random.xy * (tile - 4.)) + 2.;\n  vec2 d = abs(mod(p, tile) - center);\n  float shape = float(d.x + d.y == 0.) + .53 * float(d.y == 0. && d.x == 1.)\n              + .35 * float(d.x == 0. && d.y == 1.);\n  float t = fract(time * (.28 + .22 * random.w) + random.z);\n  return shape * pulse(t, .5, .096);\n}\n\nvec3 sea(vec2 p) {\n  float depth = p.y - horizon;\n  float size = smoothstep(0., 240., depth);\n  vec4 swell = field(vec2(p.x * .023 - .46 * time, depth * .29 + time * .33));\n  vec4 chop = field(vec2(p.x * .064 + time * .74, depth * .83 - .52 * time));\n  float wave = sin(p.x * .054 + depth * 1.17 - time * 1.4 + 3. * swell.r);\n  float drift = (wave * .52 + swell.g - .5 + (chop.b - .5) * .83);\n  float offset = round(drift * (.88 + 2.7 * size + 1.24 * wind) * smoothstep(0., 12., depth));\n  vec2 q = vec2(clamp(p.x + offset, 0., float(textureSize(daySea, 0).x - 1)), p.y);\n  vec3 gold = texelFetch(daySea, ivec2(q), 0).rgb;\n  vec3 blue = texelFetch(nightSea, ivec2(q), 0).rgb;\n  float crest = chop.g + swell.a - 1.;\n  float glitter = smoothstep(.14, .68, max(blue.r, blue.g));\n  blue *= 1. + crest * (.22 + .58 * glitter);\n  gold *= 1. + crest * .24;\n  float path = 1. - smoothstep(.28, 1.4, abs(p.x - sun.x) / sun.z);\n  if (path > 0. && night < 1.) {\n    float sheen = glint(p) * path * smoothstep(.3, .89, gold.g);\n    gold += vec3(.26, .48, .84) * sheen;\n  }\n  vec3 c = mix(gold, blue, night);\n  if (storm > 0.) {\n    vec3 rough = texelFetch(stormSea, ivec2(q), 0).rgb;\n    rough *= 1. + .29 * crest;\n    rough += (1. - rough) * vec3(.45, .76, 1.) * flash * smoothstep(.06, .67, rough.g);\n    c += storm * (rough - blue);\n  }\n  if (p.y < line || storm == 1.) return c;\n\n  // Mirror the posts and braces. Near their feet the ripples are tight;\n  // deeper rows break up into longer shards of the deck and lamplight.\n  float z = p.y - line;\n  float jitter = field(vec2(p.x * .38 - time * .84, p.y + time * .5)).b - .5;\n  float dx = (jitter * 5. + drift * 3. + (chop.r - .5) * 6.) * (1. + z * .057);\n  float x = clamp(round(p.x + dx), 0., float(textureSize(daySea, 0).x - 1));\n  float y = line - 1. - floor(max(0., z * 2. + (jitter + crest) * (3. + z * .5)));\n  ivec2 mirror = ivec2(x, y);\n  vec4 wood = mix(texelFetch(dayPier, mirror, 0), texelFetch(nightPier, mirror, 0), night);\n  float shadow = 1. - smoothstep(0., 42., z);\n  // Keep open water continuous across the feet of the posts. The wood\n  // breaks into local reflections instead of shading the entire foreground.\n  float edge = smoothstep(-.5, 5., z + 2. * drift + 2. * jitter);\n  float reflectedWood = wood.a * (.16 + .36 * shadow) * edge * (1. - storm);\n  c = mix(c, wood.rgb * .68, reflectedWood);\n  // Only the actual lamp pixels can add light to the mirrored water.\n  float beam = field(vec2(p.x * .05 + time * .32, p.y * .98 + time * .3)).a;\n  float ly = floor(224. - z * 2.6 + 33. * crest + 14. * jitter);\n  ivec2 lampPixel = ivec2(x, ly);\n  vec3 reflected = mix(texelFetch(dayPierLight, lampPixel, 0).rgb,\n                       texelFetch(nightPierLight, lampPixel, 0).rgb, night);\n  bool left = x < wheel.x;\n  vec2 toSign = abs(vec2(x, ly) - lights[left ? fries : fish].xy);\n  if (toSign.x < 27. && toSign.y <= (left ? 26. : 13.)) reflected *= voltage(left);\n  c += (1. - c) * reflected * (1. - storm) * (.09 + .36 * beam) * smoothstep(1., 11., z);\n  return c;\n}\n\nvec3 foam(vec3 c, vec2 p) {\n  for (int i = 0; i < 6; i++) {\n    vec2 post = posts[i];\n    float outside = max(post.x - p.x, p.x - post.y);\n    if (outside > 10.) continue;\n    float phase = p.x * .37 + time * 2.;\n    float wash = sin(phase) * .63 + sin(time * 1.7 - p.x * .16) * .6;\n    vec4 bubbles = field(vec2(p.x * .54 + .42 * time, p.y * .91 + time * .35));\n    float gap = abs(p.y - line + .6 + wash + (bubbles.g - .5) * 2.);\n    float edge = smoothstep(-2., 9., outside);\n    float froth = (1. - smoothstep(.42, 1.15, gap)) * smoothstep(.12 + edge * .18, .54, bubbles.r);\n    float fleck = smoothstep(.70, .86, bubbles.b) * (1. - smoothstep(1., 3.4, gap));\n    vec3 tint = mix(vec3(1., .86, .69), vec3(.78, .84, 1.), night);\n    return mix(c, tint, max(froth, fleck) * (1. - edge) * .99);\n  }\n  return c;\n}\n\nfloat dust(vec2 p) {\n  vec2 tile = vec2(32., 25.);\n  vec4 seed = field(floor(p / tile) + .5);\n  float age = fract(time * (.09 + .1 * seed.g) + seed.r);\n  vec2 mote = vec2(3. + age * 22. + seed.b * 4.,\n                   7. + seed.a * 14. - age * 6. + 2. * sin(time * .87 + seed.b * 20.));\n  float speck = float(all(equal(mod(p, tile), floor(mote))));\n  return speck * sq(sin(age * 3.141593)) * (.44 + .32 * sin(time * 2. + seed.a * 20.));\n}\n\n// Each strip has its own integer origin per column. Wrap only the source\n// coordinate, so motion, mist and illumination stay continuous at x=530.\nvec3 roller(vec3 c, vec2 p, float top, float shift, float start, float height) {\n  float y = p.y - top;\n  if (y < 0. || y >= height) return c;\n  float width = float(textureSize(waves, 0).x);\n  float x = mod(p.x + shift + width, width);\n  vec4 wave = texelFetch(waves, ivec2(x, start + y), 0);\n  if (wave.a == 0.) return c;\n  vec4 foam = field(vec2(.083 * p.x + 2.6 * time, .43 * p.y - .95 * time));\n  float detail = smoothstep(.16, .93, wave.g);\n  vec3 crest = wave.rgb * (1. + (foam.b - .5) * (.14 + .28 * detail));\n  crest += (1. - crest) * vec3(.56, .84, 1.) * flash * (.11 + 1.38 * detail);\n  float weight = smoothstep(0., .9, swell);\n  // A trough in front can expose the tail of the middle strip.\n  if (height == stripSize.y) weight *= 1. - smoothstep(height - 15., height - 1., y);\n  return mix(c, crest, weight);\n}\n\nvec3 mist(vec3 c, vec2 p, float base) {\n  float z = (p.y - base) / 12.;\n  if (abs(z) > 2.4) return c;\n  vec2 q = vec2(p.x * .014 + time * .81, z * .49);\n  vec4 fog = field(q);\n  float curl = field(q * 2.8 + vec2(time * .49, time * .23)).g;\n  float veil = (1. - smoothstep(.05, 1.48, abs(z + (curl - .5) * 1.32)))\n             * smoothstep(.25, .94, fog.r * .75 + curl * .25);\n  return mix(c, vec3(.56, .79, .91), wind * veil * (.33 + .16 * flash));\n}\n\nvec3 cloudLight(vec3 c, vec2 p, float bolt, inout vec3 lamp) {\n  vec2 d = (p - strike) / vec2(116., 55.);\n  float core = exp(-dot(d, d));\n  float folds = smoothstep(.045, .46, c.b);\n  float scattered = core * (.29 + .86 * folds) + .36 * sq(core);\n  vec3 ice = vec3(.56, .63, 1.);\n  c += (1. - c) * ice * flash * (scattered + .14 * folds);\n  // Only the channel itself feeds the bloom chain.\n  lamp += flash * bolt * vec3(.68, .79, 1.);\n  return mix(c, vec3(.91, .98, 1.), min(1., 1.82 * bolt * flash));\n}\n\nvec3 rimLight(vec3 c, ivec2 pos) {\n  float open = 1. - texelFetch(stormPier, pos - ivec2(0, 2), 0).a;\n  int side = pos.x < int(strike.x) ? 1 : -1;\n  open = max(open, 1. - texelFetch(stormPier, pos + ivec2(side, -1), 0).a);\n  float wet = smoothstep(.16, .77, c.b);\n  float light = .62 * open + .34 * wet;\n  return c + (1. - c) * vec3(.46, .76, 1.) * light * flash;\n}\n\nvoid main() {\n  vec2 p = floor(gl_FragCoord.xy);\n  ivec2 pos = ivec2(p);\n  vec4 plank = texelFetch(dayPier, pos, 0);\n  bool solid = plank.a > .5;\n  vec3 lamp = vec3(0.);\n  vec3 c;\n  vec4 drops = vec4(0.);\n  vec3 top = vec3(0.);\n  if (wind > 0.) drops = texelFetch(weather, pos, 0);\n  if (swell > 0. && p.y > 210.) {\n    top = 200. + round(texelFetch(columns, ivec2(pos.x, 0), 0).rgb * 255.);\n  }\n  if (solid && p.y < line) {\n    vec3 cool = texelFetch(nightPier, pos, 0).rgb;\n    vec3 neon = texelFetch(nightPierLight, pos, 0).rgb;\n    c = mix(plank.rgb, cool, night);\n    lamp = mix(texelFetch(dayPierLight, pos, 0).rgb, neon, night);\n    if (storm > 0.) {\n      c += storm * (stormWood(pos) - cool);\n      lamp += storm * (texelFetch(stormPierLight, pos, 0).rgb - neon);\n      float bulb = smoothstep(.04, .77, lamp.r);\n      c *= 1. - .56 * dip * bulb;\n      lamp *= 1. - .82 * dip;\n    }\n    c = pier(p, c, lamp);\n    if (flash > 0.) c = rimLight(c, pos);\n  } else {\n    if (p.y < horizon) {\n      c = sky(p, lamp);\n      if (flash > 0.) c = cloudLight(c, p, drops.a, lamp);\n    } else {\n      c = sea(p);\n      if (swell > 0. && p.y > 210.) {\n        if (p.y < boards.x) c = roller(c, p, top.x, scroll.x, 0., stripSize.x);\n        else c = roller(c, p, top.y, scroll.y, stripSize.x, stripSize.y);\n      }\n      if (wind > 0.) {\n        c = mist(c, p, 229.);\n        c = mist(c, p, 348.);\n      }\n      if (solid && storm > 0.) c = mix(c, texelFetch(stormPier, pos, 0).rgb, storm);\n    }\n    if (rain > 0.) c = mix(c, vec3(.67, .83, .97), drops.r * rain);\n  }\n  if (abs(p.y - line) <= 4. && storm < 1.) c = mix(foam(c, p), c, storm);\n  if (swell > 0. && p.y > 230.) {\n    c = roller(c, p, top.z, scroll.z, stripSize.x + stripSize.y, stripSize.z);\n  }\n  if (night < 1. && p.y < boards.x) {\n    float warm = smoothstep(horizon - 74., horizon + 14., p.y);\n    c += (1. - c) * vec3(1., .77, .33) * dust(p) * warm * (1. - night);\n  }\n  if (rain > 0.) {\n    vec3 tint = mix(vec3(.63, .82, .97), vec3(.89, .96, 1.), flash);\n    c = mix(c, tint, drops.g * smoothstep(0., .43, rain));\n    c = mix(c, vec3(.81, .97, 1.), drops.b * smoothstep(0., .49, rain));\n  }\n  paint = vec4(c, 1.);\n  emission = vec4(lamp, 1.);\n}\n"
+const gullArt = {
+  "cell":[80,88],
+  "anchor":[38,72],
+  "columns":8,
+  "frames":{"stand":[8,9,10,11],
+  "blink":[12],
+  "run":[0,1,2,3,4,5,6,7],
+  "skid":[14],
+  "crouch":[13],
+  "rise":[15],
+  "flapUp":[16],
+  "flapLevel":[17],
+  "flapDown":[18],
+  "fall":[19,20],
+  "glide":[21,22]},
+  "runStep":11,
+  "body":{"x":[-13,13],
+  "y":[-44,0]},
+  "beak":[[37,-30],[37,-27],[36,-30],[34,-34],[37,-30],[37,-27],[36,-31],[32,-35],[31,-36],[31,-35],[31,-34],[31,-35],[31,-36],[35,-22],[21,-37],[20,-54],[31,-41],[31,-41],[31,-44],[34,-33],[34,-33],[31,-41],[31,-40]]}
+
+
+const actorShader = "#version 300 es\nprecision highp float;\nprecision highp sampler2D;\n\nuniform vec2 strike;\nuniform vec3 sun;\nuniform float time, night, storm, flash, dip, sputter;\nuniform int lightCount, fries, fish;\nuniform vec4 lights[24];      // world x, y, radius, power\nuniform vec4 lightColors[24]; // RGB, bulb flag\n\nfloat pulse(float t, float at, float width) {\n  return 1. - smoothstep(width * .48, width, abs(t - at));\n}\n\n// Separate circuits. A short sputter and a slower relight, well apart.\nfloat voltage(bool left) {\n  float t = left ? mod(time + 2., 13.7) : mod(time + 5., 17.3);\n  float hum = .023 * sin(48. * time) + .017 * sin(73. * time + (left ? 1. : 3.));\n  float dropout = .65 * pulse(t, .20, .078) + .96 * pulse(t, .5, .16);\n  float buzz = sin(time * 11. + (left ? 0. : 2.7)) + .32 * sin(time * 37.);\n  float fault = sputter * smoothstep(.32, 1., buzz);\n  return (1. + night * (hum - dropout)) * (1. - .88 * fault) * (1. - .84 * dip);\n}\n\nfloat bulbFlicker(int i) {\n  float phase = float(i) * 8.71;\n  return .043 * sin(time * 5.6 + phase) + .028 * sin(time * 14.1 + phase * 2.7);\n}\n\nuniform sampler2D sheet, normals;\nuniform ivec2 origin, anchor;\nuniform ivec3 pose; // foot x, foot y, facing\nflat in vec2 speck;\nout vec4 result;\n\n// Five bands of incident light. Use the same normal for the ink and rim.\nfloat facing(vec3 normal, vec3 d) {\n  float cosine = dot(normal, d) * inversesqrt(max(dot(d,d), 1.));\n  return .25 * floor(4. * clamp(cosine, 0., 1.) + .5);\n}\n\nvec3 lit(vec3 base, vec2 normal, float edge) {\n  vec2 p = gl_FragCoord.xy;\n  vec3 n = vec3(normal, sqrt(max(0., 1. - dot(normal, normal))));\n  float up = facing(n, vec3(0., -1., 0.));\n  vec3 sky = mix(vec3(1., .89, .81), vec3(.84, .80, 1.), night);\n  sky += storm * vec3(-.07, .075, -.03);\n  vec3 light = vec3(1., .69, .32) * (1. - night) * facing(n, vec3(sun.xy - p, 0.));\n  light += flash * vec3(.65, .86, 1.) * (1.9 * facing(n, vec3(strike - p, 0.)) + .21);\n\n  for (int i = 0; i < lightCount; ++i) {\n    vec4 source = lights[i];\n    vec2 d = source.xy - p;\n    float r2 = dot(d,d) / (source.z * source.z);\n    if (r2 >= 1.96 || source.w <= 0.) continue;\n    float strength = source.w * (1. - smoothstep(.04, 1.96, r2));\n    if (i == fries || i == fish) strength *= voltage(i == fries);\n    bool bulb = lightColors[i].a > .5;\n    if (bulb) strength *= (.92 + 2. * bulbFlicker(i)) * .56;\n    strength *= (1. - .82 * dip) * mix(.44, 1., night);\n    // Allow for the depth between the back wall and the running lane.\n    float incidence = facing(n, vec3(d, .34 * source.z));\n    light += lightColors[i].rgb * incidence * strength * (bulb ? 1.4 : 1.85);\n  }\n\n  // Preserve the drawn shadows. Only outer ink facing a source gets a rim.\n  vec3 c = base * (sky * (1. + .09 * up) + .47 * light);\n  c += .18 * light * smoothstep(.13, .6, base.b);\n  float peak = max(light.r, max(light.g, light.b));\n  vec3 rim = light / max(peak, .001);\n  return mix(c, rim, edge * min(.94, peak * 1.25));\n}\n\nvoid main() {\n  vec4 ink;\n  vec2 normal;\n  float edge = 0.;\n  if (speck.x > 0.) {\n    // Dust, spray, trails and loose feathers share the gull's lighting.\n    vec3 tint = speck.x == 1. ? vec3(1., .78, .54) :\n                speck.x == 2. ? vec3(.74, .91, 1.) : vec3(1.);\n    ink = vec4(tint, speck.y);\n    normal = vec2(0., -.85);\n  } else {\n    ivec2 local = ivec2(gl_FragCoord.xy) - pose.xy;\n    local.x *= pose.z;\n    ivec2 uv = origin + anchor + local;\n    ink = texelFetch(sheet, uv, 0);\n    if (ink.a == 0.) discard;\n    vec3 map = texelFetch(normals, uv, 0).rgb;\n    normal = (map.rg * 255. - 128.) / 127.;\n    normal.x *= float(pose.z);\n    edge = map.b;\n  }\n  result = vec4(lit(ink.rgb, normal, edge), ink.a);\n}\n"
+
+const sceneShader = "#version 300 es\nprecision highp float;\nprecision highp sampler2D;\n\nuniform vec2 strike;\nuniform vec3 sun;\nuniform float time, night, storm, flash, dip, sputter;\nuniform int lightCount, fries, fish;\nuniform vec4 lights[24];      // world x, y, radius, power\nuniform vec4 lightColors[24]; // RGB, bulb flag\n\nfloat pulse(float t, float at, float width) {\n  return 1. - smoothstep(width * .48, width, abs(t - at));\n}\n\n// Separate circuits. A short sputter and a slower relight, well apart.\nfloat voltage(bool left) {\n  float t = left ? mod(time + 2., 13.7) : mod(time + 5., 17.3);\n  float hum = .023 * sin(48. * time) + .017 * sin(73. * time + (left ? 1. : 3.));\n  float dropout = .65 * pulse(t, .20, .078) + .96 * pulse(t, .5, .16);\n  float buzz = sin(time * 11. + (left ? 0. : 2.7)) + .32 * sin(time * 37.);\n  float fault = sputter * smoothstep(.32, 1., buzz);\n  return (1. + night * (hum - dropout)) * (1. - .88 * fault) * (1. - .84 * dip);\n}\n\nfloat bulbFlicker(int i) {\n  float phase = float(i) * 8.71;\n  return .043 * sin(time * 5.6 + phase) + .028 * sin(time * 14.1 + phase * 2.7);\n}\n\nuniform highp sampler2DArray artwork;\nuniform sampler2D waves, columns, weather, noiseMap, actors;\nuniform vec3 stripSize, scroll, wheel;\nuniform float wind, rain, swell, horizon, line, feet;\nuniform vec2 moon, beacon, boards, posts[6], ledge;\nuniform vec3 shadow; // x, y, height above the surface\n\nlayout(location=0) out vec4 paint;\nlayout(location=1) out vec4 emission;\n\nvec4 field(vec2 p) { return texture(noiseMap, p / 128.); }\nfloat sq(float v) { return v * v; }\n\nconst int daySea = 0, dayPier = 1, daySkyLight = 2, dayPierLight = 3;\nconst int nightSea = 4, nightPier = 5, nightSkyLight = 6, nightPierLight = 7;\nconst int stormSea = 8, stormPier = 9, stormSkyLight = 10, stormPierLight = 11;\nvec4 painted(int layer, ivec2 pos) {\n  return texelFetch(artwork, ivec3(pos, layer), 0);\n}\n\nvec3 stormWood(ivec2 pos) {\n  vec3 wood = painted(stormPier, pos).rgb;\n  // Three cyan highlights remain in the storm PNG between the stalls.\n  // Borrow unlit grain from the same plank only on those bright pixels,\n  // before projecting lights. The floor edges and dark seams stay intact.\n  if (float(pos.y) <= boards.x + 1. || float(pos.y) >= boards.y) return wood;\n  int x = pos.x;\n  bool highlight = (x >= 170 && x < 204) || (x >= 283 && x < 306)\n                || (x >= 383 && x < 407);\n  if (highlight && wood.b - wood.r > .26) {\n    int offset = x < 204 ? 45 : -47;\n    return painted(stormPier, pos + ivec2(offset, 0)).rgb;\n  }\n  return wood;\n}\n\nvec3 wetWood(vec3 c, vec2 p) {\n  if (night == 0.) return c;\n\n  // The wood grain is fixed. Only the water caught in it moves.\n  vec4 grain = field(vec2(p.x * .135, p.y * 2. + .5));\n  vec4 ripple = field(vec2(p.x * .095 - time * .71, p.y * 1.4 + time * .38));\n  float plank = smoothstep(.065, .32, dot(c, vec3(.25, .5, .25)));\n  float facet = .42 * grain.r + .40 * ripple.g + .18 * grain.b;\n  float dashes = smoothstep(.33, .70, facet);\n  float puddle = storm * smoothstep(.27, .77, ripple.r);\n  float wet = (.15 + .85 * plank) * (.24 + 1.15 * dashes + .44 * puddle);\n  float depth = (p.y - boards.x) / (boards.y - boards.x);\n  float deck = smoothstep(.12, .27, depth) * (1. - .34 * smoothstep(.87, 1., depth));\n  float jitter = round((grain.a - .5) * 6. + (ripple.b - .5) * (5. + 4. * storm));\n\n  vec3 reflection = vec3(0.), strings = vec3(0.);\n  for (int i = 0; i < lightCount; i++) {\n    vec4 source = lights[i];\n    bool bulb = lightColors[i].a > .5;\n    float radius = source.z * (bulb ? .30 : .50) * (1. + .14 * storm);\n    float dx = p.x + .5 - source.x;\n    if (abs(dx) >= radius || p.y < source.y || source.w <= 0.) continue;\n    float power = source.w * (1. - .82 * dip);\n    if (i == fries || i == fish) power *= voltage(i == fries);\n    if (bulb) {\n      float height = max(0., boards.x - source.y);\n      power *= (.92 + 2. * bulbFlicker(i)) * (.13 + .32 * (1. - smoothstep(70., 200., height)));\n    }\n\n    // Broad color with a narrow specular core. Break the core into short\n    // horizontal facets without letting the footprint wander off the light.\n    float edge = 1. - smoothstep(.55, 1., abs(dx) / radius);\n    float x = (dx + jitter * (bulb ? .6 : 1.)) / radius;\n    float pool = exp(-3.2 * sq(x));\n    float core = exp(-sq(x * (4.3 + 3.2 * grain.g)));\n    vec3 hue = lightColors[i].rgb;\n    vec3 streak = hue * hue * (.93 * pool + .93 * core);\n    streak += core * smoothstep(.55, .80, facet) * .89;\n    if (bulb) strings += power * edge * streak;\n    else reflection += power * edge * streak;\n  }\n\n  // A line of bulbs crosses the fries sign. Keep its hot pink visible\n  // through the overlap, letting the gold show through as the sign dips.\n  float peak = max(reflection.r, max(reflection.g, reflection.b));\n  reflection += strings * (1. - .87 * smoothstep(.12, 1., peak));\n  c += (1. - c) * reflection * wet * deck * (night + .31 * storm);\n  // The lightning is the only broad source above the open deck.\n  c += (1. - c) * vec3(.48, .68, 1.) * flash * (.16 + .43 * wet);\n  // Short, inverted fragments of the lit sprite break at the same grain\n  // and plank seams as the reflected signs. Jumping lifts it out of view.\n  if (p.y >= feet) {\n    float z = p.y - feet;\n    vec2 q = vec2(p.x + jitter, feet - 1. - floor(z * 4.5));\n    vec4 mirror = texelFetch(actors, ivec2(q), 0);\n    float amount = night * mirror.a * wet * (.53 - .019 * z);\n    c = mix(c, mirror.rgb * vec3(.78, .84, .98), amount);\n  }\n  return c;\n}\n\nvec3 pier(vec2 p, vec3 c, inout vec3 lamp) {\n  if (p.y >= boards.x && p.y < boards.y) return wetWood(c, p);\n  if (p.y >= boards.y) return c;\n\n  bool left = p.x < wheel.x;\n  vec2 signDist = abs(p - lights[left ? fries : fish].xy);\n  vec2 extent = left ? vec2(20., 26.) : vec2(26., 13.);\n  if (all(lessThanEqual(signDist, extent + 3.))) {\n    float v = voltage(left);\n    float tube = smoothstep(.02, .2, max(lamp.r, lamp.b));\n    float spill = 1. - smoothstep(.45, 1.1, length(signDist / extent));\n    // The timber still catches light from the other stalls during a blink.\n    c *= 1. + (v - 1.) * max(tube * .64, spill * .25);\n    lamp *= v;\n  } else if (lamp.r > 0.) {\n    for (int i = 0; i < lightCount; i++) {\n      if (lightColors[i].a < .5) continue;\n      vec2 d = p - lights[i].xy;\n      if (dot(d,d) < 49.) {\n        float flicker = bulbFlicker(i);\n        lamp *= .92 + flicker * 2.;\n        c *= .99 + flicker * .48;\n        break;\n      }\n    }\n  }\n  return c;\n}\n\nvec3 sky(vec2 p, inout vec3 lamp) {\n  vec3 warm = painted(daySea, ivec2(p)).rgb;\n  vec3 cool = painted(nightSea, ivec2(p)).rgb;\n  vec3 gold = painted(daySkyLight, ivec2(p)).rgb;\n  vec3 neon = painted(nightSkyLight, ivec2(p)).rgb;\n  // Match the large solar disc's intensity to the much sparser pin lights.\n  if (distance(p, sun.xy) < sun.z + 2.) gold *= .117;\n  if (p.y < wheel.y - wheel.z && distance(p, moon) > 16. && neon.b > 0.) {\n    float seed = field(floor(p * .25) + .5).g;\n    float wave = .5 + .5 * sin(time * (1.4 + seed * 2.1) + 57. * seed);\n    float twinkle = .44 + .56 * wave;\n    cool *= twinkle;\n    neon *= twinkle;\n  }\n  vec3 c = mix(warm, cool, night);\n  lamp = mix(gold, neon, night);\n  if (storm > 0.) {\n    c += storm * (painted(stormSea, ivec2(p)).rgb - cool);\n    lamp += storm * (painted(stormSkyLight, ivec2(p)).rgb - neon);\n    lamp *= 1. - .46 * dip;\n  }\n\n  vec2 rim = p + .5 - wheel.xy;\n  float r = length(rim);\n  if (r > wheel.z - 7. && r < wheel.z + 2. && max(lamp.r, lamp.b) > 0.) {\n    float chase = .5 + .5 * cos(3. * atan(rim.y, rim.x) - time * 3.6);\n    chase = sq(chase);\n    c *= .72 + .59 * chase;\n    lamp *= .38 + 1.1 * chase;\n  }\n\n  // The light fans out from the lantern, narrowing as it turns away.\n  if (abs(p.y - beacon.y) < 50. && abs(p.x - beacon.x) < 175.) {\n    float a = time * .63;\n    float reach = cos(a);\n    vec2 d = p + .5 - beacon;\n    float along = -d.x * sign(reach);\n    float farEnd = 170. * abs(reach);\n    float width = 1.3 + max(along, 0.) * .072;\n    float axis = d.y + along * (.085 + .15 * sin(a));\n    float cone = 1. - smoothstep(.18, 1., abs(axis) / width);\n    float air = smoothstep(0., 4., along) * (1. - smoothstep(.1, 1., along / max(1., farEnd)));\n    vec3 source = mix(painted(daySkyLight, ivec2(beacon)).rgb,\n                      painted(nightSkyLight, ivec2(beacon)).rgb, night);\n    if (storm > 0.) source += storm * (painted(stormSkyLight, ivec2(beacon)).rgb\n                                     - painted(nightSkyLight, ivec2(beacon)).rgb);\n    c += (1. - c) * source * (mix(.13, .34, night) * abs(reach) * air * cone);\n  }\n  return c;\n}\n\n// Short glints on the painted sun path. Their centers lie on the art grid.\nfloat glint(vec2 p) {\n  vec2 tile = vec2(13., 8.);\n  vec4 random = field(floor(p / tile) + .5);\n  vec2 center = floor(random.xy * (tile - 4.)) + 2.;\n  vec2 d = abs(mod(p, tile) - center);\n  float shape = float(d.x + d.y == 0.) + .53 * float(d.y == 0. && d.x == 1.)\n              + .35 * float(d.x == 0. && d.y == 1.);\n  float t = fract(time * (.28 + .22 * random.w) + random.z);\n  return shape * pulse(t, .5, .096);\n}\n\nvec3 sea(vec2 p) {\n  float depth = p.y - horizon;\n  float size = smoothstep(0., 240., depth);\n  vec4 swell = field(vec2(p.x * .023 - .46 * time, depth * .29 + time * .33));\n  vec4 chop = field(vec2(p.x * .064 + time * .74, depth * .83 - .52 * time));\n  float wave = sin(p.x * .054 + depth * 1.17 - time * 1.4 + 3. * swell.r);\n  float drift = (wave * .52 + swell.g - .5 + (chop.b - .5) * .83);\n  float offset = round(drift * (.88 + 2.7 * size + 1.24 * wind) * smoothstep(0., 12., depth));\n  vec2 q = vec2(clamp(p.x + offset, 0., float(textureSize(artwork, 0).x - 1)), p.y);\n  vec3 gold = painted(daySea, ivec2(q)).rgb;\n  vec3 blue = painted(nightSea, ivec2(q)).rgb;\n  float crest = chop.g + swell.a - 1.;\n  float glitter = smoothstep(.14, .68, max(blue.r, blue.g));\n  blue *= 1. + crest * (.22 + .58 * glitter);\n  gold *= 1. + crest * .24;\n  float path = 1. - smoothstep(.28, 1.4, abs(p.x - sun.x) / sun.z);\n  if (path > 0. && night < 1.) {\n    float sheen = glint(p) * path * smoothstep(.3, .89, gold.g);\n    gold += vec3(.26, .48, .84) * sheen;\n  }\n  vec3 c = mix(gold, blue, night);\n  if (storm > 0.) {\n    vec3 rough = painted(stormSea, ivec2(q)).rgb;\n    rough *= 1. + .29 * crest;\n    rough += (1. - rough) * vec3(.45, .76, 1.) * flash * smoothstep(.06, .67, rough.g);\n    c += storm * (rough - blue);\n  }\n  if (p.y < line || storm == 1.) return c;\n\n  // Mirror the posts and braces. Near their feet the ripples are tight;\n  // deeper rows break up into longer shards of the deck and lamplight.\n  float z = p.y - line;\n  float jitter = field(vec2(p.x * .38 - time * .84, p.y + time * .5)).b - .5;\n  float dx = (jitter * 5. + drift * 3. + (chop.r - .5) * 6.) * (1. + z * .057);\n  float x = clamp(round(p.x + dx), 0., float(textureSize(artwork, 0).x - 1));\n  float y = line - 1. - floor(max(0., z * 2. + (jitter + crest) * (3. + z * .5)));\n  ivec2 mirror = ivec2(x, y);\n  vec4 wood = mix(painted(dayPier, mirror), painted(nightPier, mirror), night);\n  float shadow = 1. - smoothstep(0., 42., z);\n  // Keep open water continuous across the feet of the posts. The wood\n  // breaks into local reflections instead of shading the entire foreground.\n  float edge = smoothstep(-.5, 5., z + 2. * drift + 2. * jitter);\n  float reflectedWood = wood.a * (.16 + .36 * shadow) * edge * (1. - storm);\n  c = mix(c, wood.rgb * .68, reflectedWood);\n  // Only the actual lamp pixels can add light to the mirrored water.\n  float beam = field(vec2(p.x * .05 + time * .32, p.y * .98 + time * .3)).a;\n  float ly = floor(224. - z * 2.6 + 33. * crest + 14. * jitter);\n  ivec2 lampPixel = ivec2(x, ly);\n  vec3 reflected = mix(painted(dayPierLight, lampPixel).rgb,\n                       painted(nightPierLight, lampPixel).rgb, night);\n  bool left = x < wheel.x;\n  vec2 toSign = abs(vec2(x, ly) - lights[left ? fries : fish].xy);\n  if (toSign.x < 27. && toSign.y <= (left ? 26. : 13.)) reflected *= voltage(left);\n  c += (1. - c) * reflected * (1. - storm) * (.09 + .36 * beam) * smoothstep(1., 11., z);\n  return c;\n}\n\nvec3 foam(vec3 c, vec2 p) {\n  for (int i = 0; i < 6; i++) {\n    vec2 post = posts[i];\n    float outside = max(post.x - p.x, p.x - post.y);\n    if (outside > 10.) continue;\n    float phase = p.x * .37 + time * 2.;\n    float wash = sin(phase) * .63 + sin(time * 1.7 - p.x * .16) * .6;\n    vec4 bubbles = field(vec2(p.x * .54 + .42 * time, p.y * .91 + time * .35));\n    float gap = abs(p.y - line + .6 + wash + (bubbles.g - .5) * 2.);\n    float edge = smoothstep(-2., 9., outside);\n    float froth = (1. - smoothstep(.42, 1.15, gap)) * smoothstep(.12 + edge * .18, .54, bubbles.r);\n    float fleck = smoothstep(.70, .86, bubbles.b) * (1. - smoothstep(1., 3.4, gap));\n    vec3 tint = mix(vec3(1., .86, .69), vec3(.78, .84, 1.), night);\n    return mix(c, tint, max(froth, fleck) * (1. - edge) * .99);\n  }\n  return c;\n}\n\nfloat dust(vec2 p) {\n  vec2 tile = vec2(32., 25.);\n  vec4 seed = field(floor(p / tile) + .5);\n  float age = fract(time * (.09 + .1 * seed.g) + seed.r);\n  vec2 mote = vec2(3. + age * 22. + seed.b * 4.,\n                   7. + seed.a * 14. - age * 6. + 2. * sin(time * .87 + seed.b * 20.));\n  float speck = float(all(equal(mod(p, tile), floor(mote))));\n  return speck * sq(sin(age * 3.141593)) * (.44 + .32 * sin(time * 2. + seed.a * 20.));\n}\n\n// Each strip has its own integer origin per column. Wrap only the source\n// coordinate, so motion, mist and illumination stay continuous at x=530.\nvec3 roller(vec3 c, vec2 p, float top, float shift, float start, float height) {\n  float y = p.y - top;\n  if (y < 0. || y >= height) return c;\n  float width = float(textureSize(waves, 0).x);\n  float x = mod(p.x + shift + width, width);\n  vec4 wave = texelFetch(waves, ivec2(x, start + y), 0);\n  if (wave.a == 0.) return c;\n  vec4 foam = field(vec2(.083 * p.x + 2.6 * time, .43 * p.y - .95 * time));\n  float detail = smoothstep(.16, .93, wave.g);\n  vec3 crest = wave.rgb * (1. + (foam.b - .5) * (.14 + .28 * detail));\n  crest += (1. - crest) * vec3(.56, .84, 1.) * flash * (.11 + 1.38 * detail);\n  float weight = smoothstep(0., .9, swell);\n  // A trough in front can expose the tail of the middle strip.\n  if (height == stripSize.y) weight *= 1. - smoothstep(height - 15., height - 1., y);\n  return mix(c, crest, weight);\n}\n\nvec3 mist(vec3 c, vec2 p, float base) {\n  float z = (p.y - base) / 12.;\n  if (abs(z) > 2.4) return c;\n  vec2 q = vec2(p.x * .014 + time * .81, z * .49);\n  vec4 fog = field(q);\n  float curl = field(q * 2.8 + vec2(time * .49, time * .23)).g;\n  float veil = (1. - smoothstep(.05, 1.48, abs(z + (curl - .5) * 1.32)))\n             * smoothstep(.25, .94, fog.r * .75 + curl * .25);\n  return mix(c, vec3(.56, .79, .91), wind * veil * (.33 + .16 * flash));\n}\n\nvec3 cloudLight(vec3 c, vec2 p, float bolt, inout vec3 lamp) {\n  vec2 d = (p - strike) / vec2(116., 55.);\n  float core = exp(-dot(d, d));\n  float folds = smoothstep(.045, .46, c.b);\n  float scattered = core * (.29 + .86 * folds) + .36 * sq(core);\n  vec3 ice = vec3(.56, .63, 1.);\n  c += (1. - c) * ice * flash * (scattered + .14 * folds);\n  // Only the channel itself feeds the bloom chain.\n  lamp += flash * bolt * vec3(.68, .79, 1.);\n  return mix(c, vec3(.91, .98, 1.), min(1., 1.82 * bolt * flash));\n}\n\nvec3 rimLight(vec3 c, ivec2 pos) {\n  float open = 1. - painted(stormPier, pos - ivec2(0, 2)).a;\n  int side = pos.x < int(strike.x) ? 1 : -1;\n  open = max(open, 1. - painted(stormPier, pos + ivec2(side, -1)).a);\n  float wet = smoothstep(.16, .77, c.b);\n  float light = .62 * open + .34 * wet;\n  return c + (1. - c) * vec3(.46, .76, 1.) * light * flash;\n}\n\nvoid main() {\n  vec2 p = floor(gl_FragCoord.xy);\n  ivec2 pos = ivec2(p);\n  vec4 plank = painted(dayPier, pos);\n  bool solid = plank.a > .5;\n  vec3 lamp = vec3(0.);\n  vec3 c;\n  vec4 drops = vec4(0.);\n  vec3 top = vec3(0.);\n  if (wind > 0.) drops = texelFetch(weather, pos, 0);\n  if (swell > 0. && p.y > 210.) {\n    top = 200. + round(texelFetch(columns, ivec2(pos.x, 0), 0).rgb * 255.);\n  }\n  if (solid && p.y < line) {\n    vec3 cool = painted(nightPier, pos).rgb;\n    vec3 neon = painted(nightPierLight, pos).rgb;\n    c = mix(plank.rgb, cool, night);\n    lamp = mix(painted(dayPierLight, pos).rgb, neon, night);\n    if (storm > 0.) {\n      c += storm * (stormWood(pos) - cool);\n      lamp += storm * (painted(stormPierLight, pos).rgb - neon);\n      float bulb = smoothstep(.04, .77, lamp.r);\n      c *= 1. - .56 * dip * bulb;\n      lamp *= 1. - .82 * dip;\n    }\n    c = pier(p, c, lamp);\n    if (flash > 0.) c = rimLight(c, pos);\n  } else {\n    if (p.y < horizon) {\n      c = sky(p, lamp);\n      if (flash > 0.) c = cloudLight(c, p, drops.a, lamp);\n    } else {\n      c = sea(p);\n      if (swell > 0. && p.y > 210.) {\n        if (p.y < boards.x) c = roller(c, p, top.x, scroll.x, 0., stripSize.x);\n        else c = roller(c, p, top.y, scroll.y, stripSize.x, stripSize.y);\n      }\n      if (wind > 0.) {\n        c = mist(c, p, 229.);\n        c = mist(c, p, 348.);\n      }\n      if (solid && storm > 0.) c = mix(c, painted(stormPier, pos).rgb, storm);\n    }\n    if (rain > 0.) c = mix(c, vec3(.67, .83, .97), drops.r * rain);\n  }\n  if (abs(p.y - line) <= 4. && storm < 1.) c = mix(foam(c, p), c, storm);\n  vec2 d = p - shadow.xy;\n  if (solid && abs(d.y) < 6. && p.x >= ledge.x && p.x <= ledge.y) {\n    float contact = 1. - smoothstep(0., 170., shadow.z);\n    float radius = length(d / (vec2(24., 4.8) * (.4 + .6 * contact)));\n    c *= 1. - (.14 + .5 * contact) * (1. - smoothstep(.12, 1., radius));\n  }\n  vec4 actor = texelFetch(actors, pos, 0);\n  c = mix(c, actor.rgb, actor.a);\n  lamp *= 1. - actor.a;\n  if (swell > 0. && p.y > 230.) {\n    c = roller(c, p, top.z, scroll.z, stripSize.x + stripSize.y, stripSize.z);\n  }\n  if (night < 1. && p.y < boards.x) {\n    float warm = smoothstep(horizon - 74., horizon + 14., p.y);\n    c += (1. - c) * vec3(1., .77, .33) * dust(p) * warm * (1. - night);\n  }\n  if (rain > 0.) {\n    vec3 tint = mix(vec3(.63, .82, .97), vec3(.89, .96, 1.), flash);\n    c = mix(c, tint, drops.g * smoothstep(0., .43, rain));\n    c = mix(c, vec3(.81, .97, 1.), drops.b * smoothstep(0., .49, rain));\n  }\n  paint = vec4(c, 1.);\n  emission = vec4(lamp, 1.);\n}\n"
 
 const triangle = `#version 300 es
 out vec2 uv;
@@ -329,7 +357,21 @@ void main() {
   result = vec4(c, 1.);
 }`
 
-function renderer(gl, images) {
+// One-pixel points for effects, then a viewport-sized triangle for the sprite.
+// Like the scene pass the target runs top to bottom until the final flip.
+const actorVertex = `#version 300 es
+layout(location=0) in vec4 particle;
+uniform vec2 size;
+flat out vec2 speck;
+void main() {
+  speck = particle.zw;
+  gl_PointSize = 1.;
+  vec2 uv = particle.z > 0. ? (particle.xy + .5) / size
+                           : vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  gl_Position = vec4(uv * 2. - 1., 0., 1.);
+}`
+
+function renderer(gl, images, sprites) {
   const [w, h] = layout.canvas
   gl.disable(gl.DITHER)
   gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
@@ -342,10 +384,10 @@ function renderer(gl, images) {
   }
 
   const vertex = shader(gl.VERTEX_SHADER, triangle)
-  function program(source, samplers) {
+  function program(source, samplers, vs = vertex) {
     const p = gl.createProgram()
     const fragment = shader(gl.FRAGMENT_SHADER, source)
-    gl.attachShader(p, vertex)
+    gl.attachShader(p, vs)
     gl.attachShader(p, fragment)
     gl.linkProgram(p)
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
@@ -380,9 +422,17 @@ function renderer(gl, images) {
     return { width, height, fbo, textures }
   }
 
-  // 12 painted layers + waves + column heights + weather + noise = 16 units.
-  // Integer fetches keep neighboring strips out of the wave samples.
-  const sources = images.slice(0, 12).map(img => texture(w, h, img, gl.NEAREST))
+  // All twelve paintings have the same dimensions and texel grid.
+  const array = gl.TEXTURE_2D_ARRAY
+  const art = gl.createTexture()
+  gl.bindTexture(array, art)
+  gl.texParameteri(array, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+  gl.texParameteri(array, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+  gl.texStorage3D(array, 1, gl.RGBA8, w, h, 12)
+  images.slice(0, 12).forEach((img, i) => {
+    gl.texSubImage3D(array, 0, 0, 0, i, w, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, img)
+  })
+  const sources = [art]
   const { width, small, medium, big } = layout.waves
   sources.push(texture(width, small + medium + big, null, gl.NEAREST))
   let y = 0
@@ -401,6 +451,9 @@ function renderer(gl, images) {
   }
   sources.push(texture(128, 128, noise, gl.LINEAR, gl.REPEAT))
 
+  const actors = target(w, h)
+  sources.push(actors.textures[0])
+  const sheets = sprites.map(img => texture(img.width, img.height, img, gl.NEAREST))
   const scene = target(w, h, 2)
   const half = target(Math.ceil(w / 2), Math.ceil(h / 2))
   const levels = [2, 4, 8, 16].map(k => target(Math.ceil(w / k), Math.ceil(h / k)))
@@ -411,15 +464,12 @@ function renderer(gl, images) {
   const combine = program(finish, ['art', 'closeLight', 'nearLight', 'midLight', 'farLight'])
   const shake = combine.uniform('shake')
   const lighting = [scene.textures[0], ...levels.map(level => level.textures[0])]
-  const draw = program(sceneShader, [
-    'daySea', 'dayPier', 'daySkyLight', 'dayPierLight',
-    'nightSea', 'nightPier', 'nightSkyLight', 'nightPierLight',
-    'stormSea', 'stormPier', 'stormSkyLight', 'stormPierLight',
-    'waves', 'columns', 'weather', 'noiseMap'
-  ])
-  const u = draw.uniform
   const { sun, moon, wheel, lighthouse, floor, lights } = layout
-  gl.uniform3f(u('sun'), sun.x, sun.y, sun.r)
+  const draw = program(sceneShader, ['artwork', 'waves', 'columns', 'weather', 'noiseMap', 'actors'])
+  const u = draw.uniform
+  const sceneLight = lightUniforms(u)
+  const shadow = u('shadow'), ledge = u('ledge')
+  gl.uniform1f(u('feet'), floor.feet)
   gl.uniform2f(u('moon'), moon.x, moon.y)
   gl.uniform3f(u('wheel'), wheel.x, wheel.y, wheel.r)
   gl.uniform2f(u('beacon'), lighthouse.x, lighthouse.y)
@@ -431,9 +481,27 @@ function renderer(gl, images) {
   // power changes its reflection on the next frame without a new texture.
   const positions = new Float32Array(24 * 4)
   const colors = new Float32Array(positions.length)
-  const lightPos = u('lights[0]'), lightColor = u('lightColors[0]'), lightCount = u('lightCount')
-  gl.uniform1i(u('fries'), lights.findIndex(l => l.kind === 'neon-fries'))
-  gl.uniform1i(u('fish'), lights.findIndex(l => l.kind === 'neon-fish'))
+  function lightUniforms(location) {
+    gl.uniform3f(location('sun'), sun.x, sun.y, sun.r)
+    gl.uniform1i(location('fries'), lights.findIndex(l => l.kind === 'neon-fries'))
+    gl.uniform1i(location('fish'), lights.findIndex(l => l.kind === 'neon-fish'))
+    const clock = location('time'), blend = location('night'), storm = location('storm')
+    const flash = location('flash'), strike = location('strike')
+    const dip = location('dip'), sputter = location('sputter')
+    const count = location('lightCount'), pos = location('lights[0]'), rgb = location('lightColors[0]')
+    return (time, mood, fx) => {
+      gl.uniform1i(count, lights.length)
+      gl.uniform4fv(pos, positions)
+      gl.uniform4fv(rgb, colors)
+      gl.uniform1f(clock, time)
+      gl.uniform1f(blend, mood.night + mood.storm)
+      gl.uniform1f(storm, mood.storm)
+      gl.uniform1f(flash, fx.flash * mood.storm)
+      gl.uniform2fv(strike, fx.strike)
+      gl.uniform1f(dip, fx.dip * mood.storm)
+      gl.uniform1f(sputter, fx.sputter)
+    }
+  }
   function updateLights() {
     for (let i = 0; i < lights.length; i++) {
       const { x, y, radius, color, kind, power = 1 } = lights[i]
@@ -448,15 +516,38 @@ function renderer(gl, images) {
       colors[j + 2] = (rgb & 255) / 255
       colors[j + 3] = +(kind === 'bulb')
     }
-    gl.uniform1i(lightCount, lights.length)
-    gl.uniform4fv(lightPos, positions)
-    gl.uniform4fv(lightColor, colors)
   }
 
   gl.uniform3f(u('stripSize'), small, medium, big)
-  const clock = u('time'), blend = u('night'), storm = u('storm')
   const scroll = u('scroll'), wind = u('wind'), rain = u('rain'), swell = u('swell')
-  const flash = u('flash'), strike = u('strike'), dip = u('dip'), sputter = u('sputter')
+
+  const actor = program(actorShader, ['sheet', 'normals'], shader(gl.VERTEX_SHADER, actorVertex))
+  const actorLight = lightUniforms(actor.uniform)
+  const origin = actor.uniform('origin'), pose = actor.uniform('pose')
+  const { cell: [cw, ch], anchor: [ax, ay], columns } = gullArt
+  gl.uniform2i(actor.uniform('anchor'), ax, ay)
+  gl.uniform2f(actor.uniform('size'), w, h)
+  const points = gl.createVertexArray()
+  const buffer = gl.createBuffer()
+  gl.bindVertexArray(points)
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+  gl.enableVertexAttribArray(0)
+  gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0)
+  gl.bindVertexArray(null)
+
+  function drawGull({ x, y, frame, facing, pixels, count }) {
+    if (count) {
+      gl.bindVertexArray(points)
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+      gl.bufferData(gl.ARRAY_BUFFER, pixels, gl.STREAM_DRAW, 0, count * 4)
+      gl.drawArrays(gl.POINTS, 0, count)
+      gl.bindVertexArray(null)
+    }
+    gl.viewport(x - (facing > 0 ? ax : cw - 1 - ax), y - ay, cw, ch)
+    gl.uniform2i(origin, frame % columns * cw, Math.floor(frame / columns) * ch)
+    gl.uniform3i(pose, x, y, facing)
+    paint()
+  }
 
   function pass(program, dest, inputs) {
     gl.useProgram(program.p)
@@ -464,30 +555,30 @@ function renderer(gl, images) {
     gl.viewport(0, 0, dest.width, dest.height)
     for (let i = 0; i < inputs.length; i++) {
       gl.activeTexture(gl.TEXTURE0 + i)
-      gl.bindTexture(gl.TEXTURE_2D, inputs[i])
+      gl.bindTexture(inputs[i] === art ? array : gl.TEXTURE_2D, inputs[i])
     }
   }
 
   const paint = () => gl.drawArrays(gl.TRIANGLES, 0, 3)
   const emission = [scene.textures[1]]
-  return (time, mood, fx) => {
-    pass(draw, scene, sources)
+  return (time, mood, fx, gull) => {
     updateLights()
-    gl.uniform1f(clock, time)
-    gl.uniform1f(blend, mood.night + mood.storm)
-    gl.uniform1f(storm, mood.storm)
+    pass(actor, actors, sheets)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    actorLight(time, mood, fx)
+    drawGull(gull)
+    pass(draw, scene, sources)
+    sceneLight(time, mood, fx)
+    gl.uniform3f(shadow, gull.x, gull.surface.y, gull.surface.y - gull.y)
+    gl.uniform2fv(ledge, gull.surface.x)
     gl.uniform1f(wind, mood.wind)
     gl.uniform1f(rain, mood.rain)
     gl.uniform1f(swell, mood.swell)
-    gl.uniform1f(flash, fx.flash * mood.storm)
-    gl.uniform1f(dip, fx.dip * mood.storm)
-    gl.uniform1f(sputter, fx.sputter)
     if (mood.wind || mood.storm) {
       gl.uniform3fv(scroll, fx.scroll)
-      gl.uniform2fv(strike, fx.strike)
-      gl.activeTexture(gl.TEXTURE0 + 13)
+      gl.activeTexture(gl.TEXTURE0 + 2)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, 1, gl.RGBA, gl.UNSIGNED_BYTE, fx.heights)
-      gl.activeTexture(gl.TEXTURE0 + 14)
+      gl.activeTexture(gl.TEXTURE0 + 3)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, fx.mask)
     }
     paint()
@@ -803,18 +894,349 @@ function makeWeather() {
 }
 
 
+const clamp = (v, low, high) => Math.max(low, Math.min(high, v))
+
+function makeGull() {
+  const { frames, runStep } = gullArt
+  const floor = { y: layout.floor.feet, x: [0, layout.canvas[0]] }
+  const dt = 1 / 240, speed = 175, rise = 160 / (.34 * .34), fall = 1780
+  const boosts = [44, 34, 24]
+  const effects = gullEffects()
+  const pose = { x: 320, y: floor.y, facing: 1, frame: frames.stand[0],
+    surface: floor, pixels: new Float32Array(4096), count: 0 }
+  let x = pose.x, y = pose.y, vx = 0, vy = 0, lastX = x, lastY = y, remainder = 0
+  let grounded = true, coyote = 0, buffer = 0, jumping = false, takeoff = y
+  let flaps = 0, stroke = 0, glide = 0, apex = y, crouch = 0, skid = 0
+  let distance = 0, idle = 0, blink = between(2, 4)
+
+  function below(x, y) {
+    let surface = floor
+    for (const p of layout.platforms) {
+      if (p.y >= y && p.y < surface.y && x >= p.x[0] && x <= p.x[1]) surface = p
+    }
+    return surface
+  }
+
+  function launch() {
+    vy = -rise * .34
+    jumping = true
+    takeoff = y
+    grounded = false
+    coyote = buffer = crouch = skid = glide = 0
+  }
+
+  function steer(dir, wet) {
+    if ((x <= 34 && dir < 0) || (x >= 606 && dir > 0)) dir = 0
+    if (dir) {
+      pose.facing = dir
+      if (grounded && !vx) effects.puff(x, y, -dir, .75, wet)
+      if (vx * dir < 0) {
+        if (grounded && Math.abs(vx) > speed * .7) {
+          skid = .085
+          effects.puff(x, y, -dir, 1.15, wet)
+        }
+        vx = 0
+      }
+    }
+    const change = speed * dt / (dir ? .12 : .1)
+    vx += clamp(dir * speed - vx, -change, change)
+    x = clamp(x + vx * dt, 34, 606)
+    if (x === 34 || x === 606) vx = 0
+    if (grounded) distance += Math.abs(x - lastX)
+  }
+
+  function step(input, wet) {
+    lastX = x
+    lastY = y
+    steer(input.direction, wet)
+    const ground = below(x, y)
+    if (grounded && ground.y > y) {
+      grounded = jumping = false
+      coyote = .09
+      apex = y
+      skid = crouch = 0
+    }
+    if (input.pressed) {
+      input.pressed = false
+      // Reserve taps in the last .12 s of a descent for the landing.
+      const free = Math.min(.12, (420 - vy) / fall)
+      const reach = free * (vy + .5 * fall * free) + (.12 - free) * 420
+      if (grounded || coyote > 0) launch()
+      else if (flaps < boosts.length && (vy < 0 || ground.y - y > reach)) {
+        vy = -Math.sqrt(2 * rise * boosts[flaps++])
+        jumping = false
+        stroke = .2
+        glide = buffer = 0
+        effects.feathers(x, y, pose.facing)
+      } else if (vy >= 0 && ground.y - y <= reach) buffer = .12
+    }
+    if (!grounded) {
+      if (jumping && !input.held && vy < 0) {
+        // Short taps cap the arc at 40. Ease off a later release near the apex.
+        vy = -Math.sqrt(Math.max(.15 * vy * vy, 2 * rise * (y - takeoff + 40)))
+        jumping = false
+      }
+      if (vy >= 0 && input.held && buffer <= 0) {
+        glide += dt
+        vy = 70 + 13 * Math.sin(glide * 5)
+        y += vy * dt
+      } else {
+        glide = 0
+        const gravity = vy < 0 ? rise : fall
+        const next = Math.min(420, vy + gravity * dt)
+        y += (vy + next) * .5 * dt
+        vy = next
+      }
+      if (y < 72) {
+        y = 72
+        vy = 0
+      }
+      apex = Math.min(y, apex)
+      if (vy >= 0 && y >= ground.y) {
+        y = ground.y
+        effects.puff(x, y, 0, .72 + Math.min(1, (y - apex) / 145), wet)
+        grounded = true
+        vy = flaps = stroke = glide = 0
+        crouch = .07
+        if (buffer > 0) launch()
+        apex = y
+      }
+    }
+    idle = grounded && !vx ? idle + dt : 0
+    if (idle > blink + .12) {
+      idle = 0
+      blink = between(2.4, 4.7)
+    }
+    if (!vx) distance = 0
+    coyote -= dt
+    buffer -= dt
+    crouch -= dt
+    skid -= dt
+    stroke -= dt
+    effects.step(dt, x, y, vx, Math.abs(vx) === speed)
+  }
+
+  function animation() {
+    if (grounded) {
+      if (skid > 0) return frames.skid[0]
+      if (crouch > 0) return frames.crouch[0]
+      if (vx) return frames.run[Math.floor(distance / runStep) % frames.run.length]
+      return idle >= blink ? frames.blink[0] : frames.stand[Math.floor(idle * 4) % frames.stand.length]
+    }
+    if (stroke > 0) {
+      if (stroke > .13) return frames.flapDown[0]
+      return stroke > .07 ? frames.flapLevel[0] : frames.flapUp[0]
+    }
+    if (glide) return frames.glide[Math.floor(glide * 3) % frames.glide.length]
+    if (vy < -65) return frames.rise[0]
+    if (vy < 65) return frames.flapLevel[0]
+    return frames.fall[vy > 260 ? 1 : 0]
+  }
+
+  function update(seconds, input, wet) {
+    remainder += seconds
+    while (remainder >= dt) {
+      step(input, wet)
+      remainder -= dt
+    }
+    const mix = remainder / dt
+    pose.x = Math.round(lastX + (x - lastX) * mix)
+    pose.y = Math.round(lastY + (y - lastY) * mix)
+    pose.surface = below(pose.x, pose.y)
+    pose.frame = animation()
+    effects.plot(pose)
+    return pose
+  }
+  return { pose, update }
+}
+
+function gullEffects() {
+  const motes = []
+  let trail = 0
+  function puff(x, y, side, size, wet) {
+    for (let n = 0; n < size * 9; n++) {
+      const dir = side || (n % 2 ? -1 : 1)
+      const water = Math.random() < wet
+      motes.push({ type: water ? 2 : 1, age: 0, life: between(.15, .32),
+        x: x + dir * between(2, 10), y: y - 2, floor: y,
+        vx: dir * between(19, 75) * size, vy: -between(14, water ? 94 : 45) * size })
+    }
+  }
+  function feathers(x, y, dir) {
+    const count = Math.random() < .5 ? 2 : 3
+    for (let n = 0; n < count; n++) {
+      motes.push({ type: 3, age: 0, life: between(.87, 1.4), phase: n * 2.5,
+        x: x - dir * between(12, 24), y: y - between(18, 35),
+        vx: -dir * between(16, 35), vy: between(-26, -4) })
+    }
+  }
+  function step(dt, x, y, vx, fast) {
+    if (fast && (trail -= dt) <= 0) {
+      trail = between(.032, .065)
+      motes.push({ type: 4, age: 0, life: .115, x: x - Math.sign(vx) * between(22, 31),
+        y: y - between(14, 40), vx: -vx * .16, vy: 0, length: between(7, 17) })
+    }
+    for (let i = motes.length - 1; i >= 0; --i) {
+      const m = motes[i]
+      m.age += dt
+      if (m.type === 2) m.vy += 760 * dt
+      if (m.type === 3) m.vy = Math.min(44, m.vy + 195 * dt)
+      m.x += m.vx * dt
+      m.y += m.vy * dt
+      if (m.age >= m.life || (m.type === 2 && m.y >= m.floor)) motes.splice(i, 1)
+    }
+  }
+  function plot(pose) {
+    pose.count = 0
+    for (const m of motes) {
+      const fade = 1 - m.age / m.life
+      const pixel = (dx, dy, opacity) => {
+        const i = pose.count++ * 4
+        pose.pixels[i] = Math.round(m.x + dx)
+        pose.pixels[i + 1] = Math.round(m.y + dy)
+        pose.pixels[i + 2] = m.type
+        pose.pixels[i + 3] = opacity * Math.min(1, 2 * fade)
+      }
+      if (m.type === 4) {
+        for (let i = 0; i < m.length * fade; i++) pixel(i * Math.sign(m.vx), 0, .64 * fade)
+      } else if (m.type === 3) {
+        const angle = m.age * 10 + m.phase
+        const dx = 5 * Math.sin(angle), dy = 2 * Math.cos(angle)
+        for (let i = -2; i <= 2; i++) {
+          const slope = Math.round(i * .8 * Math.cos(angle))
+          pixel(dx + i, dy + slope, .96)
+          if (Math.abs(i) < 2) pixel(dx + i, dy + slope - 1, .67)
+        }
+      } else if (m.type === 2) {
+        pixel(0, 0, 1)
+        if (Math.abs(m.vy) > 50) pixel(0, -Math.sign(m.vy), .6)
+      } else {
+        pixel(0, 0, .79)
+        if (fade > .42) {
+          pixel(0, -1, .52)
+          pixel(1, 0, .64)
+        }
+      }
+    }
+  }
+  return { puff, feathers, step, plot }
+}
+
+
+function makeControls([ring, foot, footDown, jump, jumpDown]) {
+  const state = { direction: 0, held: false, pressed: false, resize }
+  const keys = new Set()
+  let moveId, jumpId, center, thumb, row, unit, left, right, top, bottom
+  const icons = [ring, foot, footDown, jump, jumpDown]
+  document.body.append(...icons)
+
+  // Keep the pad on a physical pixel boundary, even when the world is cropped.
+  function resize(scale) {
+    unit = scale / devicePixelRatio
+    const style = getComputedStyle(document.body)
+    left = Math.ceil(parseFloat(style.paddingLeft) / unit)
+    top = Math.ceil(parseFloat(style.paddingTop) / unit)
+    right = Math.floor((document.body.clientWidth - parseFloat(style.paddingRight)) / unit)
+    bottom = Math.floor((document.body.clientHeight - parseFloat(style.paddingBottom)) / unit)
+    for (const icon of icons) icon.style.width = icon.naturalWidth * unit + 'px'
+    reset()
+  }
+
+  function place(icon, x, y) {
+    icon.style.left = (x - icon.naturalWidth / 2) * unit + 'px'
+    icon.style.top = (y - icon.naturalHeight / 2) * unit + 'px'
+  }
+
+  function refresh() {
+    const moving = moveId != null
+    const slide = moving ? thumb - center : 0
+    const leftKey = keys.has('ArrowLeft') || keys.has('KeyA')
+    const rightKey = keys.has('ArrowRight') || keys.has('KeyD')
+    state.direction = moving ? (Math.abs(slide) < 4 ? 0 : Math.sign(slide)) : rightKey - leftKey
+    state.held = jumpId != null || keys.has('Space')
+    const down = moving || state.direction !== 0
+    foot.hidden = down
+    footDown.hidden = !down
+    jump.hidden = state.held
+    jumpDown.hidden = !state.held
+    const x = moving ? clamp(Math.round(center), left + 30, right - 30) : left + 52
+    const y = moving ? clamp(Math.round(row), top + 30, bottom - 30) : bottom - 47
+    place(ring, x, y)
+    place(down ? footDown : foot, x + (moving ? Math.round(slide) : 13 * state.direction), y)
+    place(state.held ? jumpDown : jump, right - 52, bottom - 47)
+  }
+
+  function reset() {
+    keys.clear()
+    moveId = jumpId = null
+    state.pressed = false
+    refresh()
+  }
+
+  window.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return
+    if (e.clientX < innerWidth / 2) {
+      if (moveId != null) return
+      moveId = e.pointerId
+      center = thumb = e.clientX / unit
+      row = e.clientY / unit
+    } else {
+      if (jumpId != null) return
+      jumpId = e.pointerId
+      state.pressed = true
+    }
+    canvas.setPointerCapture(e.pointerId)
+    refresh()
+  })
+  window.addEventListener('pointermove', e => {
+    if (e.pointerId !== moveId) return
+    thumb = e.clientX / unit
+    center = clamp(center, thumb - 12, thumb + 12)
+    row = e.clientY / unit
+    refresh()
+  })
+  function release(e) {
+    if (e.pointerId === moveId) moveId = null
+    else if (e.pointerId === jumpId) jumpId = null
+    else return
+    refresh()
+  }
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    window.addEventListener(name, release)
+  }
+  function key(e) {
+    if (!['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) return
+    e.preventDefault()
+    if (e.repeat) return
+    if (e.type === 'keydown') {
+      keys.add(e.code)
+      if (e.code === 'Space') state.pressed = true
+    } else keys.delete(e.code)
+    refresh()
+  }
+  window.addEventListener('keydown', key)
+  window.addEventListener('keyup', key)
+  window.addEventListener('blur', reset)
+  document.addEventListener('visibilitychange', reset)
+  return state
+}
+
+
 const canvas = document.querySelector('canvas')
 const layers = ['bg', 'pier', 'glow-bg', 'glow-pier']
 const looks = ['sunset', 'night', 'storm']
-const images = await Promise.all([
-  ...looks.flatMap(look => layers.map(layer => layer + '-' + look)),
-  'wave-small', 'wave-medium', 'wave-big'
-].map(async name => {
+const loadArt = (folder, names) => Promise.all(names.map(async name => {
   const image = new Image()
-  image.src = 'game/art/pier/' + name + '.png'
+  image.src = 'game/art/' + folder + '/' + name + '.png'
   await image.decode()
   return image
 }))
+const [images, sprites, icons] = await Promise.all([
+  loadArt('pier', [...looks.flatMap(look => layers.map(layer => layer + '-' + look)),
+    'wave-small', 'wave-medium', 'wave-big']),
+  loadArt('gull', ['red', 'red-light']),
+  loadArt('ui', ['move-ring', 'move-foot', 'move-foot-down', 'jump', 'jump-down'])
+])
 
 const gl = canvas.getContext('webgl2', {
   alpha: false, depth: false, stencil: false, antialias: false
@@ -822,8 +1244,11 @@ const gl = canvas.getContext('webgl2', {
 const [w, h] = layout.canvas
 canvas.width = w
 canvas.height = h
-let render = renderer(gl, images)
+let render = renderer(gl, images, sprites)
 
+const controls = makeControls(icons)
+const player = makeGull()
+let follow
 function resize() {
   const width = Math.round(document.body.clientWidth * devicePixelRatio)
   const height = Math.round(document.body.clientHeight * devicePixelRatio)
@@ -835,10 +1260,20 @@ function resize() {
   // Keep the GPU surface at art size. The compositor repeats each texel
   // scale times on both axes, with the origin on a physical pixel boundary.
   const css = n => n / devicePixelRatio + 'px'
-  Object.assign(canvas.style, {
-    left: css(-left), top: css(-top),
-    width: css(w * scale), height: css(h * scale)
-  })
+  canvas.style.width = css(w * scale)
+  canvas.style.height = css(h * scale)
+  controls.resize(scale)
+  // Keep the centered view until a cropped edge would hide the gull.
+  let oldX, oldY
+  follow = ({ x, y }) => {
+    const dx = clamp(clamp(left, (x + 47) * scale - width, (x - 47) * scale), 0, w * scale - width)
+    const dy = clamp(clamp(top, (y + 16) * scale - height, (y - 76) * scale), 0, spare)
+    if (dx !== oldX) canvas.style.left = css(-dx)
+    if (dy !== oldY) canvas.style.top = css(-dy)
+    oldX = dx
+    oldY = dy
+  }
+  follow(player.pose)
 }
 resize()
 new ResizeObserver(resize).observe(document.body)
@@ -860,14 +1295,6 @@ function change(next, seconds) {
   rest = hold[next]
 }
 
-canvas.addEventListener('pointerdown', e => {
-  if (!e.isPrimary || e.button !== 0) return
-  const next = (target + 1) % looks.length
-  // Let the storm roll in even on a tap. A second tap can interrupt it.
-  change(next, next === 2 ? 8 : next === 0 ? 2.5 : .65)
-})
-
-// Start each ramp at the current value, including taps during a transition.
 function transition(t) {
   const entering = target === 2
   const ramp = (key, end, start, stop) => {
@@ -881,7 +1308,7 @@ function transition(t) {
   ramp('swell', +entering, entering ? .21 : .08, entering ? .95 : .83)
 }
 
-// The clock driving waves and lights never resets at a dissolve or a tap.
+// The clock driving waves and lights never resets at a dissolve.
 function frame(ms) {
   const dt = lastTime == null ? 0 : Math.min(.1, (ms - lastTime) / 1000)
   lastTime = ms
@@ -894,7 +1321,9 @@ function frame(ms) {
     change(next, dissolve[next])
   }
   weather.update(elapsed, dt, mood, target === 2)
-  render(elapsed, mood, weather)
+  const gull = player.update(dt, controls, mood.night + mood.storm)
+  follow(gull)
+  render(elapsed, mood, weather, gull)
   handle = requestAnimationFrame(frame)
 }
 
@@ -905,7 +1334,7 @@ canvas.addEventListener('webglcontextlost', e => {
   cancelAnimationFrame(handle)
 })
 canvas.addEventListener('webglcontextrestored', () => {
-  render = renderer(gl, images)
+  render = renderer(gl, images, sprites)
   lastTime = null
   handle = requestAnimationFrame(frame)
 })

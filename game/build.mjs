@@ -2,11 +2,16 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
+const fragment = path => JSON.stringify(read(path).replace('#include "lighting.glsl"', read('lighting.glsl')))
 const source = [
   'const layout = ' + read('art/pier/layout.json'),
-  'const sceneShader = ' + JSON.stringify(read('scene.frag')),
+  'const gullArt = ' + read('art/gull/gull.json'),
+  'const actorShader = ' + fragment('actor.frag'),
+  'const sceneShader = ' + fragment('scene.frag'),
   read('render.js'),
   read('weather.js'),
+  read('gull.js'),
+  read('controls.js'),
   read('evening.js'),
 ].join('\n\n')
 writeFileSync(new URL('../index.html', import.meta.url),
