@@ -32,6 +32,7 @@ export interface View {
   observe?(s: State, me: Player): string | undefined
   eyeFloor?: number
   hideTags?: boolean
+  tagArea?(x: number, y: number): boolean
   arrange?(s: State, me: Player, positions: T.Vector3[]): void
   visible?(s: State, p: Player, me: Player): boolean
   constrain?(pos: T.Vector3, s: State): void
@@ -261,6 +262,7 @@ export function play(
       Boolean(
         view?.hideTags || view?.studio || (view?.closeup && focused > 0.3),
       ) ||
+      (view?.tagArea ? !view.tagArea(v.x, v.y) : false) ||
       p.id === me.id ||
       !group.visible ||
       v.z > 1 ||

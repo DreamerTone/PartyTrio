@@ -24,7 +24,7 @@ const stations = (ctx) =>
 
 // A slow first WebGL frame can span an entire short controller tap.
 // Hold the simulated button until the real sampler sees its down edge.
-async function press(ctx, people, key, frames) {
+export async function press(ctx, people, key, frames) {
   if ((await ctx.host.evaluate(() => trio.controls.device)) !== 'pad')
     return ctx.tap(people, key, frames)
   await Promise.all(
@@ -47,7 +47,7 @@ async function press(ctx, people, key, frames) {
 
 // Exercise the other two common controls on the same device. The touch
 // gesture uses the right half of the screen without touching the buttons.
-async function lookAndWave(ctx) {
+export async function lookAndWave(ctx) {
   const page = ctx.host
   const { width, height } = page.viewportSize()
   const { device, pitch } = await page.evaluate(() => ({

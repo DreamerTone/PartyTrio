@@ -1,16 +1,16 @@
 # Party Trio
 
-The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge, Fishy Business, Rigged and Backseat Drivers are live at https://dreamertone.github.io/PartyTrio/. Public releases e97b25b, ef3efed, 223f936, 0a920c8, 3487524, a3ad079 and 27e80da were checked through Chromium on Pages. No REVIEW.md or FEEDBACK.md at the start of Act Natural.
+The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge, Fishy Business, Rigged, Backseat Drivers and Act Natural are live at https://dreamertone.github.io/PartyTrio/. Public releases e97b25b, ef3efed, 223f936, 0a920c8, 3487524, a3ad079, 27e80da, a48c3de were checked through Chromium on Pages. The optional Worker client b46e891 stays off until the owner sets rooms.json.
 
 ## In progress
 
-Act Natural passed all ten checks in docs/checks/act-natural.md. Door open in the build. Push, check the current script and play the public door in Chromium. Once verified, mark it live and begin the next job in docs/QUEUE.md. Read any new feedback before starting.
+Job 10 Pillow Fort is in final checks behind a development-only door. Block solo and duel matches returned to the Boardwalk. After testing builds against a bot without cushions we kept the two build moves. The aim guide now stops at cover. The art uses the CC0 KayKit furniture subset from game/tools/pillow-assets.mjs. Run node tests/pillow-devices.mjs, node tests/pillow-matches.mjs and node tests/pillow-frames.mjs under game/. Finish the independent review and write docs/checks/pillow-fort.md before removing the DEV condition in src/kit/types.ts. Then publish and verify on Pages. Nest Egg follows.
 
 ## How to continue
 
 Work under game/. Node 24, npm ci and system Chromium. npm test for rules and bots, npm run e2e for the three-browser room and cannon. The other browser scripts under tests/ use separate Chromium processes and the real worker clock with fixed-step bursts for time skips. Use SwiftShader. Local room tests use a loopback relay. Network and browser commands in this workspace require sandbox escalation. Run browser suites separately when the software GPU is busy.
 
-Publish with npm run publish:pages in game/. Commit game, updated docs, generated root index.html, party-assets and .nojekyll together. Keep older hashed chunks. Pull before pushing to main. Use node tests/live.mjs "Act Natural" when the public script matches the local build. Eight hourly follow-ups were scheduled for this chat.
+Publish with npm run publish:pages in game/. Commit game, updated docs, generated root index.html, party-assets and .nojekyll together. Keep older hashed chunks. Pull before pushing to main. Use node tests/live.mjs "Pillow Fort" when the public script matches the local build. Eight hourly follow-ups were scheduled for this chat.
 
 ## Decisions and limits
 
@@ -21,5 +21,6 @@ Publish with npm run publish:pages in game/. Commit game, updated docs, generate
 - Rigged uses 20 seconds of building and up to 23 of racing in 12 heats. The fixed browser strategy struggled with lava. Adaptive bots got 135 of 180 lava flags. Ask friends for feedback on this difficulty.
 - Backseat Drivers uses two checkpoint swaps over each of nine deliveries. A roof crew now delivers 108 out of 108 in simulation versus 72 without tools. See docs/checks/backseat-drivers.md for the brake and version mismatch rechecks.
 - Act Natural uses 25 party robots plus two or three disguised players. An errand pays one and catching a player pays two. Parties last up to 50 seconds with a five-second replay. Early knockouts can cut duels short. When nobody can score after the last pie lands the replay starts immediately. In twelve matches duels averaged 497 seconds and trios 539. Two duels finished under eight minutes.
+- In Act Natural the three synchronized browsers tied at 30 and the scripted pair finished in about 7½ minutes by rushing the centre. Local server smoke also passed all seven games. See docs/checks/act-natural.md.
 - Only the worker loads Vite rules now. Cloudflare bundles each shared game from its rules.ts, with no per-game registration change. See server/README.md and docs/checks/rooms.md. No Cloudflare credentials are needed locally. The owner controls rooms.json at the repo root.
 - See docs/checks for independent evidence and commands. Real iPad, Pencil and home networks remain unverified. Cloudflare stays off until the owner connects it.

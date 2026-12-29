@@ -1,7 +1,7 @@
 # Party Trio
 
-[Play here](https://dreamertone.github.io/PartyTrio/). Try Backseat Drivers first. Share a room link or QR and head to the far end on the left. Get five loads across the line. In a pair, steering gets the horn and wipers, and pedals gets the booster and grabber. In a trio the third person takes all four. Watch who gets the wheel at each gate.
+[Play here](https://dreamertone.github.io/PartyTrio/). Try Act Natural first. Make a room and share the QR or link. Walk to the second door on the left from the far end. Everyone looks like the robots. Get a point for each errand, two for hitting a player with a pie. The overhead replay gives everyone away.
 
-Fry Fight, Stack Shack, Pass the Smudge, Fishy Business and Rigged are also open. Solo adds two bots. Nine games are still boarded. The optional server was tested locally and stays off. Only use the [phone instructions](../server/README.md) to switch from direct rooms.
+Fry Fight, Stack Shack, Pass the Smudge, Fishy Business, Rigged and Backseat Drivers are also open. Solo adds two bots. Eight games are still boarded. The optional room server passed local tests and stays off until you follow the [phone guide](../server/README.md). No setup needed for direct rooms.
 
-With friends, notice whether the seat changes are easy to follow, how often you risk the orange shortcut and whether Rigged’s last four heats are too hard. Real iPads, Apple Pencil and play across different homes still need a try.
+With friends, notice what gives away a disguised player, whether quick knockouts make duels too short, and how easy the seat swaps are to follow in Backseat Drivers. Real iPads, Apple Pencil and play between homes still need a try.

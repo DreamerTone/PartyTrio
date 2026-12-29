@@ -1,0 +1,135 @@
+[data-game='Pillow Fort'] #gameInfo {
+  position: static;
+  transform: none;
+  font: 400 1em var(--title);
+}
+[data-game='Pillow Fort'] #event {
+  display: none;
+}
+[data-game='Pillow Fort'] #aim {
+  bottom: max(4.5em, 13vh);
+  max-width: 46vw;
+  white-space: normal;
+  font: 400 1em var(--title);
+  text-align: center;
+  border: 2px solid white;
+}
+.pf-score,
+.pf-stock,
+.pf-top {
+  position: absolute;
+  line-height: 1.07;
+}
+.pf-score,
+.pf-stock,
+.pf-top div,
+.pf-top strong,
+.pf-top small {
+  background: #181337ed;
+  color: white;
+  border-radius: 1.05em;
+  border: 2px solid var(--ink);
+  padding: 0.35em 0.72em;
+}
+.pf-top {
+  top: max(0.55em, env(safe-area-inset-top));
+  left: 50%;
+  width: 54vw;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 0.16em;
+}
+.pf-top div {
+  display: flex;
+  align-items: center;
+  gap: 0.62em;
+  padding: 0.1em;
+  font-size: 1.14em;
+}
+.pf-top b {
+  padding: 0.2em 0.6em;
+  border-radius: 0.87em;
+  background: #ffbd59;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.pf-top b:last-child {
+  background: #8debe4;
+}
+.pf-top strong {
+  background: #fffaec;
+  color: var(--ink);
+  font-weight: 400;
+}
+.pf-top small {
+  font-size: 1em;
+  color: #ffdb76;
+}
+.pf-score,
+.pf-stock {
+  top: 5.65em;
+  border-color: #faf1ff;
+}
+.pf-score {
+  left: var(--pad);
+  width: min(8.7em, 19vw);
+  text-align: left;
+}
+.pf-score strong {
+  font-weight: 400;
+  color: #ffdb76;
+}
+.pf-score div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pf-score span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pf-score b {
+  font-size: 1.2em;
+  margin-left: 0.2em;
+}
+.pf-lives {
+  gap: 0.21em;
+  height: 0.8em;
+  margin: 0.04em 0 0.42em;
+  color: #ff8caa;
+}
+.pf-lives i {
+  width: 32%;
+  height: 0.44em;
+  border-radius: 0.26em;
+  background: #514673;
+}
+.pf-lives i.lit {
+  background: #ffe583;
+}
+.pf-stock {
+  right: var(--pad);
+  display: grid;
+  grid-template-columns: auto auto;
+  text-align: left;
+  gap: 0.44em 0.66em;
+}
+.pf-stock b {
+  color: #81efc4;
+}
+.pf-stock b:first-of-type {
+  color: #ffdb76;
+}
+@media (max-height: 540px) {
+  .pf-stock,
+  .pf-score,
+  .pf-top {
+    font-size: 11.5px;
+  }
+  [data-game='Pillow Fort'] #aim {
+    font-size: 12px;
+    bottom: 15.8%;
+  }
+}

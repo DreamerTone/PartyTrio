@@ -229,6 +229,11 @@ const effects: Record<string, Note[]> = {
 }
 export function sound(event: string) {
   if (!ctx || !event || document.hidden) return
+  if (track === 'Pillow Fort' && event === 'fire') {
+    play(ctx.currentTime, [710, 123, 0.214, 0.455, 'noise'])
+    play(ctx.currentTime, [248, 54, 0.322, 0.243, 'triangle'])
+    return
+  }
   for (const note of effects[event] ?? effects.pop) play(ctx.currentTime, note)
 }
 
@@ -284,6 +289,29 @@ function schedule() {
     const chord = chords[(bar + seed) % 4]
     const hz = (m: number) => 440 * 2 ** ((m + (seed % 7) - 69) / 12)
     const at = next + (board && step % 2 ? 0.034 : 0)
+    if (track === 'Pillow Fort') {
+      // Toy piano in six with a soft kick and an answering music box.
+      const bar = Math.floor(beat / 6) % 4,
+        i = beat % 6
+      const bass = hz([45, 50, 41, 40][bar])
+      if (i === 0 || i === 3) {
+        play(at, [bass * 1.07, bass, 0.478, 0.162, 'triangle'])
+        play(at, [142, 49, 0.231, 0.103])
+      }
+      const n = hz(
+        [69, 74, 65, 64][bar] +
+          [0, 7, 12, 10, 7, 3][i] +
+          (bar === 3 && i === 5 ? 1 : 0),
+      )
+      if (beat % 24 !== 23) {
+        play(at, [n * 1.004, n, 0.496, 0.067, 'triangle'])
+        play(at, [n * 2.52, n * 2.51, 0.174, 0.029])
+      }
+      if (i === 2 || i === 5) play(at, [2570, 413, 0.152, 0.059, 'noise'])
+      next += 0.221
+      beat++
+      continue
+    }
     if (track === 'Act Natural') {
       // A stop-start spy tune, with clanking feet on the off-beats.
       const root = [45, 45, 41, 40][bar]
