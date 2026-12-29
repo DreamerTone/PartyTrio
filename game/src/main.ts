@@ -150,7 +150,9 @@ function start(mode: 'join' | 'host' | 'solo', code: string) {
     const now = performance.now()
     controls.studio = Boolean(activity().view?.studio)
     controls.forward = Boolean(activity().view?.forward)
-    controls.driving = Boolean(activity().view?.ride)
+    controls.driving = Boolean(
+      activity().view?.ride || activity().view?.fixedAxes,
+    )
     motion = controls.enabled
       ? controls.read((now - lastSample) * 0.001)
       : idle()

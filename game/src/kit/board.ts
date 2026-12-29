@@ -224,7 +224,42 @@ function shop(parent: T.Object3D, i: number) {
       pi / 4,
     )
   }
-  if (active && name === 'Side Hustle') {
+  if (active && name === 'Deep Trouble') {
+    b.setFrame(-0.43, height + 1.426, -1.48, 0, 0, -0.61)
+    b.box(0x974831, 0, 0, 0, 0.343, 3.276, 0.289, 0.037)
+    b.box(0xb2deff, 0, 1.34, 0, 2.217, 0.641, 0.425, 0.04)
+    for (const side of [-1, 1])
+      b.add(
+        shape.cone,
+        0x8dbde5,
+        side * 1.192,
+        1.061,
+        0,
+        0.344,
+        1.332,
+        0.32,
+        0.039,
+        0,
+        0,
+        -side * 2.104,
+      )
+    b.box(gold, 0, 1.299, 0, 0.551, 0.796, 0.628, 0.046)
+    b.setFrame()
+    b.add(
+      new T.OctahedronGeometry(1),
+      0x22ffe1,
+      -1.154,
+      height + 1.285,
+      -1.242,
+      0.919,
+      1.317,
+      0.823,
+      0.06,
+      0.19,
+      0.174,
+      0.25,
+    )
+  } else if (active && name === 'Side Hustle') {
     b.setFrame(-0.79, height + 1.75, -1.36, 0, 0, 0.296)
     b.box(0xd37b41, 0, -0.93, 0, 0.28, 1.75, 0.181, 0.031)
     b.box(0xff4483, 0, 0.074, 0, 1.17, 1.602, 0.493, 0.05)

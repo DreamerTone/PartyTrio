@@ -19,6 +19,7 @@ export interface View {
   studio?: boolean
   closeup?: boolean
   forward?: boolean
+  fixedAxes?: boolean
   // A shared vehicle can seat avatars on a single animated chassis.
   vehicle?: T.Vector3
   ride?(s: State, me: Player, input: Input, dt: number, actors: T.Group[]): void
@@ -173,7 +174,9 @@ export function play(
   t: number,
   dt: number,
 ) {
-  if (s.game && !view) return
+  // The door vote reaches peers one snapshot before the worker loads the
+  // game. Keep the current frame until the arena has its own roster.
+  if (s.game && (!view || (s.phase === 'warm' && !s.data.started))) return
   const watching = view?.observe?.(s, me)
   const blend = 1 - Math.exp(-19 * dt)
   if (!game) boardUpdate(t, s)

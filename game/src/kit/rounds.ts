@@ -113,29 +113,37 @@ function resultView(
       : s.game === 'Side Hustle'
         ? 'dollar'
         : 'point'
-    : s.game === 'Meltdown'
-      ? 'tub'
-      : 'win'
+    : s.game === 'Deep Trouble'
+      ? 'dig'
+      : s.game === 'Meltdown'
+        ? 'tub'
+        : 'win'
   const standings = [...s.players].sort(
     (a, b) =>
       points(b) - points(a) ||
       Number(b.id === s.winner) - Number(a.id === s.winner),
   )
   const reason =
-    s.game === 'Meltdown'
-      ? s.data.won
-        ? me.rounds >= 5
-          ? 'The beach is open!'
-          : 'You needed five tubs'
-        : s.data.reason || 'Save the last truck to win'
-      : s.game === 'Side Hustle'
-        ? 'Sunset • $' +
-          standings[0].score +
-          ' after costs • ' +
-          (standings[0].score === standings[1].score
-            ? 'Tied at the top'
-            : '$' + (standings[0].score - standings[1].score) + ' ahead')
-        : ''
+    s.game === 'Deep Trouble'
+      ? me.rounds +
+        ' / 9 digs • ' +
+        (me.rounds >= 5
+          ? 'You got the haul home!'
+          : 'Need 5 with gems and a survivor')
+      : s.game === 'Meltdown'
+        ? s.data.won
+          ? me.rounds >= 5
+            ? 'The beach is open!'
+            : 'You needed five tubs'
+          : s.data.reason || 'Save the last truck to win'
+        : s.game === 'Side Hustle'
+          ? 'Sunset • $' +
+            standings[0].score +
+            ' after costs • ' +
+            (standings[0].score === standings[1].score
+              ? 'Tied at the top'
+              : '$' + (standings[0].score - standings[1].score) + ' ahead')
+          : ''
   const rows = standings
     .map((p) => {
       const won = p.id === s.winner || s.winner === 'team'

@@ -327,6 +327,54 @@ const effects: Record<string, Note[]> = {
     [2796, 2796, 0.5, 0.06],
     [1760, 1760, 0.61, 0.12, 'sine', 0.11],
   ],
+  dig: [
+    [1003, 482, 0.114, 0.147, 'triangle'],
+    [2440, 663, 0.083, 0.159, 'noise'],
+  ],
+  break: [
+    [1311, 188, 0.191, 0.18, 'noise'],
+    [241, 73, 0.127, 0.136, 'triangle'],
+    [1225, 539, 0.126, 0.087, 'noise', 0.069],
+  ],
+  gem: [
+    [988, 988, 0.283, 0.127],
+    [1482, 1482, 0.265, 0.09, 'sine', 0.075],
+  ],
+  gold: [1318, 1568, 1976, 2637].map((n, i) => [
+    n,
+    n,
+    0.316,
+    0.089,
+    'sine',
+    0.062 * i,
+  ]),
+  rope: [
+    [149, 876, 0.379, 0.096, 'triangle'],
+    [690, 1273, 0.429, 0.075, 'noise'],
+    [133, 84, 0.144, 0.149, 'triangle', 0.31],
+  ],
+  bank: [523, 659, 784, 1046].map((n, i) => [
+    n,
+    n,
+    0.341,
+    0.107,
+    'triangle',
+    0.058 * i,
+  ]),
+  climb: [
+    [342, 455, 0.142, 0.079, 'triangle'],
+    [440, 760, 0.115, 0.122, 'noise', 0.079],
+  ],
+  escape: [
+    [784, 1481, 0.352, 0.099, 'triangle'],
+    [1481, 1481, 0.385, 0.086, 'sine', 0.273],
+  ],
+  alarm: [0, 1, 2].map((i) => [413, 719, 0.374, 0.091, 'square', i * 0.39]),
+  burn: [
+    [4557, 384, 0.581, 0.284, 'noise'],
+    [548, 78, 0.452, 0.128, 'triangle'],
+    [489, 69, 0.451, 0.106, 'sine', 0.091],
+  ],
   tick: [[980, 740, 0.08, 0.11]],
 }
 export function sound(event: string) {
@@ -442,6 +490,30 @@ function schedule() {
       }
       next += step % 2 ? 0.196 : 0.221
       beat++
+      continue
+    }
+    if (track === 'Deep Trouble') {
+      // Pick strokes on a 3 + 3 + 2 rhythm, with a second chime echoing down the shaft.
+      const base = [45, 41, 50, 43][bar]
+      if ([0, 3, 6].includes(step)) {
+        const bass = hz(base + (step === 3 ? 7 : 0))
+        play(at, [bass * 1.11, bass, 0.352, 0.125, 'triangle'])
+        play(at, [129, 53, 0.234, 0.113])
+      }
+      if (step === 2 || step === 5 || step === 7)
+        play(at, [2363, 723, 0.097, 0.077, 'noise'])
+      const note = [
+        69, 0, 64, 72, 69, 0, 67, 0, 65, 0, 60, 69, 0, 0, 72, 0, 74, 72, 0, 69,
+        0, 67, 65, 0, 62, 0, 0, 67, 0, 0, 64, 0,
+      ][beat % 32]
+      if (note && beat % 128 < 96) {
+        const f = hz(note - (beat % 64 >= 32 ? 12 : 0))
+        play(at, [f, f, 0.467, 0.076])
+        play(at, [f * 2.02, f * 2, 0.23, 0.037, 'sine', 0.037])
+        play(at, [f, f, 0.447, 0.021, 'sine', 0.347])
+      }
+      beat++
+      next += 0.216
       continue
     }
     if (track === 'Meltdown') {

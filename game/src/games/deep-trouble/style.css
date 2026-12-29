@@ -1,0 +1,134 @@
+[data-game='Deep Trouble'] #gameInfo {
+  position: static;
+  transform: none;
+  font: 400 1em/1.15 var(--title);
+}
+[data-game='Deep Trouble'] #event {
+  display: none;
+}
+[data-game='Deep Trouble'] #aim {
+  bottom: max(4.5em, 14vh);
+  max-width: 48vw;
+  white-space: normal;
+  text-align: center;
+  font: 400 1em var(--title);
+  border: 2px solid #fffbe1;
+}
+.dt-hud,
+.dt-gold,
+.dt-bag {
+  position: absolute;
+  display: grid;
+  gap: 0.28em;
+}
+.dt-hud {
+  left: 50%;
+  transform: translateX(-50%);
+  top: max(0.45em, env(safe-area-inset-top));
+  grid-template-columns: max-content fit-content(22vw);
+  align-items: center;
+  justify-items: center;
+  justify-content: center;
+  width: 53vw;
+}
+.dt-hud > *,
+.dt-gold,
+.dt-bag {
+  border-radius: 1.15em;
+  background: #211a42ef;
+  color: white;
+  border: 2px solid var(--ink);
+  padding: 0.29em 0.72em;
+}
+.dt-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.47em;
+  padding: 0.11em;
+  font-size: 1.12em;
+  white-space: nowrap;
+}
+.dt-bar b,
+.dt-bar span {
+  border-radius: 1em;
+  background: #ffc557;
+  color: var(--ink);
+  padding: 0.25em 0.54em;
+}
+.dt-hot .dt-bar b {
+  background: #ff493b;
+  color: white;
+}
+.dt-bar em {
+  color: #5fffff;
+  font-style: normal;
+}
+.dt-bar span {
+  background: #70f1c1;
+}
+.dt-hud strong {
+  grid-row: 2;
+  grid-column: 1/-1;
+  color: var(--ink);
+  text-align: center;
+  background: #fff3d9;
+}
+.dt-hud small {
+  grid-row: 1;
+  grid-column: 2;
+  color: #ffdc72;
+  font-size: 1em;
+  text-align: center;
+}
+.dt-gold,
+.dt-bag {
+  top: 5.55em;
+  gap: 0.3em;
+  padding: 0.52em 0.72em;
+  border-color: #fff4d8;
+  text-align: left;
+}
+.dt-gold {
+  left: var(--pad);
+  width: min(11.2em, 20vw);
+}
+.dt-bag {
+  right: var(--pad);
+  min-width: 9.46em;
+}
+.dt-gold div,
+.dt-bag div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.15em;
+}
+.dt-gold div span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dt-gold strong,
+.dt-bag div:nth-child(3) {
+  color: #ffda6c;
+}
+.dt-bag div:nth-child(2) {
+  color: #69f8ff;
+}
+.dt-bag span {
+  color: #9bffde;
+}
+.dt-bag small {
+  color: #ffc5c4;
+  font-size: 1em;
+}
+@media (max-height: 550px) {
+  .dt-hud,
+  .dt-gold,
+  .dt-bag {
+    font-size: 11.5px;
+  }
+  [data-game='Deep Trouble'] #aim {
+    bottom: 15.6%;
+    font-size: 12px;
+  }
+}

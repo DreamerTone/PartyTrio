@@ -1,9 +1,9 @@
 # Party Trio
 
-[Play here](https://dreamertone.github.io/PartyTrio/). Try Meltdown first. Make a room, share the QR code and walk together to the ice cream truck. Choose different helpers and stay near the truck. Save five tubs, including the last one on the beach.
+[Play here](https://dreamertone.github.io/PartyTrio/). Try Side Hustle first. Make a room, share the QR code and walk to the stand with a pop and waffle on the roof. Make snacks, then get out on the street and call shoppers over. One coin means a $3 budget. Two means they’ll pay $6.
 
-Also open are Nest Egg, Pillow Fort, Act Natural, Backseat Drivers, Rigged, Fishy Business, Pass the Smudge, Stack Shack and Fry Fight. Play solo with two bots or bring one or two friends. Five games are still boarded up.
+Meltdown, Nest Egg, Pillow Fort, Act Natural, Backseat Drivers, Rigged, Fishy Business, Pass the Smudge, Stack Shack and Fry Fight are open too. Solo adds two bots. Four games are still boarded up.
 
-Direct rooms are on. The optional Cloudflare server passed locally and stays off unless you follow the [phone guide](../server/README.md). Real iPads, Pencil and connections between homes still need testing.
+Direct rooms work now. The optional Cloudflare server passed locally. It stays off unless you follow the [phone guide](../server/README.md). Real iPads, Pencil and connections between homes still need testing.
 
-With friends, notice whether you can see when a wave is coming, whether the shortcut feels worth the extra heat and how you divide the work against the sun. Send a screenshot and game name here if anything’s unclear.
+With friends, notice how easy it is to read orders in a crowd, when hiring a cook pays off and whether the tricks leave enough time to fight back. Send a screenshot and game name here for any rough spots.

@@ -50,10 +50,25 @@ export async function press(ctx, people, key, frames) {
 export async function lookAndWave(ctx) {
   const page = ctx.host
   const { width, height } = page.viewportSize()
-  const { device, pitch } = await page.evaluate(() => ({
-    device: trio.controls.device,
-    pitch: trio.controls.pitch,
-  }))
+  // The side-on camera eases back to level if a software-rendered frame
+  // takes longer than a second. Measure pitch during the gesture itself.
+  const { device, pitch } = await page.evaluate(() => {
+    const pitch = trio.controls.pitch
+    let high = pitch
+    const sample = () => {
+      high = Math.max(high, trio.controls.pitch)
+    }
+    const id = setInterval(sample, 12)
+    window.addEventListener('pointermove', sample)
+    window.endLookTrace = () => {
+      sample()
+      clearInterval(id)
+      window.removeEventListener('pointermove', sample)
+      delete window.endLookTrace
+      return high
+    }
+    return { device: trio.controls.device, pitch }
+  })
   if (device === 'touch') {
     const cdp = await page.context().newCDPSession(page)
     const finger = (type, y) =>
@@ -80,9 +95,10 @@ export async function lookAndWave(ctx) {
     })
   }
   const s = await ctx.tick(4)
-  assert.ok((await page.evaluate(() => trio.controls.pitch)) > pitch + 0.02)
+  const peak = await page.evaluate(() => window.endLookTrace())
+  assert.ok(peak > pitch + 0.02, 'Camera pitch from ' + pitch + ' to ' + peak)
   assert.equal(s.players[0].emote, 1)
-  console.log('Camera and emote verified', device)
+  console.log('Camera and emote verified', device, pitch, peak)
 }
 
 // Each guest walks to their own closest unfinished errand, using the same

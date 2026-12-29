@@ -12,8 +12,8 @@
 10. Pillow Fort — live
 11. Nest Egg — live
 12. Meltdown — live
-13. Side Hustle — checking
-14. Deep Trouble — waiting
+13. Side Hustle — live
+14. Deep Trouble — checking
 15. Inside Job — waiting
 16. Petty Gods — waiting
 17. Spin Cycle — waiting
