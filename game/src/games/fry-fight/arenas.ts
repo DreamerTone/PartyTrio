@@ -564,7 +564,7 @@ export function arenas(scene: T.Scene): Animate {
   scene.onBeforeRender = (_, __, camera) => {
     sight.origin.copy(camera.position)
     camera.getWorldDirection(sight.direction)
-    const reach = camera instanceof T.PerspectiveCamera && camera.aspect < 1 ? 7.6 : 5.65
+    const reach = camera.userData.reach ?? 8.4
     for (const stage of stages)
       if (stage.group.visible) {
         for (const wall of stage.walls) wall(sight, reach)

@@ -31,6 +31,25 @@ try {
   mkdirSync('test-results', { recursive: true })
   await page.screenshot({ path: 'test-results/live.png' })
   console.log(await page.title(), expected, await page.innerText('#place'))
+  if (process.argv[2]) {
+    // Walk along the front row using only keys, without a privileged app API.
+    const name = process.argv[2]
+    await page.keyboard.down('a')
+    await page.keyboard.down('w')
+    await page.waitForTimeout(name === 'Fry Fight' ? 3200 : 1600)
+    await page.keyboard.up('a')
+    await page.waitForFunction(
+      (name) => document.querySelector('#place').textContent === name,
+      name,
+      { timeout: 12000 },
+    )
+    await page.keyboard.up('w')
+    await page.waitForFunction(() =>
+      document.querySelector('#players').textContent.includes('Practice'),
+    )
+    await page.screenshot({ path: 'test-results/live-game.png' })
+    console.log(name, await page.innerText('#aim'))
+  }
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

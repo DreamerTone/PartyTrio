@@ -75,3 +75,61 @@ it('holding against a spring rail cannot launch the avatar into orbit', () => {
   expect(high).toBeGreaterThan(1)
   expect(high).toBeLessThan(4)
 })
+function trial(twist: number, round = 1) {
+  const s = create()
+  s.phase = 'play'
+  s.game = 'Fry Fight'
+  s.round = round
+  s.twist = twist
+  add(s, 'Jo', { name: 'Jo', animal: 0, hat: 0 })
+  rules.start(s)
+  const p = s.players[0]
+  const step = (input: Partial<ReturnType<typeof idle>> = {}, frames = 1) => {
+    for (let j = 0; j < frames; j++) tick(s, { Jo: { ...idle(), ...input } })
+    return p
+  }
+  return { s, p, step }
+}
+it('Moon jumps reach above normal jumps', () => {
+  function height(twist: number) {
+    const { step } = trial(twist)
+    step({ jump: true })
+    return step({}, 14).y
+  }
+  expect(height(0)).toBeGreaterThan(height(-1) + 1.5)
+})
+it('Jumbo fry can be grabbed outside the usual reach', () => {
+  for (const twist of [-1, 1]) {
+    const { s, p, step } = trial(twist)
+    p.z = 1.8
+    step({ special: true })
+    expect(s.data.fries[0].owner).toBe(twist === 1 ? 'Jo' : '')
+  }
+})
+it('Butter deck keeps motion after release', () => {
+  const coast = (twist: number) => {
+    const { step } = trial(twist)
+    step({ x: -1 }, 15)
+    return -step({}, 5).vx
+  }
+  expect(coast(3)).toBeGreaterThan(coast(-1) + 2)
+})
+it('Two fries spawn on opposite sides', () => {
+  const { s } = trial(4)
+  expect(s.data.fries.map((f: { z: number }) => f.z)).toEqual([3, -3])
+})
+it('High tide pushes the edge in', () => {
+  const edge = (t: number) => trial(t).step({ x: -1 }, 60).x
+  expect(edge(5) - edge(-1)).toBeCloseTo(2.4)
+})
+it('Pier gap drops a runner, wheel rotates them and trawler slides them', () => {
+  const effects = [1, 2, 3].map((n) => {
+    const { p, step } = trial(-1, n)
+    p.x = 4
+    p.z = 2
+    return step({}, 7)
+  })
+  expect(effects[0].y).toBeLessThan(-0.3)
+  expect(effects[1].z).toBeGreaterThan(2.3)
+  expect(effects[2].x).toBeGreaterThan(4.1)
+})

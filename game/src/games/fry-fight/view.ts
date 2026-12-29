@@ -35,7 +35,16 @@ function potato(scene: T.Scene) {
     .mesh(scene, false)
   return { blade, pulse, arrow }
 }
-const compass = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖']
+const compass = [
+  'Ahead',
+  'Ahead right',
+  'Right',
+  'Behind right',
+  'Behind',
+  'Behind left',
+  'Left',
+  'Ahead left',
+]
 export function make(scene: T.Scene): View {
   const updateArena = arenas(scene)
   const fries = Array.from({ length: 3 }, () => potato(scene))
@@ -144,13 +153,13 @@ export function make(scene: T.Scene): View {
           ? 'Keep running or throw'
           : 'Keep running • ' + pass + ' to throw'
         : direction +
-          ' ' +
+          ' • ' +
           (!owner
             ? 'Run through the fry'
             : (touch ? 'Dive' : hit + ' to dive') + ' at ' + owner.profile.name)
       if (!holding && me.cool > 0)
         goal = direction + ' Dive ready in ' + me.cool.toFixed(1) + 's'
-      if (a.stun > 0) goal = 'Shake it off!'
+      if (a.stun > 0) goal = 'Stunned • Move in ' + a.stun.toFixed(1) + 's'
       if (warm) {
         if (s.time > 22) goal = jump + ' twice to glide'
         else if (!a.throw && holding)
@@ -165,10 +174,32 @@ export function make(scene: T.Scene): View {
       const scores = s.players
         .map(
           (p, i) =>
-            `<div class="chip c${i} ${d.fries.some((f) => f.owner === p.id) ? 'gold' : ''}"><span>${!warm && leading > 0 && leading === p.score ? '★ ' : ''}${p === me ? 'You' : escape(p.profile.name.slice(0, 10))}</span> ${Math.floor(p.score)}s <small>×${p.rounds}</small></div>`,
+            `<div class="chip c${i} ${d.fries.some((f) => f.owner === p.id) ? 'gold' : ''}"><span>${!warm && leading > 0 && leading === p.score ? '★ ' : ''}${p === me ? 'You' : escape(p.profile.name.slice(0, 10))}</span> ${p.score.toFixed(1)}s <small>×${p.rounds}</small></div>`,
         )
         .join('')
       const time = Math.ceil(s.time)
+      const radar = (x: number, z: number) => {
+        const dx = x - me.x,
+          dz = z - me.z,
+          r = 39 / Math.max(14, Math.hypot(dx, dz))
+        return (
+          'left:' +
+          (50 + (dx * Math.cos(yaw) - dz * Math.sin(yaw)) * r) +
+          '%;top:' +
+          (50 + (dx * Math.sin(yaw) + dz * Math.cos(yaw)) * r) +
+          '%'
+        )
+      }
+      const dots = s.players
+        .map(
+          (p, i) =>
+            '<i class="dot d' + i + '" style="' + radar(p.x, p.z) + '"></i>',
+        )
+        .join('')
+      const targets = d.fries
+        .map((f) => '<i class="target" style="' + radar(f.x, f.z) + '"></i>')
+        .join('')
+      const map = '<div class="radar">' + dots + targets + '</div>'
       const bar = `<div class="chips">${scores}</div><div class="gameLine">${names[d.arena]} · ${warm ? 'Practice' : Math.floor(time / 60) + ':' + String(time % 60).padStart(2, '0')} · First to 40s ${s.twist >= 0 ? ' · ' + rules.twists[s.twist] : ''}</div>`
       const event = warm
         ? 'Hold the giant fry longer than anyone else.'
@@ -177,7 +208,7 @@ export function make(scene: T.Scene): View {
         holding ? '' : me.cool > 0 ? 'Recover' : 'Dive',
         holding ? 'Throw' : '',
         goal,
-        bar + `<div class="last">${escape(event)}</div>`,
+        bar + `<div class="last">${escape(event)}</div>` + (warm ? '' : map),
       ]
     },
   }

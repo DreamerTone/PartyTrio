@@ -1,6 +1,6 @@
 # Party Trio
 
-Boardwalk live at e97b25b. Public HTML and bundle verified. Playwright opened the live link and entered solo on a touch viewport. No feedback files at the job 2 boundary. Fry Fight is in checking. Its door is open only under Vite dev until section 9 passes. Do not publish from dist with a failed check.
+Boardwalk live at e97b25b. Public HTML and bundle verified. Playwright opened the live link and entered solo on a touch viewport. No feedback files at the job 2 boundary. Fry Fight is in checking. The reviewer passed all ten lines on recheck. Publishing the open door. Verify Pages and mark live before moving on.
 
 - Three arenas, seven rounds, six twists. Rules and rendering in game/src/games/fry-fight. A 95 second horn keeps matches moving. Early screenshots caught a repeated rail launch and lagging fry. Both fixed. An automated regression covers the rail.
 - Tests run in game/. npm test covers kit, bot play and the masher comparison. npm run e2e covers room and cannon. node tests/frames.mjs regenerates ten views for an independent checker. node tests/matches.mjs and node tests/devices.mjs use the dev worker clock and separate Chromium processes. Run the browser suites separately if the software GPU is overloaded. Test relay stays on loopback. Physical devices and public NAT combinations unverified.

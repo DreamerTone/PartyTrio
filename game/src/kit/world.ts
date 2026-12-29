@@ -178,18 +178,20 @@ export function play(
   if (s.focus)
     aim.lerp(
       v.set(s.focus.x, s.focus.y, s.focus.z),
-      focused * (s.game ? 0.45 : 1),
+      focused *
+        (s.game ? Math.min(0.35, 1.25 / Math.max(1, aim.distanceTo(v))) : 1),
     )
   const r =
     (s.game ? focused * 3 : 0) +
-    (innerWidth > innerHeight ? (s.game ? 7.8 : 5.65) : 7.6)
+    (innerWidth > innerHeight ? (s.game ? 8.4 : 5.65) : 7.6)
   cam.set(
-    Math.sin(c.yaw) * Math.cos(c.pitch + (s.game ? 0.14 : 0)) * r,
-    Math.sin(c.pitch + (s.game ? 0.14 : 0)) * r,
-    Math.cos(c.yaw) * Math.cos(c.pitch + (s.game ? 0.14 : 0)) * r,
+    Math.sin(c.yaw) * Math.cos(c.pitch + (s.game ? 0.25 : 0)) * r,
+    Math.sin(c.pitch + (s.game ? 0.25 : 0)) * r,
+    Math.cos(c.yaw) * Math.cos(c.pitch + (s.game ? 0.25 : 0)) * r,
   )
   if (s.focus) cam.lerp(v.set(6, 3.2, 6), focused * (s.game ? 0.14 : 1))
   camera.position.copy(aim).add(cam)
+  camera.userData.reach = cam.length()
   camera.lookAt(aim)
   camera.updateMatrixWorld()
   const tags: T.Vector3[] = []
