@@ -1,16 +1,16 @@
 # Party Trio
 
-The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge and Fishy Business are live at https://dreamertone.github.io/PartyTrio/. Public releases e97b25b, ef3efed, 223f936, 0a920c8 and 3487524 were checked through Chromium on Pages. No REVIEW.md or FEEDBACK.md at the start of Rigged.
+The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge, Fishy Business and Rigged are live at https://dreamertone.github.io/PartyTrio/. Public releases e97b25b, ef3efed, 223f936, 0a920c8, 3487524 and a3ad079 were checked through Chromium on Pages. No REVIEW.md or FEEDBACK.md at the start of Backseat Drivers.
 
 ## In progress
 
-Rigged passed all ten independent checks after a scoring cue and direction hint fix. The build opens the door. Confirm it is live via tests/live.mjs "Rigged", then mark live in the queue. Read new owner notes and start job 8, Backseat Drivers, straight away. Local server client b46e891 is live, public setting blank and optional Worker off.
+Job 8 Backseat Drivers. Design in docs/games/backseat-drivers.md. Block matches done. The first comparison with and without a roof operator had 108 deliveries each. Changed traffic and traction. The same routes now give 108 versus 72. The final pickup, arenas and dashboard are built and the door stays closed in production. npm test passed 95 checks. Independent review under way on the second capture set (node tests/drivers-frames.mjs). Rerun node tests/drivers-devices.mjs after a touch brake assertion, then node tests/drivers-matches.mjs from fresh rooms. The block trio reloaded on the newer build and displayed different wording for the same result. Finish the review, publish and check the public door before starting job 9 Act Natural. Local server client b46e891 is live, public setting blank and optional Worker off. Its local smoke test also passed all five open games.
 
 ## How to continue
 
 Work under game/. Node 24, npm ci and system Chromium. npm test for rules and bots, npm run e2e for the three-browser room and cannon. The other browser scripts under tests/ use separate Chromium processes and the real worker clock with fixed-step bursts for time skips. Use SwiftShader. Local room tests use a loopback relay. Network and browser commands in this workspace require sandbox escalation. Run browser suites separately when the software GPU is busy.
 
-Publish with npm run publish:pages in game/. Commit game, updated docs, generated root index.html, party-assets and .nojekyll together. Keep older hashed chunks. Pull before pushing to main. Use node tests/live.mjs "Rigged" when the public script matches the local build. Eight hourly follow-ups were scheduled for this chat.
+Publish with npm run publish:pages in game/. Commit game, updated docs, generated root index.html, party-assets and .nojekyll together. Keep older hashed chunks. Pull before pushing to main. Use node tests/live.mjs "Backseat Drivers" when the public script matches the local build. Eight hourly follow-ups were scheduled for this chat.
 
 ## Decisions and limits
 

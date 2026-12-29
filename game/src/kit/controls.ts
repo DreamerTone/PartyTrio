@@ -33,6 +33,7 @@ const touchButton = (key: Button, label: string, icon = '') =>
 export class Controls {
   studio = false
   forward = false
+  driving = false
   yaw = 0
   pitch = 0.31
   device: Device = navigator.maxTouchPoints > 0 ? 'touch' : 'keys'
@@ -328,6 +329,19 @@ export class Controls {
         this.yaw *= Math.exp(-dt * 4)
         this.pitch += (0.31 - this.pitch) * (1 - Math.exp(-dt * 4))
       }
+    }
+    if (this.driving) {
+      // Look input rotates the camera. Gas and steering stay vehicle-relative.
+      this.trailing = undefined
+      this.pitch = clamp(this.pitch, 0.12, 0.71)
+      this.yaw = clamp(this.yaw, -0.77, 0.77)
+      if (auto) {
+        this.yaw *= Math.exp(-dt * 5)
+        this.pitch += (0.31 - this.pitch) * (1 - Math.exp(-dt * 5))
+      }
+      input.x = move.x
+      input.z = move.z
+      return input
     }
     const c = Math.cos(this.yaw),
       s = Math.sin(this.yaw)

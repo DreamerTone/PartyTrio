@@ -80,6 +80,18 @@ function play(
 }
 
 const effects: Record<string, Note[]> = {
+  horn: [
+    [306, 303, 0.33, 0.09, 'square'],
+    [386, 381, 0.35, 0.085, 'square'],
+    [306, 297, 0.42, 0.077, 'square', 0.16],
+    [450, 441, 0.4, 0.081, 'triangle', 0.16],
+  ],
+  wipe: [
+    [360, 1270, 0.36, 0.17, 'noise'],
+    [390, 840, 0.26, 0.076, 'triangle', 0.044],
+    [1270, 340, 0.4, 0.17, 'noise', 0.38],
+    [840, 370, 0.3, 0.076, 'triangle', 0.44],
+  ],
   dash: [
     [410, 3500, 0.27, 0.22, 'noise'],
     [90, 625, 0.19, 0.16, 'triangle'],
@@ -230,6 +242,26 @@ function schedule() {
     const chord = chords[(bar + seed) % 4]
     const hz = (m: number) => 440 * 2 ** ((m + (seed % 7) - 69) / 12)
     const at = next + (board && step % 2 ? 0.034 : 0)
+    if (track === 'Backseat Drivers') {
+      // Fast backbeat, walking bass and little two-note horn replies.
+      const root = [43, 48, 50, 43][bar]
+      const bass = hz(root + [0, 7, 9, 10, 12, 9, 7, 4][step] - 12)
+      play(at, [bass * 1.08, bass, 0.31, 0.157, 'triangle'])
+      if (step % 4 === 0) play(at, [167, 55, 0.18, 0.18])
+      if (step % 4 === 2) {
+        play(at, [3150, 770, 0.179, 0.089, 'noise'])
+        play(at, [220, 130, 0.092, 0.076, 'triangle'])
+      }
+      if (step % 2) play(at, [7620, 4910, 0.084, 0.052, 'noise'])
+      if (beat % 64 < 48 && [1, 3, 4, 7].includes(step)) {
+        const n = hz(root + [7, 10, 7, 12][bar] + (step === 4 ? 4 : 0))
+        play(at, [n * 0.95, n, 0.212, 0.037, 'square'])
+        play(at, [n * 1.47, n * 1.5, 0.284, 0.053, 'triangle'])
+      }
+      beat++
+      next += step % 2 ? 0.178 : 0.211
+      continue
+    }
     if (track === 'Rigged') {
       // Bouncing marimba and a rubber bass, with a ratchet before the downbeat.
       const note = hz(

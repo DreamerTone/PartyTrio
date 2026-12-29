@@ -142,6 +142,7 @@ function start(mode: 'join' | 'host' | 'solo', code: string) {
     const now = performance.now()
     controls.studio = Boolean(activity().view?.studio)
     controls.forward = Boolean(activity().view?.forward)
+    controls.driving = Boolean(activity().view?.ride)
     motion = controls.enabled
       ? controls.read((now - lastSample) * 0.001)
       : idle()
@@ -172,6 +173,7 @@ function start(mode: 'join' | 'host' | 'solo', code: string) {
         stats,
         controls,
         position: () => position(id),
+        vehicle: () => activity().view?.vehicle?.clone(),
         manual: (enabled: boolean) => room!.manual(enabled),
         advance: (n: number) => room!.advance(n),
       },

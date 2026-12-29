@@ -19,6 +19,16 @@ export interface View {
   studio?: boolean
   closeup?: boolean
   forward?: boolean
+  // A shared vehicle can seat avatars on a single animated chassis.
+  vehicle?: T.Vector3
+  ride?(s: State, me: Player, input: Input, dt: number, actors: T.Group[]): void
+  camera?(
+    aim: T.Vector3,
+    offset: T.Vector3,
+    yaw: number,
+    pitch: number,
+    focus: number,
+  ): void
   observe?(s: State, me: Player): string | undefined
   eyeFloor?: number
   hideTags?: boolean
@@ -171,6 +181,12 @@ export function play(
       local = p === me,
       loaded = s.loaded === p.id
     a.group.visible = !loaded && (view?.visible?.(s, p, me) ?? true)
+    if (view?.ride) {
+      a.animate(t, 0, 0, p.emote)
+      return
+    }
+    a.group.scale.setScalar(1)
+    a.group.rotation.x = a.group.rotation.z = 0
     const m = Math.hypot(p.vx, p.vz)
     // Local movement starts between packets and converges to the host.
     if (!watching && local && !loaded && p.cool < 1.1) {
@@ -185,6 +201,13 @@ export function play(
     a.group.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * blend
     a.animate(t, m, p.ground ? 0 : 1, p.emote)
   })
+  view?.ride?.(
+    s,
+    me,
+    i,
+    dt,
+    s.players.map((p) => avatars.get(p.id)!.group),
+  )
   view?.arrange?.(
     s,
     me,
@@ -223,6 +246,7 @@ export function play(
     cam.lerp(v.set(1.35, 2.65, 4.7), focused)
     aim.y += focused * 0.64
   }
+  view?.camera?.(aim, cam, c.yaw, c.pitch, focused)
   camera.position.copy(aim).add(cam)
   camera.userData.reach = cam.length()
   camera.lookAt(aim)
