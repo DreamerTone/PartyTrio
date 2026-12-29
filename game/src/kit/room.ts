@@ -187,6 +187,8 @@ export class Room {
       if (old && old.connection.open && old.outgoing === this.slot < slot)
         return conn.close()
       this.links.set(slot, link)
+      // The old connection's close event will be ignored after replacement.
+      if (old?.user) this.detach(old.user)
       old?.connection.close()
       conn.send({ hello: this.user })
     })
@@ -229,8 +231,15 @@ export class Room {
     conn.on('close', () => {
       if (this.links.get(slot) !== link) return
       this.links.delete(slot)
-      if (link.user) this.command({ type: 'control', id: link.user.id })
+      if (link.user) this.detach(link.user)
     })
+  }
+
+  private detach({ id }: Identity) {
+    // A reloading tab can reclaim its seat on a new slot before its old
+    // data channel closes. Keep that controller attached to the new link.
+    for (const link of this.links.values()) if (link.user?.id === id) return
+    this.command({ type: 'control', id })
   }
 
   private command(command: Command) {
@@ -262,7 +271,13 @@ export class Room {
 
   private show(world: State) {
     if (!world.players.some((p) => p.id === this.user.id)) {
-      this.status('Waiting for a spot…')
+      // Only a seated player can use a snapshot to take over as host.
+      this.latest = undefined
+      this.status(
+        world.phase !== 'board' && world.players.length < 3
+          ? 'Match in progress • Joining on the Boardwalk'
+          : 'Waiting for a spot…',
+      )
       return
     }
     this.latest = world
@@ -319,7 +334,7 @@ export class Room {
     if (document.hidden) return
     if (this.cloud) return this.cloud.send(input)
     if (this.worker) this.command({ type: 'control', id: this.user.id, input })
-    else this.sample.write(input)
+    else if (this.latest) this.sample.write(input)
   }
 
   manual(enabled: boolean) {

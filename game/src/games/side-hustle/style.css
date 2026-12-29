@@ -1,0 +1,138 @@
+[data-game='Side Hustle'] #gameInfo {
+  position: static;
+  transform: none;
+  font: 400 1em/1.12 var(--title);
+}
+[data-game='Side Hustle'] #event {
+  display: none;
+}
+[data-game='Side Hustle'] #aim {
+  bottom: max(4.5em, 14vh);
+  max-width: 47vw;
+  white-space: normal;
+  text-align: center;
+  font: 400 0.99em var(--title);
+  border: 2px solid #fffbe1;
+}
+.sh-head,
+.sh-stats,
+.sh-ranks {
+  position: absolute;
+  display: grid;
+  gap: 0.12em;
+}
+.sh-head {
+  top: max(0.4em, env(safe-area-inset-top));
+  left: 50%;
+  width: 53vw;
+  transform: translateX(-50%);
+  justify-items: center;
+  align-items: center;
+  grid-template-columns: max-content fit-content(24vw);
+  justify-content: center;
+  column-gap: 0.41em;
+}
+.sh-head > *,
+.sh-stats,
+.sh-ranks {
+  border: 2px solid var(--ink);
+  border-radius: 1.15em;
+  background: #20173cef;
+  color: white;
+  padding: 0.27em 0.78em;
+  font-weight: 400;
+}
+.sh-head > div {
+  display: flex;
+  align-items: center;
+  padding: 0.09em;
+  gap: 0.71em;
+  font-size: 1.13em;
+}
+.sh-head > div b {
+  padding: 0.23em 0.68em;
+  border-radius: 1em;
+  color: var(--ink);
+  background: #ffcb4c;
+  white-space: nowrap;
+}
+.sh-head > div b:last-child {
+  background: #92f1dc;
+}
+.sh-head strong {
+  grid-column: 1/-1;
+  grid-row: 2;
+  color: var(--ink);
+  background: #fffae1;
+  text-align: center;
+}
+.sh-head small {
+  grid-column: 2;
+  grid-row: 1;
+  text-align: center;
+  color: #ffdc72;
+  font-size: 1em;
+}
+.sh-ranks,
+.sh-stats {
+  top: 5.5em;
+  padding: 0.5em 0.7em;
+  border-color: #fff9db;
+  gap: 0.34em;
+}
+.sh-ranks {
+  left: var(--pad);
+  width: min(11em, 20vw);
+  text-align: left;
+}
+.sh-stats {
+  right: var(--pad);
+  min-width: 8.45em;
+}
+.sh-stats > div,
+.sh-ranks > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25em;
+}
+.sh-ranks > div {
+  border-left: 0.32em solid var(--stall);
+  padding-left: 0.46em;
+  color: var(--stall);
+}
+.sh-ranks > div > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sh-ranks small {
+  grid-column: 1/-1;
+  color: #ffb9be;
+}
+.sh-stats > div {
+  text-align: left;
+}
+.sh-stats > div:nth-child(2) {
+  color: #ff9bbb;
+}
+.sh-stats > div:nth-child(3) {
+  color: #ffd090;
+}
+.sh-stats > span {
+  color: #7ef7d2;
+}
+.sh-ranks strong,
+.sh-stats b {
+  color: #ffda6c;
+}
+@media (max-height: 550px) {
+  .sh-head,
+  .sh-ranks,
+  .sh-stats {
+    font-size: 11.5px;
+  }
+  [data-game='Side Hustle'] #aim {
+    bottom: 15.6%;
+    font-size: 12px;
+  }
+}

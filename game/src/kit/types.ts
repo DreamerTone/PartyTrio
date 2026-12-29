@@ -89,6 +89,7 @@ export const open: string[] = [
   'Pillow Fort',
   'Nest Egg',
   'Meltdown',
+  ...(import.meta.env?.DEV ? ['Side Hustle'] : []),
 ]
 export const doors = names.map((name, i) => ({
   name,

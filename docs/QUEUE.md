@@ -11,8 +11,8 @@
 9. Act Natural — live
 10. Pillow Fort — live
 11. Nest Egg — live
-12. Meltdown — checking
-13. Side Hustle — waiting
+12. Meltdown — live
+13. Side Hustle — checking
 14. Deep Trouble — waiting
 15. Inside Job — waiting
 16. Petty Gods — waiting

@@ -1,16 +1,16 @@
 # Party Trio
 
-The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge, Fishy Business, Rigged, Backseat Drivers, Act Natural, Pillow Fort and Nest Egg are live at https://dreamertone.github.io/PartyTrio/. Public releases e97b25b, ef3efed, 223f936, 0a920c8, 3487524, a3ad079, 27e80da, a48c3de, 2b88dd8, ebeefdc were checked through Chromium on Pages. The optional Worker client b46e891 stays off until the owner sets rooms.json.
+The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge, Fishy Business, Rigged, Backseat Drivers, Act Natural, Pillow Fort, Nest Egg and Meltdown are live at https://dreamertone.github.io/PartyTrio/. Public releases e97b25b, ef3efed, 223f936, 0a920c8, 3487524, a3ad079, 27e80da, a48c3de, 2b88dd8, ebeefdc, 3487ead were checked through Chromium on Pages. The optional Worker client b46e891 stays off until the owner sets rooms.json.
 
 ## In progress
 
-Meltdown passed all ten checks in docs/checks/meltdown.md. Door open in the build. Push, check the current script and play the public door in Chromium. Once verified, mark it live and begin the next job in docs/QUEUE.md. Read any new feedback before starting.
+Job 13 Side Hustle is playable in development. A full block run and 205 unit and simulation tests passed. The checker has seen the cold opening and ten frames. Venue changes now rotate the three stands and notices now sit by the clock. Run node tests/side-frames.mjs again to recheck these. Finish side-devices.mjs and side-matches.mjs, then run node tests/waiting-room.mjs for late guests. Once all ten checks pass, document evidence and publish. No review or feedback files were present.
 
 ## How to continue
 
 Work under game/. Node 24, npm ci and system Chromium. npm test for rules and bots, npm run e2e for the three-browser room and cannon. The other browser scripts under tests/ use separate Chromium processes and the real worker clock with fixed-step bursts for time skips. Use SwiftShader. Local room tests use a loopback relay. Network and browser commands in this workspace require sandbox escalation. Run browser suites separately when the software GPU is busy.
 
-Publish with npm run publish:pages in game/. Commit game, updated docs, generated root index.html, party-assets and .nojekyll together. Keep older hashed chunks. Pull before pushing to main. Use node tests/live.mjs "Meltdown" when the public script matches the local build. Eight hourly follow-ups were scheduled for this chat.
+Publish with npm run publish:pages in game/. Commit game, updated docs, generated root index.html, party-assets and .nojekyll together. Keep older hashed chunks. Pull before pushing to main. Use node tests/live.mjs "Side Hustle" when the public script matches the local build. Eight hourly follow-ups were scheduled for this chat.
 
 ## Decisions and limits
 
@@ -24,5 +24,6 @@ Publish with npm run publish:pages in game/. Commit game, updated docs, generate
 - In Act Natural the three synchronized browsers tied at 30 and the scripted pair finished in about 7½ minutes by rushing the centre. Local server smoke also passed all seven games. See docs/checks/act-natural.md.
 - Pillow Fort passed and the public bedroom warm-up loaded. All eight games also passed the optional local server check with a guest takeover after 2.04 seconds. Avoid running multiple Chromium suites concurrently. SwiftShader stalled the first duo test.
 - Nest Egg now has twelve flights, at most 46 seconds each. Duels averaged 522 seconds and trios 574. One duel took 458 seconds. The final browser checks succeeded after changing how scripted players passed one another on a shared bridge. Network traces were sparse on SwiftShader. All nine games passed on the local Worker.
+- Meltdown needs five cold tubs including the last delivery. The two-player room recovered after a loss on the first shortcut and finished with 12% cold. Bot-only cannon launches no longer interrupt solo players on the Boardwalk. All ten warm-ups and opening rounds passed on the local Worker with idle takeover after 2.08 seconds.
 - Only the worker loads Vite rules now. Cloudflare bundles each shared game from its rules.ts, with no per-game registration change. See server/README.md and docs/checks/rooms.md. No Cloudflare credentials are needed locally. The owner controls rooms.json at the repo root.
 - See docs/checks for independent evidence and commands. Real iPad, Pencil and home networks remain unverified. Cloudflare stays off until the owner connects it.

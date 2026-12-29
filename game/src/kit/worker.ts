@@ -22,15 +22,25 @@ let manual = false
 let extra = 0
 let steps = 0
 const controllers = new Map<string, Controller>()
+// A running game owns its roster. A new host rebuilds this queue from the
+// open PeerJS links so a departed guest never survives host migration.
+const waiting = new Map<string, Identity>()
 
-function admit({ id, profile }: Identity) {
+function admit(user: Identity) {
+  const { id, profile } = user
+  if (!world.players.some((p) => p.id === id)) {
+    if (world.players.length >= 3) return
+    if (world.phase !== 'board') {
+      waiting.set(id, user)
+      return
+    }
+    add(world, id, profile)
+  }
   if (!id.startsWith('bot') && !controllers.has(id)) {
     const controller = new Controller()
     controller.write(idle())
     controllers.set(id, controller)
   }
-  if (!world.players.some((p) => p.id === id) && world.players.length < 3)
-    add(world, id, profile)
 }
 
 function simulate() {
@@ -60,7 +70,13 @@ function simulate() {
     }
     const phase = world.phase
     tick(world, inputs)
-    if (phase !== world.phase) extra = 0
+    if (phase !== world.phase) {
+      extra = 0
+      if (world.phase === 'board') {
+        for (const user of waiting.values()) admit(user)
+        waiting.clear()
+      }
+    }
     if (++steps % 2 === 0 || solo) changed = true
   }
   if (changed) self.postMessage(world)
@@ -83,12 +99,10 @@ self.onmessage = ({ data }: MessageEvent<Command>) => {
       admit(data.user)
       break
     case 'control':
-      if (!data.input) controllers.delete(data.id)
-      else {
-        const ctl = controllers.get(data.id) ?? new Controller()
-        ctl.write(data.input)
-        controllers.set(data.id, ctl)
-      }
+      if (!data.input) {
+        waiting.delete(data.id)
+        controllers.delete(data.id)
+      } else controllers.get(data.id)?.write(data.input)
       break
     case 'manual':
       if (import.meta.env.DEV) {

@@ -331,6 +331,30 @@ const effects: Record<string, Note[]> = {
 }
 export function sound(event: string) {
   if (!ctx || !event || document.hidden) return
+  if (track === 'Side Hustle') {
+    const at = ctx.currentTime
+    if (event === 'take') {
+      play(at, [1538, 1580, 0.115, 0.117])
+      play(at, [2010, 2120, 0.223, 0.099, 'sine', 0.072])
+      return
+    }
+    if (event === 'horn') {
+      play(at, [348, 532, 0.162, 0.057, 'square'])
+      play(at, [445, 698, 0.173, 0.08, 'triangle', 0.091])
+      return
+    }
+    if (event === 'sizzle') {
+      play(at, [2960, 714, 0.273, 0.235, 'noise'])
+      play(at, [197, 671, 0.128, 0.111, 'triangle', 0.059])
+      return
+    }
+    if (event === 'ouch') {
+      for (let j = 0; j < 3; j++)
+        play(at, [466, 140, 0.168, 0.09, 'triangle', j * 0.102])
+      play(at, [480, 2864, 0.38, 0.168, 'noise'])
+      return
+    }
+  }
   if (track === 'Pillow Fort' && event === 'fire') {
     play(ctx.currentTime, [710, 123, 0.214, 0.455, 'noise'])
     play(ctx.currentTime, [248, 54, 0.322, 0.243, 'triangle'])
@@ -391,6 +415,35 @@ function schedule() {
     const chord = chords[(bar + seed) % 4]
     const hz = (m: number) => 440 * 2 ** ((m + (seed % 7) - 69) / 12)
     const at = next + (board && step % 2 ? 0.034 : 0)
+    if (track === 'Side Hustle') {
+      // A street band with a syncopated bass, brushed snare and short brass answers.
+      const root = [46, 51, 48, 53][bar]
+      if ([0, 3, 5, 6].includes(step)) {
+        const n = hz(root + [0, 0, 0, 7, 0, 12, 7, 0][step] - 12)
+        play(at, [n * 1.06, n, 0.325, 0.157, 'triangle'])
+        play(at, [152, 47, 0.162, 0.104])
+      }
+      if (step === 2 || step === 6) {
+        play(at, [3340, 480, 0.159, 0.082, 'noise'])
+        play(at, [432, 139, 0.121, 0.067, 'triangle'])
+      } else if (step % 2 === 1) play(at, [6423, 4793, 0.091, 0.042, 'noise'])
+      if (step === 1 || step === 4 || step === 7) {
+        for (const k of [7, bar === 2 ? 15 : 16])
+          play(at, [hz(root + k), hz(root + k), 0.136, 0.036, 'triangle'])
+      }
+      const tune = [
+        0, 70, 74, 77, 0, 74, 72, 0, 0, 70, 67, 0, 0, 0, 65, 67, 0, 72, 75, 79,
+        0, 82, 79, 75, 72, 0, 69, 0, 65, 0, 0, 0,
+      ][beat % 32]
+      if (tune && beat % 128 < 96) {
+        const n = hz(tune - (beat % 64 >= 32 ? 12 : 0))
+        play(at, [n * 0.955, n, 0.267, 0.073, 'triangle'])
+        play(at, [2 * n, 2 * n, 0.103, 0.02, 'square', 0.025])
+      }
+      next += step % 2 ? 0.196 : 0.221
+      beat++
+      continue
+    }
     if (track === 'Meltdown') {
       // Truck chimes in two parts over a skipping bass and brushed snare.
       const root = [48, 53, 50, 55][bar]
