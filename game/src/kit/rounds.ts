@@ -58,6 +58,8 @@ function label(p: Player) {
   return escape(p.profile.name) + (p.bot ? ' · Bot' : '')
 }
 function outcome(s: State, final: boolean) {
+  if (s.game === 'Pass the Smudge')
+    return final ? 'Our gallery' : 'Gallery complete!'
   if (s.winner === 'team') return final ? 'Team victory!' : 'Team wins!'
   if (!s.winner) return final ? 'So close!' : 'Time’s up!'
   if (s.winner === 'tie') return 'It’s a tie!'
@@ -107,7 +109,7 @@ function resultView(s: State, me: Player, fact: (p: Player) => string) {
       const won = p.id === s.winner || s.winner === 'team'
       return `<div class="pt-score-row ${won ? 'pt-winner' : ''}">
       <strong>${label(p)}</strong><span>${escape(fact(p))}</span>
-      <b>${p.rounds} ${p.rounds === 1 ? 'win' : 'wins'}</b>
+      ${s.game === 'Pass the Smudge' ? '' : `<b>${p.rounds} ${p.rounds === 1 ? 'win' : 'wins'}</b>`}
     </div>`
     })
     .join('')

@@ -140,9 +140,17 @@ function start(mode: 'join' | 'host' | 'solo', code: string) {
   let lastSample = performance.now()
   setInterval(() => {
     const now = performance.now()
+    controls.studio = Boolean(activity().view?.studio)
     motion = controls.enabled
       ? controls.read((now - lastSample) * 0.001)
       : idle()
+    if (controls.enabled)
+      activity().view?.sample?.(
+        motion,
+        controls.holdingAction,
+        Math.min(0.1, (now - lastSample) * 0.001),
+        controls.yaw,
+      )
     lastSample = now
     if (choice) {
       motion.choice = choice
@@ -230,7 +238,7 @@ function render(now: number) {
     const i = motion
     const [action, special, aim, info] =
       play(s, me, i, controls, now * 0.001, dt) || boardHud(s, me)
-    controls.update(action, special)
+    controls.update(action, special, view?.jump)
     label('place', s.game || 'The Boardwalk')
     label(
       'players',

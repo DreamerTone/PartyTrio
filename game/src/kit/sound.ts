@@ -80,6 +80,10 @@ function play(
 }
 
 const effects: Record<string, Note[]> = {
+  brush: [
+    [2400, 450, 0.21, 0.068, 'noise'],
+    [660, 750, 0.123, 0.066, 'triangle'],
+  ],
   jump: [
     [270, 870, 0.23, 0.22, 'triangle'],
     [1200, 2400, 0.11, 0.08, 'noise'],
@@ -218,6 +222,20 @@ function schedule() {
     const chord = chords[(bar + seed) % 4]
     const hz = (m: number) => 440 * 2 ** ((m + (seed % 7) - 69) / 12)
     const at = next + (board && step % 2 ? 0.034 : 0)
+    if (track === 'Pass the Smudge') {
+      const arp = [0, 2, 1, 3, 0, 1, 2, 3][step]
+      const n = hz(chord[arp] + (step % 3 === 2 ? 24 : 12))
+      if (step % 4 === 0)
+        play(at, [hz(chord[0] - 12), hz(chord[0] - 12), 0.83, 0.15, 'triangle'])
+      if (step !== 1 && beat % 16 < 14) {
+        play(at, [n, n, 0.68, 0.061])
+        play(at, [n * 2.14, n * 2, 0.087, 0.017])
+      }
+      if (step % 4 === 2) play(at, [2100, 300, 0.28, 0.025, 'noise'])
+      next += 0.284
+      beat++
+      continue
+    }
     if (track === 'Stack Shack') {
       kitchen(at + (step % 2 ? 0.047 : 0), bar, step)
       beat++

@@ -31,6 +31,7 @@ const touchButton = (key: Button, label: string, icon = '') =>
 /** The caller consumes each edge once, even when two consecutive frames are
  * farther apart than a whole tap. Movement is already in world coordinates. */
 export class Controls {
+  studio = false
   yaw = 0
   pitch = 0.31
   device: Device = navigator.maxTouchPoints > 0 ? 'touch' : 'keys'
@@ -304,6 +305,22 @@ export class Controls {
     }
     if (auto && this.trailing !== undefined)
       this.pitch += (0.31 - this.pitch) * (1 - Math.exp(-dt * 3))
+    if (this.studio) {
+      // Walk alongside the paintings without swinging the camera behind
+      // the easels. The painting cursor must never steer the camera.
+      this.trailing = undefined
+      if (
+        document.body.dataset.paint !== 'gallery' &&
+        document.body.dataset.paint !== 'walk'
+      )
+        this.face(0)
+      this.yaw = clamp(this.yaw, -0.48, 0.48)
+      this.pitch = clamp(this.pitch, 0.15, 0.43)
+      if (auto) {
+        this.yaw *= Math.exp(-dt * 4)
+        this.pitch += (0.31 - this.pitch) * (1 - Math.exp(-dt * 4))
+      }
+    }
     const c = Math.cos(this.yaw),
       s = Math.sin(this.yaw)
     input.x = c * move.x + s * move.z
@@ -312,8 +329,16 @@ export class Controls {
     return input
   }
 
-  update(action: string, special: string) {
-    const sig = JSON.stringify([this.device, action, special])
+  get holdingAction() {
+    return (
+      this.keys.has('KeyE') ||
+      Boolean(this.padButtons & 4) ||
+      [...this.buttons.values()].some((b) => b.dataset.ptButton === 'action')
+    )
+  }
+
+  update(action: string, special: string, jump = 'Jump') {
+    const sig = JSON.stringify([this.device, action, special, jump])
     if (sig === this.signature) return
     this.signature = sig
     this.ui.dataset.device = this.device
@@ -325,14 +350,18 @@ export class Controls {
       button.setAttribute('aria-label', text)
       button.querySelector('span')!.textContent = text
     }
+    setLabel('jump', jump)
     setLabel('action', action)
     setLabel('special', special)
     const pad = this.device === 'pad'
     this.hints.replaceChildren()
     for (const [key, verb] of [
-      [pad ? 'L stick' : 'WASD', 'Move'],
-      [pad ? 'R stick' : 'Mouse', 'Look'],
-      [pad ? 'A / ×' : 'Space', 'Jump'],
+      [pad ? 'L stick' : 'WASD', jump === 'Undo' ? 'Brush' : 'Move'],
+      [
+        pad ? 'R stick' : 'Mouse',
+        jump === 'Undo' ? (pad ? '' : 'Draw') : 'Look',
+      ],
+      [pad ? 'A / ×' : 'Space', jump],
       [pad ? 'X / □' : 'E', action],
       [pad ? 'B / ○' : 'Q', special],
       [pad ? 'D-pad' : '1–4', 'Emote'],

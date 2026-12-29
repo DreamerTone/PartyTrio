@@ -25,6 +25,16 @@ export class Controller {
         Number.isInteger(input.emote) && input.emote >= 1 && input.emote <= 4
           ? input.emote
           : before.emote,
+      ink:
+        typeof input.ink === 'string' &&
+        input.ink.length <= 2400 &&
+        /^[A-Za-z0-9_#-]*$/.test(input.ink)
+          ? input.ink
+          : before.ink,
+      prompt:
+        typeof input.prompt === 'string'
+          ? input.prompt.trim().slice(0, 42)
+          : before.prompt,
       choice:
         typeof input.choice === 'string' && input.choice
           ? input.choice.slice(0, 64)

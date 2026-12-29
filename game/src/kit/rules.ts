@@ -247,6 +247,7 @@ function boardTick(s: State) {
 export interface Rules {
   rounds: number
   coop: boolean
+  unscored?: boolean
   twists: string[]
   pictures: string[]
   start(s: State): void
@@ -280,6 +281,7 @@ export function finishRound(s: State, winner: string, why: string) {
   if (s.round >= rules.rounds) {
     s.phase = 'results'
     s.time = 0
+    if (rules.unscored) return
     const best = Math.max(...s.players.map((p) => p.rounds))
     const tied = s.players.filter((p) => p.rounds === best)
     s.winner = rules.coop

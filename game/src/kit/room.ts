@@ -1,11 +1,19 @@
+import { Postcards, type Receipt } from './postcards'
 import Peer, { type DataConnection } from 'peerjs'
 import type { Input, State, Profile } from './types'
 import { Controller, identity, type Command, type Identity } from './wire'
 
 type Mode = 'solo' | 'host' | 'join'
 type Packet =
-  { hello: Identity } | { input: Input } | { epoch: number; world: State }
-type Link = { connection: DataConnection; user?: Identity; outgoing: boolean }
+  | { hello: Identity }
+  | { input: Input; receipt?: Receipt }
+  | { epoch: number; world: State }
+type Link = {
+  connection: DataConnection
+  user?: Identity
+  outgoing: boolean
+  postcards: Postcards
+}
 
 function options() {
   const local = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
@@ -150,7 +158,11 @@ export class Room {
       conn.close()
       return
     }
-    const link: Link = { connection: conn, outgoing }
+    const link: Link = {
+      connection: conn,
+      outgoing,
+      postcards: new Postcards(),
+    }
     conn.on('open', () => {
       if (this.closed) return conn.close()
       const old = this.links.get(slot)
@@ -171,6 +183,7 @@ export class Room {
         link.user = user
         this.command({ type: 'join', user })
       } else if (link.user && 'input' in msg && msg.input) {
+        link.postcards.acknowledge(msg.receipt)
         this.command({ type: 'control', id: link.user.id, input: msg.input })
       } else if (link.user && 'world' in msg) {
         if (
@@ -184,13 +197,15 @@ export class Room {
           (msg.epoch === this.epoch && slot > this.host)
         )
           return
+        const world = link.postcards.unpack(msg.world, msg.epoch)
+        if (!world) return
         this.epoch = msg.epoch
         this.host = slot
         this.lastSnapshot = performance.now()
         this.worker?.terminate()
         this.worker = undefined
         this.pending = undefined
-        this.show(msg.world)
+        this.show(world)
       }
     })
     conn.on('error', () => conn.close())
@@ -244,18 +259,29 @@ export class Room {
     const age = now - this.lastSnapshot
     if (this.worker) {
       if (this.pending) {
-        for (const { connection: conn, user } of this.links.values()) {
+        for (const {
+          connection: conn,
+          user,
+          postcards,
+        } of this.links.values()) {
           if (user && conn.open && conn.dataChannel.bufferedAmount < 65536) {
-            conn.send({ epoch: this.epoch, world: this.pending })
+            conn.send({
+              epoch: this.epoch,
+              world: postcards.pack(this.pending, this.epoch),
+            })
           }
         }
         this.pending = undefined
       }
     } else {
-      const conn = this.links.get(this.host)?.connection
+      const link = this.links.get(this.host)
+      const conn = link?.connection
       if (conn?.open && conn.dataChannel.bufferedAmount < 4096) {
         const input = this.sample.read(now, 420)
-        if (input) conn.send({ input })
+        if (input) {
+          const receipt = link?.postcards.receipt
+          conn.send(receipt ? { input, receipt } : { input })
+        }
       }
       if (age > 1500 + this.slot * 300 && this.latest) {
         this.lead()

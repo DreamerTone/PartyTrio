@@ -1,9 +1,9 @@
 # Party Trio
 
-[Play here](https://dreamertone.github.io/PartyTrio/). Try Fry Fight first. Pick an animal, make a room and tap the code to share a link or QR. Walk together to the red pier on the left. Solo brings two bots.
+[Play here](https://dreamertone.github.io/PartyTrio/). Try Stack Shack first. Pick a critter, make a room and tap the code to share the link or QR. Walk together to the food truck, left of center. Read the burger picture from bottom to top. One cook can handle the buns while another runs the grill. Win five of nine rounds together.
 
-Hold the fry for 40 seconds. Jump twice to glide, dive at the carrier or throw ahead and catch your own pass. There are seven rounds across a pier, a turning wheel and a storm boat.
+The Boardwalk and Fry Fight are also open. At the red pier, throw your fry ahead before a friend knocks it loose. Solo brings two bots.
 
-Stack Shack is in progress. The other fourteen games are still boarded. Nothing to set up yet. We tested three browsers on one machine, including dropped messages and a reload.
+Thirteen games remain boarded. No setup needed yet. Tests used separate browsers on one machine and emulated touch. Real phones and different networks need a try.
 
-With friends, notice how easy it is to find the carrier, whether throwing feels worth the risk and whether rejoining works from your networks.
+With friends, notice whether you can read the tall orders, whether a thrown patty is worth the risk, and how it feels to rejoin a room.

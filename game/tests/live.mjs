@@ -34,10 +34,21 @@ try {
   if (process.argv[2]) {
     // Walk along the front row using only keys, without a privileged app API.
     const name = process.argv[2]
-    await page.keyboard.down('a')
+    const middle = name === 'Pass the Smudge'
+    const side =
+      middle || name === 'Fishy Business' || name === 'Rigged' ? 'd' : 'a'
+    await page.keyboard.down(side)
     await page.keyboard.down('w')
-    await page.waitForTimeout(name === 'Fry Fight' ? 3200 : 1600)
-    await page.keyboard.up('a')
+    await page.waitForTimeout(
+      middle ? 650 : name === 'Fry Fight' || name === 'Rigged' ? 3200 : 1600,
+    )
+    await page.keyboard.up(side)
+    if (middle) {
+      await page.waitForTimeout(1520)
+      await page.keyboard.down('a')
+      await page.waitForTimeout(650)
+      await page.keyboard.up('a')
+    }
     await page.waitForFunction(
       (name) => document.querySelector('#place').textContent === name,
       name,

@@ -13,6 +13,10 @@ export interface View {
     device: Controls['device'],
     yaw: number,
   ): [string, string, string, string]
+  sample?(input: Input, held: boolean, dt: number, yaw: number): void
+  dispose?(): void
+  jump?: string
+  studio?: boolean
   constrain?(pos: T.Vector3, s: State): void
   fact(p: Player): string
 }
@@ -54,6 +58,7 @@ function dispose(obj: T.Object3D) {
 }
 export async function swap(name: string) {
   game = name
+  view?.dispose?.()
   view = undefined
   mod = undefined
   actors.removeFromParent()
@@ -176,7 +181,7 @@ export function play(
   focused +=
     ((s.focusTime > 0 && s.focus ? 1 : 0) - focused) * (1 - Math.exp(-9 * dt))
   aim.copy(pos)
-  aim.y += 1.14
+  aim.y += view?.studio ? 2.01 : 1.14
   if (s.focus)
     aim.lerp(
       v.set(s.focus.x, s.focus.y, s.focus.z),
@@ -187,9 +192,13 @@ export function play(
     (s.game ? focused * 3 : 0) +
     (innerWidth > innerHeight ? (s.game ? 8.4 : 5.65) : 7.6)
   cam.set(
-    Math.sin(c.yaw) * Math.cos(c.pitch + (s.game ? 0.25 : 0)) * r,
-    Math.sin(c.pitch + (s.game ? 0.25 : 0)) * r,
-    Math.cos(c.yaw) * Math.cos(c.pitch + (s.game ? 0.25 : 0)) * r,
+    Math.sin(c.yaw) *
+      Math.cos(c.pitch + (s.game && !view?.studio ? 0.25 : 0)) *
+      r,
+    Math.sin(c.pitch + (s.game && !view?.studio ? 0.25 : 0)) * r,
+    Math.cos(c.yaw) *
+      Math.cos(c.pitch + (s.game && !view?.studio ? 0.25 : 0)) *
+      r,
   )
   if (s.focus) cam.lerp(v.set(6, 3.2, 6), focused * (s.game ? 0.14 : 1))
   camera.position.copy(aim).add(cam)
@@ -203,6 +212,7 @@ export function play(
     v.y += 2.6
     v.project(camera)
     tag.hidden =
+      Boolean(view?.studio) ||
       p.id === me.id ||
       !group.visible ||
       v.z > 1 ||
