@@ -261,7 +261,16 @@ function delivery(s: State, d: Match, p: Player, c: Crate) {
     p.stat++
     if (c.revealed && !c.banned) p.score += value(s, c)
   }
-  announce(s, 'load', p.profile.name + ' loaded crate ' + k.loaded + '/3')
+  announce(
+    s,
+    'load',
+    p.profile.name +
+      ' loaded #' +
+      (d.crates.indexOf(c) + 1) +
+      ' • ' +
+      k.loaded +
+      '/3',
+  )
 }
 
 function smuggle(s: State, d: Match, p: Player, i: Input) {
@@ -354,6 +363,11 @@ function clue(s: State, d: Match, c: Crate, n: number, shake: boolean) {
     c.clue =
       'Sniff • ' + (c.smell > 0 ? 'Odd scent' : c.smell < 0 ? 'Salty' : 'Faint')
   }
+  c.clue +=
+    ' • ' +
+    s.players.find((q) => q.id === c.owner)!.profile.name +
+    ' #' +
+    (n + 1)
   c.clueTime = 2.5
   announce(s, shake ? 'kick' : 'pop', c.clue)
 }

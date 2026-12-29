@@ -88,9 +88,14 @@ export function dock(
             Math.min(100, Math.round((100 * d.hold) / 1.1)) +
             '%'
           )
-        return device === 'touch'
-          ? 'Tap Shake to test • Hold to open'
-          : 'Tap ' + key + ' to shake • Hold to open'
+        return (
+          '#' +
+          (point + 1) +
+          ' • ' +
+          (device === 'touch'
+            ? 'Tap Shake to test • Hold to open'
+            : 'Tap ' + key + ' to shake • Hold to open')
+        )
       }
       if (next) return go(next, 'Inspect a crate • Ask what’s inside')
       return (
@@ -138,23 +143,29 @@ export function dock(
     }
     if (action === 'Pack')
       return (
-        key +
-        ' • Pack ' +
+        (device === 'touch' ? 'Tap Pack for ' : key + ' • Pack ') +
         (distance(p, fish) < distance(p, banned) ? 'fish' : contraband)
       )
-    if (hidden(p)) return 'Walk to fish or ' + contraband + ' • Pack in secret'
+    if (hidden(p))
+      return (
+        'Walk to fish or ' +
+        contraband +
+        ' • ' +
+        (device === 'touch' ? 'Tap Pack' : key + ' to pack')
+      )
     return go({ x: 0, z: 5.4 }, 'Return to the packing shed')
   }
   const all = s.players.slice().sort((a, b) => b.score - a.score)
   const list = all
     .map((q) => {
-      const who = q === p ? 'You' : q.profile.name
+      const who = q.profile.name + (q === p ? ' (you)' : '')
       const n = s.players.indexOf(q)
       return (
         '<div><i style="background:' +
         colors[n] +
         '"></i><span>' +
         escape(who) +
+        (q.id === d.inspector ? '<em>Inspector</em>' : '') +
         '</span><b>' +
         q.score +
         '</b></div>'
@@ -165,11 +176,22 @@ export function dock(
     officer && point >= 0 && d.crates[point].clueTime > 0
       ? d.crates[point].clue
       : ''
-  const news = clue || s.news || 'The boat is here'
+  const signals = d.crates.flatMap((c, i) =>
+    c.tell > 0 && !hidden(c) && !c.revealed
+      ? [
+          s.players.find((q) => q.id === c.owner)!.profile.name +
+            ' #' +
+            (i + 1) +
+            ' ' +
+            ['drips!', 'rattles!', 'squeaks!'][d.arena],
+        ]
+      : [],
+  )
+  const news = [clue || s.news || 'The boat is here', ...signals].join('  ·  ')
   const advice = officer
     ? 'Catch +3 • Fish costs 2'
     : k.carrying >= 0
-      ? 'Ice hides clues'
+      ? 'Bluff out loud!'
       : 'Fish is safe'
   const report =
     '<div class="harbor"><div class="fish-top"><span>' +

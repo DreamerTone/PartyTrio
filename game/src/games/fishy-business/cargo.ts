@@ -278,7 +278,6 @@ function chest(scene: T.Scene) {
       0.018,
     )
   const drops = spray.mesh(group, false)
-  const clue = placard(scene, 2.13, 0.52)
   let specimen: T.Mesh | undefined,
     last = -3
   let openness = 0
@@ -291,11 +290,7 @@ function chest(scene: T.Scene) {
     yaw: number,
   ) => {
     const c = d.crates[n]
-    group.visible =
-      target.visible =
-      tag.group.visible =
-      clue.group.visible =
-        false
+    group.visible = target.visible = tag.group.visible = false
     if (!c || (!c.loaded && c.owner !== me.id && hidden(c))) return
     const owner = s.players.findIndex((p) => p.id === c.owner)
     const p = s.players[owner]
@@ -364,7 +359,9 @@ function chest(scene: T.Scene) {
     drops.visible = d.arena === 0 && c.tell > 0 && !c.revealed
     drops.position.y = -0.76 - ((t * 1.4) % 1) * 0.46
     const offset = group.position
-    tag.group.visible = c.loaded || selected
+    tag.group.visible =
+      (c.loaded || selected) &&
+      (s.focusTime <= 0 || n === (d.reveal >= 0 ? d.reveal : d.opened))
     tag.group.position.copy(offset)
     tag.group.position.y += c.revealed ? 1.78 : 0.96
     tag.group.rotation.y = s.focusTime > 0 ? 0 : yaw
@@ -376,19 +373,6 @@ function chest(scene: T.Scene) {
     tag.label(info, selected ? 0xffdd18 : accents[owner])
     target.visible = selected && d.opened < 0
     target.position.set(offset.x, 0.071, offset.z)
-    clue.group.visible =
-      !c.revealed && ((selected && c.clueTime > 0) || c.tell > 0)
-    if (clue.group.visible) {
-      clue.group.position.copy(offset)
-      clue.group.position.y += 1.6
-      clue.group.rotation.y = yaw
-      clue.label(
-        selected && c.clueTime > 0
-          ? c.clue
-          : ['Drip!', 'Rattle!', 'Squeak!'][d.arena],
-        0xffea6d,
-      )
-    }
   }
 }
 
@@ -407,9 +391,11 @@ export function cargoView(scene: T.Scene) {
       m.rotation.z = 0.11 * Math.sin(t * 3)
     })
     signs.forEach(({ group, label }, n) => {
-      group.visible = inside
-      if (!inside) return
       const place = n ? banned : fish
+      // At arm’s reach the action cue takes over from the hanging sign.
+      group.visible =
+        inside && Math.hypot(me.x - place.x, me.z - place.z) > 1.95
+      if (!group.visible) return
       group.position.set(place.x, 1.92, place.z)
       group.rotation.y = yaw
       label(

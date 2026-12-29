@@ -4,7 +4,7 @@ The Boardwalk, Fry Fight, Stack Shack and Pass the Smudge are live at https://dr
 
 ## In progress
 
-Job 5, Fishy Business. Read docs/games/fishy-business.md. The kit now supports continuous held action for opening a lid and coin totals across rotating inspection duties. Two new regression tests cover holding, releasing, disconnect staleness, scoring and rematch. The door is development-only. Simulations (game/tests/fishy.test.ts) passed 48/50 against a navigation-assisted masher. Port rotation staggers inspections to show every player all three. The dock views are drawn. First tests caught overlapping crates at the boat and a passing player stealing the target during a hold. Both have fixes. Finish device and multiplayer runs with node tests/fishy-devices.mjs and node tests/fishy-matches.mjs. Regenerate browser views via node tests/fishy-frames.mjs and use an independent reviewer for the ten checks. Write the proof in docs/checks/fishy-business.md. After approval make the door public, publish, then verify the live game. Read any new owner notes and start job 6 immediately.
+Job 5, Fishy Business passed all ten checks after a revision to inspection clues, names and signs. See docs/checks/fishy-business.md for device, shift, bot, disconnect and visual evidence. The door is open in the latest build. Verify the public script and enter the dock with node tests/live.mjs "Fishy Business". Then mark it live, read any owner notes and start job 6 immediately. Server work belongs in server/ and must remain disabled by default. Test locally without an account and provide phone-friendly instructions.
 
 ## How to continue
 
@@ -17,4 +17,5 @@ Publish with npm run publish:pages in game/. Commit game, updated docs, generate
 - Fry Fight has seven rounds with a 95-second horn. Early review caught an obstructed camera and missing direction glyphs. Both were fixed.
 - In Stack Shack, win five of nine waves of up to four tickets. Plate clearance was fixed and tested against jumping into the jumbo stack.
 - Pass the Smudge has two scoreless series, optional custom subjects and six pictures per chain. Acknowledged paintings are omitted from repeat messages. Peers retain full game state for migration. Secrets are hidden in the interface, so play with trusted friends.
+- Fishy Business rotates the inspector over eight two-player or nine three-player shifts. The three ports reward patience, controlled speed and gentle turns. The kit now supports a continuous hold and cumulative point totals.
 - See docs/checks for independent evidence and commands. Real iPad, Pencil and home networks remain unverified. Cloudflare stays off until the owner connects it.

@@ -199,6 +199,7 @@ it('a shake and sniff provide clues. Holding must be continuous for 1.1s on one 
   expect(box.clue).toMatch(/^Shake/)
   step({}, { special: true })
   expect(box.clue).toMatch(/^Sniff/)
+  expect(s.news).toContain(runner.profile.name + ' #1')
   expect(s.news).not.toMatch(/jellyfish|contraband/i)
   step({}, { held: true }, 30)
   expect(d.opened).toBe(-1)

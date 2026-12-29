@@ -40,6 +40,7 @@ await harness(async (launch) => {
   await enter()
   await snap('start')
   await walk(people, map.banned)
+  await snap('pack')
   await tap(people)
   await snap('carry')
   await walk(people, map.boat)

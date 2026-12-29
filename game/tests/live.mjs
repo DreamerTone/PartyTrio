@@ -21,7 +21,7 @@ try {
   page.on('requestfailed', (r) => console.warn(r.url(), r.failure()?.errorText))
   await page.goto(
     'https://dreamertone.github.io/PartyTrio/?build=' +
-      expected.split('-').at(-1),
+      expected.split('/').at(-1),
   )
   assert.equal(await page.getAttribute('script[src]', 'src'), expected)
   await page.tap('#solo')

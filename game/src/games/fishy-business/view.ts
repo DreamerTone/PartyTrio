@@ -12,6 +12,7 @@ export function make(scene: T.Scene): View {
   const boxes = cargoView(scene)
   const view: View = {
     closeup: true,
+    hideTags: true,
     // At a shared exit or boarding ramp, spread overlapping silhouettes to
     // the sides of the player. Keep the host's interaction points unchanged.
     arrange(s, me, points) {

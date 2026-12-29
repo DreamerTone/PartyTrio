@@ -18,6 +18,7 @@ export interface View {
   jump?: string
   studio?: boolean
   closeup?: boolean
+  hideTags?: boolean
   arrange?(s: State, me: Player, positions: T.Vector3[]): void
   visible?(s: State, p: Player, me: Player): boolean
   constrain?(pos: T.Vector3, s: State): void
@@ -227,7 +228,9 @@ export function play(
     v.y += 2.6
     v.project(camera)
     tag.hidden =
-      Boolean(view?.studio || (view?.closeup && focused > 0.3)) ||
+      Boolean(
+        view?.hideTags || view?.studio || (view?.closeup && focused > 0.3),
+      ) ||
       p.id === me.id ||
       !group.visible ||
       v.z > 1 ||

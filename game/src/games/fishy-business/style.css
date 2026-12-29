@@ -61,7 +61,7 @@
   position: absolute;
   top: 7em;
   left: var(--pad);
-  width: 10em;
+  width: 12em;
   max-width: 20vw;
   font-size: 0.96em;
   border-radius: 1.1em;
@@ -98,6 +98,12 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.manifest em {
+  display: block;
+  color: #ffda47;
+  font-size: 0.95em;
+  font-style: normal;
 }
 .manifest i {
   width: 0.89em;

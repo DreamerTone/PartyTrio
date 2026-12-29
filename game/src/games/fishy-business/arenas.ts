@@ -91,10 +91,18 @@ function sign(
   )
   label.position.set(x, y, z)
   scene.add(label)
+  const projected = new T.Vector3()
   return (camera: T.Camera, active = true) => {
     const reach = camera.userData.reach || 8.4
+    projected.copy(label.position).project(camera)
     label.visible =
-      active && reach > 6 && label.position.distanceTo(camera.position) > reach * 0.972
+      active &&
+      reach > 6 &&
+      label.position.distanceTo(camera.position) > reach * 0.972 &&
+      (Math.abs(projected.x) > 0.51 || projected.y < 0.44) &&
+      (projected.x > -0.51 || projected.y < -0.07) &&
+      Math.abs(projected.x) < 0.84 &&
+      Math.abs(projected.y) < 0.76
     label.quaternion.copy(camera.quaternion)
     label.updateMatrixWorld(true)
   }
@@ -135,7 +143,8 @@ function dock(group: T.Group, port: Port, n: number) {
       const x = (j - 2) * 3.834,
         z = row * 0.742 - 4.385
       b.box(port.wood[(row + j * 7) % 3], x, -0.083, z, 3.812, 0.162, 0.721)
-      for (const s of sides) b.box(port.trim, x + s * 1.699, 0.001, z, 0.068, 0.01, 0.068)
+      for (const s of sides)
+        b.box(port.trim, x + s * 1.699, 0.001, z, 0.068, 0.01, 0.068)
     }
   for (const s of sides) {
     b.box(port.trim, s * 9.34, 0.013, 1.18, 0.419, 0.052, 11.954)
@@ -161,7 +170,8 @@ function dock(group: T.Group, port: Port, n: number) {
     }
     for (let j = 0; j < 14; j++) {
       const z = -3.88 + j * 0.768
-      if (n === 1) b.box(gold, 8.544 * s, 0.019, z, 0.332, 0.022, 0.332, 0, 0, 0.785)
+      if (n === 1)
+        b.box(gold, 8.544 * s, 0.019, z, 0.332, 0.022, 0.332, 0, 0, 0.785)
       if (n === 2) b.add(glint, cyan, 8.512 * s, 0.031, z, 0.167, 0.018, 0.167)
     }
   }
@@ -183,7 +193,15 @@ function dock(group: T.Group, port: Port, n: number) {
   // The shed floor matches the actual privacy boundary, including the exit.
   b.box(port.trim, 0, 0.007, 5.049, 10, 0.013, 4.098)
   for (let i = -6; i <= 6; i++)
-    b.box(n === 2 ? 0x6959a4 : 0x975246, i * 0.738, 0.015, 5.052, 0.718, 0.013, 3.808)
+    b.box(
+      n === 2 ? 0x6959a4 : 0x975246,
+      i * 0.738,
+      0.015,
+      5.052,
+      0.718,
+      0.013,
+      3.808,
+    )
   for (const s of sides) {
     b.box(gold, s * 4.934, 0.027, 5.044, 0.123, 0.019, 4.074)
     b.box(gold, s * 3.025, 0.027, 3.09, 3.851, 0.019, 0.169)
@@ -202,7 +220,15 @@ function dock(group: T.Group, port: Port, n: number) {
     b.box(0xffe4ae, x, 0.446, z, 2.119, 0.051, 1.403)
     for (const q of sides)
       for (const s of sides)
-        b.box(0xef8846, x + s * 0.881, 0.212, z + q * 0.769, 0.163, 0.297, 0.067)
+        b.box(
+          0xef8846,
+          x + s * 0.881,
+          0.212,
+          z + q * 0.769,
+          0.163,
+          0.297,
+          0.067,
+        )
   }
   b.mesh(group, false)
 }
@@ -278,9 +304,30 @@ function musicians(scene: T.Scene) {
     instrument.cyl(cream, 0.51 * s, 0.476, 0.419, 0.296, 0.062)
     const x = 0.822 * s
     instrument.cyl(gold, x, 0.457, -0.476, 0.085, 0.644)
-    instrument.add(shape.cone, gold, x, 0.734, -0.287, 0.293, 0.557, 0.293, 0.019, -half)
+    instrument.add(
+      shape.cone,
+      gold,
+      x,
+      0.734,
+      -0.287,
+      0.293,
+      0.557,
+      0.293,
+      0.019,
+      -half,
+    )
     instrument.cyl(0xa1492f, x, 0.734, 0.002, 0.206, 0.023, 0, half)
-    players.add(shape.ball, coral, s * 0.48, 0.506, -0.113, 0.362, 0.296, 0.314, 0.021)
+    players.add(
+      shape.ball,
+      coral,
+      s * 0.48,
+      0.506,
+      -0.113,
+      0.362,
+      0.296,
+      0.314,
+      0.021,
+    )
     for (const q of sides) {
       players.add(
         shape.ball,
@@ -315,7 +362,17 @@ function musicians(scene: T.Scene) {
         0.017,
       )
     }
-    notes.add(shape.ball, gold, s * 1.078, 1.058, 0.203, 0.128, 0.083, 0.064, 0.016)
+    notes.add(
+      shape.ball,
+      gold,
+      s * 1.078,
+      1.058,
+      0.203,
+      0.128,
+      0.083,
+      0.064,
+      0.016,
+    )
     notes.box(gold, s * 1.078 + 0.085, 1.193, 0.203, 0.053, 0.29, 0.067, 0.013)
     notes.box(
       gold,
@@ -393,21 +450,44 @@ function iceTub(scene: T.Scene) {
 function beacon(b: Batch, light: Batch, n: number) {
   if (n === 0) {
     for (let j = 0; j < 4; j++)
-      b.cyl(j % 2 ? cream : coral, 0, 0.864 + j * 1.321, 0, 1.324 - j * 0.112, 1.35)
+      b.cyl(
+        j % 2 ? cream : coral,
+        0,
+        0.864 + j * 1.321,
+        0,
+        1.324 - j * 0.112,
+        1.35,
+      )
     b.cyl(ink, 0, 5.427, 0, 1.354, 0.321)
     light.cyl(0xffe768, 0, 6.127, 0, 0.854, 1.239)
     b.add(shape.cone, coral, 0, 7.088, 0, 1.374, 1.191, 1.371)
     b.cyl(ink, 0, 7.776, 0, 0.113, 0.884)
     for (const q of sides) {
       b.box(ink, q * 0.603, 6.133, 0.569, 0.103, 1.266, 0.107)
-      b.box(0x264677, 0, 2.264 + q * 1.176, 1.226 - q * 0.093, 0.494, 0.833, 0.211)
+      b.box(
+        0x264677,
+        0,
+        2.264 + q * 1.176,
+        1.226 - q * 0.093,
+        0.494,
+        0.833,
+        0.211,
+      )
     }
   } else if (n === 1) {
     b.box(0x60365a, 0, 2.993, 0, 3.167, 6.101, 2.912)
     for (const q of sides) {
       b.box(gold, q * 1.515, 2.929, 1.447, 0.183, 5.982, 0.158)
       for (let j = 0; j < 3; j++)
-        light.box(0xffd347, q * 0.606, 1.284 + j * 0.808, 1.477, 0.496, 0.496, 0.1)
+        light.box(
+          0xffd347,
+          q * 0.606,
+          1.284 + j * 0.808,
+          1.477,
+          0.496,
+          0.496,
+          0.1,
+        )
     }
     b.box(0xe47336, 0, 6.011, 0, 3.414, 0.399, 3.172)
     b.add(shape.cone, 0x29657b, 0, 7.367, 0, 2.284, 2.471, 2.32)
@@ -436,7 +516,19 @@ function beacon(b: Batch, light: Batch, n: number) {
       b.cyl(0xb5266a, q * 1.963, 2.801, 0, 0.263, 5.627)
       b.cyl(ink, q * 1.963, 0.524, 0, 0.321, 0.927)
       b.cyl(gold, q * 1.963, 4.92, 0, 0.3, 0.224)
-      b.box(0x34204e, q * 2.062, 6.043, 0, 2.276, 0.315, 1.495, 0, 0, 0, q * 0.251)
+      b.box(
+        0x34204e,
+        q * 2.062,
+        6.043,
+        0,
+        2.276,
+        0.315,
+        1.495,
+        0,
+        0,
+        0,
+        q * 0.251,
+      )
       b.box(ink, q * 1.377, 3.274, 0, 0.062, 1.728, 0.062)
       light.add(shape.ball, 0xff9a65, q * 1.377, 2.749, 0, 0.449, 0.743, 0.451)
       b.cyl(gold, q * 1.377, 2.091, 0, 0.283, 0.169)
@@ -476,7 +568,15 @@ function watercraft(b: Batch, n: number, i: number) {
     b.cyl(gold, 0, 0.549, 0, 1.222, 0.199)
     b.cyl(cream, 0, 1.91, 0, 0.072, 3.715)
     for (let j = 0; j < 3; j++)
-      b.box([rose, gold, mint][j], 0.612, j * 0.525 + 2.286, 0, 1.25, 0.517, 0.099)
+      b.box(
+        [rose, gold, mint][j],
+        0.612,
+        j * 0.525 + 2.286,
+        0,
+        1.25,
+        0.517,
+        0.099,
+      )
     b.add(shape.ball, gold, 0, 3.997, 0, 0.159, 0.211, 0.161)
   } else {
     b.add(shape.ball, 0x138a92, 0, 0, 0, 1.766, 0.214, 1.334)
@@ -531,7 +631,16 @@ function portScene(scene: T.Scene, n: number) {
       z = Math.cos(a) * d
     reef.setFrame(x, 0, z, Math.PI + a)
     shine.setFrame(x, 0, z, Math.PI + a)
-    reef.add(shape.ball, n === 0 ? 0xe7ab6d : 0x48345f, 0, -0.754, 0, 4.68, 1.271, 3.535)
+    reef.add(
+      shape.ball,
+      n === 0 ? 0xe7ab6d : 0x48345f,
+      0,
+      -0.754,
+      0,
+      4.68,
+      1.271,
+      3.535,
+    )
     for (const q of sides) {
       reef.add(
         shape.ball,
@@ -687,8 +796,7 @@ export function arenas(scene: T.Scene) {
     fog.near = s.twist === 3 ? 7.8 : 14.8
     fog.far = s.twist === 3 ? 17.55 : 49
     shift = d.stage !== 'reveal'
-    const box = d.target >= 0 ? d.crates[d.target] : undefined
-    showLoad = !box?.loaded || box.clueTime <= 0
+    showLoad = !d.crates.some((c) => c.loaded || c.z < -2.3)
     music = s.twist !== 1
     play(t, music)
     chill(t)
