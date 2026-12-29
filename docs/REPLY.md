@@ -1,7 +1,7 @@
-# Job 1 done
+# Job 2 part 1 done
 
-- One red-cap gull runs, jumps, flaps three times and glides.
-- Two thumbs or the keyboard steer him across all five platforms.
-- The pier lights catch his feathers, and wet planks reflect him.
+- `docs/look/gull/painted-action.png` has all eight red-cap poses.
+- `docs/look/gull/painted-parts.png` has the four gulls, fry and both cartons.
+- The 10-minute schedule is active. Sound is next.
 
-I tested two simultaneous touches in Chromium and checked WebKit at iPad sizes. Touch response and 60 fps on a physical iPad remain unverified.
+I kept the closest matches from three image-tool passes. Allow slight variations in the magenta and in the standing bodies when extracting the sprites.
