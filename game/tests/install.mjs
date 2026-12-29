@@ -107,8 +107,11 @@ try {
           await page.getAttribute('link[rel=manifest]', 'href'),
           site,
         )
-        const response = await page.request.get(manifest.href)
-        const app = await response.json()
+        const app = await page.evaluate(async (url) => {
+          const response = await fetch(url)
+          if (!response.ok) throw new Error('Manifest HTTP ' + response.status)
+          return response.json()
+        }, manifest.href)
         assert.equal(app.display, 'standalone')
         assert.equal(new URL(app.start_url, manifest).href, site)
         assert.equal(new URL(app.scope, manifest).href, site)

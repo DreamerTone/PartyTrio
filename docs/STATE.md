@@ -4,6 +4,8 @@ The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge, Fishy Business, Rigged, 
 
 ## Player feedback update
 
+Release 79f68c1 is live. All 74 files matched the local build byte for byte on Pages (1,975,525 bytes). The public Boardwalk led to Spin Cycle, which waited for a new input and paused and resumed correctly. Both iPad browser profiles showed setup on the public URL. Both standalone profiles entered the app. The iPhone and Mac controls loaded normally in a browser. These device profiles ran in Chromium. The optional server remains off.
+
 Player feedback supersedes the original look reference and solo disconnect behavior. Keep the illustrated menu, 2D Boardwalk, character sprites and parallel camera views throughout the 15 games. Keep iPad play restricted to Home Screen launches. Browser invitations on iPad show the room code with setup instructions.
 
 In Play solo the human always owns their seat. Two bots fill the other seats. Practice and rounds wait for fresh input. Solo pauses during control loss, in the menu and in the background. Keep the disconnect handoff for multiplayer. See [checks and limits](checks/illustrated-update.md) and the [play guide](MORNING.md).
