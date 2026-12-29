@@ -174,6 +174,10 @@ function segment(d: Match, lane: number, index: number, owner: string): Block {
     life: 0,
   }
 }
+export function missingBlocks(d: Match, h: Home) {
+  const lane = d.homes.indexOf(h)
+  return span - d.blocks.filter((b) => b.lane === lane).length
+}
 export function placement(s: State, p: Player): Block | null {
   const d = s.data as Match
   if (p.y < -0.1 || p.y > 1.4) return null

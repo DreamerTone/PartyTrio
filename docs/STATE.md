@@ -4,7 +4,7 @@ The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge, Fishy Business, Rigged, 
 
 ## In progress
 
-Job 11 Nest Egg is in checks. Keep the door development-only until the fresh review passes. Ran the nine-flight block version with bots, phone and a pair. A spring made early raids too quick. We now play twelve flights with a 46-second horn. Both opening strategies are viable in tests/bridges.test.ts. For final review run npm test, npm run build, node tests/egg-frames.mjs, node tests/egg-devices.mjs then node tests/egg-matches.mjs in game/. Record the review in docs/checks/nest-egg.md. Then switch DEV to open in kit/types, publish, verify the public door and begin Meltdown. No owner notes at the last boundary.
+Nest Egg passed all ten checks in docs/checks/nest-egg.md. Door open in the build. Push, check the current script and play the public door in Chromium. Once verified, mark it live and begin the next job in docs/QUEUE.md. Read any new feedback before starting.
 
 ## How to continue
 

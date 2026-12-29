@@ -27,35 +27,49 @@ async function reload(ctx, s) {
   assert.ok(jump.data.crew[p.id].jump && jump.players[guest.seat].y > 0)
 }
 
-// Run through the middle and out along another player's bridge. Sometimes
-// everyone trades eggs. Other times one player stays back to contest gold.
+// Run through the middle and out along another player's bridge. Rotate
+// raiders every three flights so each seat tries all three arenas.
 async function raid(ctx, s) {
   const { people } = ctx
-  const runners = people.filter((a) => {
+  const atHub = people.filter((a) => {
     const p = s.players[a.seat]
     return Math.hypot(p.x, p.z) < 4 && !s.data.crew[a.id].out
   })
-  if (runners.length === people.length && people.length > 1 && !(s.round % 2))
-    runners.splice((s.round / 2) % people.length, 1)
-  if (!runners.length) return
+  if (!atHub.length) return
+  const runner = atHub[Math.floor((s.round - 1) / 3) % atHub.length]
   // Wait for gold to regrow before the second crossing.
   if (s.data.ticks < 205) s = await ctx.step(205 - s.data.ticks)
-  const buyers = runners.filter((a) => s.data.crew[a.id].gold >= 2)
-  if (buyers.length) s = await press(ctx, buyers, 'action', 5)
-  const aim = (goal) =>
-    Promise.all(runners.map((a) => a.toward(s.players[a.seat], goal(a))))
-  await aim(() => ({ x: 0, z: 0 }))
-  s = await ctx.tick(12)
-  await aim((a) => s.data.homes[(a.seat + 1) % s.players.length])
+  // Step out of the lane to let the runner past. Two players running
+  // straight through each other get stuck fighting over the middle.
+  await Promise.all(
+    atHub.map((a) => {
+      const p = s.players[a.seat]
+      const { angle } = s.data.homes[a.seat]
+      const goal =
+        a === runner
+          ? { x: 0, z: 0 }
+          : { x: p.x + Math.cos(angle), z: p.z - Math.sin(angle) }
+      return a.toward(p, goal)
+    }),
+  )
+  await ctx.tick(11)
+  await Promise.all(atHub.map((a) => a.stop()))
+  s = await ctx.tick(3)
+  if (s.data.crew[runner.id].gold >= 2)
+    s = await press(ctx, [runner], 'action', 5)
+  if (s.round === 1 && people.length > 1)
+    assert.ok(s.data.crew[runner.id].gear, 'Raider equipped heavy hammer')
+  const rival = s.data.homes[(runner.seat + 1) % s.players.length]
+  await runner.toward(s.players[runner.seat], rival)
   s = await ctx.tick(82)
-  await Promise.all(runners.map((a) => a.stop()))
+  await runner.stop()
   // Five heavy hits break a ten-point egg. Extra shells take a sixth.
   for (
     let n = 0;
     n < (s.twist === 4 ? 6 : 5) && s.phase === 'play' && !s.data.finished;
     n++
   )
-    s = await press(ctx, runners, 'special', 43)
+    s = await press(ctx, [runner], 'special', 43)
 }
 
 async function match(launch, n) {

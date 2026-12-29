@@ -2,7 +2,14 @@ import type { Player, State } from '../../kit/types'
 import { distance } from '../../kit/rules'
 import { direction } from '../../kit/direction'
 import { escape } from '../../kit/menu'
-import { action, placement, target, rules, type Match } from './rules'
+import {
+  missingBlocks,
+  action,
+  placement,
+  target,
+  rules,
+  type Match,
+} from './rules'
 
 const colors = ['#ff8686', '#60f3be', '#77ceff']
 const places = ['Peach Sunrise', 'Windmill Heights', 'Spring Orchard']
@@ -69,6 +76,8 @@ export function hud(
       return 'Add two layers to your egg for three twigs'
     if (left < 10 && radius <= 4)
       return 'Gold island • Two gold buys a heavy hammer'
+    if (left < 10 && radius > 4 && missingBlocks(d, home) === 0)
+      return 'Cross the bridge • Collect gold'
     if (left < 10 && radius > 4)
       return 'Hold ' + key('Bridge') + ' to cross • One twig per block'
     if (left < 13 && !c.gear)
@@ -123,6 +132,7 @@ export function hud(
           ? 'Most points in twelve flights wins'
           : jump + ' once • Clear gaps'
       if (radius > 4) {
+        if (missingBlocks(d, home) === 0) return spot(gold, 'Gold island')
         if (!c.armour && a === 'Armour')
           return key('Armour') + ' near your egg • Costs 3 twigs'
         return (
@@ -176,8 +186,12 @@ export function hud(
       return 'No twigs • ' + jump + ' or return home'
     }
     if (distance(me, home) < 4) {
-      const item = d.pickups.find((q) => q.owner === me.id && !q.gold)
-      if (item && item.cool <= 0 && c.twigs < 5) return spot(item, 'Twigs')
+      if (missingBlocks(d, home) === 0) return spot(gold, 'Gold island')
+      const item = d.pickups.find(
+        (q) => q.owner === me.id && !q.gold && q.cool <= 0,
+      )
+      if (item && s.twist !== 1 && c.twigs < missingBlocks(d, home))
+        return spot(item, 'Twigs')
       return (
         direction(me, gold, yaw) + ' • Hold ' + key('Bridge') + ' at the rim'
       )
