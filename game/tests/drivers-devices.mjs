@@ -64,6 +64,20 @@ async function cockpit(ctx) {
     } else {
       for (const b of buttons) await a.tap(b)
       await a.steer(axis(x), axis(z))
+      // Chromium can coalesce two rapid moves. Advance the clock only
+      // after the actual thumb control has received the new position.
+      if (mode === 'touch')
+        await a.page.waitForFunction(
+          ([x, z]) => {
+            const actual = trio.controls
+            return (
+              Math.abs(actual.stickZ - z) < 0.04 &&
+              Math.abs(actual.stickX - x) < 0.04
+            )
+          },
+          [x, z],
+          { polling: 15, timeout: 4000 },
+        )
     }
   }
   // Keep each short steering burst and its acknowledgement in one
@@ -145,7 +159,15 @@ export async function practice(ctx, shot = none) {
     if (human(1)) {
       let speed = s.data.speed
       s = await apply(s, (r) => ({ z: r === 1 ? 1 : 0 }), 10)
-      if (!s.data.boost) assert.ok(s.data.speed < speed, 'Brake slowed the van')
+      console.log(
+        'Brake',
+        speed.toFixed(1),
+        'to',
+        s.data.speed.toFixed(1),
+        'Boost',
+        s.data.boost,
+      )
+      assert.ok(s.data.speed < speed, 'Brake slowed the van')
       speed = s.data.speed
       s = await apply(s, (r) => ({ z: r === 1 ? -1 : 0 }), 12)
       assert.ok(

@@ -80,6 +80,15 @@ function play(
 }
 
 const effects: Record<string, Note[]> = {
+  throttle: [
+    [64, 141, 0.59, 0.112, 'triangle'],
+    [132, 280, 0.56, 0.037, 'triangle'],
+    [154, 467, 0.48, 0.067, 'noise'],
+  ],
+  tire: [
+    [1715, 410, 0.28, 0.123, 'noise'],
+    [767, 494, 0.22, 0.039, 'triangle'],
+  ],
   horn: [
     [306, 303, 0.33, 0.09, 'square'],
     [386, 381, 0.35, 0.085, 'square'],

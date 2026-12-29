@@ -4,7 +4,7 @@ The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge, Fishy Business and Rigge
 
 ## In progress
 
-Job 8 Backseat Drivers. Design in docs/games/backseat-drivers.md. Block matches done. The first comparison with and without a roof operator had 108 deliveries each. Changed traffic and traction. The same routes now give 108 versus 72. The final pickup, arenas and dashboard are built and the door stays closed in production. npm test passed 95 checks. Independent review under way on the second capture set (node tests/drivers-frames.mjs). Rerun node tests/drivers-devices.mjs after a touch brake assertion, then node tests/drivers-matches.mjs from fresh rooms. The block trio reloaded on the newer build and displayed different wording for the same result. Finish the review, publish and check the public door before starting job 9 Act Natural. Local server client b46e891 is live, public setting blank and optional Worker off. Its local smoke test also passed all five open games.
+Job 8 Backseat Drivers. Independent checks passed including all devices and three fresh rooms. Open door in this release. Confirm Pages from the Boardwalk, then start job 9 Act Natural. Local server client b46e891 is live, public setting blank and optional Worker off. Its local smoke test also passed through Rigged.
 
 ## How to continue
 
@@ -19,5 +19,6 @@ Publish with npm run publish:pages in game/. Commit game, updated docs, generate
 - Pass the Smudge has two scoreless series, optional custom subjects and six pictures per chain. Acknowledged paintings are omitted from repeat messages. Peers retain full game state for migration. Secrets are hidden in the interface, so play with trusted friends.
 - Fishy Business rotates the inspector over eight two-player or nine three-player shifts. The three ports reward patience, controlled speed and gentle turns. The kit now supports a continuous hold and cumulative point totals.
 - Rigged uses 20 seconds of building and up to 23 of racing in 12 heats. The fixed browser strategy struggled with lava. Adaptive bots got 135 of 180 lava flags. Ask friends for feedback on this difficulty.
+- Backseat Drivers uses two checkpoint swaps over each of nine deliveries. A roof crew now delivers 108 out of 108 in simulation versus 72 without tools. See docs/checks/backseat-drivers.md for the brake and version mismatch rechecks.
 - Only the worker loads Vite rules now. Cloudflare bundles each shared game from its rules.ts, with no per-game registration change. See server/README.md and docs/checks/rooms.md. No Cloudflare credentials are needed locally. The owner controls rooms.json at the repo root.
 - See docs/checks for independent evidence and commands. Real iPad, Pencil and home networks remain unverified. Cloudflare stays off until the owner connects it.

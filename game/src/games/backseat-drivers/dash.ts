@@ -87,9 +87,11 @@ export function dashboard(
         ? 'Deliver 5 loads • Swap steering, pedals and roof tools'
         : 'Deliver 5 loads • Swap steering and pedals at each gate'
     if (warm && d.ticks < 222)
-      return jump + ' to hop barriers • Seats swap every 8s'
+      return 'Swap every 8s here • At each gate in the race'
     if (warm && duty === 'Roof')
       return 'Horn clears cars • Wipe splats • Boost speed • Grab repairs'
+    if (!warm && d.ticks < 90)
+      return 'Reach 720 m before time runs out • Keep cargo above 0%'
     if (d.sway > 0.68) return 'Cake wobbling • Ease off the gas'
     if (d.splat > 0) return wheel + ' • Wipe the splat'
     if (
@@ -128,7 +130,6 @@ export function dashboard(
         : 'Seat swap in ' +
             Math.ceil(8 * (d.checkpoint + 1) - d.ticks / 30) +
             's'
-    if (remain < 44 && next < finish) return 'Seat swap in ' + remain + ' m'
     return next === finish
       ? 'Finish in ' + remain + ' m'
       : 'Seat swap in ' + remain + ' m'
@@ -162,7 +163,9 @@ export function dashboard(
               (d.tool === i ? 'class="hot"' : '') +
               '>' +
               name +
-              (d.cooldowns[i] > 0 ? ' ' + Math.ceil(d.cooldowns[i]) : '') +
+              (d.cooldowns[i] > 0
+                ? ' ' + Math.ceil(d.cooldowns[i]) + 's'
+                : '') +
               '</span>',
           )
           .join('') +

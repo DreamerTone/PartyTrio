@@ -59,7 +59,9 @@ await harness(async (launch) => {
   await snap('third')
   await step(400)
   await sync('play', 1)
-  await step(105)
+  await step(70)
+  await snap('race')
+  await step(35)
   await snap('start')
   if (process.argv[2] === 'short') return
   let n = 0
