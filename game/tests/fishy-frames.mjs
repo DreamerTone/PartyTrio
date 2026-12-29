@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { frameDriver } from './frame-driver.mjs'
 import { harness } from './browsers.mjs'
 import { session, setup } from './fishy-devices.mjs'
 
@@ -9,6 +10,7 @@ const random = (n) =>
   )
 await harness(async (launch) => {
   const page = await launch(844, 390, true, setup)
+  const startBots = await frameDriver(page)
   await page.evaluate(() => {
     const raf = window.requestAnimationFrame.bind(window)
     window.requestAnimationFrame = (f) =>
@@ -56,15 +58,7 @@ await harness(async (launch) => {
   await people[0].button('action', false)
   await snap('practice-lid')
   await step(400)
-  // Simulate a phone lock. The pinch hitter runs the original controls
-  // through these timed bursts. Human rounds are in the device suite.
-  await page.evaluate(() =>
-    Object.defineProperty(document, 'hidden', {
-      configurable: true,
-      value: true,
-    }),
-  )
-  await page.waitForTimeout(2300)
+  await startBots()
   for (let r = 1; r <= 9; r++) {
     const s = await sync('play', r)
     await step(

@@ -56,7 +56,7 @@ export function make(scene: T.Scene): View {
     items = signals(pool),
     watch = patrol(scene, pool)
   const frame = consoleFrame(scene),
-    camera = new T.PerspectiveCamera(57, 1.5, 0.18, 75)
+    camera = new T.OrthographicCamera(-7.2, 7.2, 4.8, -4.8, 0.18, 75)
   let van = false,
     facing = 0,
     positions: T.Vector3[] = [],

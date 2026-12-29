@@ -30,6 +30,13 @@ it('halts a stale stick before relinquishing it to a bot', () => {
   expect(player.read(2451)?.action).toBe(true)
 })
 
+it('discards unsampled button presses across a stalled tab', () => {
+  const player = new Controller()
+  player.write({ ...idle(), action: true, jump: true, z: 1 }, 0)
+  player.write(idle(), 2400)
+  expect(player.read(2401)).toMatchObject(idle())
+})
+
 it('keeps invalid stick, profile and button values out of the simulation', () => {
   const player = new Controller()
   player.write({ ...idle(), x: Infinity, z: 5, emote: -1 }, 0)

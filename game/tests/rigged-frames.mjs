@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { frameDriver } from './frame-driver.mjs'
 import { harness } from './browsers.mjs'
 import { session, setup } from './rigged-devices.mjs'
 
@@ -12,6 +13,7 @@ const sample = (a, b) =>
 
 await harness(async (launch) => {
   const page = await launch(844, 390, true, setup)
+  const startBots = await frameDriver(page)
   await page.tap('#solo')
   await page.waitForFunction(
     () => window.trio?.state?.players.length === 3 && trio.controls.enabled,
@@ -61,13 +63,7 @@ await harness(async (launch) => {
   await snap('start')
   // Stop sending controls and follow a bot's placement, wind-ups and
   // checkpoint attempts on the actual worker clock for an entire match.
-  await page.evaluate(() =>
-    Object.defineProperty(document, 'hidden', {
-      configurable: true,
-      value: true,
-    }),
-  )
-  await page.waitForTimeout(2220)
+  await startBots()
   let num = 0
   for (let i = 1; i <= 12; i++) {
     let state = await sync('play', i)

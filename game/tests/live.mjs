@@ -33,8 +33,7 @@ try {
   await page.screenshot({ path: 'test-results/live.png' })
   console.log(await page.title(), expected, await page.innerText('#place'))
   if (process.argv[2]) {
-    // Use ordinary movement keys in the deployed build. Keep one held through
-    // each turn so the auto-follow camera doesn't rotate between segments.
+    // Walk to a door in production. Hold a key across the scene change.
     const name = process.argv[2]
     const door = doors.find((d) => d.name === name)
     assert.ok(door, 'Unknown door ' + name)
@@ -76,10 +75,38 @@ try {
       document.querySelector('#players').textContent.includes('Practice'),
     )
     await page.waitForFunction(
-      () => !!document.querySelector('#gameInfo')?.textContent,
+      () => !!document.querySelector('#ready')?.textContent,
     )
     await page.screenshot({ path: 'test-results/live-game.png' })
-    console.log(name, await page.innerText('#aim'))
+    const waiting = await page.innerText('#players')
+    await page.waitForTimeout(2400)
+    assert.equal(await page.innerText('#players'), waiting)
+    assert.match(await page.innerText('#ready'), /to start/)
+    await page.keyboard.down('w')
+    await page.waitForSelector('#ready:empty', {
+      state: 'attached',
+      timeout: 3500,
+    })
+    await page.keyboard.up('w')
+    await page.waitForFunction(
+      (before) => document.querySelector('#players').textContent !== before,
+      waiting,
+    )
+    await page.tap('#pause')
+    await page.waitForSelector('#close')
+    const paused = await page.innerText('#players')
+    await page.waitForTimeout(1400)
+    assert.equal(await page.innerText('#players'), paused)
+    await page.tap('#close')
+    await page.waitForFunction(
+      (before) => document.querySelector('#players').textContent !== before,
+      paused,
+    )
+    console.log(
+      name,
+      await page.innerText('#aim'),
+      'waited for input, then paused and resumed',
+    )
   }
   assert.deepEqual(errors, [])
 } finally {

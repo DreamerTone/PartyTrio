@@ -73,6 +73,10 @@ export class Room {
   private lastAttempt = 0
   private closed = false
   private message = ''
+  private menuOpen = false
+  private suspended = false
+  private paused = false
+  private waitingForInput = false
 
   constructor(
     private mode: Mode,
@@ -83,9 +87,13 @@ export class Room {
   ) {
     this.user = { id: playerId(code), profile }
     this.timer = window.setInterval(() => this.pulse(), 60)
-    window.addEventListener('pagehide', this.close)
-    if (mode === 'solo') this.lead()
-    else {
+    window.addEventListener('pagehide', this.pageHide)
+    if (this.solo) {
+      this.lead()
+      document.addEventListener('visibilitychange', this.syncPause)
+      window.addEventListener('pageshow', this.pageShow)
+      this.syncPause()
+    } else {
       this.status(mode === 'host' ? 'Opening room…' : 'Looking for friends…')
       void serverUrl()
         .then((server) => {
@@ -104,6 +112,39 @@ export class Room {
           this.status('Couldn’t read room settings. Reload to retry.'),
         )
     }
+  }
+
+  get solo() {
+    return this.mode === 'solo'
+  }
+
+  get waiting() {
+    return this.waitingForInput
+  }
+
+  pause(enabled: boolean) {
+    if (!this.solo) return
+    this.menuOpen = enabled
+    this.syncPause()
+  }
+
+  private syncPause = () => {
+    const paused = document.hidden || this.menuOpen || this.suspended
+    if (paused === this.paused) return
+    this.paused = paused
+    this.command({ type: 'pause', enabled: paused })
+  }
+
+  private pageHide = (event: PageTransitionEvent) => {
+    if (!this.solo || !event.persisted) return this.close()
+    // Safari may put an intact game in the back/forward cache.
+    this.suspended = true
+    this.syncPause()
+  }
+
+  private pageShow = () => {
+    this.suspended = false
+    this.syncPause()
   }
 
   private status(message: string) {
@@ -253,8 +294,11 @@ export class Room {
       new URL('./worker.ts', import.meta.url),
       { type: 'module' },
     ))
-    worker.onmessage = ({ data }: MessageEvent<State>) => {
+    worker.onmessage = ({
+      data,
+    }: MessageEvent<State & { waiting?: boolean }>) => {
       if (this.worker !== worker) return
+      this.waitingForInput = this.solo && !!data.waiting
       this.pending = data
       this.show(data)
     }
@@ -331,7 +375,7 @@ export class Room {
   }
 
   send(input: Input) {
-    if (document.hidden) return
+    if (document.hidden || this.paused) return
     if (this.cloud) return this.cloud.send(input)
     if (this.worker) this.command({ type: 'control', id: this.user.id, input })
     else if (this.latest) this.sample.write(input)
@@ -349,7 +393,10 @@ export class Room {
 
   close = () => {
     this.closed = true
-    window.removeEventListener('pagehide', this.close)
+    if (this.solo)
+      document.removeEventListener('visibilitychange', this.syncPause)
+    window.removeEventListener('pagehide', this.pageHide)
+    window.removeEventListener('pageshow', this.pageShow)
     clearInterval(this.timer)
     this.worker?.terminate()
     this.cloud?.close()

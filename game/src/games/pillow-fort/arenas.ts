@@ -185,7 +185,7 @@ function rug(room: T.Group, k: number) {
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
-  const mat = new T.MeshToonMaterial({ map, gradientMap: toon.gradientMap })
+  const mat = new T.MeshBasicMaterial({ map })
   const plane = new T.Mesh(new T.PlaneGeometry(48, 48), mat)
   plane.rotation.x = -half
   plane.receiveShadow = true

@@ -14,7 +14,8 @@ export class Controller {
   private last = -Infinity
 
   write(input: Input, now = performance.now()) {
-    const before = this.pending
+    // A tap queued before the browser went to sleep must never fire on wake.
+    const before = now - this.last > 500 ? idle() : this.pending
     this.pending = {
       x: Number.isFinite(input.x) ? Math.max(-1, Math.min(1, input.x)) : 0,
       z: Number.isFinite(input.z) ? Math.max(-1, Math.min(1, input.z)) : 0,
@@ -86,5 +87,6 @@ export type Command =
   | { type: 'start'; user: Identity; solo: boolean; state?: State }
   | { type: 'join'; user: Identity }
   | { type: 'control'; id: string; input?: Input }
+  | { type: 'pause'; enabled: boolean }
   | { type: 'manual'; enabled: boolean }
   | { type: 'advance'; frames: number }

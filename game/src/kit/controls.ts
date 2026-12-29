@@ -21,6 +21,11 @@ function analog(x: number, z: number, dead: number) {
   return { x: (strength * x) / length, z: (strength * z) / length }
 }
 
+const connectedPad = () =>
+  navigator.getGamepads?.().find((p) => p?.connected !== false && !!p)
+const padMask = (pad: Gamepad) =>
+  pad.buttons.reduce((bits, b, i) => (b.pressed ? bits | (1 << i) : bits), 0)
+
 const jumpIcon =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16L12 8L20 16M4 8L12 0L20 8"/></svg>'
 const moodIcon =
@@ -34,6 +39,8 @@ export class Controls {
   studio = false
   forward = false
   driving = false
+  fixed = false
+  autoTurn = true
   yaw = 0
   pitch = 0.31
   device: Device = navigator.maxTouchPoints > 0 ? 'touch' : 'keys'
@@ -51,6 +58,9 @@ export class Controls {
   private stickX = 0
   private stickZ = 0
   private padButtons = 0
+  private started = false
+  private blockedButtons = 0
+  private blockedStick = false
   private pending = idle()
   private mood = 0
   private lastLook = -Infinity
@@ -93,6 +103,7 @@ export class Controls {
       options,
     )
     window.addEventListener('blur', this.reset, options)
+    window.addEventListener('pagehide', this.reset, options)
     document.addEventListener('visibilitychange', this.reset, options)
     this.update('', '')
   }
@@ -121,6 +132,11 @@ export class Controls {
     this.keys.clear()
     this.mouseAction = undefined
     this.padButtons = 0
+    // A controller stays physically pressed through a menu, unlike a
+    // cancelled touch. Never turn a vote or a resume into the next action.
+    const pad = this.started ? connectedPad() : undefined
+    this.blockedButtons = pad ? padMask(pad) : 0
+    this.blockedStick = !!pad && Math.hypot(pad.axes[0], pad.axes[1]) > 0.17
     this.pending = idle()
     this.trailing = undefined
     this.mouseX = this.mouseY = undefined
@@ -211,7 +227,7 @@ export class Controls {
   }
 
   private turn(dx: number, dy: number) {
-    if (!dx && !dy) return
+    if (this.fixed || (!dx && !dy)) return
     this.lastLook = performance.now()
     this.trailing = undefined
     this.yaw -= dx
@@ -261,19 +277,19 @@ export class Controls {
   }
 
   private readPad(dt: number) {
-    const pad = navigator
-      .getGamepads?.()
-      .find((p) => p?.connected !== false && !!p)
+    const pad = connectedPad()
     if (!pad) {
-      this.padButtons = 0
+      this.blockedStick = false
+      this.blockedButtons = this.padButtons = 0
       return
     }
     const move = analog(pad.axes[0] || 0, pad.axes[1] || 0, 0.17)
+    if (!move.x && !move.z) this.blockedStick = false
+    if (this.blockedStick) move.x = move.z = 0
     const look = analog(pad.axes[2] || 0, pad.axes[3] || 0, 0.17)
-    const down = pad.buttons.reduce(
-      (bits, b, i) => (b.pressed ? bits | (1 << i) : bits),
-      0,
-    )
+    const pressed = padMask(pad)
+    this.blockedButtons &= pressed
+    const down = pressed & ~this.blockedButtons
     const edges = down & ~this.padButtons
     this.padButtons = down
     if (edges || move.x || move.z || look.x || look.z) this.device = 'pad'
@@ -288,6 +304,7 @@ export class Controls {
 
   read(dt: number): Input {
     if (!this.active || document.hidden) return idle()
+    this.started = true
     dt = clamp(dt, 0, 0.12)
     const pad = this.readPad(dt)
     const pressed = (i: number) =>
@@ -302,10 +319,18 @@ export class Controls {
     const input = this.pending
     this.pending = idle()
 
+    if (this.fixed) {
+      this.face(0)
+      input.x = move.x
+      input.z = move.z
+      return input
+    }
+
     // Keep a held stick direction stable. On release, ease behind the last
     // heading, taking the short arc even across the -pi/+pi seam.
     const moving = !!(move.x || move.z)
-    const auto = !this.look && performance.now() - this.lastLook > 1000
+    const auto =
+      this.autoTurn && !this.look && performance.now() - this.lastLook > 1000
     if (this.forward && auto && !moving) this.trailing = 0
     if (!moving && auto && this.trailing !== undefined) {
       const delta = this.trailing - this.yaw
@@ -361,7 +386,7 @@ export class Controls {
   }
 
   update(action: string, special: string, jump = 'Jump') {
-    const sig = JSON.stringify([this.device, action, special, jump])
+    const sig = JSON.stringify([this.device, this.fixed, action, special, jump])
     if (sig === this.signature) return
     this.signature = sig
     this.ui.dataset.device = this.device
@@ -382,7 +407,7 @@ export class Controls {
       [pad ? 'L stick' : 'WASD', jump === 'Undo' ? 'Brush' : 'Move'],
       [
         pad ? 'R stick' : 'Mouse',
-        jump === 'Undo' ? (pad ? '' : 'Draw') : 'Look',
+        jump === 'Undo' ? (pad ? '' : 'Draw') : this.fixed ? '' : 'Look',
       ],
       [pad ? 'A / ×' : 'Space', jump],
       [pad ? 'X / □' : 'E', action],
@@ -391,6 +416,7 @@ export class Controls {
     ]) {
       if (!verb) continue
       const hint = document.createElement('span')
+      if (key === (pad ? 'X / □' : 'E')) hint.className = 'pt-action-key'
       const cap = document.createElement('kbd')
       cap.textContent = key
       hint.append(cap, verb)

@@ -147,7 +147,9 @@ export function dashboard(
         '"></i><span>' +
         ['Driver', 'Pedals', 'Roof'][i] +
         '<small>' +
-        escape(who === p ? 'You' : who.profile.name) +
+        escape(
+          who === p ? 'You' : who.profile.name + (who.bot ? ' • Bot' : ''),
+        ) +
         '</small></span></div>'
       )
     })

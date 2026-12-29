@@ -55,6 +55,7 @@ function label(
   sign.position.set(x, y, z)
   sign.rotation.y = yaw
   parent.add(sign)
+  return sign
 }
 
 // Every station keeps the same silhouette and sign in every arena.
@@ -90,7 +91,13 @@ function stations(scene: T.Scene) {
     }
     b.box(ink, 0, height, depth, 2.309, 0.58, 0.157)
     b.box(gold, 0, height - 0.381, depth, 2.191, 0.113, 0.126, 0.021)
-    label(g, name, 0, height, depth + 0.097, 2.676, 0.801)
+    // Face the player from the fixed kitchen view, including the two
+    // signs that used to be edge-on at the window and the grill.
+    const sign = label(g, name, 0, height + 0.1, depth + 0.11, 2.72, 0.84)
+    sign.rotation.set(-0.98, -yaw, 0, 'YXZ')
+    // Paint signs over the awning, behind the cooks.
+    Object.assign(sign.material, { depthTest: false, depthWrite: false, transparent: true })
+    sign.renderOrder = 0.5
     if (serving) {
       for (let j = -3; j <= 3; j++)
         b.box(

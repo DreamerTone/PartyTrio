@@ -1,6 +1,7 @@
-// Drive practice in person, then let the hidden-tab bot finish the adventure.
+// Drive practice in person, then run a three-bot recording.
 // With --resume, instead stop after the first chapter and re-enter from scratch.
 import assert from 'node:assert/strict'
+import { frameDriver } from './frame-driver.mjs'
 import { harness } from './browsers.mjs'
 import { session, setup } from './rigged-devices.mjs'
 const bare = process.argv.includes('--blocks')
@@ -19,6 +20,7 @@ const rng = () =>
   (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32
 await harness(async (launch, base) => {
   const page = await launch(844, 390, true, setup)
+  const startBots = await frameDriver(page)
   if (bare)
     await page.route('**/games/spin-cycle/view.ts*', (route) =>
       route.fulfill({
@@ -93,16 +95,7 @@ await harness(async (launch, base) => {
   await shot('cast')
   await a.stop()
   await tick(3)
-  const hide = async () => {
-    await page.evaluate(() =>
-      Object.defineProperty(document, 'hidden', {
-        configurable: true,
-        value: true,
-      }),
-    )
-    await page.waitForTimeout(2400)
-  }
-  await hide()
+  await startBots()
   await step(123)
   await shot('contact')
   await step(166)

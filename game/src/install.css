@@ -1,0 +1,189 @@
+@import '@fontsource/lilita-one/latin-400.css';
+@import '@fontsource/nunito/latin-800.css';
+
+body {
+  margin: 0;
+  background: #9febec;
+}
+#install {
+  --ink: #172c49;
+  --paper: #fff7df;
+  --title: 'Lilita One', system-ui;
+  color: var(--ink);
+  font:
+    800 clamp(17px, 1.75vw, 23px)/1.35 'Nunito',
+    system-ui;
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  min-height: 100svh;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 17em) minmax(0, 25em);
+  gap: min(6vw, 4em);
+  align-items: center;
+  justify-content: center;
+  padding: max(5vh, env(safe-area-inset-top))
+    max(5vw, env(safe-area-inset-right)) max(5vh, env(safe-area-inset-bottom))
+    max(5vw, env(safe-area-inset-left));
+}
+.sky {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url('/party-assets/install/bay.svg') center bottom / cover;
+}
+.mascot {
+  display: grid;
+  justify-items: center;
+  gap: 1.5em;
+}
+.brand {
+  text-transform: uppercase;
+  font: 400 min(5.9vw, 79px)/0.98 var(--title);
+  color: var(--paper);
+  -webkit-text-stroke: 0.13em var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 0 0.085em 0 var(--ink);
+  transform: rotate(-5deg);
+  white-space: nowrap;
+}
+.brand span {
+  color: #ffcb44;
+}
+.mascot img {
+  width: 71%;
+  max-width: 13em;
+  border: 0.4em solid var(--paper);
+  outline: 0.18em solid var(--ink);
+  border-radius: 25%;
+  box-shadow: 0 0.42em var(--ink);
+  transform: rotate(5deg);
+}
+section {
+  background: var(--paper);
+  border: 0.2em solid var(--ink);
+  border-radius: 1.6em;
+  box-shadow: 0 0.35em var(--ink);
+  padding: 1.6em;
+}
+h1 {
+  font: 400 2.3em/1 var(--title);
+  margin: 0 0 0.3em;
+  text-wrap: balance;
+}
+p {
+  margin: 0;
+}
+ol {
+  margin: 1.15em 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 1em;
+  counter-reset: step;
+}
+li {
+  position: relative;
+  padding: 0.18em 0 0 2.5em;
+  counter-increment: step;
+}
+li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 1.4em;
+  height: 1.4em;
+  font: 400 1.12em var(--title);
+  border: 0.12em solid var(--ink);
+  border-radius: 50%;
+  background: #ffcb44;
+}
+li:nth-child(2)::before {
+  background: #53d7c1;
+}
+li:nth-child(3)::before {
+  background: #ff9286;
+}
+strong {
+  font: 400 1.05em var(--title);
+}
+small {
+  display: block;
+  font-size: 0.87em;
+  color: #4d5c68;
+}
+svg {
+  width: 1.09em;
+  height: 1.09em;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.3;
+  vertical-align: -0.15em;
+}
+aside {
+  border-top: 0.13em dashed #cabf9b;
+  padding-top: 1em;
+  margin-top: 1em;
+  font-size: 0.94em;
+}
+aside div {
+  display: flex;
+  gap: 0.8em;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 0.7em;
+}
+code {
+  font: 400 1.6em var(--title);
+  letter-spacing: 0.08em;
+  -webkit-user-select: all;
+  user-select: all;
+}
+button {
+  font: 400 1em var(--title);
+  border: 0.13em solid var(--ink);
+  border-radius: 1.2em;
+  box-shadow: 0 0.15em var(--ink);
+  background: #53d7c1;
+  padding: 0.55em 0.95em;
+  min-height: 44px;
+  color: inherit;
+}
+button:active {
+  transform: translateY(0.15em);
+  box-shadow: none;
+}
+@media (max-width: 760px), (orientation: portrait) {
+  #install {
+    grid-template-columns: minmax(0, 26em);
+    align-content: center;
+    font-size: clamp(17px, 2.5vw, 24px);
+  }
+  .mascot {
+    display: flex;
+    flex-direction: row-reverse;
+    gap: 4vw;
+    align-items: center;
+    justify-content: center;
+  }
+  .brand {
+    font-size: min(10vw, 84px);
+  }
+  .mascot img {
+    width: min(16vw, 133px);
+    transform: rotate(-8deg);
+  }
+}
+@media (max-width: 420px) {
+  section {
+    padding: 1.2em;
+  }
+  h1 {
+    font-size: 2em;
+  }
+}

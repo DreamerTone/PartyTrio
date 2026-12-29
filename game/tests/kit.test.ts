@@ -26,6 +26,15 @@ describe('Boardwalk', () => {
     expect(s.players[0].z).toBeLessThan(-10)
     expect(s.players[0].ground).toBe(true)
   })
+  it('lets a human in the cannon choose when to launch even beside a bot', () => {
+    const s = pair()
+    s.players.forEach((p, n) => Object.assign(p, body(n, 1.5)))
+    tick(s, { Mo: { ...idle(), action: true } })
+    for (let i = 0; i < 90; i++) tick(s, { Mo: idle() })
+    expect(s.loaded).toBe('Mo')
+    tick(s, { Mo: { ...idle(), special: true } })
+    expect(s.news).toBe('Mo blasted off!')
+  })
   it('lets bots play with the cannon without pulling a solo player away from a door', () => {
     const s = pair()
     add(s, 'Bo', { name: 'Bo', hat: 2, animal: 3 })

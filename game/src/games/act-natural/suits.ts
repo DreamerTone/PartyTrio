@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { Batch, ink, shape } from '../../kit/art'
+import { Batch, shape, spriteSheet } from '../../kit/art'
 import { Copies } from '../../kit/copies'
 import type { Player, State } from '../../kit/types'
 import { distance } from '../../kit/rules'
@@ -8,76 +8,67 @@ import { rewind } from './rewind'
 
 const shell = 0xfff3bd,
   gold = 0xffc328,
-  blue = 0x20d3c2,
   peach = 0xff5662,
   white = 0xffffff
 const gum = new T.SphereGeometry(1, 6, 4)
 const rim = new T.TorusGeometry(1, 0.064, 4, 20)
 const sides = [-1, 1]
 
-// Bevel only the corners of the helmet. This is the same model for all
-// players and guests, including the scarf, face, wind-up key and walk cycle.
-function head() {
-  const frame = new T.BoxGeometry(1, 1, 1, 3, 3, 3)
-  const v = frame.attributes.position,
-    n = frame.attributes.normal
-  const f = (x: number) => (Math.abs(x) < 0.3 ? x * 2 : x)
-  for (let i = 0; i < v.count; i++) {
-    const p = new T.Vector3(f(v.getX(i)), f(v.getY(i)), f(v.getZ(i)))
-    const base = p.clone().clampScalar(-0.331, 0.331)
-    p.sub(base).normalize()
-    n.setXYZ(i, p.x, p.y, p.z)
-    base.addScaledVector(p, 0.169)
-    v.setXYZ(i, base.x, base.y, base.z)
+// Players and the crowd wear exactly the same printed costume. Four
+// frames cover resting, walking and waving, shared by all 28 cutouts.
+function costume(step: number) {
+  const { c, material } = spriteSheet(192)
+  if (!c) return material
+  c.scale(2, 2)
+  c.lineWidth = 2.7
+  c.strokeStyle = '#172c49'
+  c.lineJoin = c.lineCap = 'round'
+  const rect = (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    fill: string,
+    r = 4,
+  ) => {
+    c.fillStyle = fill
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fill()
+    c.stroke()
   }
-  const b = new Batch().add(frame, shell, 0, 0, 0, 1.02, 0.77, 0.88, 0.037)
-  b.box(ink, 0, 0, -0.431, 0.875, 0.468, 0.088, 0.023)
-  for (const s of sides) {
-    b.box(blue, s * 0.522, 0, 0, 0.136, 0.33, 0.332, 0.025)
-    b.box(peach, s * 0.347, -0.127, -0.482, 0.105, 0.056, 0.035)
-    b.add(gum, white, s * 0.181, 0.018, -0.492, 0.109, 0.158, 0.052)
-    b.box(ink, s * 0.18, 0.015, -0.54, 0.068, 0.129, 0.014)
-    b.box(white, s * 0.18 + 0.014, 0.058, -0.551, 0.035, 0.047, 0.012)
+  const teal = '#42d8c4',
+    red = '#ff5860',
+    cream = '#fff2bf',
+    yellow = '#ffc829',
+    dark = '#172c49'
+  for (const j of [-1, 1]) {
+    rect(41 + j * 10, 73, 14, 16 - (step === j ? 6 : 0), yellow)
+    const waving = step === 2 || step === j
+    rect(43 + j * 22, waving ? 45 : 58, 10, 17, cream)
+    rect(42 + j * 23, waving ? 38 : 69, 12, 12, yellow, 6)
+    rect(42 + j * 28, 27, 12, 17, teal)
   }
-  b.box(blue, 0, -0.121, -0.49, 0.093, 0.029, 0.019)
-  b.box(ink, 0, 0.441, 0, 0.063, 0.193, 0.061)
-  b.add(gum, peach, 0, 0.558, 0, 0.119, 0.119, 0.119, 0.018)
-  b.box(ink, 0, 0.017, 0.44, 0.45, 0.205, 0.046, 0.012)
-  for (const x of [-0.134, 0, 0.134])
-    b.box(blue, x, 0.016, 0.466, 0.076, 0.126, 0.02)
-  return b
+  rect(32, 48, 32, 29, teal, 7)
+  rect(30, 51, 36, 8, red)
+  rect(41, 62, 14, 9, cream)
+  rect(46, 8, 4, 15, dark)
+  rect(42, 3, 12, 12, red, 6)
+  rect(20, 18, 56, 37, cream, 11)
+  rect(26, 26, 44, 22, dark, 8)
+  for (const j of [-1, 1]) {
+    c.fillStyle = '#fff'
+    c.beginPath()
+    c.ellipse(48 + j * 10, 36, 3.8, 5.8, 0, 0, Math.PI * 2)
+    c.fill()
+    c.fillStyle = red
+    c.fillRect(45 + j * 16, 41, 6, 2)
+  }
+  c.fillStyle = teal
+  c.fillRect(45, 40, 6, 2)
+  return material
 }
-function chest() {
-  const b = new Batch()
-  b.box(blue, 0, 0, 0, 0.701, 0.619, 0.489, 0.037)
-  b.box(shell, 0, 0.025, -0.26, 0.455, 0.29, 0.058, 0.021)
-  b.box(peach, 0, 0.269, 0, 0.787, 0.137, 0.548, 0.028)
-  b.box(peach, 0.134, 0.125, 0.278, 0.121, 0.282, 0.059, 0.021, 0, 0, 0.44)
-  b.box(gold, -0.094, 0.039, -0.3, 0.116, 0.133, 0.04)
-  b.box(ink, 0, -0.028, 0.25, 0.273, 0.083, 0.033)
-  for (const x of [-0.111, 0, 0.111])
-    b.box(ink, x, 0.067, 0.252, 0.042, 0.097, 0.04)
-  return b
-}
-function parts(scene: T.Scene) {
-  const copies = new Copies(scene)
-  const face = copies.part(head(), 28, true)
-  const body = copies.part(chest(), 28, true)
-  const boot = copies.part(
-    new Batch()
-      .box(ink, 0, -0.132, 0, 0.157, 0.28, 0.174)
-      .box(gold, 0, -0.289, -0.055, 0.279, 0.194, 0.373, 0.031),
-    56,
-  )
-  const hand = copies.part(
-    new Batch()
-      .box(ink, 0, -0.134, 0, 0.131, 0.34, 0.135)
-      .box(shell, 0, -0.108, 0, 0.167, 0.18, 0.17, 0.018)
-      .add(gum, gold, 0, -0.366, 0, 0.152, 0.162, 0.156, 0.024),
-    56,
-  )
-  return { copies, face, body, boot, hand }
-}
+
 function props(scene: T.Scene) {
   const group = new Copies(scene)
   const me = group.part(
@@ -147,11 +138,17 @@ function props(scene: T.Scene) {
 }
 
 export function suits(scene: T.Scene) {
-  const { copies, face, body, boot, hand } = parts(scene),
+  const frames = [0, -1, 1, 2].map(costume),
+    crowd = Array.from({ length: 28 }, () => {
+      const actor = new T.Sprite(frames[0])
+      actor.center.set(0.5, 0.065)
+      scene.add(actor)
+      return actor
+    }),
     spots = props(scene),
     film = rewind(scene)
   const centers = Array.from({ length: 28 }, () => new T.Vector3())
-  const rot = centers.map(() => 0)
+
   const goal = new T.Vector3()
   let last = 0,
     frame = -1
@@ -171,7 +168,7 @@ export function suits(scene: T.Scene) {
     const blend =
       frame < 0 || frame > s.frame || path ? 1 : 1 - Math.exp(-dt * 14)
     frame = s.frame
-    copies.begin()
+    for (const actor of crowd) actor.visible = false
     spots.group.begin()
     const locked = target(s, me)
     const observing = d.crew[me.id].out
@@ -191,57 +188,20 @@ export function suits(scene: T.Scene) {
         center.lerp(goal, center.distanceToSquared(goal) > 2.25 ? 1 : blend)
       }
       const { x, y, z } = center
-      const delta = p.angle - rot[i]
-      rot[i] += Math.atan2(Math.sin(delta), Math.cos(delta)) * blend
-      const a = rot[i],
-        rx = Math.cos(a),
-        rz = -Math.sin(a)
       const feet = Math.min(1, Math.hypot(p.vx, p.vz) * 0.25)
       const pose = !path && q.pose > 0
       const step = Math.sin(i * 8.16 + t * 12) * feet
-      const dance = pose ? Math.sin(t * 8 + i) * 0.19 : step * 0.038
-      const air = y > 0.115
-      const bob = pose
-        ? 0.056 + 0.064 * Math.sin(8 * t + i)
-        : Math.abs(step) * 0.049
-      const offset = air ? 0.085 : bob
-      const lift = y + 0.685 + offset
-      body(x, lift, z, a, 1, 1 + 0.018 * Math.sin(t * 6 + i), 0, dance)
-      face(
-        x - 0.102 * dance * rx,
-        y + 1.359 + offset,
-        z - 0.102 * dance * rz,
-        a + Math.sin(t * 2.4 + i) * 0.173,
+      const figure = crowd[i]
+      figure.visible = true
+      figure.position.set(x, y + Math.abs(step) * 0.107, z)
+      const dance = pose || y > 0.115 || (human && p.emote === 1)
+      figure.material =
+        frames[dance ? 3 : Math.abs(step) < 0.25 ? 0 : step < 0 ? 1 : 2]
+      figure.scale.set(
+        2.04,
+        2.04 + (dance ? 0.15 * Math.sin(12 * t + i) : 0),
         1,
-        1 + 0.025 * Math.cos(5 * t + i),
-        -0.032 * feet,
-        dance,
       )
-      for (const k of sides) {
-        const b = k * 0.193,
-          u = k * 0.431
-        boot(
-          x + rx * b,
-          y + 0.421 + Math.max(0, k * step) * 0.086 + Number(air) * 0.16,
-          z + rz * b,
-          a,
-          1,
-          1,
-          air ? -0.498 * k : k * step * 0.584,
-        )
-        const waving = pose || air || (human && p.emote === 1 && k === -1)
-        const angle = waving ? 1.974 + 0.431 * Math.sin(12 * t + i) : 0.168
-        hand(
-          x + rx * u,
-          lift + 0.151,
-          z + rz * u,
-          a,
-          1,
-          1,
-          pose ? 0.224 : -k * step * 0.72,
-          k * angle,
-        )
-      }
       if (path) continue
       if (actor) {
         spots.me(x, y + 0.054, z)
@@ -291,7 +251,7 @@ export function suits(scene: T.Scene) {
         }
       }
     }
-    copies.end()
+
     spots.group.end()
   }
 }

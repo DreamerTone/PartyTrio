@@ -4,30 +4,39 @@
     <meta charset="utf-8" />
     <meta
       name="viewport"
-      content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
+    <style>#ui>#loading{color:#172c49;background:#fff7df;place-items:center;font:700 20px system-ui;display:grid;position:fixed;inset:0;transform:none}</style>
     <title>Party Trio • The Boardwalk</title>
-    <meta name="theme-color" content="#1b1440" />
+    <meta name="theme-color" content="#53d7c1" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Party Trio" />
     <meta
       name="description"
       content="Pick a critter and meet your friends on the Boardwalk. A tiny seaside party for one to three."
     />
     <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext x='0' y='26' font-size='27'%3E🌟%3C/text%3E%3C/svg%3E"
+      rel="manifest"
+      href="/PartyTrio/party-assets/install/app.webmanifest"
     />
-    <script type="module" crossorigin src="/PartyTrio/party-assets/index-D7_-4spp.js"></script>
-    <link rel="modulepreload" crossorigin href="/PartyTrio/party-assets/rolldown-runtime-BLXQ4ufn.js">
-    <link rel="modulepreload" crossorigin href="/PartyTrio/party-assets/checkpoints-LfGuG18i.js">
-    <link rel="modulepreload" crossorigin href="/PartyTrio/party-assets/direction-VYnFQmml.js">
-    <link rel="modulepreload" crossorigin href="/PartyTrio/party-assets/art-B3LrhreN.js">
-    <link rel="modulepreload" crossorigin href="/PartyTrio/party-assets/world-DP9b-n9T.js">
-    <link rel="stylesheet" crossorigin href="/PartyTrio/party-assets/index-BrlqxjTF.css">
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="/PartyTrio/party-assets/install/icon-180.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      href="/PartyTrio/party-assets/install/icon-192.png"
+    />
+    <script type="module" crossorigin src="/PartyTrio/party-assets/index-DSK44Hcn.js"></script>
+    <link rel="modulepreload" crossorigin href="/PartyTrio/party-assets/preload-helper-CGdp3cqS.js">
   </head>
   <body>
     <canvas id="world"></canvas>
     <div id="labels"></div>
     <div id="controls"></div>
-    <div id="ui"><div id="loading">Building the Boardwalk…</div></div>
+    <div id="ui"><div id="loading">Opening Party Trio…</div></div>
   </body>
 </html>

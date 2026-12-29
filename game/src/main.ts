@@ -35,6 +35,7 @@ let state: State | undefined,
   eventId = 0
 let motion = idle()
 let checkpoint = 1
+const freeLook = (name?: string) => name === 'Inside Job' || name === 'Nest Egg'
 const select = (v: string) => {
   choice = v
 }
@@ -48,6 +49,8 @@ function leave() {
   location.reload()
 }
 function dialog(body = '') {
+  room?.pause(Boolean(body))
+  if (body) controls.enabled = false
   el('modal').innerHTML = body
     ? '<div class="panel dialog">' +
       body +
@@ -68,7 +71,9 @@ function pause() {
         ? 'Clear a stretch to save on this device.'
         : ''
   dialog(
-    '<h2>Take five</h2><p>Friends can keep playing while you’re here.</p>' +
+    (room?.solo
+      ? '<h2>Paused</h2><p>Your game will wait here for you.</p>'
+      : '<h2>Take five</h2><p>Friends can keep playing while you’re here.</p>') +
       (message ? '<p>' + message + '</p>' : '') +
       '<button id="exit">Leave room</button>',
   )
@@ -109,13 +114,15 @@ function start(mode: 'join' | 'host' | 'solo', code: string) {
   el('ui').innerHTML = `
  <div id="hud">${rotate}<div id="title"><strong id="place"></strong><small id="players"></small></div>
  <div class="corner">${!solo ? '<button class="primary" id="share">' + icon('people') + code + '</button>' : ''}${audio}<button class="round" aria-label="Pause" id="pause">${icon('menu')}</button></div>
- ${volumeBox}<div class="notice" id="event"></div><div id="gameInfo"></div><div id="aim" class="pill"></div></div>
+ ${volumeBox}<div class="notice" id="event"></div><div id="gameInfo"></div><div id="aim" class="pill"></div><div id="ready" role="status"></div></div>
  <div id="status"></div><div id="rounds"></div><div id="modal"></div>`
   setVolume()
   if (!solo) el('share').onclick = () => invite(code)
   el('pause').onclick = pause
   controls = new Controls(el('controls'))
   controls.enabled = false
+  controls.fixed = true
+  controls.autoTurn = false
   room = new Room(
     mode,
     code,
@@ -138,14 +145,13 @@ function start(mode: 'join' | 'host' | 'solo', code: string) {
         (s.phase === 'warm' || s.phase === 'play')
       ) {
         const local = s.players.find((p) => p.id === user)!
-        controls.face(
-          s.phase === 'play' && s.game !== 'Petty Gods' ? local.angle : 0,
-        )
+        controls.face(s.phase === 'play' && freeLook(s.game) ? local.angle : 0)
       }
       // Games with separate starting islands can orient each practice camera
       // once, when the worker has finished setting up the spawns.
       if (
         s.phase === 'warm' &&
+        freeLook(s.game) &&
         s.data.spawnYaw?.[user] !== undefined &&
         (state?.phase !== 'warm' || state.data.spawnYaw?.[user] === undefined)
       )
@@ -172,6 +178,9 @@ function start(mode: 'join' | 'host' | 'solo', code: string) {
   let lastSample = performance.now()
   setInterval(() => {
     const now = performance.now()
+    // Facing the van cameras or looking across the islands needs manual
+    // panning. Everywhere else, pressing up should always take you up.
+    controls.fixed = !freeLook(state?.game)
     controls.studio = Boolean(activity().view?.studio)
     controls.forward = Boolean(activity().view?.forward)
     controls.driving = Boolean(
@@ -227,7 +236,7 @@ function boardHud(s: State, p: Player): [string, string, string, string] {
   const ball = distance(p, s.ball) < 2.4
   let tip =
     controls.device === 'touch'
-      ? 'Left thumb to run  •  Drag right to look'
+      ? 'Drag on the left to run'
       : 'Run up to the cannon'
   const live = doors.filter((d) => open.includes(d.name))
   if (live.length) {
@@ -235,11 +244,9 @@ function boardHud(s: State, p: Player): [string, string, string, string] {
     tip =
       live.length === 1
         ? direction(p, next, controls.yaw) + ' • Vote at ' + next.name
-        : 'Vote at a door • ' +
-          live
-            .slice(0, 2)
-            .map((d) => d.name)
-            .join(' / ')
+        : controls.device === 'touch'
+          ? 'Drag left stick to a game'
+          : 'Walk to a game to vote'
   }
   if (d)
     tip = open.includes(d.name)
@@ -279,7 +286,9 @@ function render(now: number) {
     el('hud').hidden = blocked
     el('hud').classList.toggle('match', Boolean(s.game))
     el('hud').dataset.game = s.game
-    const i = motion
+    el('controls').classList.toggle('on-board', !s.game)
+    // Do not predict movement across a start line until the worker accepts it.
+    const i = room?.waiting || !controls.enabled ? idle() : motion
     const [action, special, aim, info] =
       play(s, me, i, controls, now * 0.001, dt) || boardHud(s, me)
     controls.update(action, special, view?.jump)
@@ -299,12 +308,23 @@ function render(now: number) {
                 s.round +
                 ' / ' +
                 (rules?.length?.(s) ?? rules?.rounds)
-        : s.players.filter((p) => !p.bot).length +
+        : room?.solo
+          ? 'Solo • You + 2 bots'
+          : s.players.filter((p) => !p.bot).length +
             ' of 3 friends' +
             (s.players.some((p) => p.bot) ? ' + bots' : ''),
     )
     label('event', s.newsTime > 0 ? s.news : '')
     label('aim', aim)
+    el('aim').classList.toggle('waiting', !!room?.waiting)
+    label(
+      'ready',
+      room?.waiting
+        ? Math.hypot(motion.x, motion.z) > 0.05
+          ? 'Release, then move to start'
+          : 'Move or act to start'
+        : '',
+    )
     if (el('gameInfo').innerHTML !== info) el('gameInfo').innerHTML = info
   }
   requestAnimationFrame(render)

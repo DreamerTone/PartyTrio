@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { frameDriver } from './frame-driver.mjs'
 import { harness } from './browsers.mjs'
 import { setup, session } from './rigged-devices.mjs'
 
@@ -10,6 +11,7 @@ function sample(min, max) {
 }
 await harness(async (launch) => {
   const page = await launch(844, 390, true, setup)
+  const startBots = await frameDriver(page)
   await page.tap('#solo')
   await page.waitForFunction(
     () => window.trio?.state?.players.length === 3 && trio.controls.enabled,
@@ -136,13 +138,7 @@ await harness(async (launch) => {
     await step(114)
     await capture('lesson')
   }
-  await page.evaluate(() =>
-    Object.defineProperty(document, 'hidden', {
-      configurable: true,
-      value: true,
-    }),
-  )
-  await page.waitForTimeout(2370)
+  await startBots()
   let n = 0
   for (let round = 1; round <= 9; round++) {
     const start = await sync('play', round)

@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { light, critter, accents } from './art'
 import { board } from './board'
-import { create, slug, type Rules } from './rules'
+import { seaside } from './seaside'
+import { slug, type Rules } from './rules'
 import { profile, el } from './menu'
 import type { Controls } from './controls'
 import type { Player, State, Input } from './types'
@@ -53,11 +54,14 @@ const renderer = new T.WebGLRenderer({
   antialias: true,
   powerPreference: 'high-performance',
 })
-const camera = new T.PerspectiveCamera(54, 1, 0.08, 190)
+const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.05, 190)
+const illustration = document.createElement('canvas')
+illustration.id = 'illustration'
+canvas.after(illustration)
+const paper = illustration.getContext('2d', { alpha: false })!
 const scene = new T.Scene()
 light(scene, renderer)
-const boardUpdate = board(scene)
-const demo = create()
+const positions = new Map<string, T.Vector3>()
 const actors = new T.Group()
 scene.add(actors)
 const aim = new T.Vector3(),
@@ -74,6 +78,10 @@ let view: View | undefined
 let mod: Mod | undefined
 function dispose(obj: T.Object3D) {
   obj.traverse((mesh) => {
+    if (mesh instanceof T.Sprite) {
+      mesh.material.map?.dispose()
+      mesh.material.dispose()
+    }
     if (mesh instanceof T.Mesh) {
       if (mesh instanceof T.InstancedMesh) mesh.dispose()
       mesh.geometry.dispose()
@@ -112,8 +120,10 @@ const resize = () => {
     ),
   )
   renderer.setSize(innerWidth, innerHeight, false)
-  camera.aspect = innerWidth / innerHeight
-  camera.updateProjectionMatrix()
+  const ratio = renderer.getPixelRatio()
+  illustration.width = Math.round(innerWidth * ratio)
+  illustration.height = Math.round(innerHeight * ratio)
+  paper.setTransform(ratio, 0, 0, ratio, 0, 0)
 }
 addEventListener('resize', resize)
 resize()
@@ -143,30 +153,15 @@ export function clear() {
     a.tag.remove()
   })
   avatars.clear()
-  camera.clearViewOffset()
-  camera.fov = 54
-  camera.updateProjectionMatrix()
+  positions.clear()
 }
+let previewFrame = -1
 export function preview(t: number) {
-  camera.up.set(0, 1, 0)
-  const a = actor('preview', profile, 0, false)
-  a.group.position.set(-4, 0, 12)
-  a.group.rotation.y = Math.PI - 0.31 + Math.sin(t * 0.85) * 0.21
-  a.animate(t, 0, 0, t % 9 > 7.9 ? 1 : 0)
-  const portrait = innerHeight > innerWidth
-  camera.position.set(-4, 1.28, portrait ? 18.8 : 15.95)
-  camera.fov = portrait ? 48 : 43
-  camera.lookAt(-4, 1.09, 12)
-  camera.setViewOffset(
-    innerWidth,
-    innerHeight,
-    portrait ? 0 : -Math.min(innerWidth * 0.23, innerHeight * 0.39),
-    portrait ? innerHeight * 0.253 : 0,
-    innerWidth,
-    innerHeight,
-  )
-  boardUpdate(t, demo)
-  renderer.render(scene, camera)
+  // Limit the animated title illustration to 24 frames per second.
+  const frame = Math.floor(t * 24)
+  if (frame === previewFrame) return
+  previewFrame = frame
+  seaside(paper, profile, t)
 }
 export const stats = () => ({
   calls: renderer.info.render.calls,
@@ -185,15 +180,22 @@ export function play(
   if (s.game && (!view || (s.phase === 'warm' && !s.data.started))) return
   const watching = view?.observe?.(s, me)
   const blend = 1 - Math.exp(-19 * dt)
-  if (!game) boardUpdate(t, s)
+  illustration.hidden = !!game
+  canvas.hidden = !game
+  el('labels').hidden = !game
+  positions.clear()
   s.players.forEach((p, n) => {
     const a = actor(p.id, p.profile, n, s.leader === p.id)
     const pos = a.group.position,
       local = p === me,
       loaded = s.loaded === p.id
+    positions.set(p.id, pos)
+    // A low counter or a stack of props should never cover our own feet.
+    a.art.material.depthTest = !local || Boolean(view?.up)
+    a.art.renderOrder = local ? 2 : 1
     a.group.visible = !loaded && (view?.visible?.(s, p, me) ?? true)
     if (view?.ride) {
-      a.animate(t, 0, 0, p.emote)
+      a.animate(t, 0, 0, p.emote, c.yaw, local)
       return
     }
     a.group.scale.setScalar(1)
@@ -210,8 +212,14 @@ export function play(
     view?.constrain?.(pos, s)
     const turn = p.angle - a.group.rotation.y
     a.group.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * blend
-    a.animate(t, m, p.ground ? 0 : 1, p.emote)
+    if (game) a.animate(t, m, p.ground ? 0 : 1, p.emote, c.yaw, local)
   })
+  if (!game) {
+    paper.save()
+    board(paper, t, s, me, positions)
+    paper.restore()
+    return
+  }
   view?.ride?.(
     s,
     me,
@@ -236,29 +244,72 @@ export function play(
     aim.lerp(
       v.set(s.focus.x, s.focus.y, s.focus.z),
       focused *
-        (s.game && !view?.closeup
+        (!view?.closeup
           ? Math.min(0.35, 1.25 / Math.max(1, aim.distanceTo(v)))
           : 1),
     )
-  const r =
-    (s.game ? focused * 3 : 0) +
-    (innerWidth > innerHeight ? (s.game ? 8.4 : 5.65) : 7.6)
+  const r = focused * 3 + (innerWidth > innerHeight ? 8.4 : 7.6)
   cam.set(
-    Math.sin(c.yaw) *
-      Math.cos(c.pitch + (s.game && !view?.studio ? 0.25 : 0)) *
-      r,
-    Math.sin(c.pitch + (s.game && !view?.studio ? 0.25 : 0)) * r,
-    Math.cos(c.yaw) *
-      Math.cos(c.pitch + (s.game && !view?.studio ? 0.25 : 0)) *
-      r,
+    Math.sin(c.yaw) * Math.cos(c.pitch + (!view?.studio ? 0.25 : 0)) * r,
+    Math.sin(c.pitch + (!view?.studio ? 0.25 : 0)) * r,
+    Math.cos(c.yaw) * Math.cos(c.pitch + (!view?.studio ? 0.25 : 0)) * r,
   )
-  if (s.focus) cam.lerp(v.set(6, 3.2, 6), focused * (s.game ? 0.14 : 1))
+  if (s.focus) cam.lerp(v.set(6, 3.2, 6), focused * 0.14)
   if (view?.closeup && focused > 0) {
     // A short shared cut to the opening lid, facing away from the dock edge.
     cam.lerp(v.set(1.35, 2.65, 4.7), focused)
     aim.y += focused * 0.64
   }
   view?.camera?.(aim, cam, c.yaw, c.pitch, focused)
+  // The playfield has parallel edges. Preserve per-stage tracking, but
+  // remove the perspective zoom and automatic orbit behind the character.
+  const reach = cam.length()
+  const side = game === 'Deep Trouble'
+  const overhead = reach > 25
+  if (!view?.up && !side && !view?.studio && !overhead) {
+    const elevation = game === 'Nest Egg' ? 0.71 : 0.98
+    const tilt = T.MathUtils.clamp(
+      elevation + (c.pitch - 0.31) * 0.48,
+      0.6,
+      1.31,
+    )
+    const run = Math.cos(tilt) * reach
+    cam.set(
+      Math.sin(c.yaw) * run,
+      Math.sin(tilt) * reach,
+      Math.cos(c.yaw) * run,
+    )
+  }
+  // The whole kitchen and pantry must stay in frame together, even at the
+  // bottom of the truck. Each other small arena leads the walker a little.
+  if (game === 'Stack Shack') aim.set(0, 1, -1.22)
+  else if (game === 'Fry Fight') {
+    aim.x *= 0.25
+    aim.z = aim.z * 0.33 - 0.6
+  } else if (game === 'Rigged') aim.z -= 1.65
+  else if (game === 'Fishy Business') aim.z -= Math.min(1.65, aim.z * 0.4)
+  let radius = Math.max(7.65, reach * 0.79)
+  if (overhead) radius = reach * 0.51
+  else if (side) radius = reach * 0.49
+  else if (view?.studio) radius = 5.56
+  else if (view?.up) radius = 7.7
+  else if (game === 'Stack Shack')
+    radius = Math.max(9.4, (10.6 * innerHeight) / innerWidth)
+  else if (game === 'Fry Fight')
+    radius = Math.max(10, (13.6 * innerHeight) / innerWidth)
+  else if (game === 'Side Hustle') radius = 9.04
+  else if (game === 'Backseat Drivers') radius = 9.8
+  else if (game === 'Nest Egg') {
+    // Show the next landing before the first jump from a home island.
+    radius = 12.35
+    aim.x -= 2.8 * Math.sin(c.yaw)
+    aim.z -= 2.8 * Math.cos(c.yaw)
+  }
+  camera.top = radius
+  camera.bottom = -radius
+  camera.right = (radius * innerWidth) / innerHeight
+  camera.left = -camera.right
+  camera.updateProjectionMatrix()
   camera.position.copy(aim).add(cam)
   camera.userData.reach = cam.length()
   camera.up.set(0, 1, 0)
@@ -268,21 +319,52 @@ export function play(
   const tags: T.Vector3[] = []
   for (const p of s.players) {
     const { group, tag } = avatars.get(p.id)!
-    v.copy(group.position)
-    v.y += 2.6
-    v.project(camera)
+    v.copy(group.position).project(camera)
+    if (p === me) {
+      // Keep the Boardwalk's yellow YOU badge on the human, including in
+      // disguise. Do not label a spectator's target or a shared vehicle.
+      const disguise = game === 'Act Natural' && s.data.stage === 'party'
+      const lowHint =
+        c.device === 'touch' && (game === 'Stack Shack' || game === 'Fry Fight')
+      tag.hidden = Boolean(
+        watching ||
+        view?.studio ||
+        view?.ride ||
+        (!group.visible && !disguise) ||
+        side ||
+        v.y < (lowHint ? -0.64 : -0.4) ||
+        v.y > 0.5 ||
+        s.phase === 'twist' ||
+        s.phase === 'results',
+      )
+      if (!tag.hidden) {
+        if (tag.textContent !== 'YOU') {
+          tag.className = 'tag mine'
+          tag.textContent = 'YOU'
+        }
+        tag.style.transform =
+          'translate(-50%, 0) translate(' +
+          Math.round(((v.x + 1) * innerWidth) / 2) +
+          'px,' +
+          Math.round(
+            ((1 - v.y) * innerHeight) / 2 + Math.max(9, innerHeight * 0.024),
+          ) +
+          'px)'
+      }
+      continue
+    }
+    v.y += (group.scale.y * 2.35) / radius
     tag.hidden =
       Boolean(
         view?.hideTags || view?.studio || (view?.closeup && focused > 0.3),
       ) ||
       (view?.tagArea ? !view.tagArea(v.x, v.y) : false) ||
-      p.id === me.id ||
       !group.visible ||
       v.z > 1 ||
-      v.z < 0 ||
+      v.z < -1 ||
       Math.abs(v.x) > 0.96 ||
       Math.abs(v.y) > 0.86 ||
-      v.y > (s.game ? 0.56 : 0.67) ||
+      v.y > 0.56 ||
       tags.some(
         (t) =>
           Math.abs(t.y - v.y) * innerHeight < 54 &&
@@ -315,13 +397,10 @@ export function play(
       renderer.setViewport(left, y, width, height)
       renderer.setScissor(left, y, width, height)
       renderer.setScissorTest(true)
-      // Lighting and shadows already include all the objects in the live view.
-      renderer.shadowMap.autoUpdate = false
       renderer.render(arena, extra.camera)
     }
   } finally {
     renderer.info.autoReset = true
-    renderer.shadowMap.autoUpdate = true
     renderer.setScissorTest(false)
     renderer.setViewport(0, 0, innerWidth, innerHeight)
   }

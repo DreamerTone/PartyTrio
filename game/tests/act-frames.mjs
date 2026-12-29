@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { frameDriver } from './frame-driver.mjs'
 import { harness } from './browsers.mjs'
 import { setup, session } from './rigged-devices.mjs'
 
@@ -9,6 +10,7 @@ function sample(min, max) {
 }
 await harness(async (launch) => {
   const p = await launch(844, 390, true, setup)
+  const startBots = await frameDriver(p)
   await p.evaluate(() => {
     const next = requestAnimationFrame.bind(window)
     window.requestAnimationFrame = (f) =>
@@ -69,13 +71,7 @@ await harness(async (launch) => {
   await sync('play', 1)
   await step(65)
   await shot('start')
-  await p.evaluate(() =>
-    Object.defineProperty(document, 'hidden', {
-      configurable: true,
-      value: true,
-    }),
-  )
-  await p.waitForTimeout(2270)
+  await startBots()
   let i = 0
   for (let r = 1; r <= 10; r++) {
     await sync('play', r)

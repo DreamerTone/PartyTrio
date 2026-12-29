@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
+import { frameDriver } from './frame-driver.mjs'
 import { harness } from './browsers.mjs'
 import { setup, session } from './rigged-devices.mjs'
 
-// Frames from a real solo room. Once the user locks the phone, a stand-in
-// uses the same controller as the other two bots, including checkpoint swaps.
+// Record a three-bot race including checkpoint swaps.
 let seed = 39446
 const sample = (lo, hi) =>
   lo +
@@ -13,6 +13,7 @@ const sample = (lo, hi) =>
   )
 await harness(async (launch) => {
   const page = await launch(844, 390, true, setup)
+  const startBots = await frameDriver(page)
   await page.evaluate(() => {
     const frame = window.requestAnimationFrame.bind(window)
     window.requestAnimationFrame = (f) =>
@@ -44,13 +45,7 @@ await harness(async (launch) => {
   }
   await enter()
   await snap('intro')
-  await page.evaluate(() =>
-    Object.defineProperty(document, 'hidden', {
-      configurable: true,
-      value: true,
-    }),
-  )
-  await page.waitForTimeout(2270)
+  await startBots()
   await step(151)
   await snap('first')
   await step(133)

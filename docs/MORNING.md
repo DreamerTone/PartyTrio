@@ -1,9 +1,11 @@
 # Party Trio
 
-[Play here](https://dreamertone.github.io/PartyTrio/). The Boardwalk and all 15 games are live. Make a room, tap the room code to share a link or QR, then walk to a door together. Choose Play solo for two bot partners.
+[Open Party Trio](https://dreamertone.github.io/PartyTrio/). The illustrated Boardwalk and all 15 games are open.
 
-Try **Spin Cycle** first. Look for the washer with a striped sock. Match the tool in your paw to its machine and help everyone reach the zipper. Set aside about an hour for all four chapters. Every stretch saves on each device. To come back, step on the gold pad in practice. The room offers the furthest save anyone brings. For a shorter start, try **Petty Gods** at the little planet.
+On iPad, open the link in Safari. Tap **Share → Add to Home Screen**. Turn on **Open as Web App** if shown. Tap **Add** and launch the cat icon. If a friend sent an invite, copy the room code on the setup screen and enter it in the app.
 
-Rooms use PeerJS. The optional Cloudflare server passed locally and stays off unless you follow the [phone guide](../server/README.md). Real iPads, Apple Pencil and connections between homes still need a playtest.
+Try **Play solo** and head for the fries at the top left. You control the character marked **YOU**. Pip and Dot play the other seats. Let go of the stick when you reach the door. Move again or tap an action to start practice and each round. Grab the fry and keep it away from the others.
 
-With friends, notice whether everyone can tell whose power is needed, whether taking the shortcut is worth it and whether a returning player regains control smoothly. Send the game name and a screenshot here if something feels off.
+With friends, make a room and tap its code to share. Notice whether you can find your character quickly, see who has the fry and regain control after rejoining.
+
+Real iPads, Apple Pencil and connections between homes still need playtesting. Rooms use PeerJS. The [optional server](../server/README.md) stays off.

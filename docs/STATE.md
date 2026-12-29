@@ -2,11 +2,17 @@
 
 The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge, Fishy Business, Rigged, Backseat Drivers, Act Natural, Pillow Fort, Nest Egg, Meltdown, Side Hustle, Deep Trouble, Inside Job, Petty Gods and Spin Cycle are live at https://dreamertone.github.io/PartyTrio/. Public releases e97b25b, ef3efed, 223f936, 0a920c8, 3487524, a3ad079, 27e80da, a48c3de, 2b88dd8, ebeefdc, 3487ead, 499ef07, bd07aeb, e17cf56, 2731e76 and 05250a7 were checked through Chromium on Pages. The optional Worker client b46e891 stays off until the owner sets rooms.json.
 
-## Queue empty
+## Player feedback update
+
+Player feedback supersedes the original look reference and solo disconnect behavior. Keep the illustrated menu, 2D Boardwalk, character sprites and parallel camera views throughout the 15 games. Keep iPad play restricted to Home Screen launches. Browser invitations on iPad show the room code with setup instructions.
+
+In Play solo the human always owns their seat. Two bots fill the other seats. Practice and rounds wait for fresh input. Solo pauses during control loss, in the menu and in the background. Keep the disconnect handoff for multiplayer. See [checks and limits](checks/illustrated-update.md) and the [play guide](MORNING.md).
+
+## Original queue complete
 
 All 17 jobs in docs/QUEUE.md are complete. No game is parked or still being built. Release 05250a7 opened the last door. Chromium loaded the public Boardwalk, walked into Spin Cycle and displayed its practice prompt. All 65 deployed files matched the local build byte for byte, totalling 1,861,574 bytes. Published rooms.json still selects PeerJS. The separate Cloudflare server is built and tested locally. It remains disabled as requested.
 
-The final game suite passed 295 tests in 52 files. The three-browser Boardwalk cannon and rejoin test passed too. For each game's checks, see docs/checks. Device checks use Chromium, simulated controls and software graphics. Network tests use local peers with simulated delay and loss. Real iOS hardware, Apple Pencil, home connections, fun and difficulty still need players. No feedback or review file was present at the final check.
+The original game suite passed 295 tests in 52 files. The three-browser Boardwalk cannon and rejoin test passed too. For each game's checks, see docs/checks. Device checks use Chromium, simulated controls and software graphics. Network tests use local peers with simulated delay and loss. Real iOS hardware, Apple Pencil, home connections, fun and difficulty still need players. No feedback or review file was present at the final check.
 
 ## How to continue
 
@@ -33,7 +39,7 @@ Publish with npm run publish:pages in game/. Commit game, updated docs, generate
 - Deep Trouble uses a side view so players can see the shaft and lava. The cart banks gems only. Quotas are 10, 12 and 14 points per player. The iPad test found an arena initialization race. Rendering now waits for the first practice tick. Local Worker tested twelve games with 2.08 second bot takeover.
 - Inside Job rotates the van through nine jobs. The duo drone helps lift a heavy prize. All three fixed routes won four jobs. Keeping the rear doors open earned six on a second solo route. All thirteen games passed the local Worker with takeover in 2.1 seconds.
 - Petty Gods lives on a tiny sphere with up to seven workers outside per tribe. Simultaneous frog casts and simultaneous meal raids were fixed. Bot duels split 15 and 32 with three ties. Races, a three-player free play vote and the public rain lesson passed. The optional local Worker handled all fourteen games and takeover in 2.02 seconds.
-- Spin Cycle has four chapters of six stretches. Each player's device saves the furthest stretch, plus best times. The gold pad in practice resumes the furthest checkpoint in the group. It survives a reload and a change of party size. The device tests in tests/spin-devices.mjs use browser inputs for a whole stretch. The longer tests/spin-matches.mjs uses a recorded input stream in the test worker for play between gates and votes. Full 50-seed rule checks use SPIN_FULL=1 npm test -- tests/spin.test.ts. Current live control, timing and movement evidence is in docs/checks/spin-cycle.md.
+- Spin Cycle has four chapters of six stretches. Each player's device saves the furthest stretch, plus best times. The gold pad in practice resumes the furthest checkpoint in the group. It survives a reload and a change of party size. The device tests in tests/spin-devices.mjs use browser inputs for a whole stretch. The longer tests/spin-matches.mjs uses a recorded input stream in the test worker for play between gates and votes. Full 50-seed rule checks use SPIN_FULL=1 npm test -- tests/spin.test.ts. Original control, timing and movement evidence is in docs/checks/spin-cycle.md.
 - The optional Wrangler emulator tested all 15 games, a three-player room and takeover in 2.10 seconds. No Cloudflare account or external deployment was needed.
 - Only the worker loads Vite rules now. Cloudflare bundles each shared game from its rules.ts, with no per-game registration change. See server/README.md and docs/checks/rooms.md. No Cloudflare credentials are needed locally. The owner controls rooms.json at the repo root.
 - See docs/checks for independent evidence and commands. Real iPad, Pencil and home networks remain unverified. Cloudflare stays off until the owner connects it.

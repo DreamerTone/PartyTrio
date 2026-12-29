@@ -106,7 +106,9 @@ function lobbyBot(s: State, p: Player, n: number) {
             : { x: -10, z: -8 },
   )
   i.action =
-    p.cool <= 0 && (distance(p, cannon) < 2.3 || distance(p, s.ball) < 2)
+    p.cool <= 0 &&
+    (distance(p, cannon) < 2.3 || distance(p, s.ball) < 2) &&
+    !s.players.some((q) => q.id === s.loaded && !q.bot)
   i.emote = s.frame % 300 === n * 15 ? 1 : 0
   return i
 }

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <path fill="#ffcb44" d="M0 0h512v512H0z"/>
+  <g fill="#ffe688">
+    <path d="M265 235 0 145v-73zm0 0L118 0h72zm0 0 64-235h75zm0 0 247-147v73zm0 0 247-15v58zm0 0L0 307v-65z"/>
+    <path d="M48 81q17-2 19-22 3 20 18 22-16 5-18 23-2-18-19-23m367 113q24-4 26-32 4 29 28 32-25 5-28 31-2-26-26-31"/>
+  </g>
+  <path fill="#48cfc5" d="M0 340q34-21 64 0t64 0t64 0t64 0t64 0t64 0t64 0t64 0v180H0Z"/>
+  <g stroke="#172c49" stroke-width="11" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Float -->
+    <ellipse fill="#fff7df" cx="256" cy="401" rx="212" ry="80"/>
+    <path fill="#fa655a" stroke="none" d="M127 343Q57 365 63 429q14 22 88 37-14-59 21-119zm258 0q70 22 64 86-14 22-88 37 14-59-21-119zM213 359Q194 420 210 474q43 4 92 0 15-58-5-115"/>
+    <ellipse fill="#172c49" cx="256" cy="372" rx="138" ry="27"/>
+    <!-- Neckerchief -->
+    <path fill="#53d7c1" d="M153 295q-27 67 22 84 84 28 165 0 48-19 17-90Z"/>
+    <g transform="rotate(-7 256 232)">
+      <!-- Fur, ears and cheeks -->
+      <path fill="#fff7df" d="M99 209q-7-134 17-133 35 0 93 62 48-9 95 1Q359 75 392 77q24 4 19 135 36 54 2 99-37 48-158 48T98 308q-31-45 1-99Z"/>
+      <path fill="#fa8a7b" stroke="none" d="M130 182q-3-65 6-63 11 3 40 37-27 11-46 26m246 0q4-68-4-63-17 6-41 36 27 10 45 27"/>
+      <g fill="#fa8a7b" stroke="none">
+        <ellipse cx="156" cy="281" rx="28" ry="16"/>
+        <ellipse cx="351" cy="281" rx="28" ry="16"/>
+      </g>
+      <path fill="none" d="m113 254-52-12m52 35-58 8m339-30 51-13m-51 35 56 7"/>
+      <!-- Eyes and smile -->
+      <ellipse cx="186" cy="232" rx="18" ry="29" fill="#172c49"/>
+      <ellipse cx="181" cy="220" rx="7" ry="9" fill="white" stroke="none"/>
+      <path d="M306 243q22-28 47-16" fill="none" stroke-width="15"/>
+      <path d="M219 271q36 20 72 0-4 56-38 54-28-3-34-54Z" fill="#fa655a"/>
+      <path d="M207 262q21 29 47 2 27 27 47-2" fill="#fff7df"/>
+      <path d="M241 248q13-6 27 0l-14 15z" fill="#172c49"/>
+      <!-- Sailor cap -->
+      <g transform="rotate(13 256 104)">
+        <path fill="#fffefd" d="M190 97C142 59 185 23 251 28q91-1 96 41 2 17-25 30Z"/>
+        <path fill="#53d7c1" d="m190 97 132 2-8 46q-56-11-113 2Z"/>
+        <path d="M243 66h25m-12-10v29m-20-12q20 22 40 0" fill="none" stroke-width="7"/>
+      </g>
+    </g>
+    <!-- Paws -->
+    <path fill="#fff7df" d="M117 385c-8-41 54-66 82-31 19 24-4 50-34 53q-37 3-48-22zm277-1c8-41-54-66-82-31-19 24 4 50 34 53q37 3 48-22z"/>
+    <path fill="none" stroke-width="6" d="m143 390 6 14m16-17 4 16m174-17-5 15m27-12-6 15"/>
+  </g>
+  <path fill="#53d7c1" stroke="#fff7df" stroke-width="10" d="M-4 450q41 40 90 2 41 40 91 0 40 40 88 0 40 40 91-1 39 43 88 0 37 39 89 1v80H-4Z"/>
+</svg>

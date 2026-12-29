@@ -1,6 +1,5 @@
 import * as T from 'three'
 import { Batch, ink, shape } from '../../kit/art'
-import { ferris } from '../../kit/board'
 import type { State } from '../../kit/types'
 
 const cream = 0xfff8de,
@@ -585,4 +584,60 @@ export function arenas(scene: T.Scene): Animate {
     if (sun) sun.color.setHex([0xfff5dc, 0xffdba7, 0xdfecff][arena])
     fx(t, s)
   }
+}
+
+function ferris(parent: T.Object3D, x: number, y: number, z: number) {
+  const pi = Math.PI,
+    red = coral
+  const colors = [
+    red,
+    aqua,
+    0x9c75ff,
+    0x28b4ef,
+    0xfd8437,
+    0x3683ff,
+    0xff84ac,
+    gold,
+  ]
+  const base = new Batch().setFrame(x, y, z)
+  for (const side of [-1, 1])
+    base.box(
+      red,
+      side * 2.464,
+      -5.293,
+      0,
+      0.535,
+      12.454,
+      0.524,
+      0.035,
+      0,
+      0,
+      side * 0.425,
+    )
+  base.cyl(cream, 0, 0, 0, 1.289, 1.344, 0, pi / 2)
+  base.cyl(red, 0, 0, 0.719, 0.984, 0.539, 0, pi / 2)
+  base.mesh(parent, false)
+  const wheel = new Batch()
+  for (const r of [8.25, 9.26])
+    wheel.add(new T.TorusGeometry(r, 0.179, 5, 48), cream, 0, 0, 0, 1, 1, 1)
+  for (let i = 0; i < 12; i++) {
+    const a = (i * pi) / 6
+    wheel.setFrame(0, 0, 0, 0, 0, a)
+    wheel.box(i % 2 ? cream : 0x4ab4ed, 0, 4.677, 0, 0.185, 9.472, 0.254)
+    wheel.add(
+      shape.ball,
+      colors[i % colors.length],
+      0,
+      9.305,
+      0.036,
+      1.166,
+      1.029,
+      0.924,
+      0.046,
+    )
+    wheel.add(shape.ball, cream, 0, 9.305, 0.848, 0.735, 0.628, 0.132)
+  }
+  const mesh = wheel.mesh(parent, false)
+  mesh.position.set(x, y, z)
+  return mesh
 }
