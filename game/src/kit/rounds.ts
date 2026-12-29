@@ -111,7 +111,17 @@ function resultView(
     ? s.game === 'Fishy Business'
       ? 'coin'
       : 'point'
-    : 'win'
+    : s.game === 'Meltdown'
+      ? 'tub'
+      : 'win'
+  const reason =
+    s.game === 'Meltdown'
+      ? s.data.won
+        ? me.rounds >= 5
+          ? 'The beach is open!'
+          : 'You needed five tubs'
+        : s.data.reason || 'Save the last truck to win'
+      : ''
   const standings = [...s.players].sort(
     (a, b) =>
       points(b) - points(a) ||
@@ -129,6 +139,7 @@ function resultView(
   return `<section class="pt-end panel">
       <div class="eyebrow">${escape(s.game)} · Results</div>
       <h2>${outcome(s, true)}</h2>
+      ${reason ? '<strong class="pt-reason">' + escape(reason) + '</strong>' : ''}
       <div class="pt-standings">${rows}</div>
       <div class="pt-reward">✦ ${earn(me)}</div>
       <div class="row">

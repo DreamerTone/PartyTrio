@@ -1,0 +1,139 @@
+[data-game='Meltdown'] #gameInfo {
+  position: static;
+  transform: none;
+  font: 400 1em/1.1 var(--title);
+}
+[data-game='Meltdown'] #event {
+  display: none;
+}
+[data-game='Meltdown'] #aim {
+  bottom: max(4.3em, 13.8vh);
+  max-width: 47vw;
+  white-space: normal;
+  text-align: center;
+  font: 400 1em var(--title);
+  border: 2px solid #fff8ea;
+}
+.mt-head,
+.mt-crew,
+.mt-ability {
+  position: absolute;
+}
+.mt-head {
+  top: max(0.43em, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: 53vw;
+  display: grid;
+  justify-items: center;
+  gap: 0.13em;
+}
+.mt-total,
+.mt-head > strong,
+.mt-head > small,
+.mt-crew,
+.mt-ability {
+  background: #211838f5;
+  color: white;
+  border-radius: 1.23em;
+  border: 2px solid var(--ink);
+  padding: 0.27em 0.79em;
+  font-weight: 400;
+}
+.mt-total {
+  font-size: 1.14em;
+  display: flex;
+  align-items: center;
+  gap: 0.72em;
+  padding: 0.085em;
+}
+.mt-total b {
+  padding: 0.17em 0.6em;
+  background: #ffce50;
+  color: var(--ink);
+  border-radius: 1em;
+  white-space: nowrap;
+}
+.mt-total b:last-child {
+  background: #ffaec8;
+}
+.mt-meters {
+  display: flex;
+  justify-content: center;
+  gap: 0.19em;
+  width: 100%;
+}
+.mt-bar {
+  display: block;
+  position: relative;
+  isolation: isolate;
+  width: min(10.2em, 31%);
+  padding: 0.12em 0.29em;
+  border: 2px solid var(--ink);
+  border-radius: 0.78em;
+  background: #ffe8db;
+  color: var(--ink);
+  overflow: hidden;
+}
+.mt-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: -1;
+}
+.mt-head > strong {
+  color: var(--ink);
+  background: #fffae6;
+}
+.mt-head > small {
+  color: #ffdf79;
+  font-size: 0.99em;
+}
+.mt-crew,
+.mt-ability {
+  top: 5.55em;
+  display: grid;
+  text-align: left;
+  border-color: #fff9e5;
+  gap: 0.27em;
+  padding: 0.45em 0.7em;
+}
+.mt-crew {
+  left: var(--pad);
+  width: min(9.3em, 19vw);
+}
+.mt-crew b,
+.mt-ability b {
+  color: #ffcf66;
+}
+.mt-crew div {
+  border-left: 0.32em solid var(--flavour);
+  padding-left: 0.5em;
+  display: grid;
+}
+.mt-crew span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mt-crew small {
+  color: var(--flavour);
+  font-size: 0.92em;
+}
+.mt-ability {
+  right: var(--pad);
+  min-width: 7em;
+}
+.mt-ability strong {
+  color: #8cf0ff;
+}
+@media (max-height: 550px) {
+  .mt-head,
+  .mt-crew,
+  .mt-ability {
+    font-size: 11.5px;
+  }
+  [data-game='Meltdown'] #aim {
+    bottom: 15.8%;
+    font-size: 12px;
+  }
+}

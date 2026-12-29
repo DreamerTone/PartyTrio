@@ -80,6 +80,87 @@ function play(
 }
 
 const effects: Record<string, Note[]> = {
+  take: [
+    [322, 720, 0.132, 0.135, 'triangle'],
+    [742, 875, 0.135, 0.076, 'sine', 0.07],
+  ],
+  upgrade: [523, 784, 1046].map((n, i) => [
+    n,
+    n,
+    0.242,
+    0.114,
+    'triangle',
+    i * 0.057,
+  ]),
+  route: [
+    [589, 590, 0.162, 0.084, 'square'],
+    [743, 744, 0.204, 0.072, 'triangle', 0.089],
+  ],
+  go: [
+    [155, 247, 0.354, 0.11, 'triangle'],
+    [622, 622, 0.156, 0.066, 'square', 0.1],
+    [880, 880, 0.285, 0.077, 'triangle', 0.24],
+  ],
+  blast: [
+    [735, 201, 0.153, 0.104, 'triangle'],
+    [1364, 472, 0.073, 0.094, 'noise'],
+  ],
+  shove: [
+    [1210, 246, 0.216, 0.163, 'noise'],
+    [169, 69, 0.156, 0.115],
+  ],
+  spray: [
+    [2231, 4522, 0.167, 0.148, 'noise'],
+    [2128, 1530, 0.101, 0.046],
+  ],
+  triple: [0, 1, 2].map((i) => [
+    910 + i * 122,
+    340,
+    0.19,
+    0.117,
+    'triangle',
+    i * 0.064,
+  ]),
+  shield: [
+    [176, 352, 0.42, 0.156, 'triangle'],
+    [530, 710, 0.421, 0.087, 'sine', 0.09],
+    [1056, 1060, 0.55, 0.057, 'sine', 0.118],
+  ],
+  freeze: [
+    [1140, 5870, 0.422, 0.18, 'noise'],
+    [2636, 2612, 0.486, 0.053],
+    [3550, 3492, 0.4, 0.062, 'sine', 0.069],
+  ],
+  combo: [
+    [1320, 1480, 0.198, 0.068],
+    [1570, 1740, 0.213, 0.062, 'triangle', 0.064],
+  ],
+  ouch: [
+    [366, 82, 0.328, 0.15, 'triangle'],
+    [924, 147, 0.162, 0.119, 'noise'],
+  ],
+  wave: [
+    [286, 514, 0.554, 0.1, 'triangle'],
+    [360, 1964, 0.675, 0.142, 'noise'],
+  ],
+  boss: [
+    [98, 93, 0.768, 0.144, 'square'],
+    [382, 86, 0.94, 0.164, 'triangle', 0.142],
+    [1198, 241, 0.64, 0.174, 'noise'],
+  ],
+  save: [659, 784, 988, 1318].map((n, i) => [
+    n,
+    n,
+    0.395,
+    0.121,
+    'sine',
+    i * 0.097,
+  ]),
+  melt: [
+    [590, 121, 0.72, 0.181, 'triangle'],
+    [177, 63, 0.631, 0.137, 'sine', 0.283],
+    [1049, 276, 0.644, 0.133, 'noise'],
+  ],
   build: [
     [320, 127, 0.134, 0.177, 'triangle'],
     [540, 327, 0.096, 0.132, 'triangle', 0.043],
@@ -310,6 +391,30 @@ function schedule() {
     const chord = chords[(bar + seed) % 4]
     const hz = (m: number) => 440 * 2 ** ((m + (seed % 7) - 69) / 12)
     const at = next + (board && step % 2 ? 0.034 : 0)
+    if (track === 'Meltdown') {
+      // Truck chimes in two parts over a skipping bass and brushed snare.
+      const root = [48, 53, 50, 55][bar]
+      if (step === 0 || step === 3 || step === 4 || step === 6) {
+        const low = hz(root + (step === 3 || step === 6 ? -5 : -12))
+        play(at, [low * 1.05, low, 0.313, 0.164, 'triangle'])
+        if (!step) play(at, [179, 46, 0.161, 0.118])
+      } else play(at, [3350, 803, 0.134, 0.068, 'noise'])
+      const tune = [
+        76, 0, 79, 76, 72, 0, 76, 0, 77, 0, 81, 77, 72, 0, 0, 0, 74, 77, 81, 0,
+        79, 77, 74, 0, 71, 0, 74, 0, 79, 0, 0, 0,
+      ][beat % 32]
+      if (tune && beat % 128 < 96) {
+        const n = hz(tune - (beat % 64 >= 32 ? 12 : 0))
+        play(at, [n, n, 0.53, 0.075])
+        play(at, [n * 2.013, n * 2, 0.26, 0.024])
+        if (step % 2 === 0)
+          play(at, [n / 2, n / 2, 0.36, 0.041, 'triangle', 0.038])
+      } else if (step % 2 === 1)
+        play(at, [hz(root + 7), hz(root + 7), 0.159, 0.068, 'triangle'])
+      beat++
+      next += step % 2 ? 0.201 : 0.238
+      continue
+    }
     if (track === 'Nest Egg') {
       // A whistled round over plucked strings, with a quieter answering voice.
       const root = [50, 47, 55, 52, 50, 47, 55, 45][Math.floor(beat / 8) % 8]

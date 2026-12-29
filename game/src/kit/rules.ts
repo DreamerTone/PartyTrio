@@ -248,6 +248,7 @@ export interface Rules {
   rounds: number
   coop: boolean
   unscored?: boolean
+  mustWinFinal?: boolean
   total?: boolean
   length?(s: State): number
   twists: string[]
@@ -284,7 +285,7 @@ export function finishRound(s: State, winner: string, why: string) {
     const best = Math.max(...s.players.map(points))
     const tied = s.players.filter((p) => points(p) === best)
     s.winner = rules.coop
-      ? best > rules.rounds / 2
+      ? best > rules.rounds / 2 && (!rules.mustWinFinal || winner === 'team')
         ? 'team'
         : ''
       : tied.length === 1

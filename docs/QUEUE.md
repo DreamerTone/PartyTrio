@@ -10,8 +10,8 @@
 8. Backseat Drivers — live
 9. Act Natural — live
 10. Pillow Fort — live
-11. Nest Egg — checking
-12. Meltdown — waiting
+11. Nest Egg — live
+12. Meltdown — checking
 13. Side Hustle — waiting
 14. Deep Trouble — waiting
 15. Inside Job — waiting

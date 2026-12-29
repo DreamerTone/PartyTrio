@@ -88,7 +88,7 @@ export class Batch {
   ) {
     const a = g.attributes.position,
       b = g.attributes.normal,
-      i = g.index!.array
+      i = g.index?.array ?? Uint32Array.from({ length: a.count }, (_, j) => j)
     this.rotation.setFromEuler(rot.set(rx, ry, rz, 'YXZ'))
     this.offset.set(x, y, z)
     for (let shell = 0; shell <= (line ? 1 : 0); shell++) {

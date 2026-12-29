@@ -62,3 +62,32 @@ it('uses the coin total at the end, then clears earnings for a rematch', () => {
   expect(b.score).toBe(0)
   expect(b.wins).toBe(1)
 })
+
+it('requires both five tubs and a successful beach delivery, without changing other team games', () => {
+  const result = (saved: number, last: boolean, mustWinFinal = true) => {
+    const s = create()
+    s.game = 'Escort test'
+    register(s.game, {
+      rounds: 9,
+      coop: true,
+      mustWinFinal,
+      twists: [],
+      pictures: [],
+      bot: idle,
+      step() {},
+      start() {},
+    })
+    for (const id of ['a', 'b']) {
+      add(s, id, { animal: 1, hat: 0, name: id })
+      s.players.at(-1)!.rounds = saved
+    }
+    s.round = 9
+    finishRound(s, last ? 'team' : '', '')
+    return [s.phase, s.winner, s.players[0].rounds, s.players[0].wins]
+  }
+  expect(result(8, false)).toEqual(['results', '', 8, 0])
+  expect(result(8, false, false)).toEqual(['results', 'team', 8, 1])
+  expect(result(0, true)).toEqual(['results', '', 1, 0])
+  expect(result(3, true)).toEqual(['results', '', 4, 0])
+  expect(result(4, true)).toEqual(['results', 'team', 5, 1])
+})
