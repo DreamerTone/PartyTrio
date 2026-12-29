@@ -1,4 +1,4 @@
-# The gull
+# Job 1: the gull
 
 Put one gull on the pier and make him feel great to run, jump and flap. That's the whole job. No fry, no other gulls, no score, no menu, no words, no sound.
 
@@ -63,4 +63,4 @@ Numbers are art pixels and seconds. They're a good start. Adjust them if somethi
 
 ## Before you push
 
-Play him with two real touches at once for a few minutes in all three skies: run, turn, tap jumps, held jumps, flaps, glides, every platform, both edges. Put your screenshots next to the target pictures. Fix whatever feels slow, slippery or stuck. Then update `docs/NOTES.md`, run the build, push, say how to try it in three short lines, and stop.
+Play him with two real touches at once for a few minutes in all three skies: run, turn, tap jumps, held jumps, flaps, glides, every platform, both edges. Put your screenshots next to the target pictures. Fix whatever feels slow, slippery or stuck. Then update `docs/NOTES.md` and `docs/REPLY.md`, run the build, push to `fry-fight`, and stop.

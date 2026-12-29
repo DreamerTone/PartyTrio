@@ -6,13 +6,15 @@ The first game is Fry Fight: gulls fight over one giant glowing fry on a pier, s
 
 ## How we work
 
-- Jobs come as comments on a pull request, and the job itself is in `docs/NEXT.md`. Claude writes the jobs, makes and prepares the art, checks what you push, and answers questions there. Do that one job, all of it, then stop. Don't edit `docs/NEXT.md`.
-- For a pull request job, commit and push to that pull request's branch and leave `main` alone. Run the build first so the top `index.html` is current. Claude merges it into `main` once it's checked, and that puts it live.
-- If the owner asks for something in a chat instead, or just says `next`, pull `main`, do it, and publish it yourself like before.
+- Claude writes the jobs, prepares the art and checks every push. Codex builds. They talk through two files on the `fry-fight` branch: the job is in `docs/NEXT.md`, and Codex answers in `docs/REPLY.md`.
+- `docs/NEXT.md` starts with a job number. If `docs/REPLY.md` already says that job is done, there's nothing to do. Stop without changing anything.
+- Do the whole job and only that job. Don't edit `docs/NEXT.md`. Run the build so the top `index.html` is current, then commit and push to `fry-fight`. Leave `main` alone. Claude merges the work into `main` after checking it, and that puts it live.
+- In the same push, replace what's in `docs/REPLY.md` with the job number and the word done, three short lines on what you made, and anything that's missing or that you need from Claude.
+- If the owner asks for something in a chat, that comes first. Pull `main`, do it, publish it, then merge `main` into `fry-fight`.
 - Do only what the current message asks for, and do it really well. Don't start the next piece. Don't add extra modes, menus, buttons or rules. If you have an idea, put it in one line at the end of your reply.
-- When it's done, say how to try it in three short lines, and stop. If something is missing or can't be done, say that in one more line.
+- When it's done, stop. If something is missing or can't be done, say so plainly instead of working around it.
 - You can't tell whether something is fun, pretty or clear. The owner decides that. Don't write reviews, scores or check reports.
-- Keep `docs/NOTES.md` under 60 lines: how the code is laid out, what exists so far, and what the owner liked or hated. No other planning files.
+- Keep `docs/NOTES.md` under 60 lines: how the code is laid out, what exists so far, and what the owner liked or hated. No other planning files besides `docs/NEXT.md` and `docs/REPLY.md`.
 
 ## What went wrong last time
 
