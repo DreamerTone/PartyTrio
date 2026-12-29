@@ -7,4 +7,8 @@ Before you do anything, read `docs/BRIEF.md`. If they exist, also read `docs/STA
 - Pull before you push. Never rewrite history.
 - This repo is public: no secrets or personal details.
 
-Add the commands to install, test, build and publish here once they exist. Keep this file under 30 lines.
+In game/ run:
+- Install with `npm ci`. Install Chromium via `npx playwright install chromium` if needed.
+- Run `npm run dev` locally. Test with `npm test` and `npm run e2e`.
+- Build with `npm run build`.
+- After checks pass, run `npm run publish:pages`, commit game/ and generated root index.html, party-assets/ and .nojekyll together, pull, then push main.

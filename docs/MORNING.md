@@ -1,5 +1,5 @@
 # Party Trio
 
-[Play here](https://dreamertone.github.io/PartyTrio/). The link still opens the old version. The new Boardwalk is being built. No action needed yet.
+[Meet on the Boardwalk](https://dreamertone.github.io/PartyTrio/). Pick your animal and hat, make a room and tap the code to share it. Play solo adds two bots. Try the cannon first. One friend climbs in and another fires. The fifteen game doors are boarded while Fry Fight gets built.
 
-Once the Boardwalk opens, try the cannon together first. Watch whether everyone sees the same launch, whether touch controls feel natural and whether you can find the pier. Fry Fight is first in line. All fifteen games are still waiting.
+Nothing to set up yet. We tested with three browsers on one machine. When playing across different networks, notice whether friends can connect, whether everyone sees the launch together and whether reloading brings your character back.

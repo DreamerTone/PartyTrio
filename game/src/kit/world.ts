@@ -1,0 +1,211 @@
+import * as T from 'three'
+import { light, critter, accents } from './art'
+import { board } from './board'
+import { create, slug, type Rules } from './rules'
+import { profile, el } from './menu'
+import type { Controls } from './controls'
+import type { Player, State, Input } from './types'
+export interface View {
+  update(
+    t: number,
+    s: State,
+    me: Player,
+    device: Controls['device'],
+  ): [string, string, string, string]
+  fact(p: Player): string
+}
+type Mod = { make: (scene: T.Scene) => View; rules: Rules }
+const views = import.meta.glob<Mod>('../games/*/view.ts')
+const canvas = el('world') as HTMLCanvasElement
+const renderer = new T.WebGLRenderer({
+  canvas,
+  antialias: true,
+  powerPreference: 'high-performance',
+})
+const camera = new T.PerspectiveCamera(54, 1, 0.08, 190)
+const scene = new T.Scene()
+light(scene, renderer)
+const boardUpdate = board(scene)
+const demo = create()
+const actors = new T.Group()
+scene.add(actors)
+const aim = new T.Vector3(),
+  cam = new T.Vector3(),
+  v = new T.Vector3()
+const avatars = new Map<
+  string,
+  ReturnType<typeof critter> & { key: string; tag: HTMLElement }
+>()
+let game = '',
+  arena = scene,
+  focused = 0
+let view: View | undefined
+let mod: Mod | undefined
+function dispose(obj: T.Object3D) {
+  obj.traverse((mesh) => {
+    if (mesh instanceof T.Mesh) {
+      mesh.geometry.dispose()
+      mesh.material.map?.dispose()
+    }
+  })
+  obj.removeFromParent()
+}
+export async function swap(name: string) {
+  game = name
+  view = undefined
+  mod = undefined
+  actors.removeFromParent()
+  if (arena !== scene) dispose(arena)
+  arena = scene
+  if (name) {
+    const next = await views['../games/' + slug(name) + '/view.ts']()
+    if (game !== name) return
+    mod = next
+    arena = new T.Scene()
+    light(arena, renderer)
+    view = mod.make(arena)
+  }
+  arena.add(actors)
+}
+export function activity() {
+  return { view, rules: mod?.rules }
+}
+const resize = () => {
+  renderer.setPixelRatio(
+    Math.min(
+      1.5,
+      devicePixelRatio,
+      Math.sqrt(1850000 / (innerWidth * innerHeight)),
+    ),
+  )
+  renderer.setSize(innerWidth, innerHeight, false)
+  camera.aspect = innerWidth / innerHeight
+  camera.updateProjectionMatrix()
+}
+addEventListener('resize', resize)
+resize()
+function actor(id: string, p: typeof profile, n: number, crown: boolean) {
+  const key = p.animal + ':' + p.hat + ':' + crown
+  let a = avatars.get(id)
+  if (a && a.key === key) return a
+  if (a) {
+    dispose(a.group)
+    a.tag.remove()
+  }
+  const tag = document.createElement('div')
+  tag.className = 'tag'
+  tag.hidden = true
+  tag.style.background =
+    '#' +
+    new T.Color(accents[n]).lerp(new T.Color(0x100023), 0.79).getHexString()
+  el('labels').append(tag)
+  a = { ...critter(p, n, crown), key, tag }
+  actors.add(a.group)
+  avatars.set(id, a)
+  return a
+}
+export function clear() {
+  avatars.forEach((a) => {
+    dispose(a.group)
+    a.tag.remove()
+  })
+  avatars.clear()
+  camera.clearViewOffset()
+  camera.fov = 54
+  camera.updateProjectionMatrix()
+}
+export function preview(t: number) {
+  const a = actor('preview', profile, 0, false)
+  a.group.position.set(-4, 0, 12)
+  a.group.rotation.y = Math.PI - 0.31 + Math.sin(t * 0.85) * 0.21
+  a.animate(t, 0, 0, t % 9 > 7.9 ? 1 : 0)
+  const portrait = innerHeight > innerWidth
+  camera.position.set(-4, 1.28, portrait ? 18.8 : 15.95)
+  camera.fov = portrait ? 48 : 43
+  camera.lookAt(-4, 1.09, 12)
+  camera.setViewOffset(
+    innerWidth,
+    innerHeight,
+    portrait ? 0 : -Math.min(innerWidth * 0.23, innerHeight * 0.39),
+    portrait ? innerHeight * 0.253 : 0,
+    innerWidth,
+    innerHeight,
+  )
+  boardUpdate(t, demo)
+  renderer.render(scene, camera)
+}
+export const stats = () => ({
+  calls: renderer.info.render.calls,
+  triangles: renderer.info.render.triangles,
+})
+export function play(
+  s: State,
+  me: Player,
+  i: Input,
+  c: Controls,
+  t: number,
+  dt: number,
+) {
+  if (s.game && !view) return
+  const blend = 1 - Math.exp(-19 * dt)
+  if (!game) boardUpdate(t, s)
+  s.players.forEach((p, n) => {
+    const a = actor(p.id, p.profile, n, s.leader === p.id)
+    const pos = a.group.position,
+      local = p === me,
+      loaded = s.loaded === p.id
+    a.group.visible = !loaded
+    const m = Math.hypot(p.vx, p.vz)
+    // Local movement starts between packets and converges to the host.
+    if (local && !loaded && p.cool < 1.1) {
+      pos.x += i.x * 6 * dt
+      pos.z += i.z * 6 * dt
+    }
+    v.set(p.x, p.y, p.z)
+    if (pos.distanceTo(v) > 3) pos.copy(v)
+    else pos.lerp(v, local ? blend : 1 - Math.exp(-13 * dt))
+    const turn = p.angle - a.group.rotation.y
+    a.group.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * blend
+    a.animate(t, m, p.ground ? 0 : 1, p.emote)
+  })
+  const pos = avatars.get(me.id)!.group.position
+  focused +=
+    ((s.focusTime > 0 && s.focus ? 1 : 0) - focused) * (1 - Math.exp(-9 * dt))
+  aim.copy(pos)
+  aim.y += 1.14
+  if (s.focus) aim.lerp(v.set(s.focus.x, s.focus.y, s.focus.z), focused)
+  const r = innerWidth > innerHeight ? 5.65 : 7.6
+  cam.set(
+    Math.sin(c.yaw) * Math.cos(c.pitch) * r,
+    Math.sin(c.pitch) * r,
+    Math.cos(c.yaw) * Math.cos(c.pitch) * r,
+  )
+  if (s.focus) cam.lerp(v.set(6, 3.2, 6), focused)
+  camera.position.copy(aim).add(cam)
+  camera.lookAt(aim)
+  camera.updateMatrixWorld()
+  for (const p of s.players) {
+    const { group, tag } = avatars.get(p.id)!
+    v.copy(group.position)
+    v.y += 2.6
+    v.project(camera)
+    tag.hidden =
+      p.id === me.id ||
+      !group.visible ||
+      v.z > 1 ||
+      v.z < 0 ||
+      Math.abs(v.x) > 0.96 ||
+      Math.abs(v.y) > 0.96
+    if (!tag.hidden) {
+      const str = p.profile.name + (p.bot ? ' • Bot' : '')
+      if (tag.textContent !== str) tag.textContent = str
+      tag.style.transform =
+        'translate(-50%,-100%) translate(' +
+        Math.round(((v.x + 1) * innerWidth) / 2) +
+        'px,' +
+        Math.round(((1 - v.y) * innerHeight) / 2) +
+        'px)'
+    }
+  }
+  renderer.render(arena, camera)
+}

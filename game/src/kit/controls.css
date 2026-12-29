@@ -1,0 +1,181 @@
+.pt-input {
+  --ink: #1b1440;
+  --sun: #ffdc45;
+  --edge: clamp(12px, 3.7vmin, 32px);
+  --pad-x: calc(env(safe-area-inset-right, 0px) + var(--edge));
+  --pad-y: calc(env(safe-area-inset-bottom, 0px) + var(--edge));
+  --size: clamp(68px, 17.5vmin, 96px);
+  position: fixed;
+  inset: 0;
+  font:
+    400 clamp(14px, 1.27vw, 18px)/1 'Lilita One',
+    system-ui,
+    sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  color: white;
+  pointer-events: none;
+}
+.pt-input [hidden],
+.pt-input[hidden],
+.pt-input[data-device='touch'] .pt-hints,
+.pt-input:not([data-device='touch']) .pt-touch {
+  display: none !important;
+}
+.pt-hints {
+  position: absolute;
+  inset: auto 0 var(--pad-y);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 1.6vw, 24px);
+  margin: auto;
+  padding: 8px clamp(12px, 2vw, 26px) 10px;
+  background: rgb(27 20 64 / 87%);
+  border: 2px solid rgb(255 255 255 / 48%);
+  box-shadow: 0 3px 0 rgb(27 20 64 / 36%);
+  width: max-content;
+  max-width: 96vw;
+  flex-wrap: wrap;
+  border-radius: 25px;
+}
+.pt-hints span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.pt-hints kbd {
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 1.65em;
+  padding: 0.23em 0.4em;
+  color: var(--ink);
+  background: white;
+  text-align: center;
+  border-radius: 0.4em;
+  box-shadow: 0 0.17em 0 #beb8e0;
+  font: inherit;
+  font-size: 0.93em;
+}
+.pt-hints span:nth-child(4) kbd {
+  background: var(--sun);
+  box-shadow: 0 0.17em 0 #ec922d;
+}
+
+.pt-stick {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  left: calc(env(safe-area-inset-left, 0px) + var(--edge) + var(--size) * 1.15);
+  top: calc(100% - var(--pad-y) - var(--size) * 1.15);
+  transform: translate(-50%, -50%);
+  width: calc(var(--size) * 1.6);
+  height: calc(var(--size) * 1.6);
+  border-radius: 50%;
+  background: #1b14403b;
+  border: 3px solid #fff9;
+  box-shadow:
+    0 0 0 2px #1b144057,
+    inset 0 0 0 2px #1b144039;
+  opacity: 0.83;
+}
+.pt-stick i {
+  display: block;
+  width: 46%;
+  height: 46%;
+  border-radius: 50%;
+  background: white;
+  box-shadow:
+    inset 0 -5px 0 #c3bddf,
+    0 3px 0 #1b1440a3;
+  border: 3px solid var(--ink);
+}
+.pt-stick.pt-held {
+  opacity: 1;
+  border-color: white;
+}
+.pt-stick.pt-held i {
+  background: var(--sun);
+  box-shadow: inset 0 -5px 0 #f8aa24;
+}
+.pt-input .pt-touch button {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  width: var(--size);
+  height: var(--size);
+  padding: 0 0.25em;
+  color: var(--ink);
+  background: white;
+  box-shadow:
+    inset 0 -5px 0 #1b144028,
+    0 4px 0 var(--ink);
+  right: var(--pad-x);
+  bottom: var(--pad-y);
+  text-align: center;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  font: inherit;
+  font-size: clamp(15px, 4vmin, 21px);
+  transition: none;
+}
+.pt-touch button * {
+  pointer-events: none;
+}
+.pt-touch button span {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.pt-touch button svg {
+  width: 35%;
+  height: 35%;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.pt-touch button[data-pt-button='jump'] {
+  bottom: calc(var(--pad-y) + var(--size) * 1.22);
+}
+.pt-touch button[data-pt-button='action'] {
+  right: calc(var(--pad-x) + var(--size) * 1.48);
+  background: var(--sun);
+  width: calc(var(--size) * 1.19);
+  height: calc(var(--size) * 1.19);
+  bottom: calc(var(--pad-y) + var(--size) * 0.21);
+}
+.pt-touch button[data-pt-button='special'] {
+  background: #72edda;
+}
+.pt-touch button[data-pt-button='emote'] {
+  width: calc(var(--size) * 0.67);
+  height: calc(var(--size) * 0.67);
+  left: calc(env(safe-area-inset-left, 0px) + var(--edge) + var(--size) * 2.16);
+  right: auto;
+}
+.pt-touch button[data-pt-button='emote'] svg {
+  width: 80%;
+  height: 80%;
+}
+.pt-touch button[data-pt-button='emote'] span {
+  display: none;
+}
+.pt-touch button.pt-held {
+  transform: translateY(4px) scale(0.96);
+  box-shadow: inset 0 4px 0 #1b144028;
+}
+@media (max-height: 520px) {
+  .pt-hints {
+    font-size: 13px;
+    padding: 6px 16px 8px;
+  }
+}

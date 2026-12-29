@@ -1,0 +1,226 @@
+import './style.css'
+import { type State, type Player, idle, doors, cannon, open } from './kit/types'
+import { distance } from './kit/rules'
+import {
+  el,
+  setup,
+  rotate,
+  audio,
+  volumeBox,
+  profile,
+  setVolume,
+  icon,
+} from './kit/menu'
+import { Controls } from './kit/controls'
+import { sound, music } from './kit/sound'
+import { Room } from './kit/room'
+import { preview, clear, swap, play, stats, activity } from './kit/world'
+import { rounds } from './kit/rounds'
+
+let controls: Controls, room: Room | undefined
+let state: State | undefined,
+  id = '',
+  choice = '',
+  last = performance.now(),
+  eventId = 0
+let motion = idle()
+const select = (v: string) => {
+  choice = v
+}
+function leave() {
+  room?.close()
+  room = undefined
+  controls.dispose()
+  const url = new URL(location.href)
+  url.searchParams.delete('room')
+  history.replaceState({}, '', url)
+  location.reload()
+}
+function dialog(body = '') {
+  el('modal').innerHTML = body
+    ? '<div class="panel dialog">' +
+      body +
+      '<button id="close">Back to play</button></div>'
+    : ''
+  if (body) el('close').onclick = () => dialog()
+}
+function pause() {
+  dialog(
+    '<h2>Take five</h2><p>Friends can keep playing while you’re here.</p><button id="exit">Leave room</button>',
+  )
+  el('exit').onclick = leave
+}
+async function invite(code: string) {
+  dialog(
+    `<h2>Room ${code}</h2><img id="qr" alt="Scan to join"><button id="copy" class="primary">${icon('link')} Copy invite link</button>`,
+  )
+  el('copy').onclick = async () => {
+    if (navigator.share)
+      try {
+        await navigator.share({ url: location.href })
+        return
+      } catch {}
+    try {
+      await navigator.clipboard.writeText(location.href)
+      el('copy').textContent = 'Link copied!'
+    } catch {
+      window.prompt('Copy invite link', location.href)
+    }
+  }
+  const qr = await import('qrcode')
+  if (el('qr'))
+    (el('qr') as HTMLImageElement).src = await qr.toDataURL(location.href, {
+      width: 320,
+      margin: 2,
+      color: { dark: '#1b1440' },
+    })
+}
+function start(mode: 'join' | 'host' | 'solo', code: string) {
+  const solo = mode === 'solo'
+  if (!solo) {
+    const u = new URL(location.href)
+    u.searchParams.set('room', code)
+    history.replaceState({}, '', u)
+  }
+  el('ui').innerHTML = `
+ <div id="hud">${rotate}<div id="title"><strong id="place"></strong><small id="players"></small></div>
+ <div class="corner">${!solo ? '<button class="primary" id="share">' + icon('people') + code + '</button>' : ''}${audio}<button class="round" aria-label="Pause" id="pause">${icon('menu')}</button></div>
+ ${volumeBox}<div class="notice" id="event"></div><div id="gameInfo"></div><div id="aim" class="pill"></div></div>
+ <div id="status"></div><div id="rounds"></div><div id="modal"></div>`
+  setVolume()
+  if (!solo) el('share').onclick = () => invite(code)
+  el('pause').onclick = pause
+  controls = new Controls(el('controls'))
+  controls.enabled = false
+  room = new Room(
+    mode,
+    code,
+    profile,
+    (s, user) => {
+      if (!state) {
+        clear()
+        music('')
+      }
+      if (s.game !== (state?.game || '')) {
+        void swap(s.game)
+        music(s.game)
+        controls.yaw = 0
+        controls.pitch = 0.31
+        dialog()
+      }
+      if (s.eventId !== eventId) {
+        eventId = s.eventId
+        sound(s.event)
+      }
+      state = s
+      id = user
+    },
+    (message) => {
+      el('status').textContent = message
+    },
+  )
+  // Input sampling must continue independently of slow WebGL frames.
+  let lastSample = performance.now()
+  setInterval(() => {
+    const now = performance.now()
+    motion = controls.enabled
+      ? controls.read((now - lastSample) * 0.001)
+      : idle()
+    lastSample = now
+    if (choice) {
+      motion.choice = choice
+      choice = ''
+    }
+    room?.send(motion)
+  }, 1000 / 60)
+  if (import.meta.env.DEV)
+    Object.assign(window, {
+      trio: {
+        get state() {
+          return state
+        },
+        get id() {
+          return id
+        },
+        stats,
+        controls,
+        advance: (n: number) => room!.advance(n),
+      },
+    })
+}
+function boardHud(s: State, p: Player): [string, string, string, string] {
+  const d = doors.find((d) => distance(d, p) < 3.5)
+  const can = distance(p, cannon) < 2.7
+  const loaded = s.loaded === id
+  const q = s.players.find((a) => a.id === s.loaded)
+  const ball = distance(p, s.ball) < 2.4
+  let tip =
+    controls.device === 'touch'
+      ? 'Left thumb to run  •  Drag right to look'
+      : 'Run up to the cannon'
+  if (open.length) tip = 'Vote at a door  •  ' + open[0] + ' ↖'
+  if (d)
+    tip = open.includes(d.name)
+      ? p.vote
+        ? 'Voting for ' +
+          d.name +
+          (s.time ? ' • ' + Math.ceil(2 - s.time) : ' • Waiting for friends')
+        : 'Step closer to vote'
+      : d.name + ' • Coming soon'
+  if (ball) tip = 'Kick the beach ball!'
+  if (s.loaded)
+    tip = loaded
+      ? 'Launch in ' + Math.ceil(s.loadTime) + '…'
+      : (q?.profile.name || 'Friend') + ' is loaded • Fire the cannon!'
+  else if (can) tip = 'Climb into the cannon'
+  return [
+    loaded ? '' : can ? (s.loaded ? 'Fire' : 'Climb in') : 'Kick',
+    loaded ? 'Launch' : 'Boop',
+    tip,
+    '',
+  ]
+}
+function label(key: string, value: string) {
+  const e = el(key)
+  if (e.textContent !== value) e.textContent = value
+}
+function render(now: number) {
+  const dt = Math.min(0.12, (now - last) * 0.001)
+  last = now
+  const s = state,
+    me = s?.players.find((p) => p.id === id)
+  if (!s || !me) preview(now * 0.001)
+  else {
+    const { view, rules } = activity()
+    const blocked = rounds(s, me, rules, select, (p) => view?.fact(p) || '')
+    controls.enabled = !blocked && !el('modal').childElementCount
+    el('hud').hidden = blocked
+    const i = motion
+    const [action, special, aim, info] =
+      view?.update(now * 0.001, s, me, controls.device) || boardHud(s, me)
+    controls.update(action, special)
+    label('place', s.game || 'The Boardwalk')
+    label(
+      'players',
+      s.game
+        ? s.phase === 'warm'
+          ? 'Practice • ' + Math.ceil(s.time) + 's'
+          : 'Round ' + s.round + ' / ' + rules?.rounds
+        : s.players.filter((p) => !p.bot).length +
+            ' of 3 friends' +
+            (s.players.some((p) => p.bot) ? ' + bots' : ''),
+    )
+    label('event', s.newsTime > 0 ? s.news : '')
+    label('aim', aim)
+    if (el('gameInfo').innerHTML !== info) el('gameInfo').innerHTML = info
+    play(s, me, i, controls, now * 0.001, dt)
+  }
+  requestAnimationFrame(render)
+}
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && room)
+    el('modal').childElementCount ? dialog() : pause()
+})
+setup(start)
+if (!room) setVolume()
+requestAnimationFrame(render)

@@ -1,0 +1,216 @@
+// All sounds are synthesized locally. Open the audio graph during a real gesture,
+// including the name screen, so WebKit can resume it before the first round.
+let ctx: AudioContext | undefined
+let master: GainNode
+let noise: AudioBuffer
+let level = 0.55
+let track = 'off'
+let next = 0,
+  beat = 0
+let timer: number | undefined
+
+function unlock() {
+  if (!window.AudioContext) return
+  if (!ctx) {
+    ctx = new AudioContext()
+    master = ctx.createGain()
+    master.gain.value = level
+    master.connect(ctx.destination)
+    noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+    const data = noise.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+    // Start a silent sample on iOS while user activation is still valid.
+    const wake = ctx.createBufferSource()
+    wake.buffer = ctx.createBuffer(1, 1, ctx.sampleRate)
+    wake.connect(master)
+    wake.start()
+  }
+  if (ctx.state !== 'running') void ctx.resume().catch(() => {})
+  schedule()
+}
+for (const type of ['pointerdown', 'touchend', 'keydown']) {
+  window.addEventListener(type, unlock, { capture: true, passive: true })
+}
+
+export function volume(v: number) {
+  level = Math.min(1, Math.max(0, v))
+  if (ctx) master.gain.setTargetAtTime(level, ctx.currentTime, 0.018)
+}
+
+// Start Hz, end Hz, duration, amplitude, timbre, offset in the sound.
+type Note = [
+  number,
+  number,
+  number,
+  number,
+  ('sine' | 'triangle' | 'square' | 'noise')?,
+  number?,
+]
+function play(
+  at: number,
+  [from, to, length, gain, wave = 'sine', delay = 0]: Note,
+) {
+  if (!ctx || !level) return
+  const start = at + delay,
+    end = start + length
+  const env = ctx.createGain()
+  env.gain.setValueAtTime(0, start)
+  env.gain.linearRampToValueAtTime(gain, start + 0.005)
+  env.gain.exponentialRampToValueAtTime(0.0001, end)
+  env.connect(master)
+  if (wave === 'noise') {
+    const src = ctx.createBufferSource(),
+      filter = ctx.createBiquadFilter()
+    src.buffer = noise
+    filter.type = 'bandpass'
+    filter.frequency.setValueAtTime(from, start)
+    filter.frequency.exponentialRampToValueAtTime(to, end)
+    src.connect(filter).connect(env)
+    src.start(start)
+    src.stop(end)
+  } else {
+    const src = ctx.createOscillator()
+    src.type = wave
+    src.frequency.setValueAtTime(from, start)
+    src.frequency.exponentialRampToValueAtTime(to, end)
+    src.connect(env)
+    src.start(start)
+    src.stop(end)
+  }
+}
+
+const effects: Record<string, Note[]> = {
+  jump: [
+    [270, 870, 0.23, 0.22, 'triangle'],
+    [1200, 2400, 0.11, 0.08, 'noise'],
+  ],
+  land: [
+    [130, 52, 0.14, 0.23],
+    [500, 130, 0.14, 0.17, 'noise'],
+  ],
+  emote: [
+    [740, 985, 0.12, 0.18, 'triangle'],
+    [1110, 1470, 0.2, 0.14, 'triangle', 0.08],
+  ],
+  fire: [
+    [180, 36, 0.68, 0.55],
+    [1900, 150, 0.52, 0.48, 'noise'],
+    [520, 2150, 0.73, 0.09, 'sine', 0.08],
+  ],
+  load: [
+    [760, 350, 0.13, 0.17, 'triangle'],
+    [140, 50, 0.26, 0.28, 'sine', 0.08],
+  ],
+  boing: [
+    [115, 520, 0.22, 0.3, 'triangle'],
+    [520, 240, 0.17, 0.14, 'triangle', 0.18],
+    [240, 920, 0.33, 0.12, 'triangle', 0.31],
+  ],
+  kick: [
+    [370, 66, 0.19, 0.33],
+    [3600, 440, 0.12, 0.2, 'noise'],
+  ],
+  click: [
+    [800, 1200, 0.08, 0.14],
+    [1490, 720, 0.05, 0.08, 'triangle'],
+  ],
+  join: [
+    [523, 523, 0.29, 0.19, 'triangle'],
+    [659, 659, 0.29, 0.19, 'triangle', 0.08],
+    [784, 784, 0.4, 0.18, 'triangle', 0.16],
+  ],
+  win: [523, 659, 784, 1046, 988, 1175, 1568].map((n, i) => [
+    n,
+    n,
+    0.52,
+    0.2,
+    'triangle',
+    i * 0.115,
+  ]),
+  vote: [
+    [490, 490, 0.16, 0.17, 'triangle'],
+    [730, 730, 0.24, 0.19, 'triangle', 0.08],
+  ],
+  pop: [[390, 1100, 0.12, 0.2]],
+  splash: [
+    [2300, 300, 0.56, 0.43, 'noise'],
+    [370, 1000, 0.15, 0.14, 'sine', 0.1],
+    [690, 1610, 0.14, 0.14, 'sine', 0.24],
+  ],
+  hit: [
+    [380, 80, 0.16, 0.27, 'triangle'],
+    [800, 170, 0.31, 0.37, 'noise'],
+  ],
+  throw: [
+    [700, 2950, 0.26, 0.24, 'noise'],
+    [510, 190, 0.22, 0.11],
+  ],
+  catch: [
+    [290, 140, 0.12, 0.26],
+    [550, 790, 0.14, 0.17, 'triangle', 0.045],
+  ],
+  tick: [[980, 740, 0.08, 0.11]],
+}
+export function sound(event: string) {
+  if (!ctx || !event || document.hidden) return
+  for (const note of effects[event] ?? effects.pop) play(ctx.currentTime, note)
+}
+
+// Eight eighth-notes per bar. Play slightly late offbeats on the Boardwalk.
+const chords = [
+  [48, 52, 55, 57],
+  [45, 48, 52, 55],
+  [41, 45, 48, 52],
+  [43, 47, 50, 53],
+]
+const hook = [
+  [1, -1, 2, 3, -1, 2, 1, -1],
+  [-1, 3, -1, 2, 1, -1, -1, -1],
+  [3, -1, 2, -1, 1, 2, -1, 3],
+  [2, -1, -1, 0, 1, -1, -1, -1],
+]
+function schedule() {
+  if (!ctx || ctx.state !== 'running' || track === 'off' || document.hidden)
+    return
+  const board = track === ''
+  const seed = [...track].reduce((n, c) => n + c.charCodeAt(0), 0)
+  const eighth = 30 / (board ? 101 : 118 + (seed % 30))
+  next = Math.max(next, ctx.currentTime)
+  while (next < ctx.currentTime + 0.21) {
+    const bar = Math.floor(beat / 8) % 4,
+      step = beat % 8
+    const chord = chords[(bar + seed) % 4]
+    const hz = (m: number) => 440 * 2 ** ((m + (seed % 7) - 69) / 12)
+    const at = next + (board && step % 2 ? 0.034 : 0)
+    if (step === 0 || step === 4 || (!board && step === 7)) {
+      const f = hz(chord[step === 4 ? 2 : 0] - 12)
+      play(at, [f, f, 0.52, 0.13, 'triangle'])
+      play(at, [115, 42, 0.21, 0.09])
+    }
+    if (step === 2 || step === 6) {
+      chord.forEach((m, i) =>
+        play(at, [hz(m), hz(m), 0.24, 0.044, 'triangle', i * 0.009]),
+      )
+      play(at, [1800, 680, 0.15, 0.046, 'noise'])
+    }
+    if (step % 2 || !board) play(at, [6500, 3300, 0.085, 0.029, 'noise'])
+    const tone = hook[(bar + Math.floor(beat / 32)) % 4][step]
+    if (tone >= 0 && beat % 96 < 64) {
+      const f = hz(chord[tone] + 12)
+      play(at, [f * 1.007, f, 0.44, 0.086, board ? 'sine' : 'triangle'])
+      play(at, [f * 2, f * 2, 0.12, 0.027])
+    }
+    beat++
+    next += eighth
+  }
+}
+export function music(game: string) {
+  if (track === game) return
+  track = game
+  beat = next = 0
+  window.clearInterval(timer)
+  if (game !== 'off') {
+    timer = window.setInterval(schedule, 80)
+    schedule()
+  }
+}

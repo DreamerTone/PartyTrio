@@ -1,7 +1,7 @@
 # Party Trio
 
-Pages still forwards to the old game. The new build has no open doors yet.
+Boardwalk passed the three-browser gate. Publishing from main with all doors boarded. Verify the deployed index references the same script as root index.html before marking live. Next check for feedback and start Fry Fight.
 
-Job 1 is starting. Playwright installed, the KayKit Restaurant pack cloned outside the repo, Chromium 156 with SwiftShader returned WebGL 2. The command sandbox needs escalated network and browser runs. The reference is docs/look.png. No review or feedback files at preflight.
+Use game/ with npm ci, npm test, npm run e2e and npm run publish:pages (see AGENTS). Node 24, system Chromium and SwiftShader. In this workspace use escalated execution for network or Chromium. Test relay stays on loopback. Public WebRTC reachability varies with NAT. No physical devices tested.
 
-Next, scaffold game/ and prove movement and a cannon shot with three Chromium processes on a local Peer server before replacing index.html. Keep docs/BRIEF.md unchanged. Pull before each push, check for feedback at job boundaries and record evidence in docs/checks.
+Rules advance 30 Hz in a worker, snapshots 15 Hz. See kit/types.ts, rules.ts and world.ts for interfaces. Add lazy games under game/src/games/<lowercase-hyphenated-name>/{rules,view}.ts exporting rules and make (view re-exports rules). Keep open empty in production until each check passes. Inspect docs/checks/boardwalk.md and game/tests/browsers.mjs for the test harness. Load testers can use window.trio.advance in dev on the host. Eight hourly follow-ups scheduled in chat.
