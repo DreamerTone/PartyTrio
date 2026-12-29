@@ -4,7 +4,7 @@ The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge, Fishy Business, Rigged, 
 
 ## In progress
 
-Job 13 Side Hustle is playable in development. A full block run and 205 unit and simulation tests passed. The checker has seen the cold opening and ten frames. Venue changes now rotate the three stands and notices now sit by the clock. Run node tests/side-frames.mjs again to recheck these. Finish side-devices.mjs and side-matches.mjs, then run node tests/waiting-room.mjs for late guests. Once all ten checks pass, document evidence and publish. No review or feedback files were present.
+Side Hustle passed all ten checks in docs/checks/side-hustle.md. Door open in the build. Push, check the current script and play the public door in Chromium. Once verified, mark it live and begin the next job in docs/QUEUE.md. Read any new feedback before starting.
 
 ## How to continue
 

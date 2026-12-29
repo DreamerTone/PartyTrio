@@ -37,6 +37,11 @@ await harness(async (launch) => {
     }
   }
   await sync('results', 9)
+  for (const page of pages) {
+    assert.match(await page.innerText('.pt-reason'), /Sunset.*after costs/)
+    assert.match(await page.innerText('.pt-standings'), /dollars?/)
+  }
+  await host.screenshot({ path: 'test-results/side-new-results.png' })
   assert.ok((await late.innerText('#status')).includes('Joining'))
   await Promise.all(pages.map((page) => page.keyboard.press('q')))
   await ctx.tick(5)

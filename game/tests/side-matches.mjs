@@ -78,6 +78,12 @@ async function compare(ctx, end, roster) {
 }
 
 async function facts(ctx, end) {
+  const [top, second] = end.players.map((p) => p.score).sort((a, b) => b - a)
+  const reason =
+    'Sunset • $' +
+    top +
+    ' after costs • ' +
+    (top === second ? 'Tied at the top' : '$' + (top - second) + ' ahead')
   const expected = [...end.players]
     .sort(
       (p, q) =>
@@ -86,15 +92,18 @@ async function facts(ctx, end) {
     )
     .map((p) => ({
       name: p.profile.name + (p.bot ? ' · Bot' : ''),
+      cash: p.score + (p.score === 1 ? ' dollar' : ' dollars'),
       fact: p.stat
         ? p.stat + (p.stat === 1 ? ' snack sold' : ' snacks sold')
         : 'Ate the samples',
       won: p.id === end.winner,
     }))
   for (const page of ctx.pages) {
+    assert.equal(await page.locator('.pt-reason').textContent(), reason)
     const rows = await page.locator('.pt-score-row').evaluateAll((rows) =>
       rows.map((row) => ({
         name: row.querySelector('strong').textContent,
+        cash: row.querySelector('b').textContent,
         fact: row.querySelector('span').textContent,
         won: row.classList.contains('pt-winner'),
       })),
@@ -103,6 +112,7 @@ async function facts(ctx, end) {
   }
   console.log(
     'Verified final ranking, winner and facts on every screen',
+    reason,
     expected,
   )
 }

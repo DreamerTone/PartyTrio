@@ -224,7 +224,21 @@ function shop(parent: T.Object3D, i: number) {
       pi / 4,
     )
   }
-  if (sundae) {
+  if (active && name === 'Side Hustle') {
+    b.setFrame(-0.79, height + 1.75, -1.36, 0, 0, 0.296)
+    b.box(0xd37b41, 0, -0.93, 0, 0.28, 1.75, 0.181, 0.031)
+    b.box(0xff4483, 0, 0.074, 0, 1.17, 1.602, 0.493, 0.05)
+    for (const k of [-1, 1])
+      b.box(0xbe1956, k * 0.239, 0.105, 0.25, 0.145, 0.942, 0.054)
+    b.setFrame(0.753, height + 1.368, -1.41, 0, 0, -0.343)
+    b.box(0xb45222, 0, 0, 0, 1.918, 1.861, 0.344, 0.042)
+    for (let k = -1; k <= 1; k++) {
+      b.box(gold, k * 0.602, 0, 0.198, 0.166, 1.882, 0.104)
+      b.box(gold, 0, k * 0.602, 0.203, 1.911, 0.166, 0.13)
+    }
+    b.box(cream, 0.132, 0.074, 0.282, 0.543, 0.534, 0.132, 0.023, 0, 0, 0.512)
+    b.setFrame()
+  } else if (sundae) {
     // Match the truck's three flavours and cherry, even at plaza distance.
     const base = height + 0.185
     b.cyl(0xf9a243, 0, base + 0.32, -1.71, 1.2, 0.642, 0.048)

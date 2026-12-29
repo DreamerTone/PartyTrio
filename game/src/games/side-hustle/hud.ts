@@ -107,7 +107,7 @@ export function hud(
       return queued.length + ' coming • Sales happen at the bell'
     }
     if (people.length)
-      return 'In reach • Pops ' + count(0) + ' • Waffles ' + count(1)
+      return 'Orders nearby • Pops ' + count(0) + ' • Waffles ' + count(1)
     if (h.price === 6) return 'Only two-coin shoppers pay $6'
     return 'Get close to shoppers and call them over'
   }
@@ -126,9 +126,11 @@ export function hud(
         if (station.kind === 'box')
           return h.used
             ? 'One trick per shift'
-            : p.score < trickCost(s)
-              ? 'Need $' + trickCost(s)
-              : use + ' • ' + trick[d.arena] + ' $' + trickCost(s)
+            : d.stands[station.n].trouble > 0
+              ? 'Stand already hit • Wait or try another'
+              : p.score < trickCost(s)
+                ? 'Need $' + trickCost(s)
+                : use + ' • ' + trick[d.arena] + ' $' + trickCost(s)
         return h.used
           ? locate(0, 3, 'Your stand')
           : 'Rival stand • Trick box behind on right'
