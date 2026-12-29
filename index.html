@@ -2330,7 +2330,7 @@ function makeRoom(fight, inputs, play, paper) {
     if (!hosting) fight.waitForRoom()
     code = id
     registered = false
-    token = random(16)
+    token = hosting ? random(16) : pass(id)
     url = address() + '#' + code
     history.replaceState(null, '', url)
     room.status = hosting ? 'host' : 'finding'
@@ -2342,6 +2342,16 @@ function makeRoom(fight, inputs, play, paper) {
     if (hosting) print(url)
     timer = setInterval(check, 250)
     check()
+  }
+  // Reloading the page brings a friend back to the same gull.
+  function pass(id) {
+    try {
+      const [room, saved] = (sessionStorage.getItem('fry-pass') || '').split(' ')
+      if (room === id && valid(saved, 16)) return saved
+      const fresh = random(16)
+      sessionStorage.setItem('fry-pass', id + ' ' + fresh)
+      return fresh
+    } catch { return random(16) }
   }
   function invitation() {
     const id = location.hash.slice(1)
@@ -2428,13 +2438,23 @@ function makeRoom(fight, inputs, play, paper) {
     if (!link.channel) return
     if (host()) {
       if (m.type === 'hello' && !link.id && valid(m.token, 16)) {
-        if (guests.some(g => g?.token === m.token)) return drop(link)
+        // The same friend on a fresh connection takes his own place back.
+        const old = guests.find(g => g?.token === m.token)
+        if (old) drop(old)
         const was = returning.get(m.token)
         const seats = was?.seat === 2 ? [2, 1] : [1, 2]
-        const id = seats.find(i => !inputs[i] && !guests[i])
+        // A device that died without a goodbye can't hold its place for long.
+        const quiet = i => guests[i] && now() - guests[i].heard > 2500
+        const id = seats.find(i => !inputs[i] && !guests[i]) ?? seats.find(quiet)
+        if (guests[id]) drop(guests[id])
         if (!id) {
-          send(link, 'full')
-          setTimeout(() => drop(link), 1000)
+          // Somebody may just have dropped out, so look again before saying no.
+          link.asked = (link.asked ?? 0) + 1
+          if (link.asked < 7) setTimeout(() => { if (links.has(link)) message(link, m) }, 500)
+          else {
+            send(link, 'full')
+            setTimeout(() => drop(link), 1000)
+          }
           return
         }
         guests[id] = link
