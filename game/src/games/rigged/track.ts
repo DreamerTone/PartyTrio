@@ -122,7 +122,7 @@ function deck(scene: T.Scene, index: number) {
     )
   for (let i = -2; i <= 2; i++)
     b.box(0xff5064, 0.98 * i, 0.018, -22.62, 0.62, 0.038, 0.16)
-  return b.mesh(scene)
+  return b.mesh(scene, false)
 }
 
 function cursor(scene: T.Scene, tint: number) {

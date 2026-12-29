@@ -92,7 +92,11 @@ export async function reconnect(ctx, round, direction = { x: 0, z: -1 }) {
     travel,
     net,
     steps: strides.length,
+    seconds: (samples.at(-1).t - samples[0].t) / 1000,
     maxStride: Math.max(...strides),
+    maxUnitsPerSecond: Math.max(
+      ...strides.map((d, i) => (1000 * d) / (samples[i + 1].t - samples[i].t)),
+    ),
   })
   assert.ok(drops.every((n) => n > 0))
   assert.ok(net > 1 && net / travel > 0.65 && backstep < 1.5)

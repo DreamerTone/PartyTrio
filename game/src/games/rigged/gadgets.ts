@@ -156,14 +156,15 @@ export function gadgets(scene: T.Scene) {
   return (t: number, s: State) => {
     const d = s.data as Match
     group.begin()
+    const actors = s.players.map((p) => position(p.id) || p)
     for (const a of d.pieces) {
       const { x, z } = center(a.tile)
       const owner = s.players.findIndex((p) => p.id === a.owner)
       const dir = a.kind === 1 && s.twist === 5 ? -a.dir : a.dir
       const yaw = dir < 0 ? Math.PI : 0
-      const occupied = s.players.some(
+      const occupied = actors.some(
         (p) =>
-          Math.abs(p.x - x) < 1.48 && Math.abs(p.z - z) < 1.5 && p.y < 1.35,
+          Math.abs(p.x - x) < 1.71 && Math.abs(p.z - z) < 1.68 && p.y < 1.6,
       )
       const pulse = a.windup ? 1 - a.windup / (warnings[a.kind] || 0.22) : 0
       const active = a.active > 0
@@ -177,7 +178,7 @@ export function gadgets(scene: T.Scene) {
           : 0
         const offset = occupied ? 0 : dir * 0.64 * jab
         const h = occupied
-          ? 0.1
+          ? 0.065
           : active
             ? 1 + jab * 0.28
             : a.windup
@@ -191,12 +192,20 @@ export function gadgets(scene: T.Scene) {
           z,
           yaw,
           0.92,
-          occupied ? 0.112 : a.windup ? 0.88 + pulse * 0.35 : 0.84,
+          occupied ? 0.081 : a.windup ? 0.88 + pulse * 0.35 : 0.84,
         )
       } else if (a.kind === 1) {
-        toy(x, 0, z, t * dir * (active ? 18 : 2))
+        toy(x, 0, z, t * dir * (active ? 18 : 2), 1, occupied ? 0.6 : 1)
         if (active) wind(x + dir * (0.45 + Math.sin(t * 13) * 0.51), 0, z, yaw)
-      } else toy(x, 0, z, 0, 1, a.kind === 2 ? 1 + 0.14 * Math.sin(t * 5) : 1)
+      } else
+        toy(
+          x,
+          0,
+          z,
+          0,
+          1,
+          a.kind === 2 ? (occupied ? 0.74 : 1 + 0.14 * Math.sin(t * 5)) : 1,
+        )
       if ([1, 3, 4].includes(a.kind))
         for (const sign of [-1, 1])
           arrow(x + dir * 0.86, 0.038, z + 0.81 * sign, yaw)

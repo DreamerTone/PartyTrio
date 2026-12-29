@@ -387,7 +387,9 @@ async function race(ctx, s, shot) {
     await a.toward(s.players[a.seat], target)
   }
   await Promise.all(people.map((a) => aim(a, [], { x: 0, z: 14 })))
-  s = await tick(s.twist === 4 ? 63 : s.data.arena === 0 ? 62 : 42)
+  // Later heats can have a cannon or glove right at the entrance.
+  // Launch on the safe starting pad, before a hit can cancel the dash.
+  s = await tick(warm || s.round === 1 ? 62 : 6)
   await Promise.all(people.map((a) => aim(a, ['jump', 'action'])))
   s = await tick(6)
   for (const a of people) {
@@ -400,7 +402,7 @@ async function race(ctx, s, shot) {
   for (const a of people) assert.ok(racer(s, a).brace > 0, 'Braced')
   if (warm) await shot('practice')
   s = await step(20)
-  const tried = people.map((a) => s.players[a.seat].z < 16)
+  const best = people.map((a) => s.players[a.seat].z)
   const fired = new Set()
   // Steer by checkpoint, then time a leap a little before each open edge.
   // Side routes test a different line through the accumulating obstacles.
@@ -463,9 +465,14 @@ async function race(ctx, s, shot) {
       }),
     )
     s = await tick(advance)
+    for (const a of people)
+      best[a.seat] = Math.min(best[a.seat], s.players[a.seat].z)
   }
   await Promise.all(people.map((a) => a.stop()))
-  assert.ok(tried.every(Boolean), 'Every human ran at the flag')
+  assert.ok(
+    best.every((z) => z < 18),
+    'Every human raced past the starting row: ' + best,
+  )
   return s
 }
 

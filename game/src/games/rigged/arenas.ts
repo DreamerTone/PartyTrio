@@ -283,6 +283,23 @@ function treehouse(b: Batch, roof: number) {
     b.box(cream, s * 1.516, 1.032, 2.164, 1.481, 0.217, 0.423)
     b.box(bark, s * 3.163, 0.551, 3.16, 0.21, 1.192, 0.233, 0.028)
     b.box(rail, s * 1.926, 1.139, 3.16, 2.736, 0.19, 0.242, 0.023)
+    b.box(0xd75a3c, s * 2.801, 0.113, 3.03, 0.684, 0.354, 0.489)
+    b.box(0x38753a, s * 2.845, 0.796, 3.034, 0.146, 1.129, 0.127)
+    for (let j = 0; j < 4; j++)
+      b.add(
+        bead,
+        j % 2 ? 0x88ce48 : 0x429849,
+        s * (2.62 + (j % 2) * 0.476),
+        0.405 + 0.311 * j,
+        3.035,
+        0.254,
+        0.466,
+        0.221,
+        0,
+        0,
+        0,
+        s * (j % 2 ? 0.528 : -0.528),
+      )
   }
   b.add(log, roof, 0, 5.274, -0.368, 0.269, 5.827, 0.247, 0, half)
   b.box(bark, -1.823, 5.127, -1.432, 0.717, 1.863, 0.727)
@@ -326,6 +343,20 @@ function wood(group: T.Group) {
       5.023,
     )
   }
+  for (const s of sides)
+    for (let j = 0; j < 14; j++) {
+      const x = s * (24.233 + Math.cos(j * 2.17) * 1.932)
+      forest.add(
+        shape.ball,
+        [0x33885a, 0x3caa53, 0x198564][j % 3],
+        x,
+        -9.067 + Math.sin(j * 3.245 + s),
+        j * 5.05 - 32.825,
+        6.77,
+        3.761,
+        6.323,
+      )
+    }
   for (let j = 0; j < 24; j++) {
     const a = (j * tau) / 24,
       d = 39 + (j % 5) * 3.671,
@@ -361,7 +392,7 @@ function wood(group: T.Group) {
     b.setFrame(0, 9.11, s * 42.433, s > 0 ? Math.PI : 0)
     treehouse(b, s > 0 ? blue : red)
     const m = b.mesh(group, false)
-    m.position.y = -9.11
+    m.position.y = -10.937
     rows.push(m)
   }
   const leaves: T.Mesh[] = []

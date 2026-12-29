@@ -74,8 +74,13 @@ export function guide(
           : use + ' to fire your trap from the finish'
         : 'Flag reached • Watch the other runners'
     if (r.stun > 0) return 'Knocked back • Regain your footing'
+    if (r.sticky > 0 && r.charges === 0)
+      return 'Sticky feet • Jump out of the honey'
     if (r.sticky > 0)
       return 'Stuck in honey • ' + (tap ? 'Tap Dash' : use + ' to dash out')
+    if (nearing && r.brace > 0) return 'Braced against ' + kinds[nearing.kind]
+    if (nearing && r.braceCool > 0)
+      return kinds[nearing.kind] + ' winding up • Jump clear'
     if (nearing)
       return (
         kinds[nearing.kind] +
@@ -86,7 +91,8 @@ export function guide(
       return tap
         ? 'Reach the flag • Jump gaps • Dash • Brace for hits'
         : jump + ' jumps • ' + use + ' dashes • ' + specialKey + ' braces'
-    return direction(me, flag, yaw) + ' • Reach the flag • ' + hazard
+    const bearing = direction(me, flag, yaw).toLowerCase()
+    return 'Run to the flag ' + bearing + ' • ' + hazard
   }
   const sentence =
     practice && build
@@ -95,7 +101,7 @@ export function guide(
   const cue = build
     ? kinds[r.choice] + ' • ' + effects[r.choice]
     : practice
-      ? 'If everyone finishes, nobody scores'
+      ? 'Flag +1 • If everyone finishes, nobody scores'
       : r.done
         ? following
           ? 'Safe • Watching ' + following.profile.name

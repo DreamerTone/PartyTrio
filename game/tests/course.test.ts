@@ -19,6 +19,7 @@ function heat(n: number, seed: number, allow: boolean) {
     finished = 0,
     previous = 0
   const sets = new Set<number>()
+  const stages = [0, 0, 0]
   for (; String(s.phase) !== 'results' && count < 22600; count++) {
     const d = s.data as Match
     const ins: Record<string, Input> = {}
@@ -32,6 +33,7 @@ function heat(n: number, seed: number, allow: boolean) {
     const arrived = s.players.filter((p) => d.racers[p.id]?.done)
     if (arrived.length !== n) scored += arrived.length
     finished += arrived.length
+    stages[d.arena] += arrived.length
   }
   expect(s.phase).toBe('results')
   expect(sets.size).toBe(3)
@@ -41,6 +43,7 @@ function heat(n: number, seed: number, allow: boolean) {
     duration: Math.round(count / 30),
     scored,
     finished,
+    stages,
     falls: s.players.reduce((m, p) => m + p.stat, 0),
     pieces: s.data.pieces.length,
   }
@@ -60,4 +63,22 @@ it('building changes the course, and unanimous finishes never earn points', () =
       ),
     ).toBe(true)
   }
+}, 30000)
+
+it('adaptive runners can finish all three courses with 36 pieces in the last heat', () => {
+  const totals = [0, 0, 0]
+  const finalRuns = []
+  for (let seed = 1; seed <= 15; seed++) {
+    const match = heat(3, seed, true)
+    expect(match.pieces).toBe(36)
+    match.stages.forEach((n, i) => (totals[i] += n))
+    finalRuns.push(match.stages[2])
+  }
+  console.log(
+    'Flags in 180 attempts per arena',
+    totals,
+    'Caldera by match',
+    finalRuns,
+  )
+  expect(totals.every((n) => n > 0)).toBe(true)
 }, 30000)

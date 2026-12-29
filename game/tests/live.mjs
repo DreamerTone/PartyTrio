@@ -1,4 +1,5 @@
 import { chromium } from 'playwright'
+import { doors } from '../src/kit/types.ts'
 import { existsSync, readFileSync, mkdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
 
@@ -32,29 +33,41 @@ try {
   await page.screenshot({ path: 'test-results/live.png' })
   console.log(await page.title(), expected, await page.innerText('#place'))
   if (process.argv[2]) {
-    // Walk along the front row using only keys, without a privileged app API.
+    // Use ordinary movement keys in the deployed build. Keep one held through
+    // each turn so the auto-follow camera doesn't rotate between segments.
     const name = process.argv[2]
-    const middle = name === 'Pass the Smudge'
-    const side =
-      middle || name === 'Fishy Business' || name === 'Rigged' ? 'd' : 'a'
-    await page.keyboard.down(side)
-    await page.keyboard.down('w')
-    await page.waitForTimeout(
-      middle ? 650 : name === 'Fry Fight' || name === 'Rigged' ? 3200 : 1600,
-    )
-    await page.keyboard.up(side)
-    if (middle) {
+    const door = doors.find((d) => d.name === name)
+    assert.ok(door, 'Unknown door ' + name)
+    const x = door.x,
+      z = door.z - 9
+    const forward = z > 0 ? 's' : 'w',
+      side = x < 0 ? 'a' : 'd'
+    const diagonalMs = (1000 * Math.SQRT2) / 7
+    const straight = Math.abs(x) > Math.abs(z) ? side : forward
+    await page.keyboard.down(straight)
+    if (x === 0) {
+      // Leave room for the cannon, then align with the center door.
+      await page.keyboard.down('d')
+      await page.waitForTimeout(650)
+      await page.keyboard.up('d')
       await page.waitForTimeout(1520)
       await page.keyboard.down('a')
       await page.waitForTimeout(650)
       await page.keyboard.up('a')
+    } else {
+      const second = straight === side ? forward : side
+      await page.keyboard.down(second)
+      await page.waitForTimeout(
+        Math.round(diagonalMs * Math.min(Math.abs(x), Math.abs(z))),
+      )
+      await page.keyboard.up(second)
     }
     await page.waitForFunction(
       (name) => document.querySelector('#place').textContent === name,
       name,
       { timeout: 12000 },
     )
-    await page.keyboard.up('w')
+    await page.keyboard.up(straight)
     await page.waitForFunction(() =>
       document.querySelector('#players').textContent.includes('Practice'),
     )
