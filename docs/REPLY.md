@@ -1,7 +1,7 @@
-# Job 3 done
+# Job 4 part 1 done
 
-- The giant fry drops, tumbles, bounces and settles on the deck or any platform.
-- Red grabs it on contact, carries the weight and throws by touch, J or X.
-- Gold light, wet reflections, crumbs and stereo sounds follow the fry.
+- The sheet is in `docs/look/gull/painted-signs.png`.
+- All six signs follow the guide, with the letters and colors in place.
+- The tubes have bright centers and dark surrounds for the game to light.
 
-Red starts left of the drop so the first bounce is visible. The camera and movement limits leave room for the fry at the edges. I played all three skies in WebKit and Chromium. Sound and 60 fps on a physical iPad remain unverified.
+The best of three image-tool passes is 1677 × 938. Allow a few pixels of tolerance for the alignment and a small color tolerance when keying the magenta. Part 2 is underway.
