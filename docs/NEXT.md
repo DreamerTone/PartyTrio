@@ -1,36 +1,51 @@
-# Job 7: the pier gets its song
+# Job 8: every screen, every controller
 
-Job 6 is checked and live. The impact star, the gasp when the leader loses the fry and the wave bursting over the boards are wonderful. 1200 simulated matches came out exactly the same as before.
+Job 7 is checked and live. Claude recorded what comes out of the game: the three versions stay in step, the song opens up on PLAY, follows the sky, goes up at 7 and makes way for the winner's tune. Lovely work.
 
-One thing to strengthen first: the crumbs that fly up to the box are what explains the whole game, and on an iPad they're too small to catch the eye. Make each one a clear golden crumb, about 4 by 3 with a glowing tail 7 pixels long, 9 a second, and let the box glow a little warmer for a blink when one lands. They have to read in all three skies, also in front of the sunset.
+Two notes from that. The action sounds were 6 to 25 dB quieter than the song, so nobody would have heard a bonk. Claude lifted them in `game/sound.js` (see `lift`), so leave those numbers alone. And the lights at night are a bit shy: make them a third brighter on their beat instead of a fifth, so everybody notices that the pier is dancing.
 
-## The music
+Friends will open this on phones and computers, so it has to be just as good there. On the iPad nothing changes.
 
-Claude composed one song in three versions. They have the same tune, chords, tempo and length, so they can melt into each other at any moment: `game/music/sunset.mp3` (ukulele, whistling), `night.mp3` (neon synths) and `storm.mp3` (surf rock). `win.mp3` is the winner's tune, 6.4 seconds.
+New pictures in `game/art/ui/`: `sign-turn` (two pictures side by side, 132 by 92 each, plus its glow), `key-move`, `key-jump`, `key-bite`, `pad-move`, `pad-jump` and `pad-bite`.
 
-- 128 beats a minute, 32 bars, exactly 60 seconds. Each loop file has 0.25 of extra music at both ends, because browsers add a little silence to mp3 files. Decode all three, set `loopStart` .25 and `loopEnd` 60.25, and start all three at the very same moment from .25. Then they stay together for good and the loop can't be heard.
-- All three always run. Only their volumes move, with the same numbers that fade the light between sunset, night and storm, at equal power, so the song changes exactly as the sky does.
-- Load them after the title is on screen, so the game never opens later because of music. If a file doesn't load, the game simply plays without it.
+## It fits every screen
 
-## How it moves with the game
+- Work out the size in real screen pixels, W by H: scale is the largest of `ceil(H / 427)`, `floor(min(W / 560, H / 290))` and `ceil(devicePixelRatio)`. That gives 4 on the owner's iPad, 3 on an iPhone in Safari, 3 on a 1920 by 1080 monitor and 4 on a very wide one. Right now phones and wide monitors are zoomed in so far that half the fight is off the screen.
+- When the screen is wider than the pier at that scale, the painting carries on past both edges: sky, sea, pier, lights, rain and waves are mirrored there and sink into shadow, down to a third of their brightness 110 pixels out. Gulls, the fry, signs and boxes are never mirrored.
+- With 290 rows or more, the title shows everything from the FRY sign down to the gulls' feet. With fewer, the sign moves up and its ropes get cut off first.
+- The boxes always stay clear of the clock, the notch and the corners.
 
-- On the title the song comes from the town across the water: a low pass at 700 and half as loud. When PLAY is pressed it opens up to full within 0.8, while the fry flies up. It never restarts for that.
-- When the leader loses the fry and the pier gasps, the low pass dips to 900 for that moment and opens again with a little swell.
-- When the first gull reaches 7 fries, the song goes up one semitone: the playback rate of all three moves from 1 to 1.0595 within 0.4 and stays there until the match ends. Everybody should feel it's nearly over.
-- On the winning fry the loops stop within 0.08 and the winner's tune plays. When it ends, the sunset version starts from the top the way it sounds on the title. If AGAIN is pressed sooner, the tune fades within 0.25 and the song starts from the top, wide open, at normal speed.
-- The music sits under the action. Aim for about -26 dB on average for the song alone, and hits, cries and the fry dropping have to stay clearly on top of it. If they don't, raise them a little. Nothing may distort in the storm.
-- It follows the same rules as the other sound: it starts with the first touch, stops when the page is hidden and carries on from the same spot when it comes back.
+## Phones
 
-## The lights hear it too
+- Held upright, `sign-turn` hangs in the middle, the two pictures take turns every 0.6, the picture behind it dims to 40 percent and the match waits. Turned sideways, it swings up out of the way and the match goes on. The same on an iPad held upright.
+- On Android, PLAY also goes full screen and keeps the phone sideways, if the browser lets it. Never on an iPhone or iPad.
+- The screen doesn't fall asleep during a match.
+- The buttons stay under the thumbs, clear of the notch and the home bar.
 
-The game knows which beat the song is on. If the sound isn't running, count from a clock.
+## Computers
 
-- At night the pier dances: the hanging bulbs brighten in turns, every other one on each beat, the pink fries sign swells on beats 1 and 3 and the blue fish on 2 and 4, about a fifth brighter each time with a quick rise and a soft fall. The Ferris wheel's lights step round with the eighths.
-- At sunset it's barely there, a few percent. In the storm the flickering you already have wins, and only the signs keep the beat.
-- On the title, FRY and FIGHT swell in turns, one beat each.
-- The gulls who aren't doing anything bob their heads to it: use the standing frames, in time.
-- None of this touches the fight. It has to step exactly the same with the sound on or off.
+- Left and right arrows or A and D move. Space, W or up jumps. X or J bites and throws. Enter, Space or a click presses the sign.
+- The last thing somebody used decides what's shown. After a touch, the round buttons are there. After a key, a mouse, a pencil or a controller, they aren't.
+- In the first match with keys or a controller, the same three pictures show up in the same corners for a moment, each with its label underneath: the move ring with `key-move`, the wing with `key-jump`, the beak with `key-bite`, or the `pad-` ones for a controller. Each one drops away once it's been used, and all of them after 8 seconds.
+- The arrow cursor disappears during a match when it hasn't moved for a second.
+
+## Mouse and Apple Pencil
+
+One point is enough to play:
+
+- Hold it down and the gull runs there and stops underneath. If the point is higher than his head, he jumps and keeps flapping up towards it, and on the way down he glides as long as it's held.
+- A quick tap, under 0.18 and hardly moved, bites towards that side: a lunge on the ground, a dive in the air. With the fry in his beak it throws it that way.
+- With a mouse, the right button bites too.
+- A pencil and a thumb work together: the thumb still gets its ring and buttons as soon as it touches the glass.
+- It only turns into the same few button presses as everything else, before the fight sees it. The fight itself doesn't change.
+
+## Controllers
+
+- The left stick or the arrows move. The bottom button jumps. The left button, the top one and the right trigger bite and throw. On a sign, the bottom button or start presses it.
+- The first controller plays the red gull together with the touch and the keys. Every further controller that presses a button takes over a bot's gull, green first and then the sailor, and the white marker shows above him for 4 seconds. If a controller goes away, the bot takes him back. So three friends can play on one computer or one iPad with a TV.
+- A hit gives the controller of the gull who got hit a short rumble, where the browser can do that.
+- Keep who's a person in the fight itself: `newFight(seed, rematch, people)` with `people` as three booleans in the state, `[true, false, false]` when it's left out. Everything that treats red as the human follows it now: the marker after a daze, and the bots going easy on people. The online job needs exactly this name.
 
 ## How I check it
 
-I load it, tap, and listen with a meter: three loops in step, no gap at 60 seconds, the change with the sky, the semitone at 7, the winner's tune, AGAIN pressed early, the page hidden and back. Then I play a match and look at the lights on the beat. No page errors anywhere.
+I open it at 9 screen sizes from a small Android phone to a 3440 wide monitor, upright and sideways, press fake controllers, play with a pencil alone and with keys alone, and unplug a controller in the middle of a match. A match between bots has to come out exactly the same as before.
