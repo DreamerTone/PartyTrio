@@ -7,11 +7,12 @@ const loadArt = (folder, names) => Promise.all(names.map(async name => {
   await image.decode()
   return image
 }))
-const [images, sprites, [frySheet], [marker], icons, signs] = await Promise.all([
+const [images, sprites, [frySheet], [hitSheet], [marker], icons, signs] = await Promise.all([
   loadArt('pier', [...looks.flatMap(look => layers.map(layer => layer + '-' + look)),
     'wave-small', 'wave-medium', 'wave-big']),
   Promise.all(['red', 'green', 'sailor'].map(name => loadArt('gull', [name, name + '-light']))),
   loadArt('fry', ['fry']),
+  loadArt('fx', ['hit']),
   loadArt('ui', ['you']),
   loadArt('ui', ['move-ring', 'move-foot', 'move-foot-down', 'jump', 'jump-down',
     'throw', 'throw-down', 'bite-red', 'bite-red-down']),
@@ -27,7 +28,7 @@ const gl = canvas.getContext('webgl2', {
 const [w, h] = layout.canvas
 canvas.width = w
 canvas.height = h
-let render = renderer(gl, images, sprites, frySheet, marker, signs)
+let render = renderer(gl, images, sprites, frySheet, hitSheet, marker, signs)
 
 const controls = makeControls(icons)
 const play = enableSound()
@@ -110,7 +111,7 @@ function frame(ms) {
   if (document.hidden) return
   const seconds = lastTime == null ? 0 : Math.min(.1, (ms - lastTime) / 1000)
   lastTime = ms
-  const dt = fight.update(seconds, mood.night + mood.storm)
+  const dt = fight.update(seconds, mood.night + mood.storm, -Math.min(35, weather.gust * 48))
   elapsed += dt
   const best = Math.max(...fight.state.scores)
   const sky = fight.phase === 'won' ? 0 : best >= 6 * fryTicks ? 2 : best >= 3 * fryTicks ? 1 : 0
@@ -119,12 +120,12 @@ function frame(ms) {
     progress = Math.min(1, progress + dt / duration)
     transition(progress)
   }
-  weather.update(elapsed, dt, mood, target === 2)
+  weather.update(elapsed, dt, mood, target === 2, fight)
   controls.slide(fight.phase === 'match', Math.round(126 * (1 - smooth(0, .37, fight.age))))
   controls.carry(gull)
   play('update', elapsed, mood, weather, gull, fight.fry)
   follow(gull)
-  render(elapsed, mood, weather, fight.gulls, fight.fry, fight.kick, board)
+  render(elapsed, mood, weather, fight, board)
   handle = requestAnimationFrame(frame)
 }
 
@@ -139,7 +140,7 @@ canvas.addEventListener('webglcontextlost', e => {
   cancelAnimationFrame(handle)
 })
 canvas.addEventListener('webglcontextrestored', () => {
-  render = renderer(gl, images, sprites, frySheet, marker, signs)
+  render = renderer(gl, images, sprites, frySheet, hitSheet, marker, signs)
   lastTime = null
   handle = requestAnimationFrame(frame)
 })

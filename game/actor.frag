@@ -3,10 +3,11 @@ precision highp float;
 precision highp sampler2D;
 
 #include "lighting.glsl"
-uniform sampler2D sheet, normals, frySheet, arrow;
+uniform sampler2D sheet, normals, frySheet, arrow, hitSheet;
 uniform ivec2 origin, anchor;
 uniform ivec3 pose; // foot x, foot y, facing
 uniform ivec3 status; // quarter turns, hit flash, recovery flicker
+uniform float silhouette;
 flat in vec2 speck;
 layout(location=0) out vec4 result;
 layout(location=1) out vec4 glow;
@@ -34,7 +35,11 @@ vec3 lit(vec3 base, vec2 normal, float edge) {
     float strength = source.w * (1. - smoothstep(.04, 1.96, r2));
     if (i == fry) {
       float warmth = (1. - smoothstep(.02, 1., r2)) * mix(.65, 1.68, night);
-      light += lightColors[i].rgb * facing(n, vec3(d, 15.)) * warmth;
+      light += lightColors[i].rgb * facing(n, vec3(d, 15.)) * warmth * source.w;
+      continue;
+    }
+    if (i > fry) {
+      light += lightColors[i].rgb * facing(n, vec3(d, 34.)) * strength;
       continue;
     }
     if (i == fries || i == fish) strength *= voltage(i == fries);
@@ -64,6 +69,16 @@ vec2 rotateQuarter(vec2 v, int r) {
 
 void main() {
   glow = vec4(0.);
+  if (speck.x == 9.) {
+    // Amber rim keeps the gold trail distinct over the sunset path.
+    result = vec4(.64, .21, .015, .9);
+    return;
+  }
+  if (speck.x == 8.) {
+    result = vec4(1., 1., .85, 1.);
+    glow = vec4(1., .9, .32, 1.);
+    return;
+  }
   if (speck.x >= 6.) {
     result = speck.x == 7. ? vec4(.13, .04, .12, .94) : vec4(1., .87, .29, speck.y);
     return;
@@ -79,7 +94,28 @@ void main() {
     if (result.a == 0.) discard;
     // Let the brightest crust feed the bloom. Keep the darker flecks legible.
     float hot = smoothstep(.21, .90, result.g);
-    glow = vec4(vec3(1., .63, .085) * (.16 + .78 * hot) * mix(.47, 1., night), 1.);
+    float heat = max(0., lights[fry].w - 1.);
+    vec3 gold = vec3(1., .63 + .27 * heat, .085 + .24 * heat);
+    if (status.x < 255) {
+      result.a *= float(status.x) / 255.;
+      glow = vec4(gold * result.a * (.3 + hot), 0.);
+    } else {
+      result.rgb += (1. - result.rgb) * gold * hot * heat;
+      glow = vec4(gold * (.16 + .78 * hot) * (mix(.47, 1., night) + heat), .5);
+    }
+    return;
+  }
+  if (speck.x == 0. && pose.z == 3) {
+    ivec2 uv = origin + ivec2(gl_FragCoord.xy) - pose.xy + 32;
+    result = texelFetch(hitSheet, uv, 0);
+    if (result.a == 0.) discard;
+    glow = vec4(result.rgb * result.a, 1.);
+    return;
+  }
+  if (speck.x == 0. && pose.z == 4) {
+    result = texelFetch(hitSheet, origin + ivec2(gl_FragCoord.xy) - pose.xy, 0);
+    if (result.a == 0.) discard;
+    result.a *= float(status.x) / 255.;
     return;
   }
   if (speck.x == 0. && pose.z == 2) {
@@ -108,6 +144,8 @@ void main() {
     ivec2 uv = origin + anchor + local;
     ink = texelFetch(sheet, uv, 0);
     if (ink.a == 0.) discard;
+    // The light buffer's spare channel identifies each shadow caster.
+    glow.a = silhouette;
     if (status.y != 0) {
       result = vec4(1.);
       return;

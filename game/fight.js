@@ -18,7 +18,9 @@ function randomFight(s) {
 }
 
 function emit(s, actor, type, value = 0) {
-  s.events.push({ id: actor.id ?? -1, type, x: actor.x, y: actor.y, value })
+  const event = { id: actor.id ?? -1, type, x: actor.x, y: actor.y, value }
+  s.events.push(event)
+  return event
 }
 
 function disabled(g) {
@@ -36,7 +38,9 @@ function strikeGull(s, g, dir, attacker) {
   g.coyote = g.glide = g.skid = g.buffer = g.stroke = g.distance = 0
   g.freeze = 14
   g.shield = 720
-  emit(s, g, 'bonk', dir)
+  const hit = emit(s, g, 'bonk', dir)
+  hit.attacker = attacker
+  hit.kind = s.fry.projectile === attacker ? 'throw' : s.gulls[attacker].mode
   if (g.id === 0 && attacker !== 0) s.nextRush = s.tick + 1510
 }
 

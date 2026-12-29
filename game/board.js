@@ -10,6 +10,7 @@ function makeBoard(fight, controls, signs) {
     const { state, age, phase, rematch, wins } = fight
     const won = phase === 'won', intro = phase === 'title'
     board.count = 0
+    board.title = null
     controls.showSign()
 
     function button(name, y, enabled) {
@@ -24,7 +25,10 @@ function makeBoard(fight, controls, signs) {
       const lift = intro ? 0 : smooth(.11, .62, age)
       const y = edge + 1 - Math.round(lift * 185)
       const swing = intro ? 2 * Math.sin(age * 1.8) : 19 * Math.sin(lift * Math.PI)
-      tile('title', mid - 92 + Math.round(swing), y, 1, intro ? age : 2)
+      const x = mid + Math.round(swing)
+      const ignition = intro ? age : 2
+      board.title = { x, y, ignition }
+      tile('title', x - 92, y, 1, ignition)
       tile('rule', mid - 75, y + 117)
       button('play', y + 133, intro)
       if (intro) return
@@ -54,10 +58,18 @@ function makeBoard(fight, controls, signs) {
       const x = mid + Math.round(lane + (side - lane) * slide)
       const since = fight.time - fight.pops[id]
       const hop = since < .3 ? Math.sin(Math.PI * since / .3) * 8 : 0
-      const bounce = !won && state.fry.owner === id ? 1.5 * Math.sin(age * 7) : 0
+      let bounce = 0
+      for (const bit of fight.flights) {
+        if (bit.id !== id) continue
+        const t = (fight.time - bit.arrival) / .13
+        if (t >= 0 && t <= 1) bounce += (bit.full ? 7 : 2) * Math.sin(t * Math.PI)
+      }
       const y = Math.round(topY + move * (centerY - topY) - hop - bounce)
       const frame = Math.floor(state.scores[id] * 7 / fryTicks)
       tile('boxes', x - 24, y, 1, 2, frame + id * 57)
+      for (const bit of fight.flights) {
+        if (bit.id === id && fight.time < bit.arrival) arc(bit, x, y + 47)
+      }
       for (let k = 0; k < wins[id]; k++) {
         const wide = Math.min(4, wins[id] - Math.floor(k / 4) * 4)
         tile('win', x - 5 + 12 * (k % 4) - 6 * (wide - 1), y + 68 + 6 * Math.floor(k / 4))
@@ -68,6 +80,32 @@ function makeBoard(fight, controls, signs) {
     if (won && age >= 1.5) {
       const y = buttonY - Math.round(236 * (1 - smooth(1.5, 1.84, age)))
       button('again', y, true)
+    }
+  }
+
+  // Launch from a fixed world position. Resolve the other end against the
+  // current camera every frame, even after a steal or a victory slide.
+  function arc(bit, x, y) {
+    const { full, start, arrival, bend, wind } = bit
+    const elapsed = (fight.time - start) / (arrival - start)
+    const tail = full ? 10 : 5
+    for (let i = tail; i >= 0; i--) {
+      const t = Math.max(0, elapsed - i * .008)
+      const dx = x - bit.x
+      const px = Math.round(bit.x + dx * t * t + (bend * t + wind) * (1 - t))
+      const py = Math.round(bit.y + (y - bit.y) * t - 125 * t * (1 - t))
+      const radius = i ? 0 : full ? 4 : 2
+      for (let d = -radius; d <= radius; d++) {
+        const span = Math.max(0, radius - Math.abs(d))
+        for (let j = -span; j <= span; j++) {
+          const k = board.count++ * 4
+          board.pixels[k] = px + j
+          board.pixels[k + 1] = py + d
+          const r = Math.abs(d) + Math.abs(j)
+          board.pixels[k + 2] = i ? 5 : r === radius ? 9 : r <= +full ? 8 : 5
+          board.pixels[k + 3] = 1 - i / (tail + 1)
+        }
+      }
     }
   }
 

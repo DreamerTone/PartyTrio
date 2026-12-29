@@ -1,9 +1,9 @@
-# Job 5 done
+# Job 6 done
 
-- PLAY launches the fry. Both thumbs work before it lands.
-- Holding fills the boxes. The third fry brings night, the sixth brings the storm and the eighth wins.
-- The winner celebrates under a shower of fries. AGAIN keeps the win marks and resets the boxes.
+- Gold crumbs fly to the carrier’s box and still arrive after a steal.
+- Hits flash, kick and scatter feathers. Losing the fry at six or more slows the whole pier.
+- The fry heats up, the awning springs and the storm washes over the boards.
 
-The bots now hold on longer. Simulated beginners won about 24% and faster players about 59%. Some runaway rounds ended in under a minute.
+Wind moves the picture by up to eight pixels so replays stay in sync. The distant boat, gulls and moths reuse tiny details from the supplied pier and hit art.
 
-I played five matches with browser touch events. Physical iPad performance and human win rates remain unverified.
+I checked browser playback and individual frames. I couldn’t verify 60 fps on a physical iPad.

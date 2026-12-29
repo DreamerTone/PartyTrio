@@ -10,6 +10,11 @@ uniform float wind, rain, swell, horizon, line, feet;
 uniform vec2 moon, beacon, boards, posts[6], ledge[3];
 uniform int gullCount;
 uniform vec3 shadow[3]; // x, y, height above the surface
+uniform bool cloth;
+uniform float swing[18];
+uniform vec2 title;
+uniform vec2 boat;
+uniform vec3 flock[3];
 
 layout(location=0) out vec4 paint;
 layout(location=1) out vec4 emission;
@@ -56,7 +61,7 @@ vec3 wetWood(vec3 c, vec2 p) {
   float jitter = round((grain.a - .5) * 6. + (ripple.b - .5) * (5. + 4. * storm));
 
   vec3 reflection = vec3(0.), strings = vec3(0.), gold = vec3(0.);
-  for (int i = 0; i < lightCount; i++) {
+  for (int i = 0; i <= fry; i++) {
     vec4 source = lights[i];
     bool bulb = lightColors[i].a > .5;
     float radius = i == fry ? 39. : source.z * (bulb ? .30 : .50) * (1. + .14 * storm);
@@ -169,6 +174,15 @@ vec3 sky(vec2 p, inout vec3 lamp) {
     lamp *= .38 + 1.1 * chase;
   }
 
+  if (night < 1. && p.y >= 45. && p.y < 103.) {
+    for (int i = 0; i < 3; i++) {
+      vec2 d = vec2(abs(p.x - flock[i].x), p.y - flock[i].y);
+      if (d.x > 2. || d.y != (d.x == 2. ? flock[i].z : 0.)) continue;
+      // Five distant specks, with the outermost pair beating in the wind.
+      c = mix(c, painted(dayPier, ivec2(55 + int(d.x), 327)).rgb, .79 * (1. - night));
+      lamp *= night;
+    }
+  }
   // The light fans out from the lantern, narrowing as it turns away.
   if (abs(p.y - beacon.y) < 50. && abs(p.x - beacon.x) < 175.) {
     float a = time * .63;
@@ -201,7 +215,7 @@ float glint(vec2 p) {
   return shape * pulse(t, .5, .096);
 }
 
-vec3 sea(vec2 p) {
+vec3 sea(vec2 p, inout vec3 lamp) {
   float depth = p.y - horizon;
   float size = smoothstep(0., 240., depth);
   vec4 swell = field(vec2(p.x * .023 - .46 * time, depth * .29 + time * .33));
@@ -227,6 +241,31 @@ vec3 sea(vec2 p) {
     rough *= 1. + .29 * crest;
     rough += (1. - rough) * vec3(.45, .76, 1.) * flash * smoothstep(.06, .67, rough.g);
     c += storm * (rough - blue);
+  }
+  vec2 ship = p - boat;
+  if (abs(ship.x) <= 9. && ship.y <= 27.) {
+    // At horizon scale the dark taper and single lit pixel on the painted
+    // lamp bracket read as a hull and cabin. Keep its original 1:1 texels.
+    vec3 cabin = painted(stormPier, ivec2(479, 191)).rgb;
+    if (abs(ship.x) <= 8. && ship.y >= -3. && ship.y <= 0.) {
+      vec4 hull = painted(stormPier, ivec2(479, 193) + ivec2(ship));
+      c = mix(c, hull.rgb, hull.a);
+      if (ship.x == 0. && ship.y == -2.) lamp = cabin;
+    } else if (ship.y > 0.) {
+      float width = 1. + ship.y * .075;
+      float dx = ship.x + round((crest * 3. + drift) * width);
+      float beam = exp(-sq(dx / width)) * smoothstep(.26, .68, chop.r);
+      c += (1. - c) * cabin * beam * (1. - smoothstep(1., 27., ship.y));
+    }
+  }
+  if (abs(p.x - title.x) < 105. && depth < 110.) {
+    // Reflect the live tube mask so dark letters leave gaps in the water.
+    vec2 uv = vec2(p.x + round(drift * 8. + crest * 13.),
+                   title.y + 105. - floor(depth * .92 + crest * 16.));
+    if (uv.y >= max(0., title.y + 25.) && uv.y <= title.y + 102.) {
+      vec3 tube = texelFetch(actorGlow, ivec2(uv), 0).rgb;
+      c += (1. - c) * tube * (.33 + .62 * chop.r) * smoothstep(-99., -16., title.y);
+    }
   }
   if (p.y < line || storm == 1.) return c;
 
@@ -337,10 +376,48 @@ vec3 rimLight(vec3 c, ivec2 pos) {
   return c + (1. - c) * vec3(.46, .76, 1.) * light * flash;
 }
 
+// Move the paint and the light mask together. Only the short hanging part
+// swings. The cable above each bulb stays pinned to the pier.
+ivec2 pierPixel(vec2 p) {
+  ivec2 q = ivec2(p);
+  if (cloth && p.x >= 429. && p.x <= 591. && p.y >= 156. && p.y <= 189.) {
+    q.y -= int(round(texelFetch(columns, ivec2(q.x, 0), 0).a * 255.)) - 1;
+  }
+  if (wind > 0. && p.y >= 58. && p.y <= 205. && (p.x < 145. || p.x > 449.)) {
+    for (int i = 0; i < fry; i++) {
+      if (swing[i] == 0.) continue;
+      vec2 d = p + .5 - lights[i].xy;
+      d.x += swing[i];
+      if (abs(d.x) > 8. || d.y < -8. || d.y > 7.) continue;
+      float pivot = smoothstep(-8., -4., d.y) * (1. - smoothstep(5., 8., abs(d.x)));
+      q.x = clamp(q.x - int(round(swing[i] * pivot)), 0, textureSize(artwork, 0).x - 1);
+      break;
+    }
+  }
+  return q;
+}
+
+// Project the four visible silhouettes away from the bolt. The cast is
+// compressed in depth to fit the narrow strip between feet and deck edge.
+float hardShadow(vec2 p) {
+  for (int i = 0; i < 4; i++) {
+    vec2 base = lights[fry].xy + vec2(0., 32.);
+    if (i < 3) base = shadow[i].xy - vec2(0., shadow[i].z);
+    float height = (p.y - feet) * 5.5;
+    vec2 q = vec2(p.x - round((base.x - strike.x) * (feet - base.y + height) * .002),
+                  base.y - floor(height));
+    if (abs(q.x - base.x) > 60. || q.y < 0. || q.x < 0. || q.x >= 640.) continue;
+    float id = texelFetch(actorGlow, ivec2(q), 0).a;
+    if (abs(id - float(i + 1) / 8.) < .01) return 1.;
+  }
+  return 0.;
+}
+
 void main() {
   vec2 p = floor(gl_FragCoord.xy);
   ivec2 pos = ivec2(p);
-  vec4 plank = painted(dayPier, pos);
+  ivec2 wood = pierPixel(p);
+  vec4 plank = painted(dayPier, wood);
   bool solid = plank.a > .5;
   vec3 lamp = vec3(0.);
   vec3 c;
@@ -351,13 +428,13 @@ void main() {
     top = 200. + round(texelFetch(columns, ivec2(pos.x, 0), 0).rgb * 255.);
   }
   if (solid && p.y < line) {
-    vec3 cool = painted(nightPier, pos).rgb;
-    vec3 neon = painted(nightPierLight, pos).rgb;
+    vec3 cool = painted(nightPier, wood).rgb;
+    vec3 neon = painted(nightPierLight, wood).rgb;
     c = mix(plank.rgb, cool, night);
-    lamp = mix(painted(dayPierLight, pos).rgb, neon, night);
+    lamp = mix(painted(dayPierLight, wood).rgb, neon, night);
     if (storm > 0.) {
-      c += storm * (stormWood(pos) - cool);
-      lamp += storm * (painted(stormPierLight, pos).rgb - neon);
+      c += storm * (stormWood(wood) - cool);
+      lamp += storm * (painted(stormPierLight, wood).rgb - neon);
       float bulb = smoothstep(.04, .77, lamp.r);
       c *= 1. - .56 * dip * bulb;
       lamp *= 1. - .82 * dip;
@@ -370,15 +447,23 @@ void main() {
       float falloff = sq(1. - r2) / (1. + 4. * r2);
       float grain = smoothstep(.035, .47, dot(c, vec3(.3, .45, .25)));
       vec3 warmth = lightColors[fry].rgb * lightColors[fry].rgb;
-      c += (1. - c) * warmth * falloff * (.17 + .55 * grain) * mix(.36, 1., night);
+      c += (1. - c) * warmth * falloff * (.17 + .55 * grain) * mix(.36, 1., night) * source.w;
     }
-    if (flash > 0.) c = rimLight(c, pos);
+    for (int i = fry + 1; i < lightCount; i++) {
+      vec2 d = (p - lights[i].xy) / lights[i].z;
+      float strength = sq(max(0., 1. - dot(d, d))) * lights[i].w;
+      c += (1. - c) * lightColors[i].rgb * .42 * strength;
+    }
+    if (flash > 0.) {
+      c = rimLight(c, wood);
+      if (p.y >= feet && p.y < boards.y) c *= 1. - .86 * flash * hardShadow(p);
+    }
   } else {
     if (p.y < horizon) {
       c = sky(p, lamp);
       if (flash > 0.) c = cloudLight(c, p, drops.a, lamp);
     } else {
-      c = sea(p);
+      c = sea(p, lamp);
       if (swell > 0. && p.y > 210.) {
         if (p.y < boards.x) c = roller(c, p, top.x, scroll.x, 0., stripSize.x);
         else c = roller(c, p, top.y, scroll.y, stripSize.x, stripSize.y);

@@ -4,24 +4,56 @@ function makeFight(play, inputs) {
   const state = newFight()
   let effects = state.gulls.map(gullEffects)
   const gulls = state.gulls.map(g => ({
-    sheet: g.id, pixels: new Float32Array(4096), count: 0, x: g.x, y: g.y,
+    sheet: g.id, pixels: new Float32Array(4096), count: 0, x: g.x, y: g.y, drift: 0,
     frame: gullFrame(g, false), facing: g.facing, holding: false, winding: false, pop: 0
   }))
-  const fry = { visible: false, x: 320, y: -42, pixels: new Float32Array(1024), count: 0 }
+  const fry = { visible: false, x: 320, y: -42, pixels: new Float32Array(1024), count: 0,
+    drift: 0, heat: 0, echoes: [] }
+  const hits = [], flights = [], springs = []
+  const awning = layout.platforms[1]
   let crumbs = fryEffects()
   const match = {
-    update, start, state, gulls, fry, phase: 'title', age: 0, time: 0,
+    update, start, state, gulls, fry, hits, flights, springs, dipAt, phase: 'title', age: 0, time: 0,
     wins: [0, 0, 0], pops: [-1, -1, -1], rematch: false,
     get victoryTime() { return match.age - .75 * Math.min(.6, match.age) },
-    get kick() { return kickTime > .045 ? 2 * kick : kickTime > 0 ? kick : 0 }
+    get kick() {
+      const t = match.time - impact
+      return t < .045 ? kick : t < .2 ? Math.round(kick * Math.cos(47 * (t - .045)) * (.2 - t) / .155) : 0
+    }
   }
-  let remainder = 0, kick = 0, kickTime = 0
+  let remainder = 0, kick = 0, impact = -1, slow = 0, lift = 0, echo = 0
+  let frameCost = 1 / 60
 
-  function event({ id, type, x, y, value }, wet) {
+  function dipAt(x) {
+    let dip = 0
+    for (const s of springs) {
+      const t = match.time - s.start
+      dip += (1 - smooth(6, 50, Math.abs(x - s.x))) * 2.6 * Math.sin(t * 24) * (1 - smooth(.04, .32, t))
+    }
+    return clamp(Math.round(dip), -1, 2)
+  }
+
+  function sendCrumb(g, full) {
+    const p = carryPoint(g, gullFrame(g, true))
+    flights.push({ id: g.id, x: clamp(p.x, 2, 637), y: p.y, full, bend: between(-28, 28),
+      start: match.time, arrival: match.time + .62, wind: 0 })
+    lift = match.time + .14
+  }
+
+  function ageEffects(wind) {
+    for (const bit of flights) bit.wind += wind * dt
+    while (flights.length && flights[0].arrival < match.time - .14) flights.shift()
+    while (hits.length && hits[0].start <= match.time - .15) hits.shift()
+    while (springs.length && springs[0].start <= match.time - .32) springs.shift()
+    while (fry.echoes.length && fry.echoes[0].start <= match.time - .132) fry.echoes.shift()
+  }
+
+  function event({ id, type, x, y, value, kind, attacker }, wet) {
     const fx = effects[id]
     const g = state.gulls[id]
     switch (type) {
       case 'fill':
+        sendCrumb(g, true)
         match.pops[id] = match.time
         play('fill', 320 + (id - 1) * 58, value)
         return
@@ -34,6 +66,8 @@ function makeFight(play, inputs) {
         return
       case 'contact': {
         const height = value || undefined
+        if (height && y === awning.y) springs.push({ x, start: match.time })
+        if (height >= 58 && y === deck.y) fx.gaps(x, wet)
         if (height) fx.puff(x, y, 0, .72 + Math.min(1, height / 145), wet)
         play(type, x, below(x, y), wet, height, id)
         return
@@ -42,13 +76,22 @@ function makeFight(play, inputs) {
         fx.feathers(x, y, g.facing)
         play(type, x, value, id)
         return
-      case 'bonk':
-        fx.burst(x, y, value)
+      case 'bonk': {
+        const a = state.gulls[attacker]
+        const dive = kind === 'dive', thrown = kind === 'throw'
+        const cx = thrown ? x - value * 10 : a.x + a.facing * (dive ? 38 : 43)
+        const cy = thrown ? y - 25 : a.y - (dive ? 17 : 18)
+        hits.push({ x: Math.round(cx), y: Math.round(cy), start: match.time })
+        if (thrown) crumbs.shatter(cx, cy)
+        fx.burst(x, y, value, dive, frameCost > .021)
         gulls[id].white = true
-        kick = value
-        kickTime = .095
+        kick = (dive || thrown ? 3 : 2) * value
+        impact = match.time
         break
+      }
       case 'stuck': case 'pop':
+        if (type === 'stuck' && y === awning.y) springs.push({ x, start: match.time })
+        if (type === 'stuck' && y === deck.y) fx.gaps(x, wet)
         fx.puff(x + 32 * g.facing, y, 0, 1.5, wet)
         if (type === 'pop') gulls[id].pop = 36
         break
@@ -86,9 +129,11 @@ function makeFight(play, inputs) {
     Object.assign(state, next)
     effects = state.gulls.map(gullEffects)
     crumbs = fryEffects()
-    for (const p of gulls) p.pop = 0
+    for (const p of gulls) p.pop = p.drift = 0
+    flights.length = hits.length = springs.length = fry.echoes.length = 0
+    fry.drift = fry.heat = slow = kick = lift = echo = 0
     match.phase = 'match'
-    match.age = remainder = kickTime = 0
+    match.age = remainder = 0
     match.pops.fill(-1)
     play('whistle', 320, match.rematch)
   }
@@ -100,7 +145,7 @@ function makeFight(play, inputs) {
     crumbs.scatter(point.x, point.y, 56, 32, 3.7)
     match.phase = 'won'
     match.wins[winner]++
-    match.age = kickTime = 0
+    match.age = kick = slow = 0
     const others = state.gulls.filter(p => p !== g).sort((a, b) => a.x - b.x)
     // A short victory leap brings even a rooftop finish into the frame.
     for (const bird of state.gulls) {
@@ -109,7 +154,17 @@ function makeFight(play, inputs) {
     }
   }
 
-  function update(seconds, wet) {
+  // Offset only the picture, easing the gust out at ground contact.
+  // Collision, aim and all bot decisions still use the replay coordinates.
+  function drift(p, wind, airborne) {
+    p.drift = airborne ? Math.max(-8, p.drift + wind * dt) : Math.min(0, p.drift + 65 * dt)
+  }
+
+  function update(seconds, wet, wind = 0) {
+    frameCost += .06 * (seconds - frameCost)
+    const gasp = Math.min(slow, seconds)
+    slow -= gasp
+    seconds -= .6 * gasp
     const before = match.victoryTime
     match.age += seconds
     if (match.phase === 'title') {
@@ -121,7 +176,8 @@ function makeFight(play, inputs) {
       match.time += seconds
       remainder += seconds
       while (remainder >= dt) {
-        crumbs.step(state, false)
+        ageEffects(wind)
+        crumbs.step(state, wind, false)
         remainder -= dt
       }
       crumbs.plot(fry)
@@ -132,17 +188,30 @@ function makeFight(play, inputs) {
     remainder += seconds
     while (remainder + 1e-10 >= dt) {
       match.time += dt
-      kickTime -= dt
+      ageEffects(wind)
+      const f = state.fry, owner = f.owner
       for (const e of stepFight(state, inputs)) event(e, wet)
+      if (owner >= 0 && f.owner !== owner && state.scores[owner] >= 6 * fryTicks) slow = .35
+      if (f.owner >= 0 && (owner !== f.owner || match.time >= lift)) sendCrumb(state.gulls[f.owner], false)
+      const held = f.owner < 0 ? 0 : (state.tick - f.heldSince) * dt
+      fry.heat = smooth(0, 6, held)
+      drift(fry, wind, f.owner < 0 && f.rest < 0 && f.y < deck.y - 30)
+      if (f.owner >= 0) fry.drift = 0
+      if (f.projectile >= 0 && state.tick >= echo) {
+        echo = state.tick + 8
+        fry.echoes.push({ x: Math.round(f.x + fry.drift), y: Math.round(f.y),
+          turn: (Math.round(f.angle) % 48 + 48) % 48, start: match.time })
+      }
       for (const input of inputs) {
         if (input) input.pressed = input.action = false
       }
       for (const g of state.gulls) {
+        drift(gulls[g.id], wind, g.glide && !g.grounded && !g.freeze && g.mode === 'free')
         if (gulls[g.id].pop) gulls[g.id].pop--
         const running = Math.abs(g.vx) >= (state.fry.owner === g.id ? 150 : 175)
-        effects[g.id].step(dt, g.x, g.y, g.vx, running && !g.freeze && g.mode !== 'hit')
+        effects[g.id].step(dt, g.x, g.y, g.vx, running && !g.freeze && g.mode !== 'hit' && g.mode !== 'dive', wind)
       }
-      crumbs.step(state)
+      crumbs.step(state, wind, true, held)
       remainder -= dt
       if (state.winner >= 0) {
         finish()
@@ -161,6 +230,8 @@ function makeFight(play, inputs) {
       pose.y = lerp(g.lastY, g.y)
       pose.facing = g.facing
       pose.surface = below(pose.x, pose.y)
+      pose.x = Math.max(34, pose.x + Math.round(pose.drift))
+      if (pose.surface === awning && pose.y === awning.y) pose.y += dipAt(pose.x)
       // Bury the bill two pixels, then spring clear without moving the
       // collision body or delaying the player's next input.
       if (g.mode === 'stuck') pose.y += 2
@@ -170,7 +241,7 @@ function makeFight(play, inputs) {
       pose.dim = g.mode !== 'hit' && g.mode !== 'dizzy' && g.shield > 0 && Math.floor(g.shield / 18) % 2 === 1
       pose.marker = g.marker > 0
       pose.bob = Math.round(Math.sin(state.tick * dt * 8) * 3)
-      effects[g.id].plot(pose)
+      effects[g.id].plot(pose, g.mode === 'dive')
       if (g.mode === 'dizzy') stars(pose, g.timer)
     }
     fry.visible = f.visible
@@ -181,7 +252,7 @@ function makeFight(play, inputs) {
       fry.y = point.y
       fry.turn = point.angle
     } else {
-      fry.x = lerp(f.lastX, f.x)
+      fry.x = Math.max(34, lerp(f.lastX, f.x) + Math.round(fry.drift))
       fry.y = lerp(f.lastY, f.y)
       fry.turn = (lerp(f.lastAngle, f.angle) % 48 + 48) % 48
     }
@@ -262,8 +333,17 @@ function stars(pose, timer) {
 }
 
 function fryEffects() {
-  let trail = 0
+  let trail = 0, ember = 0
   const crumbs = []
+  function shatter(x, y) {
+    // Clear the star before slowing into a short arc of golden fragments.
+    for (let i = 0; i < 22 && crumbs.length < 64; i++) {
+      const angle = (i + Math.random()) * Math.PI / 22
+      const speed = between(112, 203)
+      crumbs.push({ x, y, vx: speed * Math.cos(angle), vy: -speed * Math.sin(angle),
+        life: between(.36, .58), size: i % 3 ? 2 : 4 })
+    }
+  }
   function scatter(cx, cy, n, spread, force) {
     for (let i = 0; i < n && crumbs.length < 64; i++) {
       crumbs.push({ x: cx + between(-spread, spread), y: cy + between(-5, 4),
@@ -272,7 +352,7 @@ function fryEffects() {
         size: (Math.random() < .3 ? 2 : 1) * (force > 2 ? 2 : 1) })
     }
   }
-  function step(s, trailing = true) {
+  function step(s, wind, trailing, held) {
     const f = s.fry, g = s.gulls[f.owner]
     const moving = g ? g.vx || g.vy || g.mode === 'windup' : f.rest < 0 || f.vx
     if (trailing && f.visible && moving && (trail -= dt) <= 0) {
@@ -280,11 +360,21 @@ function fryEffects() {
       scatter(p.x, p.y, 1, 28, .5)
       trail = between(.028, .067)
     }
+    if (trailing && held >= 3 && (ember -= dt) <= 0 && crumbs.length < 44) {
+      const p = carryPoint(g, gullFrame(g, true))
+      const spark = held >= 6
+      const along = between(-33, 33)
+      crumbs.push({ x: p.x + along * Math.cos(p.angle * radians),
+        y: p.y + along * Math.sin(p.angle * radians),
+        vx: between(-1, 1) * (spark ? 92 : 19), vy: -between(35, spark ? 143 : 54),
+        life: between(.23, .49), size: spark ? 3 : 1, ember: true })
+      ember = spark ? .048 : .17
+    }
     for (let i = crumbs.length - 1; i >= 0; i--) {
       const bit = crumbs[i]
-      bit.x += bit.vx * dt
+      bit.x += (bit.vx + wind) * dt
       bit.y += bit.vy * dt
-      bit.vy += 360 * dt
+      bit.vy += (bit.ember ? 65 : 360) * dt
       bit.life -= dt
       if (bit.life <= 0 || bit.y > deck.y + 4) crumbs.splice(i, 1)
     }
@@ -294,21 +384,21 @@ function fryEffects() {
     for (const bit of crumbs) {
       for (let j = 0; j < bit.size; j++) {
         const i = pose.count++ * 4
-        pose.pixels[i] = Math.round(bit.x) + j % 2
-        pose.pixels[i + 1] = Math.round(bit.y) + Math.floor(j / 2)
+        pose.pixels[i] = Math.round(bit.x + (bit.ember ? -j * bit.vx / 100 : j % 2))
+        pose.pixels[i + 1] = Math.round(bit.y) + (bit.ember ? j : Math.floor(j / 2))
         pose.pixels[i + 2] = 5
         pose.pixels[i + 3] = Math.min(1, bit.life * 4) * (j ? .72 : 1)
       }
     }
   }
-  return { scatter, step, plot }
+  return { scatter, shatter, step, plot }
 }
 
 function gullEffects() {
   const motes = []
   let trail = 0
   function puff(x, y, side, size, wet) {
-    for (let n = 0; n < size * 9; n++) {
+    for (let n = 0; n < size * 9 && motes.length < 64; n++) {
       const dir = side || (n % 2 ? -1 : 1)
       const water = Math.random() < wet
       motes.push({ type: water ? 2 : 1, age: 0, life: between(.15, .32),
@@ -316,23 +406,32 @@ function gullEffects() {
         vx: dir * between(19, 75) * size, vy: -between(14, water ? 94 : 45) * size })
     }
   }
+  function gaps(x, wet) {
+    for (let i = 0; i < 12 && motes.length < 64; i++) {
+      const side = i % 2 ? 1 : -1
+      motes.push({ type: Math.random() < wet ? 2 : 1, age: 0, life: .37,
+        x: x + side * 19, y: deck.y + 2, floor: deck.y + 2, gravity: 715,
+        vx: side * between(10, 52), vy: -between(64, 138) })
+    }
+  }
   function feathers(x, y, dir) {
     const count = Math.random() < .5 ? 2 : 3
-    for (let n = 0; n < count; n++) {
+    for (let n = 0; n < count && motes.length < 64; n++) {
       motes.push({ type: 3, age: 0, life: between(.87, 1.4), phase: n * 2.5,
         x: x - dir * between(12, 24), y: y - between(18, 35),
         vx: -dir * between(16, 35), vy: between(-26, -4) })
     }
   }
-  function burst(x, y, dir) {
-    for (let i = 0; i < 14; i++) {
-      motes.push({ type: 3, age: 0, life: between(.42, 1.05), phase: i * 2.4,
+  function burst(x, y, dir, dive, busy) {
+    const amount = (dive ? 24 : 16) * (busy ? .5 : 1)
+    for (let i = 0; i < amount && motes.length < 88; i++) {
+      motes.push({ type: 3, age: 0, life: Infinity, phase: i * 2.4,
         x: x + between(-13, 13), y: y - between(13, 37),
-        vx: dir * between(-155, 182), vy: between(-172, 12) })
+        vx: dir * between(-192, 275), vy: between(-175, -20), floor: deck.y + between(-5, 10) })
     }
   }
-  function step(dt, x, y, vx, fast) {
-    if (fast && (trail -= dt) <= 0) {
+  function step(dt, x, y, vx, fast, wind) {
+    if (fast && motes.length < 64 && (trail -= dt) <= 0) {
       trail = between(.032, .065)
       motes.push({ type: 4, age: 0, life: .115, x: x - Math.sign(vx) * between(22, 31),
         y: y - between(14, 40), vx: -vx * .16, vy: 0, length: between(7, 17) })
@@ -340,17 +439,39 @@ function gullEffects() {
     for (let i = motes.length - 1; i >= 0; --i) {
       const m = motes[i]
       m.age += dt
-      if (m.type === 2) m.vy += 760 * dt
-      if (m.type === 3) m.vy = Math.min(44, m.vy + 195 * dt)
-      m.x += m.vx * dt
-      m.y += m.vy * dt
-      if (m.age >= m.life || (m.type === 2 && m.y >= m.floor)) motes.splice(i, 1)
+      if (!m.settled) {
+        if (m.gravity || m.type === 2) m.vy += (m.gravity || 760) * dt
+        if (m.type === 3) {
+          m.vy = Math.min(58, m.vy + 270 * dt)
+          m.vx *= 1 - 3.8 * dt
+        }
+        m.x += (m.vx + (m.type === 3 ? wind : 0)) * dt
+        m.y += m.vy * dt
+        if (m.type === 3 && m.y >= m.floor) {
+          m.settled = true
+          m.y = m.floor
+          m.life = m.age + 1.25
+        }
+      }
+      if (m.age >= m.life || ((m.gravity || m.type === 2) && m.y >= m.floor)) motes.splice(i, 1)
     }
   }
-  function plot(pose) {
+  function plot(pose, diving) {
     pose.count = 0
+    if (diving) {
+      for (let lane = -1; lane <= 1; lane++) {
+        const length = [17, 28, 21][lane + 1]
+        for (let n = 0; n < length; n++) {
+          const i = pose.count++ * 4
+          pose.pixels[i] = pose.x - pose.facing * (35 + n + lane * 5)
+          pose.pixels[i + 1] = pose.y - 54 - n + lane * 5
+          pose.pixels[i + 2] = 4
+          pose.pixels[i + 3] = .97 * (1 - (n / length) ** 2)
+        }
+      }
+    }
     for (const m of motes) {
-      const fade = 1 - m.age / m.life
+      const fade = m.settled ? Math.min(1, (m.life - m.age) * 2) : 1 - m.age / m.life
       const pixel = (dx, dy, opacity) => {
         const i = pose.count++ * 4
         pose.pixels[i] = Math.round(m.x + dx)
@@ -362,9 +483,9 @@ function gullEffects() {
         for (let i = 0; i < m.length * fade; i++) pixel(i * Math.sign(m.vx), 0, .64 * fade)
       } else if (m.type === 3) {
         const angle = m.age * 10 + m.phase
-        const dx = 5 * Math.sin(angle), dy = 2 * Math.cos(angle)
+        const dx = m.settled ? 0 : 5 * Math.sin(angle), dy = m.settled ? 0 : 2 * Math.cos(angle)
         for (let i = -2; i <= 2; i++) {
-          const slope = Math.round(i * .8 * Math.cos(angle))
+          const slope = m.settled ? 0 : Math.round(i * .8 * Math.cos(angle))
           pixel(dx + i, dy + slope, .96)
           if (Math.abs(i) < 2) pixel(dx + i, dy + slope - 1, .67)
         }
@@ -380,5 +501,5 @@ function gullEffects() {
       }
     }
   }
-  return { puff, feathers, burst, step, plot }
+  return { puff, gaps, feathers, burst, step, plot }
 }

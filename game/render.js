@@ -68,7 +68,7 @@ void main() {
   gl_Position = vec4(uv * 2. - 1., 0., 1.);
 }`
 
-function renderer(gl, images, sprites, frySheet, marker, signs) {
+function renderer(gl, images, sprites, frySheet, hitSheet, marker, signs) {
   const [w, h] = layout.canvas
   gl.disable(gl.DITHER)
   gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
@@ -151,8 +151,8 @@ function renderer(gl, images, sprites, frySheet, marker, signs) {
   const actors = target(w, h, 2)
   sources.push(...actors.textures)
   const sprite = img => texture(img.width, img.height, img, gl.NEAREST)
-  const fryTexture = sprite(frySheet), arrow = sprite(marker)
-  const sheets = sprites.map(([paint, normal]) => [sprite(paint), sprite(normal), fryTexture, arrow])
+  const fryTexture = sprite(frySheet), arrow = sprite(marker), star = sprite(hitSheet)
+  const sheets = sprites.map(([paint, normal]) => [sprite(paint), sprite(normal), fryTexture, arrow, star])
   // Stack the interface strips once. Signs have their own emission mask
   // immediately to the right of the paint. The other sprites never bloom.
   const atlas = [texture(signs.boxes[0].width, Object.values(signs).reduce((sum, [img]) => sum + img.height, 0),
@@ -208,6 +208,25 @@ function renderer(gl, images, sprites, frySheet, marker, signs) {
   // power changes its reflection on the next frame without a new texture.
   const positions = new Float32Array(24 * 4)
   const colors = new Float32Array(positions.length)
+  const swing = new Float32Array(lights.length)
+  const offsets = u('swing[0]'), cloth = u('cloth'), title = u('title')
+  const boat = u('boat'), flock = u('flock[0]')
+  const birds = new Float32Array(9)
+  function bay(time) {
+    // Cross the visible channel, alternating direction each trip.
+    const lap = Math.floor((time + 7) / 64)
+    const along = ((time + 7) % 64) * 13
+    const x = lap % 2 ? 660 - along : along + 72
+    gl.uniform2f(boat, Math.round(x), layout.horizon + 4 + Math.round(.72 * Math.sin(time * 3)))
+    for (let i = 0; i < 3; i++) {
+      const t = (time + 4) % 26 - i * .48
+      birds[3*i] = Math.round(674 - t * 46)
+      birds[3*i+1] = Math.round(74 + 14 * Math.sin(t * .51) + (i === 1 ? -8 : i * 4) + 3 * Math.cos(2 * t))
+      birds[3*i+2] = Math.round(Math.sin(t * 8))
+    }
+    gl.uniform3fv(flock, birds)
+  }
+  let lightCount
   function lightUniforms(location) {
     gl.uniform3f(location('sun'), sun.x, sun.y, sun.r)
     gl.uniform1i(location('fries'), lights.findIndex(l => l.kind === 'neon-fries'))
@@ -219,7 +238,7 @@ function renderer(gl, images, sprites, frySheet, marker, signs) {
     const count = location('lightCount'), pos = location('lights[0]'), rgb = location('lightColors[0]')
     return (time, mood, fx) => {
       gl.uniform1i(fry, lights.length)
-      gl.uniform1i(count, lights.length + 1)
+      gl.uniform1i(count, lightCount)
       gl.uniform4fv(pos, positions)
       gl.uniform4fv(rgb, colors)
       gl.uniform1f(clock, time)
@@ -231,12 +250,13 @@ function renderer(gl, images, sprites, frySheet, marker, signs) {
       gl.uniform1f(sputter, fx.sputter)
     }
   }
-  function updateLights(fry) {
+  function updateLights({ fry, hits, time }, sign, clock, fx) {
     for (let i = 0; i < lights.length; i++) {
       const { x, y, radius, color, kind, power = 1 } = lights[i]
       const rgb = parseInt(color.slice(1), 16)
       const j = i * 4
-      positions[j] = x
+      swing[i] = kind === 'bulb' ? Math.round(fx.gust * (2.3 * Math.sin(5 * clock - x * .032) - .65)) : 0
+      positions[j] = x + swing[i]
       positions[j + 1] = y
       positions[j + 2] = radius
       positions[j + 3] = power
@@ -246,22 +266,39 @@ function renderer(gl, images, sprites, frySheet, marker, signs) {
       colors[j + 3] = +(kind === 'bulb')
     }
     // Keep the moving light independent of the pier's electrical circuits.
-    const j = lights.length * 4
-    positions[j] = fry.x
-    positions[j + 1] = fry.y
-    positions[j + 2] = 130
-    positions[j + 3] = +fry.visible
-    colors[j] = 1
-    colors[j + 1] = .71
-    colors[j + 2] = .24
+    lightCount = lights.length
+    function add(x, y, radius, strength, r, g, b) {
+      const j = lightCount++ * 4
+      positions.set([x, y, radius, strength], j)
+      colors.set([r, g, b, 0], j)
+    }
+    add(fry.x, fry.y, 130, fry.visible ? 1 + .65 * fry.heat : 0, 1, .71, .24)
+    for (const hit of hits) {
+      const t = time - hit.start
+      add(hit.x, hit.y, 89, 1.7 * (1 - smooth(.043, .15, t)), 1, .64, .29)
+    }
+    if (sign) {
+      // The two rows follow the same ignition sequence as the neon tubes.
+      const power = (first, end) => {
+        let lit = 0
+        for (let i = first; i < end; i++) {
+          const t = sign.ignition - i * .107
+          if (t >= 0 && (t <= .044 || t >= .089)) lit++
+        }
+        return lit / (end - first)
+      }
+      add(sign.x, sign.y + 44, 202, .48 * power(0, 3) * smooth(-58, 0, sign.y), 1, .55, .03)
+      add(sign.x, sign.y + 84, 194, .94 * power(3, 8) * smooth(-100, -40, sign.y), 1, .04, .39)
+    }
   }
 
   gl.uniform3f(u('stripSize'), small, medium, big)
   const scroll = u('scroll'), wind = u('wind'), rain = u('rain'), swell = u('swell')
 
-  const actor = program(actorShader, ['sheet', 'normals', 'frySheet', 'arrow'], shader(gl.VERTEX_SHADER, actorVertex))
+  const actor = program(actorShader, ['sheet', 'normals', 'frySheet', 'arrow', 'hitSheet'], shader(gl.VERTEX_SHADER, actorVertex))
   const actorLight = lightUniforms(actor.uniform)
   const origin = actor.uniform('origin'), pose = actor.uniform('pose'), status = actor.uniform('status')
+  const silhouette = actor.uniform('silhouette')
   const { cell: [cw, ch], anchor: [ax, ay], columns } = gullArt
   gl.uniform2i(actor.uniform('anchor'), ax, ay)
   gl.uniform2f(actor.uniform('size'), w, h)
@@ -284,17 +321,42 @@ function renderer(gl, images, sprites, frySheet, marker, signs) {
     }
   }
 
-  function drawFry({ x, y, turn }) {
+  function drawFry({ x, y, turn }, opacity = 1) {
     gl.viewport(x - 42, y - 42, 84, 84)
     gl.uniform2i(origin, turn % 8 * 84, Math.floor(turn / 8) * 84)
     gl.uniform3i(pose, x, y, 0)
+    gl.uniform3i(status, Math.round(255 * opacity), 0, 0)
     paint()
   }
 
-  function drawGull({ x, y, frame, facing, rotation, white, dim }) {
+  function drawHit({ x, y, start }, time) {
+    gl.viewport(x - 32, y - 32, 64, 64)
+    gl.uniform2i(origin, 64 * Math.min(4, Math.floor((time - start) / .03)), 0)
+    gl.uniform3i(pose, x, y, 3)
+    paint()
+  }
+
+  function moths(time, night) {
+    if (night <= 0) return
+    // Use the tiny gold flecks on the final frame as fluttering motes.
+    for (const i of [5, 10]) {
+      const t = time * 4.4 + i
+      const x = Math.round(lights[i].x + 17 * Math.sin(t) + 3 * Math.cos(t * 2.6))
+      const y = Math.round(lights[i].y + 7 * Math.sin(2 * t) - 4 * Math.cos(.7 * t))
+      gl.viewport(x, y, 4, 3)
+      if (Math.sin(t * 11) > 0) gl.uniform2i(origin, 264, 25)
+      else gl.uniform2i(origin, 293, 8)
+      gl.uniform3i(pose, x, y, 4)
+      gl.uniform3i(status, Math.round(night * 232), 0, 0)
+      paint()
+    }
+  }
+
+  function drawGull({ x, y, frame, sheet, facing, rotation, white, dim }) {
     if (rotation) gl.viewport(x - cw / 2, y - 31 - ch / 2, cw, ch)
     else gl.viewport(x - (facing > 0 ? ax : cw - 1 - ax), y - ay, cw, ch)
     gl.uniform3i(status, rotation, +white, +dim)
+    gl.uniform1f(silhouette, (sheet + 1) / 8)
     gl.uniform2i(origin, frame % columns * cw, Math.floor(frame / columns) * ch)
     gl.uniform3i(pose, x, y, facing)
     paint()
@@ -319,17 +381,20 @@ function renderer(gl, images, sprites, frySheet, marker, signs) {
 
   const paint = () => gl.drawArrays(gl.TRIANGLES, 0, 3)
   const emission = [scene.textures[1]]
-  return (time, mood, fx, gulls, fry, kick, board) => {
-    updateLights(fry)
+  return (time, mood, fx, fight, board) => {
+    const { gulls, fry, kick, hits } = fight
     const dx = kick ? -kick : fx.shake[0], dy = fx.shake[1]
     pass(ui, actors, atlas)
     gl.clear(gl.COLOR_BUFFER_BIT)
     board.draw(tile, dx, dy)
+    updateLights(fight, board.title, time, fx)
     pass(actor, actors, sheets[0])
     actorLight(time, mood, fx)
+    moths(time, mood.night)
     drawPoints(board)
     for (const gull of gulls) drawPoints(gull)
     drawPoints(fry)
+    for (const copy of fry.echoes) drawFry(copy, .52 * (1 - (fight.time - copy.start) / .132))
     if (fry.visible) drawFry(fry)
     let sheet = 0
     // Red is player zero and always gets the front layer.
@@ -349,18 +414,25 @@ function renderer(gl, images, sprites, frySheet, marker, signs) {
       ledges.set(gull.surface.x, i * 2)
     }
     if (gulls[0].marker) drawMarker(gulls[0])
+    for (const hit of hits) drawHit(hit, fight.time)
     pass(draw, scene, sources)
     sceneLight(time, mood, fx)
+    bay(time)
     gl.uniform1i(gullCount, gulls.length)
     gl.uniform3fv(shadow, shadows)
     gl.uniform2fv(ledge, ledges)
     gl.uniform1f(wind, mood.wind)
     gl.uniform1f(rain, mood.rain)
     gl.uniform1f(swell, mood.swell)
-    if (mood.wind || mood.storm) {
+    gl.uniform1fv(offsets, swing)
+    gl.uniform1i(cloth, fight.springs.length > 0)
+    gl.uniform2f(title, board.title?.x ?? -500, board.title?.y ?? 0)
+    if (mood.wind || mood.storm || fight.springs.length) {
       gl.uniform3fv(scroll, fx.scroll)
       gl.activeTexture(gl.TEXTURE0 + 2)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, 1, gl.RGBA, gl.UNSIGNED_BYTE, fx.heights)
+    }
+    if (mood.wind || mood.storm) {
       gl.activeTexture(gl.TEXTURE0 + 3)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, fx.mask)
     }

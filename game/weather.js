@@ -24,11 +24,13 @@ function makeWeather(play) {
   }
 
   let age = 0, shakeAt = -1, nextStrike, lastStrike = -10
-  const drops = [], splashes = [], rings = [], drips = []
+  const drops = [], splashes = [], rings = [], drips = [], runoff = []
   const [roof, awning, ...crates] = platforms
   const tips = [435, 448, 461, 475, 488, 501, 514, 528, 541, 554, 567, 580]
   const inside = (x, surface) => x >= surface.x[0] && x <= surface.x[1]
   const onDeck = x => x > 174 && x < 511
+  const dip = x => heights[Math.round(x) * 4 + 3] - 1
+  const maxSpray = 1680
   const makeDrop = (back, first) => ({
     back, x: between(0, w), y: first ? between(-20, h) : -1,
     speed: back ? between(205, 315) : between(385, 560),
@@ -37,12 +39,12 @@ function makeWeather(play) {
   })
 
   function splash(x, y, count, strength) {
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < count && splashes.length < maxSpray; i++) {
       const speed = between(24, 63) * strength
       splashes.push({ x, y, vx: between(-47, 34) * strength, vy: -speed,
         surface: y + 1, gravity: 460, size: 1, alpha: between(90, 207), life: 0 })
     }
-    if (y >= floor.back && y < floor.front && onDeck(x)) {
+    if (rings.length < 120 && y >= floor.back && y < floor.front && onDeck(x)) {
       rings.push({ x: Math.round(x), y: Math.round(y), radius: between(5, 13), age: 0 })
     }
   }
@@ -52,7 +54,7 @@ function makeWeather(play) {
     if (next < roof.y || y > floor.front) return
     if (depth < .44) {
       if (y < roof.y && next >= roof.y && inside(x, roof)) return roof.y
-      const top = awning.y + Math.max(0, Math.round((449 - x) * .85))
+      const top = awning.y + Math.max(0, Math.round((449 - x) * .85)) + dip(x)
       if (y < top && next >= top && inside(x, awning)) return top
     }
     if (depth < .72) {
@@ -96,7 +98,7 @@ function makeWeather(play) {
       d.t += dt
       if (d.t < -.31) continue
       const x = tips[i] - Math.max(0, d.t) ** 2 * 49 * slant
-      const y = 186 + Math.max(0, d.t) ** 2 * 310
+      const y = 186 + dip(tips[i]) + Math.max(0, d.t) ** 2 * 310
       const hit = landing(x, d.y, y, .5)
       const len = d.t < 0 ? 1 + Math.floor(8 * (d.t + .31)) : 2 + Math.floor(d.t * 12)
       for (let j = 0; j < len; j++) {
@@ -115,7 +117,7 @@ function makeWeather(play) {
     play?.('wave', x, giant, scale)
     const count = giant ? 850 : 96 * scale
     const spread = giant ? 49 : 11
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < count && splashes.length < maxSpray; i++) {
       const side = between(-1, 1)
       const jet = (1 - .48 * side * side) * between(.34, 1)
       const speed = jet * (giant ? 380 : 188 * scale)
@@ -125,7 +127,7 @@ function makeWeather(play) {
         vx: side * between(20, giant ? 113 : 78) - between(0, giant ? 88 : 32),
         vy: -speed, gravity: 480, surface: y + 20, life: -between(0, .19),
         size: between(1, giant ? 3.3 : 2), alpha: between(105, 254),
-        deck: giant && speed > 214 ? between(floor.back + 4, floor.front - 1) : 0
+        deck: giant && speed > 214 ? between(floor.back + 4, floor.front - 6) : 0
       })
     }
   }
@@ -138,8 +140,15 @@ function makeWeather(play) {
       d.x += d.vx * dt
       d.y += (d.vy + d.gravity * dt * .5) * dt
       d.vy += d.gravity * dt
-      if (d.vy > 0 && (d.y >= d.surface || (d.deck && d.y >= d.deck && onDeck(d.x)))) {
-        if (d.deck && onDeck(d.x)) splash(d.x, d.deck, 4, 1.36)
+      const landed = d.deck && d.y >= d.deck && (onDeck(d.x) || d.deck >= floor.feet)
+      if (d.vy > 0 && (d.y >= d.surface || landed)) {
+        if (landed) {
+          splash(d.x, d.deck, 3, 1.36)
+          if (runoff.length < 160) {
+            runoff.push({ x: d.x, y: d.deck, vx: d.vx * .13,
+              seam: Math.ceil((d.deck - floor.back) / 5) * 5 + floor.back, age: 0 })
+          }
+        }
         splashes[i] = splashes[splashes.length - 1]
         splashes.pop()
         continue
@@ -150,6 +159,22 @@ function makeWeather(play) {
       if (size > 1.25) pixel(x, y + 1, spray, d.alpha * .74)
       if (size > 1.7) pixel(x + 1, y, spray, d.alpha * .84)
       if (size > 2.35) pixel(x + 1, y + 1, spray, d.alpha)
+    }
+    // Sheets of foam fan out towards a plank seam, sink into it, then
+    // bead under the pier. The spray channel composites above the players.
+    for (let i = runoff.length - 1; i >= 0; i--) {
+      const r = runoff[i]
+      r.age += dt
+      const t = r.age / .56
+      const x = Math.round(r.x + r.vx * Math.min(t, 1))
+      if (t < 1) {
+        const y = Math.round(r.y + (r.seam - r.y) * smooth(0, .7, t))
+        const width = Math.round(7 * Math.sin(t * Math.PI))
+        for (let j = -width; j <= width; j++) pixel(x + j, y, spray, 175 * (1 - t))
+      } else if (t < 1.8) {
+        const y = floor.beamBottom + Math.round(121 * (t - 1) ** 2)
+        for (let j = 0; j < 6 && y - j > floor.beamBottom; j++) pixel(x, y - j, spray, 148 - 22 * j)
+      } else runoff.splice(i, 1)
     }
     for (let i = rings.length - 1; i >= 0; i--) {
       const r = rings[i]
@@ -185,7 +210,7 @@ function makeWeather(play) {
       const lap = Math.round(along / width)
       const t = (along - lap * width) / speed
       // One post farther left each pass, giving ~10 seconds between slams.
-      const giant = hit.crest === 148 && lap === posts.length - hit.index
+      const giant = hit.crest === 148 && hit.index < posts.length - 1 && (lap + hit.index) % posts.length === 0
       if (giant && Math.abs(t) < 1) {
         center = hit.x - t * speed
         slam = smooth(-.94, -.04, t) * (1 - smooth(.02, .79, t))
@@ -269,11 +294,14 @@ function makeWeather(play) {
     }
   }
 
-  function update(time, dt, mood, entering) {
+  function update(time, dt, mood, entering, fight) {
+    if (fight?.springs.length || mood.wind) {
+      for (let x = 429; x <= 591; x++) heights[4*x+3] = 1 + (fight?.dipAt(x) || 0)
+    }
     if (!entering && !mood.wind && !mood.rain && !mood.swell && !mood.storm) {
       if (age) {
-        age = state.flash = state.dip = state.sputter = 0
-        drops.length = splashes.length = rings.length = drips.length = 0
+        age = state.flash = state.dip = state.sputter = state.gust = 0
+        drops.length = splashes.length = rings.length = drips.length = runoff.length = 0
         state.shake.fill(0)
         shakeAt = -1
       }

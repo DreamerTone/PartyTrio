@@ -10,13 +10,14 @@
 - `game/bots.js` plans taps and runs with a 0.25–0.40 second reaction delay. Green pursues loose fries and seeks height. Sailor hunts the carrier from above. They take turns pursuing Red, pressure a leading carrier, and save throws for close calls. Hits give three seconds of protection from the moment of impact.
 - `game/gull.js` handles movement, one-way landings, attacks and animation. Carrying means speed 150, a 66-pixel jump, two flaps of 36 and 26 pixels and no glide. Everyone reaches x 34–606.
 - `game/fry.js` handles the rotating fry, automatic pickup, bounces, throws and spills. The opening kick and rematch drop must touch the deck before pickup. The thrower waits 0.3 seconds. After a hit the victim waits 0.6 seconds and the others wait 0.12.
-- `game/fight-view.js` interpolates poses and turns events into particles, hit flashes, shake and sound. It also stages the opening, quarter-speed burst and victory poses. A bobbing arrow marks Red for four seconds at first and 1.5 seconds after getting back up.
-- `game/board.js` anchors the signs and score boxes to the visible safe area. `game/ui.frag` draws the interface from one atlas before the gulls, using each neon sign’s glow mask.
+- `game/fight-view.js` interpolates poses and stages the opening and celebration. A bobbing arrow marks Red for four seconds at first and 1.5 seconds after getting back up.
+- Hit events name the attacker and move. The view handles the five-frame impact, kick, feathers, dive streaks, throw trail, fry heat and landings. Losing the fry with six or more filled slots slows the scene to 40% for 0.35 seconds. Wind offsets stay within eight pixels of the simulated bodies.
+- `game/board.js` anchors the signs and score boxes to the visible safe area. Crumbs leave the fry with a destination gull ID, so the original box still catches them after a steal. `game/ui.frag` uses the signs’ glow masks.
 - `game/art/gull/gull.json` maps all three sheets to the fry's center and turn. Mirror the x offset and use (24 − turn) modulo 48 for left.
 - `game/sound.js` starts stereo Web Audio on the first gesture and suspends when hidden. It follows the weather, gulls and fry. Each gull has a voice. The bots have quieter wings and footsteps.
-- `game/weather.js` moves the wave rows, times impacts at the posts and simulates rain, spray, ripples and lightning. Four coverage masks share one texture.
-- `game/render.js` sets up WebGL 2 and blooms the lights from half to sixteenth size. The twelve paintings share one texture array. The scene uses seven samplers.
-- `game/actor.frag` draws the fry behind all three gulls, with Red in front. Hit poses rotate in exact quarter turns. The pier and gulls share the lights in `game/lighting.glsl`, including the moving gold light with a radius of 130.
+- `game/weather.js` moves the wave rows, times impacts at the posts and simulates rain, spray, runoff, ripples and lightning. Four coverage masks share one texture. The fourth channel of the wave heights carries the awning dip.
+- `game/render.js` sets up WebGL 2, animates the bay and bulbs and blooms the lights from half to sixteenth size. The twelve paintings share one texture array. The scene uses seven samplers and the actor pass uses five.
+- `game/actor.frag` draws the fry behind all three gulls, Red in front and the impact star on top. The glow buffer marks silhouettes for lightning shadows. The pier and gulls share the lights in `game/lighting.glsl`, including the fry, title and impacts.
 - `game/scene.frag` draws the shadow and wet reflection, then blends the actor layer behind the front waves, spray and near rain. Only light sources feed the bloom pass.
 - The sunset floor is dry. At night and in the storm, each entry in `layout.lights` casts a broken streak. Update its `x`, `y` or optional `power` before rendering to move or dim it.
 - `game/page.html` and `game/manifest.webmanifest` set up Safari and the Home Screen.
