@@ -12,6 +12,7 @@ import {
   type Match,
 } from './rules'
 
+const seconds = (value: number) => (Math.ceil(value * 10) / 10).toFixed(1) + 's'
 const color = ['#ff6f73', '#4de9b8', '#69c9ff']
 const place = ['Bedroom', 'Living room', 'Laundry']
 export function hud(
@@ -118,13 +119,13 @@ export function hud(
         direction(me, center, yaw) + ' • Night-light • ' + Math.ceil(r) + ' m'
       )
     if (c.hit > 0) return c.hp + ' of 3 left • Get behind a wall'
-    if (c.shield > 0) return 'Protected for ' + c.shield.toFixed(1) + 's'
+    if (c.shield > 0) return 'Protected for ' + seconds(c.shield)
     if (mark && me.ground && intercept(d, landing) < 1)
       return 'Cover ahead • ' + jump + ' then ' + (touch ? 'Sock' : b)
     if (mark)
       return (
         (me.cool > 0
-          ? 'Reload ' + (Math.ceil(me.cool * 10) / 10).toFixed(1) + 's'
+          ? 'Reload ' + seconds(me.cool)
           : b + (me.ground ? ' • Fire at ' : ' • Lob at ')) +
         (me.cool > 0 ? ' • ' : '') +
         mark.profile.name
@@ -147,19 +148,13 @@ export function hud(
       (touch ? '' : a + ' ') +
       build +
       '</span><b>' +
-      (c.build > 0
-        ? (Math.ceil(c.build * 10) / 10).toFixed(1) + 's'
-        : lock
-          ? 'Ready'
-          : 'Move') +
+      (c.build > 0 ? seconds(c.build) : lock ? 'Ready' : 'Move') +
       '</b>' +
       '<span>' +
       (touch ? '' : b + ' ') +
       fire +
       '</span><b>' +
-      (me.cool > 0
-        ? (Math.ceil(me.cool * 10) / 10).toFixed(1) + 's'
-        : 'Ready') +
+      (me.cool > 0 ? seconds(me.cool) : 'Ready') +
       '</b></aside>'
   const score =
     '<aside class="pf-score"><strong>Points</strong>' +

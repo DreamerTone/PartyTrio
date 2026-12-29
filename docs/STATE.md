@@ -4,7 +4,7 @@ The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge, Fishy Business, Rigged, 
 
 ## In progress
 
-Job 10 Pillow Fort is in final checks behind a development-only door. Block solo and duel matches returned to the Boardwalk. After testing builds against a bot without cushions we kept the two build moves. The aim guide now stops at cover. The art uses the CC0 KayKit furniture subset from game/tools/pillow-assets.mjs. Run node tests/pillow-devices.mjs, node tests/pillow-matches.mjs and node tests/pillow-frames.mjs under game/. Finish the independent review and write docs/checks/pillow-fort.md before removing the DEV condition in src/kit/types.ts. Then publish and verify on Pages. Nest Egg follows.
+Pillow Fort passed all ten checks in docs/checks/pillow-fort.md. Door open in the build. Push, check the current script and play the public door in Chromium. Once verified, mark it live and begin the next job in docs/QUEUE.md. Read any new feedback before starting.
 
 ## How to continue
 

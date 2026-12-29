@@ -24,7 +24,23 @@ async function reload(ctx, s) {
 
 async function match(launch, n) {
   console.log(game, n, 'human(s)')
-  const { ctx, roster } = await join(launch, n, game)
+  // Leave CPU for RTC heartbeats on machines sharing one software GPU.
+  // Only throttle drawing during clock bursts, never the lag trace.
+  const browser = async (...args) => {
+    const page = await launch(...args)
+    if (n > 1)
+      await page.evaluate(() => {
+        const frame = requestAnimationFrame.bind(window)
+        window.requestAnimationFrame = (draw) =>
+          frame((time) =>
+            sessionStorage.roomLag
+              ? draw(time)
+              : setTimeout(() => draw(performance.now()), 230),
+          )
+      })
+    return page
+  }
+  const { ctx, roster } = await join(browser, n, game)
   const { pages, people } = ctx
   let s = await practice(ctx)
   const arenas = new Set(),
