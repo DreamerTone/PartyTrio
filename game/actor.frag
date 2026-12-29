@@ -3,9 +3,10 @@ precision highp float;
 precision highp sampler2D;
 
 #include "lighting.glsl"
-uniform sampler2D sheet, normals, frySheet;
+uniform sampler2D sheet, normals, frySheet, arrow;
 uniform ivec2 origin, anchor;
 uniform ivec3 pose; // foot x, foot y, facing
+uniform ivec3 status; // quarter turns, hit flash, recovery flicker
 flat in vec2 speck;
 layout(location=0) out vec4 result;
 layout(location=1) out vec4 glow;
@@ -53,8 +54,20 @@ vec3 lit(vec3 base, vec2 normal, float edge) {
   return mix(c, rim, edge * min(.94, peak * 1.25));
 }
 
+// The inverse transform is exact on texel centers, even when mirrored.
+vec2 rotateQuarter(vec2 v, int r) {
+  if (r == 1) return vec2(-v.y, v.x);
+  if (r == 2) return -v;
+  if (r == 3) return vec2(v.y, -v.x);
+  return v;
+}
+
 void main() {
   glow = vec4(0.);
+  if (speck.x >= 6.) {
+    result = speck.x == 7. ? vec4(.13, .04, .12, .94) : vec4(1., .87, .29, speck.y);
+    return;
+  }
   if (speck.x == 5.) {
     result = vec4(1., .79, .27, speck.y);
     glow = vec4(vec3(1., .52, .065) * speck.y, 1.);
@@ -69,6 +82,11 @@ void main() {
     glow = vec4(vec3(1., .63, .085) * (.16 + .78 * hot) * mix(.47, 1., night), 1.);
     return;
   }
+  if (speck.x == 0. && pose.z == 2) {
+    result = texelFetch(arrow, ivec2(gl_FragCoord.xy) - pose.xy, 0);
+    if (result.a == 0.) discard;
+    return;
+  }
   vec4 ink;
   vec2 normal;
   float edge = 0.;
@@ -80,13 +98,25 @@ void main() {
     normal = vec2(0., -.85);
   } else {
     ivec2 local = ivec2(gl_FragCoord.xy) - pose.xy;
+    if (status.x != 0) {
+      vec2 pivot = vec2(0., -31.);
+      local = ivec2(rotateQuarter(vec2(local) - pivot, 4 - status.x) + pivot);
+    }
     local.x *= pose.z;
+    if (status.x != 0 && (any(lessThan(anchor + local, ivec2(0))) ||
+        any(greaterThanEqual(anchor + local, ivec2(112, 104))))) discard;
     ivec2 uv = origin + anchor + local;
     ink = texelFetch(sheet, uv, 0);
     if (ink.a == 0.) discard;
+    if (status.y != 0) {
+      result = vec4(1.);
+      return;
+    }
+    if (status.z != 0) ink.a *= .48;
     vec3 map = texelFetch(normals, uv, 0).rgb;
     normal = (map.rg * 255. - 128.) / 127.;
     normal.x *= float(pose.z);
+    normal = rotateQuarter(normal, status.x);
     edge = map.b;
   }
   result = vec4(lit(ink.rgb, normal, edge), ink.a);

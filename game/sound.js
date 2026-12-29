@@ -108,10 +108,10 @@ function pierMix(ctx) {
   }
 
   // A short rising cry that breaks downwards, with a softer second harmonic.
-  function call(x, distant) {
-    const pitch = random(725, 910) * (distant ? 1.1 : 1)
-    const duration = random(.25, .34) * (distant ? 1.65 : 1)
-    const level = distant ? .014 : .043
+  function call(x, distant, id = 0, sad = false) {
+    const pitch = random(725, 910) * (distant ? 1.1 : [1, 1.28, .74][id]) * (sad ? .74 : 1)
+    const duration = random(.25, .34) * (distant ? 1.65 : sad ? 1.35 : 1)
+    const level = distant ? .014 : id ? .026 : .043
     const repeat = distant && random(0, 1) < .56
     const calls = repeat ? 2 : 1
     for (let n = 0; n < calls; n++) {
@@ -124,18 +124,18 @@ function pierMix(ctx) {
           duration, duration * .32, delay)
         v.frequency.cancelScheduledValues(at)
         v.frequency.setValueAtTime(hz * .68, at)
-        v.frequency.linearRampToValueAtTime(hz * 1.16, at + duration * .23)
+        v.frequency.linearRampToValueAtTime(hz * (sad ? 1.04 : 1.16), at + duration * .23)
         v.frequency.linearRampToValueAtTime(hz, at + duration * .39)
-        v.frequency.linearRampToValueAtTime(hz * 1.04, at + duration * .47)
-        v.frequency.exponentialRampToValueAtTime(hz * .52, at + duration)
+        v.frequency.linearRampToValueAtTime(hz * (sad ? .79 : 1.04), at + duration * .47)
+        v.frequency.exponentialRampToValueAtTime(hz * (sad ? .33 : .52), at + duration)
       }
       hit(x, 'bandpass', base * 1.7, base, level * 2, duration, .065, delay, 3)
     }
   }
 
-  function contact(x, surface, wet, height) {
+  function contact(x, surface, wet, height, id) {
     const landing = height != null
-    const weight = landing ? 1.5 + Math.min(1.8, height / 92) : 1
+    const weight = (landing ? 1.5 + Math.min(1.8, height / 92) : 1) * (id ? .41 : 1)
     const box = surface.name?.endsWith('crate')
     const cloth = surface === layout.platforms[1]
     const wood = box ? 336 : cloth ? 130 : 216
@@ -151,25 +151,56 @@ function pierMix(ctx) {
   }
 
   let nextSquawk = 0
-  function jump(x) {
-    hit(x, 'bandpass', 260, 1530, .25, .215, .045)
-    hit(x, 'bandpass', 630, 2300, .11, .175, .033, .024)
+  function jump(x, id) {
+    const level = id ? .46 : 1
+    hit(x, 'bandpass', 260, 1530, .25 * level, .215, .045)
+    hit(x, 'bandpass', 630, 2300, .11 * level, .175, .033, .024)
     if (ctx.currentTime >= nextSquawk && random(0, 1) < .18) {
-      call(x, false)
+      call(x, false, id)
       nextSquawk = ctx.currentTime + random(4, 9)
     }
   }
-  function flap(x, beat) {
+  function flap(x, beat, id) {
     const tired = beat === 3
-    const power = tired ? .72 : 1
+    const power = (tired ? .72 : 1) * (id ? .44 : 1)
     hit(x, 'bandpass', tired ? 445 : 640, 105, .45 * power, tired ? .27 : .21, .028)
     hit(x, 'bandpass', 1650, 430, .12 * power, .16, .022, tired ? .095 : .067)
     hit(x, 'sine', tired ? 126 : 163, 74, .037 * power, .13, .019)
   }
-  function skid(x, wet) {
-    hit(x, 'bandpass', 1450, 420, .2, .19, .018, 0, 1.6)
-    hit(x, 'bandpass', wet ? 2100 : 780, 330, .13, .15, .024, .032)
+  function skid(x, wet, id) {
+    const level = id ? .47 : 1
+    hit(x, 'bandpass', 1450, 420, .2 * level, .19, .018, 0, 1.6)
+    hit(x, 'bandpass', wet ? 2100 : 780, 330, .13 * level, .15, .024, .032)
   }
+  function lunge(x) {
+    hit(x, 'bandpass', 3400, 1230, .34, .076, .004, 0, 1.6)
+    hit(x, 'triangle', 820, 250, .041, .067, .003, .016)
+  }
+  function dive(x) {
+    hit(x, 'sine', 1520, 320, .027, .43, .035)
+    hit(x, 'bandpass', 2200, 440, .2, .39, .03, 0, 2)
+  }
+  function bonk(x) {
+    hit(x, 'sine', 340, 64, .19, .24, .004)
+    hit(x, 'triangle', 1190, 380, .052, .13, .006)
+    hit(x, 'lowpass', 1850, 180, .35, .18, .005)
+    for (let i = 0; i < 4; i++) {
+      hit(x + random(-38, 38), 'bandpass', 1900, 640, .14, .16, .023, .03 + i * .048)
+    }
+  }
+  function stuck(x) {
+    hit(x, 'bandpass', 620, 166, .3, .14, .005)
+    const now = ctx.currentTime
+    const tone = hit(x, 'triangle', 180, 180, .077, .44, .009)
+    tone.frequency.cancelScheduledValues(now)
+    tone.frequency.setValueAtTime(180, now)
+    for (let i = 0; i < 9; i++) {
+      const bend = (i % 2 ? -1 : 1) * 205 * Math.exp(-i * .32)
+      tone.frequency.linearRampToValueAtTime(362 + bend, now + .043 * (i + 1))
+    }
+  }
+  const pop = x => hit(x, 'sine', 275, 815, .045, .108, .007)
+  const dizzy = (x, id) => call(x, false, id, true)
   function thud(x, speed) {
     const weight = clamp(speed / 570, .07, 1)
     hit(x, 'sine', 154, 55, .135 * weight, .31, .009)
@@ -290,5 +321,6 @@ function pierMix(ctx) {
     for (const source of playing) source.stop()
     playing.clear()
   }
-  return { fadeIn, silence, update, contact, jump, flap, skid, wave, thunder, chomp, toss, thud }
+  return { fadeIn, silence, update, contact, jump, flap, skid, wave, thunder, chomp, toss, thud,
+    lunge, dive, bonk, stuck, pop, dizzy }
 }

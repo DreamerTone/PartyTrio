@@ -68,7 +68,7 @@ void main() {
   gl_Position = vec4(uv * 2. - 1., 0., 1.);
 }`
 
-function renderer(gl, images, sprites, frySheet) {
+function renderer(gl, images, sprites, frySheet, marker) {
   const [w, h] = layout.canvas
   gl.disable(gl.DITHER)
   gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
@@ -151,8 +151,8 @@ function renderer(gl, images, sprites, frySheet) {
   const actors = target(w, h, 2)
   sources.push(...actors.textures)
   const sprite = img => texture(img.width, img.height, img, gl.NEAREST)
-  const fryTexture = sprite(frySheet)
-  const sheets = sprites.map(([paint, normal]) => [sprite(paint), sprite(normal), fryTexture])
+  const fryTexture = sprite(frySheet), arrow = sprite(marker)
+  const sheets = sprites.map(([paint, normal]) => [sprite(paint), sprite(normal), fryTexture, arrow])
   const scene = target(w, h, 2)
   const half = target(Math.ceil(w / 2), Math.ceil(h / 2))
   const levels = [2, 4, 8, 16].map(k => target(Math.ceil(w / k), Math.ceil(h / k)))
@@ -232,9 +232,9 @@ function renderer(gl, images, sprites, frySheet) {
   gl.uniform3f(u('stripSize'), small, medium, big)
   const scroll = u('scroll'), wind = u('wind'), rain = u('rain'), swell = u('swell')
 
-  const actor = program(actorShader, ['sheet', 'normals', 'frySheet'], shader(gl.VERTEX_SHADER, actorVertex))
+  const actor = program(actorShader, ['sheet', 'normals', 'frySheet', 'arrow'], shader(gl.VERTEX_SHADER, actorVertex))
   const actorLight = lightUniforms(actor.uniform)
-  const origin = actor.uniform('origin'), pose = actor.uniform('pose')
+  const origin = actor.uniform('origin'), pose = actor.uniform('pose'), status = actor.uniform('status')
   const { cell: [cw, ch], anchor: [ax, ay], columns } = gullArt
   gl.uniform2i(actor.uniform('anchor'), ax, ay)
   gl.uniform2f(actor.uniform('size'), w, h)
@@ -264,10 +264,19 @@ function renderer(gl, images, sprites, frySheet) {
     paint()
   }
 
-  function drawGull({ x, y, frame, facing }) {
-    gl.viewport(x - (facing > 0 ? ax : cw - 1 - ax), y - ay, cw, ch)
+  function drawGull({ x, y, frame, facing, rotation, white, dim }) {
+    if (rotation) gl.viewport(x - cw / 2, y - 31 - ch / 2, cw, ch)
+    else gl.viewport(x - (facing > 0 ? ax : cw - 1 - ax), y - ay, cw, ch)
+    gl.uniform3i(status, rotation, +white, +dim)
     gl.uniform2i(origin, frame % columns * cw, Math.floor(frame / columns) * ch)
     gl.uniform3i(pose, x, y, facing)
+    paint()
+  }
+
+  function drawMarker(g) {
+    const x = g.x - 5, y = Math.max(2, g.y - 84 + g.bob)
+    gl.viewport(x, y, marker.width, marker.height)
+    gl.uniform3i(pose, x, y, 2)
     paint()
   }
 
@@ -283,7 +292,7 @@ function renderer(gl, images, sprites, frySheet) {
 
   const paint = () => gl.drawArrays(gl.TRIANGLES, 0, 3)
   const emission = [scene.textures[1]]
-  return (time, mood, fx, gulls, fry) => {
+  return (time, mood, fx, gulls, fry, kick = 0) => {
     updateLights(fry)
     pass(actor, actors, sheets[0])
     gl.clear(gl.COLOR_BUFFER_BIT)
@@ -292,11 +301,15 @@ function renderer(gl, images, sprites, frySheet) {
     drawPoints(fry)
     if (fry.visible) drawFry(fry)
     let sheet = 0
-    for (let i = 0; i < gulls.length; i++) {
+    // Red is player zero and always gets the front layer.
+    for (let i = gulls.length - 1; i >= 0; i--) {
       const gull = gulls[i]
       if (sheet !== gull.sheet) {
         sheet = gull.sheet
-        pass(actor, actors, sheets[sheet])
+        gl.activeTexture(gl.TEXTURE0)
+        gl.bindTexture(gl.TEXTURE_2D, sheets[sheet][0])
+        gl.activeTexture(gl.TEXTURE1)
+        gl.bindTexture(gl.TEXTURE_2D, sheets[sheet][1])
       }
       drawGull(gull)
       shadows[i * 3] = gull.x
@@ -304,6 +317,7 @@ function renderer(gl, images, sprites, frySheet) {
       shadows[i * 3 + 2] = gull.surface.y - gull.y
       ledges.set(gull.surface.x, i * 2)
     }
+    if (gulls[0].marker) drawMarker(gulls[0])
     pass(draw, scene, sources)
     sceneLight(time, mood, fx)
     gl.uniform1i(gullCount, gulls.length)
@@ -331,7 +345,7 @@ function renderer(gl, images, sprites, frySheet) {
       src = level
     }
     pass(combine, output, lighting)
-    gl.uniform2fv(shake, fx.shake)
+    gl.uniform2f(shake, kick ? -kick : fx.shake[0], fx.shake[1])
     paint()
   }
 }

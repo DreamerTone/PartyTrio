@@ -1,6 +1,6 @@
 function makeControls(icons) {
-  const [ring, foot, footDown, jump, jumpDown, toss, tossDown] = icons
-  const state = { direction: 0, held: false, pressed: false, toss: false, resize, carry }
+  const [ring, foot, footDown, jump, jumpDown, toss, tossDown, bite, biteDown] = icons
+  const state = { direction: 0, held: false, pressed: false, action: false, resize, carry }
   const keys = new Set()
   let moveId, jumpId, center, thumb, row, unit, left, right, top, bottom
   let throwId, throwX, throwY, holding = false, winding = false
@@ -48,16 +48,16 @@ function makeControls(icons) {
     place(ring, x, y)
     place(down ? footDown : foot, x + (moving ? Math.round(slide) : 13 * state.direction), y)
     place(state.held ? jumpDown : jump, right - 52, bottom - 47)
-    const throwing = winding || throwId != null || keys.has('KeyJ') || keys.has('KeyX')
-    toss.hidden = !holding || throwing
-    tossDown.hidden = !holding || !throwing
-    if (holding) place(throwing ? tossDown : toss, throwX, throwY)
+    const downAction = winding || throwId != null || keys.has('KeyJ') || keys.has('KeyX')
+    const icon = holding ? (downAction ? tossDown : toss) : (downAction ? biteDown : bite)
+    for (const button of [toss, tossDown, bite, biteDown]) button.hidden = button !== icon
+    place(icon, throwX, throwY)
   }
 
   function reset() {
     keys.clear()
     moveId = jumpId = throwId = null
-    state.toss = false
+    state.action = false
     state.pressed = false
     refresh()
   }
@@ -69,10 +69,10 @@ function makeControls(icons) {
       moveId = e.pointerId
       center = thumb = e.clientX / unit
       row = e.clientY / unit
-    } else if (holding && Math.hypot(e.clientX / unit - throwX, e.clientY / unit - throwY) <= 35) {
+    } else if (Math.hypot(e.clientX / unit - throwX, e.clientY / unit - throwY) <= 35) {
       if (throwId != null) return
       throwId = e.pointerId
-      state.toss = true
+      state.action = true
     } else {
       if (jumpId != null) return
       jumpId = e.pointerId
@@ -105,7 +105,7 @@ function makeControls(icons) {
     if (e.type === 'keydown') {
       keys.add(e.code)
       if (e.code === 'Space') state.pressed = true
-      if (holding && (e.code === 'KeyJ' || e.code === 'KeyX')) state.toss = true
+      if (e.code === 'KeyJ' || e.code === 'KeyX') state.action = true
     } else keys.delete(e.code)
     refresh()
   }

@@ -1,181 +1,135 @@
-// One clock for every gull and the loose fry. Only the drawing coordinates
-// are rounded, so fast throws still collide between display frames.
-function makeFight(play, players) {
-  const fry = makeFry(play)
-  const gulls = players.map(({ input, x, sheet }) => makeGull(play, input, x, sheet))
-  const poses = gulls.map(g => g.pose)
-  const dt = 1 / 240
-  let remainder = 0
-  function update(seconds, wet) {
-    remainder += seconds
-    while (remainder >= dt) {
-      for (const gull of gulls) gull.step(dt, wet, fry)
-      fry.step(dt, gulls)
-      remainder -= dt
-    }
-    const mix = remainder / dt
-    for (const gull of gulls) gull.draw(mix, fry.owner === gull)
-    fry.draw(mix)
+const fryGravity = 1080, radians = Math.PI / 24
+
+function newFry() {
+  return {
+    x: 320, y: -42, angle: 9, lastX: 320, lastY: -42, lastAngle: 9,
+    vx: 0, vy: 0, spin: 58, visible: false, rest: -1,
+    owner: -1, projectile: -1, blocked: [0, 0, 0], looseAt: 0
   }
-  return { update, gulls: poses, fry: fry.pose }
 }
 
-function makeFry(play) {
-  const width = layout.canvas[0], floor = layout.floor.feet
-  const gravity = 1080, radians = Math.PI / 24
-  const pose = { visible: false, x: width / 2, y: -42, turn: 0, spin: 0,
-    pixels: new Float32Array(128 * 4), count: 0 }
-  let x = pose.x, y = pose.y, angle = 9, vx = 0, vy = 0, spin = 58
-  let lastX = x, lastY = y, lastAngle = angle
-  let delay = .62, rest, owner, thrower, cooldown = 0, trail = 0
-  const crumbs = []
+function carryPoint(g, frame) {
+  const [dx, dy, turn] = gullArt.fry[frame]
+  return { x: g.x + dx * g.facing, y: g.y + dy, angle: g.facing > 0 ? turn : (72 - turn) % 48 }
+}
 
-  function scatter(cx, cy, n, spread, force) {
-    for (let i = 0; i < n && crumbs.length < 64; i++) {
-      crumbs.push({ x: cx + between(-spread, spread), y: cy + between(-5, 4),
-        vx: between(-46, 46) * force, vy: between(-83, -12) * force,
-        life: between(.23, .54), size: Math.random() < .3 ? 2 : 1 })
-    }
+function releaseFry(f, x, y, angle, vx, vy, spin) {
+  f.owner = f.projectile = f.rest = -1
+  f.lastX = f.x = clamp(x, 34, 606)
+  f.lastY = f.y = y
+  f.lastAngle = f.angle = angle
+  f.vx = vx
+  f.vy = vy
+  f.spin = spin
+}
+
+function throwFry(s, g) {
+  const f = s.fry, d = g.facing
+  releaseFry(f, g.x + d * 62, g.y - 42, d > 0 ? 3 : 21,
+    d * 310 + g.vx * .45, -210 + g.vy * .28, -d * 76)
+  f.projectile = g.id
+  f.blocked[g.id] = s.tick + 72
+  emit(s, f, 'toss')
+}
+
+function spillFry(s, g) {
+  const f = s.fry
+  const p = carryPoint(g, gullFrame(g, true))
+  releaseFry(f, p.x, p.y, p.angle, 0, -Math.sqrt(2 * fryGravity * 90), g.facing * 65)
+  f.blocked[g.id] = s.tick + 144
+  f.looseAt = s.tick + 29
+  emit(s, f, 'spill')
+}
+
+// Separating axes of the rotating fry and the gull's body or extended bill.
+function touchesFry(f, x, y, rx, ry, c, sn) {
+  const dx = f.x - x, dy = f.y - y
+  const a = Math.abs(c), b = Math.abs(sn)
+  return Math.abs(dx) <= rx + 37 * a + 8 * b &&
+    Math.abs(dy) <= ry + 37 * b + 8 * a &&
+    Math.abs(dx * c - dy * sn) <= 37 + rx * a + ry * b &&
+    Math.abs(dx * sn + dy * c) <= 8 + rx * b + ry * a
+}
+
+function fryHeight(turn) {
+  return 9 * Math.abs(Math.cos(turn * radians)) + 37 * Math.abs(Math.sin(turn * radians))
+}
+
+function bounceFry(f, surface, radius) {
+  const impact = f.vy
+  f.projectile = -1
+  f.y = surface.y - radius
+  f.vx *= .68
+  f.vy *= -.57
+  if (impact < 105) {
+    f.rest = surface.y
+    f.vy = f.spin = 0
+  } else if (impact < 310) {
+    // Turn flat during the last hops, aiming for the nearer horizontal turn.
+    const flight = (Math.sqrt(f.vy ** 2 + 2 * fryGravity * (radius - 9)) - f.vy) / fryGravity
+    f.spin = (Math.round(f.angle / 24) * 24 - f.angle) / flight
+  } else f.spin *= .71
+}
+
+// The bots can run this same free trajectory on a copy, without any gulls.
+function travelFry(f, step, s) {
+  f.x += f.vx * step
+  if (f.x < 34 || f.x > 606) {
+    f.x = clamp(f.x, 34, 606)
+    f.vx *= -.72
+    f.spin *= -.86
+    if (s) emit(s, f, 'thud', Math.abs(f.vx))
   }
-
-  function release(gull, direction, speed, lift) {
-    // The end of the 76-pixel fry clears the bill in the release frame.
-    x = clamp(gull.x + direction * 62, 34, width - 34)
-    y = gull.y - 42
-    angle = direction > 0 ? 3 : 21
-    vx = direction * 310 + speed * .45
-    vy = -210 + lift * .28
-    spin = -direction * 76
-    owner = rest = null
-    thrower = gull
-    cooldown = .3
-    scatter(x, y, 8, 18, .8)
-    play?.('toss', x)
+  if (f.rest >= 0 && below(f.x, f.rest).y !== f.rest) f.rest = -1
+  if (f.rest >= 0) {
+    f.vx -= clamp(f.vx, -330 * step, 330 * step)
+    f.angle += clamp(Math.round(f.angle / 24) * 24 - f.angle, -65 * step, 65 * step)
+    f.y = f.rest - fryHeight(f.angle)
+    return
   }
-
-  // Separating axes of the rotated fry and the gull's upright body.
-  // The long tips can be caught without grabbing empty space at the corners.
-  function touches(gull, c, s) {
-    const body = gullArt.body
-    const dx = x - gull.x, dy = y - (gull.y + body.y[0] / 2)
-    const a = Math.abs(c), b = Math.abs(s)
-    const rx = body.x[1], ry = -body.y[0] / 2
-    return Math.abs(dx) <= rx + 37 * a + 8 * b &&
-      Math.abs(dy) <= ry + 37 * b + 8 * a &&
-      Math.abs(dx * c - dy * s) <= 37 + rx * a + ry * b &&
-      Math.abs(dx * s + dy * c) <= 8 + rx * b + ry * a
+  const bottom = f.y + fryHeight(f.angle)
+  f.angle += f.spin * step
+  f.y += (f.vy + fryGravity * step / 2) * step
+  f.vy += fryGravity * step
+  if (f.vy < 0) return
+  const surface = below(f.x, bottom - .01)
+  const radius = fryHeight(f.angle)
+  if (f.y + radius >= surface.y) {
+    if (s) emit(s, f, 'thud', f.vy)
+    bounceFry(f, surface, radius)
+    return surface.y
   }
+}
 
-  function height(turn) {
-    return 9 * Math.abs(Math.cos(turn * radians)) + 37 * Math.abs(Math.sin(turn * radians))
-  }
-
-  function bounce(surface, radius) {
-    const impact = vy
-    y = surface.y - radius
-    vx *= .68
-    vy *= -.57 // rebound to roughly a third of the drop height
-    play?.('thud', x, impact)
-    scatter(x, surface.y - 5, Math.ceil(impact / 55), 16, Math.min(1.4, impact / 350))
-    if (impact < 105) {
-      rest = surface
-      vy = spin = 0
-    } else if (impact < 310) {
-      // Settle toward the nearest horizontal turn during the last hops.
-      const flight = (Math.sqrt(vy * vy + 2 * gravity * (radius - 9)) - vy) / gravity
-      spin = (Math.round(angle / 24) * 24 - angle) / flight
-    } else spin *= .71
-  }
-
-  function travel(dt) {
-    x += vx * dt
-    if (x < 34 || x > width - 34) {
-      x = clamp(x, 34, width - 34)
-      vx *= -.72
-      spin *= -.86
-      scatter(x, y, 5, 7, .7)
-      play?.('thud', x, Math.abs(vx))
-    }
-    if (rest && (x < rest.x[0] || x > rest.x[1])) rest = null
-    if (rest) {
-      vx -= clamp(vx, -330 * dt, 330 * dt)
-      angle += clamp(Math.round(angle / 24) * 24 - angle, -65 * dt, 65 * dt)
-      y = rest.y - height(angle)
-      return
-    }
-    const bottom = y + height(angle)
-    angle += spin * dt
-    y += (vy + gravity * dt / 2) * dt
-    vy += gravity * dt
-    const radius = height(angle)
-    if (vy < 0) return
-    let surface = deck
-    for (const p of layout.platforms) {
-      if (p.y >= bottom - .01 && p.y < surface.y && x >= p.x[0] && x <= p.x[1]) surface = p
-    }
-    if (y + radius >= surface.y) bounce(surface, radius)
-  }
-
-  const deck = { y: floor, x: [0, width] }
-  function step(dt, gulls) {
-    if (delay > 0 && (delay -= dt) > 0) return
-    pose.visible = true
-    lastX = x
-    lastY = y
-    lastAngle = angle
-    if (!owner) {
-      travel(dt)
-      const c = Math.cos(angle * radians), s = Math.sin(angle * radians)
-      for (const gull of gulls) {
-        if (gull === thrower && cooldown > 0) continue
-        if (!touches(gull, c, s)) continue
-        owner = gull
-        gull.catchFry()
-        scatter(x, y, 7, 13, .8)
-        play?.('chomp', gull.x)
-        break
-      }
-      cooldown -= dt
-    }
-    const moving = owner ? owner.moving : !rest || vx !== 0
-    if (moving && (trail -= dt) <= 0) {
-      scatter(pose.x, pose.y, 1, 28, .5)
-      trail = between(.028, .067)
-    }
-    for (let i = crumbs.length - 1; i >= 0; i--) {
-      const bit = crumbs[i]
-      bit.x += bit.vx * dt
-      bit.y += bit.vy * dt
-      bit.vy += 360 * dt
-      bit.life -= dt
-      if (bit.life <= 0 || bit.y > floor + 4) crumbs.splice(i, 1)
-    }
-  }
-
-  function draw(mix) {
-    if (owner) {
-      const g = owner.pose
-      const [dx, dy, turn] = gullArt.fry[g.frame]
-      pose.x = g.x + dx * g.facing
-      pose.y = g.y + dy
-      pose.turn = g.facing > 0 ? turn : (72 - turn) % 48
+function stepFry(s) {
+  const f = s.fry
+  if (s.tick < 149 || f.owner >= 0) return
+  f.visible = true
+  f.lastX = f.x
+  f.lastY = f.y
+  f.lastAngle = f.angle
+  travelFry(f, dt, s)
+  if (s.tick < f.looseAt) return
+  const c = Math.cos(f.angle * radians), sn = Math.sin(f.angle * radians)
+  const body = gullArt.body
+  for (const g of s.gulls) {
+    const projectileHit = f.projectile >= 0 && f.projectile !== g.id && !g.shield
+    if (s.tick < f.blocked[g.id] || (disabled(g) && !(projectileHit && g.mode === 'stuck'))) continue
+    const biting = g.mode === 'lunge' || g.mode === 'dive'
+    if (!touchesFry(f, g.x, g.y - 22, body.x[1], -body.y[0] / 2, c, sn) &&
+        !(biting && touchesFry(f, g.x + 29 * g.facing, g.y - 18, 15, 9, c, sn))) continue
+    if (projectileHit) {
+      const dir = Math.sign(f.vx) || g.facing
+      strikeGull(s, g, dir, f.projectile)
+      releaseFry(f, f.x, Math.min(f.y, g.y - 44), f.angle, -dir * 75, -345, -f.spin * .72)
+      f.looseAt = s.tick + 29
     } else {
-      pose.x = Math.round(lastX + (x - lastX) * mix)
-      pose.y = Math.round(lastY + (y - lastY) * mix)
-      const turn = Math.round(lastAngle + (angle - lastAngle) * mix)
-      pose.turn = (turn % 48 + 48) % 48
+      f.owner = g.id
+      f.projectile = -1
+      if (biting) g.vx = g.vy = 0
+      setMove(g, 'free')
+      emit(s, g, 'chomp')
     }
-    pose.spin = owner || !thrower ? 0 : Math.abs(spin)
-    pose.count = 0
-    for (const bit of crumbs) {
-      for (let j = 0; j < bit.size; j++) {
-        const i = pose.count++ * 4
-        pose.pixels[i] = Math.round(bit.x) + j
-        pose.pixels[i + 1] = Math.round(bit.y)
-        pose.pixels[i + 2] = 5
-        pose.pixels[i + 3] = Math.min(1, bit.life * 4) * (j ? .72 : 1)
-      }
-    }
+    break
   }
-  return { pose, step, draw, release, get owner() { return owner } }
 }
