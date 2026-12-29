@@ -2,7 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Party Trio</title>
+  <title>Fry Fight</title>
+  <meta name="description" content="Three gulls. One giant fry. Come and get it.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Party Trio">
+  <meta property="og:title" content="Fry Fight">
+  <meta property="og:description" content="Three gulls. One giant fry. Come and get it.">
+  <meta property="og:url" content="https://dreamertone.github.io/PartyTrio/">
+  <meta property="og:image" content="https://dreamertone.github.io/PartyTrio/game/art/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <base href="/PartyTrio/">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#060628">
@@ -60,10 +70,23 @@
     }
     img { position: absolute; pointer-events: none; image-rendering: pixelated }
     canvas { position: absolute; inset: auto; image-rendering: pixelated }
+    #loading {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      margin: auto;
+      width: 144px;
+      height: 192px;
+      image-rendering: pixelated;
+      background: url(/* loading */) 0 0 / 900% 100%;
+      transition: transform .35s cubic-bezier(.5, -.4, .9, .5);
+    }
+    #loading.done { transform: translateY(80vh) }
   </style>
 </head>
 <body>
   <canvas></canvas>
+  <div id="loading" role="img" aria-label="Loading"></div>
   <input hidden id="invite" type="text" placeholder="ENTER CODE" aria-label="Enter a friend's six-character code"
     autocomplete="off" autocapitalize="characters" spellcheck="false" autocorrect="off" enterkeyhint="go">
   <script type="module">

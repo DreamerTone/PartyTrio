@@ -1,10 +1,25 @@
 const canvas = document.querySelector('canvas')
 const layers = ['bg', 'pier', 'glow-bg', 'glow-pier']
 const looks = ['sunset', 'night', 'storm']
+// One fry lands in the box for every eighth of the pictures. A picture that
+// fails gets two more tries before anything gives up.
+const box = document.querySelector('#loading')
+let asked = 0, landed = 0
 const loadArt = (folder, names) => Promise.all(names.map(async name => {
+  asked++
   const image = new Image()
-  image.src = 'game/art/' + folder + '/' + name + '.png'
-  await image.decode()
+  for (let left = 2; ; left--) {
+    try {
+      image.src = 'game/art/' + folder + '/' + name + '.png' + (left < 2 ? '?again=' + left : '')
+      await image.decode()
+      break
+    } catch (e) {
+      if (!left) throw e
+      await new Promise(done => setTimeout(done, 700))
+    }
+  }
+  landed++
+  box.style.backgroundPositionX = Math.floor(landed / asked * 8) * 12.5 + '%'
   return image
 }))
 const [images, sprites, [frySheet], [hitSheet], [marker], icons, signs] = await Promise.all([
@@ -186,6 +201,8 @@ function frame(ms) {
   turnSign(seconds)
   render(elapsed, mood, weather, fight, board)
   if (!musicRequested) {
+    box.className = 'done'
+    setTimeout(() => box.remove(), 400)
     musicRequested = true
     setTimeout(music.load, 0)
   }

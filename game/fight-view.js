@@ -2,6 +2,11 @@
 // weather-dependent effects and the one-display-frame flash, lives here.
 function makeFight(play, inputs) {
   let state = newFight()
+  // The bots get gentler after you lose and sharper after you win, so a match
+  // stays exciting for a beginner and for somebody who plays every day.
+  let ease = .6
+  try { ease = clamp(+(localStorage.getItem('fry-fight-ease') ?? ease), -1, 1.5) || 0 } catch { /* Private browsing. */ }
+  const alone = people => people.filter(Boolean).length === 1
   let effects = state.gulls.map(gullEffects)
   const gulls = state.gulls.map(g => ({
     sheet: g.id, pixels: new Float32Array(4096), count: 0, x: g.x, y: g.y, drift: 0,
@@ -137,7 +142,7 @@ function makeFight(play, inputs) {
   function start(sync, people = state.people) {
     match.lastWinner = state.winner
     match.rematch = match.phase === 'won'
-    const next = newFight((Math.random() * 4294967296) >>> 0, match.rematch, people)
+    const next = newFight((Math.random() * 4294967296) >>> 0, match.rematch, people, alone(people) ? ease : 0)
     if (!match.rematch) {
       for (const g of next.gulls) {
         if (sync || away[g.id]) continue // Flying in or out is a pose, never a spawn point.
@@ -187,6 +192,10 @@ function makeFight(play, inputs) {
     match.phase = 'won'
     if (match.room?.sync) event({ type: 'fill', id: winner, value: 8 })
     match.wins[winner]++
+    if (alone(state.people) && !match.room?.sync) {
+      ease = clamp(ease + (state.people[winner] ? -.35 : .25), -1, 1.5)
+      try { localStorage.setItem('fry-fight-ease', ease) } catch { /* Just for this visit then. */ }
+    }
     match.age = kick = slow = 0
     const others = state.gulls.filter(p => p !== g).sort((a, b) => a.x - b.x)
     // A short victory leap brings even a rooftop finish into the frame.

@@ -226,7 +226,14 @@ function makeRoom(fight, inputs, play, paper) {
       if (!window.Peer) await import('./game/vendor/peerjs.min.js')
       if (token !== session || !code) return
       if (!peer || peer.destroyed) {
-        const p = peer = host() ? new Peer(prefix + code) : new Peer()
+        // PeerJS brings its own helpers for finding a way between two homes.
+        // One more, and its relay over TCP, get through stricter routers.
+        const { iceServers, ...rest } = window.peerjs.util.defaultConfig
+        const config = { ...rest, iceServers: [...iceServers, { urls: 'stun:stun.cloudflare.com:3478' }, {
+          urls: ['turn:eu-0.turn.peerjs.com:3478?transport=tcp', 'turn:us-0.turn.peerjs.com:3478?transport=tcp'],
+          username: 'peerjs', credential: 'peerjsp'
+        }] }
+        const p = peer = host() ? new Peer(prefix + code, { config }) : new Peer({ config })
         p.on('connection', conn => {
           if (peer === p && host()) attach(conn)
           else conn.close()

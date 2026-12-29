@@ -28,4 +28,7 @@ const source = [
   read('evening.js'),
 ].join('\n\n')
 writeFileSync(new URL('../index.html', import.meta.url),
-  read('page.html').replace('/* scene */', () => source))
+  read('page.html')
+    .replace('/* loading */', () => 'data:image/png;base64,' +
+      readFileSync(new URL('art/ui/loading.png', import.meta.url)).toString('base64'))
+    .replace('/* scene */', () => source))

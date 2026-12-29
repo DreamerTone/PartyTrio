@@ -2,10 +2,10 @@ const fryTicks = 3 * 240, fullBox = 8 * fryTicks
 
 // A save point is just this object. One tick consumes three button samples.
 // A null sample delegates those buttons to the corresponding local bot.
-function newFight(seed = 0x50494552, rematch = false, people = [true, false, false]) {
+function newFight(seed = 0x50494552, rematch = false, people = [true, false, false], ease = 0) {
   return {
     tick: 0, seed, people: [...people], fry: newFry(rematch), events: [],
-    scores: [0, 0, 0], winner: -1, live: false,
+    scores: [0, 0, 0], winner: -1, live: false, ease,
     gulls: [246, 406, 326].map((x, id) => newGull(id, x, id ? -1 : 1, people[id])),
     brains: [newBrain(0), newBrain(1), newBrain(2)],
     pursuer: 0, pursuitUntil: 0, nextRush: 0

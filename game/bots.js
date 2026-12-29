@@ -73,11 +73,11 @@ function pursue(s, g, b, target, green) {
   const behind = Math.max(...s.scores) - s.scores[target.id]
   // Stay on the leader. With a fry or more to make up, the carrier
   // gets a longer run before the next committed bite.
-  const wait = behind === 0 ? 332 : behind > fryTicks ? 650 : 490
+  const wait = (behind === 0 ? 332 : behind > fryTicks ? 650 : 490) + (person ? 260 * s.ease : 0)
   const ready = s.tick - s.fry.heldSince >= wait && s.tick >= b.attack &&
     !target.shield && (!person || s.tick >= s.nextRush)
   const side = Math.sign(dx) || g.facing
-  const error = (randomFight(s) - .5) * (green ? 60 : 44)
+  const error = (randomFight(s) - .5) * (green ? 60 : 44) * (1 + .7 * s.ease)
   b.goal = target.x + clamp(target.vx * .19, -30, 30) + error
   const lunge = g.grounded && dist < 86 + error && Math.abs(dy) < 30
   const dive = !g.grounded && dy > 18 && Math.abs(dist - dy) < 57 + error
@@ -96,7 +96,9 @@ function pursue(s, g, b, target, green) {
 
 function reaction(s, g) {
   // A trailing bot is quicker to commit to the next interception.
-  return 60 + Math.floor((s.scores[g.id] < Math.max(...s.scores) ? 13 : 37) * randomFight(s))
+  // `ease` is how gentle the bots are with you: 0 is normal, 1.5 is a beginner.
+  const beat = 60 + Math.floor((s.scores[g.id] < Math.max(...s.scores) ? 13 : 37) * randomFight(s))
+  return Math.round(beat * (1 + (s.ease > 0 ? .9 : .35) * s.ease))
 }
 
 function think(s, g, b) {
