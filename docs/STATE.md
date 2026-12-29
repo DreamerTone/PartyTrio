@@ -1,10 +1,10 @@
 # Party Trio
 
-The Boardwalk, Fry Fight, Stack Shack and Pass the Smudge are live at https://dreamertone.github.io/PartyTrio/. Public releases e97b25b, ef3efed, 223f936 and 0a920c8 were checked through Chromium on Pages. No REVIEW.md or FEEDBACK.md at the start of Fishy Business.
+The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge and Fishy Business are live at https://dreamertone.github.io/PartyTrio/. Public releases e97b25b, ef3efed, 223f936, 0a920c8 and 3487524 were checked through Chromium on Pages. No REVIEW.md or FEEDBACK.md at the start of the server job.
 
 ## In progress
 
-Job 5, Fishy Business passed all ten checks after a revision to inspection clues, names and signs. See docs/checks/fishy-business.md for device, shift, bot, disconnect and visual evidence. The door is open in the latest build. Verify the public script and enter the dock with node tests/live.mjs "Fishy Business". Then mark it live, read any owner notes and start job 6 immediately. Server work belongs in server/ and must remain disabled by default. Test locally without an account and provide phone-friendly instructions.
+Job 6 passed. The optional server is tested locally and off. Check Pages serves the expected new client and blank rooms.json. Read any owner notes, then start Rigged with a half-page design before code. Keep that door development-only until all ten checks pass. Use import.meta.env?.DEV for development doors so the Node server tests can import the shared types.
 
 ## How to continue
 
@@ -18,4 +18,5 @@ Publish with npm run publish:pages in game/. Commit game, updated docs, generate
 - In Stack Shack, win five of nine waves of up to four tickets. Plate clearance was fixed and tested against jumping into the jumbo stack.
 - Pass the Smudge has two scoreless series, optional custom subjects and six pictures per chain. Acknowledged paintings are omitted from repeat messages. Peers retain full game state for migration. Secrets are hidden in the interface, so play with trusted friends.
 - Fishy Business rotates the inspector over eight two-player or nine three-player shifts. The three ports reward patience, controlled speed and gentle turns. The kit now supports a continuous hold and cumulative point totals.
+- Only the worker loads Vite rules now. Cloudflare bundles each shared game from its rules.ts, with no per-game registration change. See server/README.md and docs/checks/rooms.md. No Cloudflare credentials are needed locally. The owner controls rooms.json at the repo root.
 - See docs/checks for independent evidence and commands. Real iPad, Pencil and home networks remain unverified. Cloudflare stays off until the owner connects it.

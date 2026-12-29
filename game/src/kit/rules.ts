@@ -256,14 +256,8 @@ export interface Rules {
   step(s: State, inputs: Record<string, Input>): void
   bot(s: State, p: Player, n: number): Input
 }
-const loaders = import.meta.glob<{ rules: Rules }>('../games/*/rules.ts')
 const games = new Map<string, Rules>()
 export const slug = (name: string) => name.toLowerCase().replaceAll(' ', '-')
-export async function loadGame(name: string) {
-  if (!name || games.has(name)) return
-  const mod = await loaders['../games/' + slug(name) + '/rules.ts']()
-  games.set(name, mod.rules)
-}
 export function register(name: string, rules: Rules) {
   games.set(name, rules)
 }

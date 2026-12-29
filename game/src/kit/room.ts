@@ -1,4 +1,5 @@
 import { Postcards, type Receipt } from './postcards'
+import { serverUrl, Cloud } from './cloud'
 import Peer, { type DataConnection } from 'peerjs'
 import type { Input, State, Profile } from './types'
 import { Controller, identity, type Command, type Identity } from './wire'
@@ -57,6 +58,7 @@ function playerId(code: string) {
 // next host can publish the last snapshot without waiting to reclaim a peer ID.
 export class Room {
   private readonly user: Identity
+  private cloud?: Cloud
   private peer?: Peer
   private slot = -1
   private host = -1
@@ -85,7 +87,22 @@ export class Room {
     if (mode === 'solo') this.lead()
     else {
       this.status(mode === 'host' ? 'Opening room…' : 'Looking for friends…')
-      this.claim(mode === 'host' ? [0] : [1, 2, 0])
+      void serverUrl()
+        .then((server) => {
+          if (this.closed) return
+          if (!server) this.claim(mode === 'host' ? [0] : [1, 2, 0])
+          else
+            this.cloud = new Cloud(
+              server + '/room/' + code,
+              this.user,
+              mode === 'host',
+              onState,
+              (message) => this.status(message),
+            )
+        })
+        .catch(() =>
+          this.status('Couldn’t read room settings. Reload to retry.'),
+        )
     }
   }
 
@@ -256,6 +273,7 @@ export class Room {
   private pulse() {
     if (this.mode === 'solo' || this.closed) return
     const now = performance.now()
+    if (this.cloud) return this.cloud.pulse(now)
     const age = now - this.lastSnapshot
     if (this.worker) {
       if (this.pending) {
@@ -299,6 +317,7 @@ export class Room {
 
   send(input: Input) {
     if (document.hidden) return
+    if (this.cloud) return this.cloud.send(input)
     if (this.worker) this.command({ type: 'control', id: this.user.id, input })
     else this.sample.write(input)
   }
@@ -318,6 +337,7 @@ export class Room {
     window.removeEventListener('pagehide', this.close)
     clearInterval(this.timer)
     this.worker?.terminate()
+    this.cloud?.close()
     this.peer?.destroy()
     this.links.clear()
   }

@@ -4,8 +4,8 @@
 2. Fry Fight — live
 3. Stack Shack — live
 4. Pass the Smudge — live
-5. Fishy Business — checking
-6. Cloudflare room server (local, disabled) — waiting
+5. Fishy Business — live
+6. Cloudflare room server (tested locally, disabled) — live
 7. Rigged — waiting
 8. Backseat Drivers — waiting
 9. Act Natural — waiting

@@ -1,7 +1,16 @@
-import { create, add, tick, loadGame } from './rules'
+import { create, add, tick, register, slug, type Rules } from './rules'
 import { idle } from './types'
 import type { Input, State } from './types'
 import { Controller, type Command, type Identity } from './wire'
+
+const loaders = import.meta.glob<{ rules: Rules }>('../games/*/rules.ts')
+const ready = new Set<string>()
+export async function loadGame(name: string) {
+  if (!name || ready.has(name)) return
+  const mod = await loaders['../games/' + slug(name) + '/rules.ts']()
+  register(name, mod.rules)
+  ready.add(name)
+}
 
 let world: State
 let loaded = ''
