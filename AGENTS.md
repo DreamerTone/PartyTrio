@@ -1,14 +1,32 @@
 # Party Trio
 
-Before you do anything, read `docs/BRIEF.md`. If they exist, also read `docs/STATE.md`, `docs/QUEUE.md`, `docs/REVIEW.md` and `docs/FEEDBACK.md`.
+A 2D pixel art party game for two or three friends, each on their own device. It's being built one small piece at a time, and the owner plays every piece before the next one starts.
 
-- The brief is your instructions, not background reading. Feedback from the people who play beats the brief.
-- Pick up from `docs/STATE.md`. When a job is done, start the next one in `docs/QUEUE.md` without waiting to be asked.
-- Pull before you push. Never rewrite history.
-- This repo is public: no secrets or personal details.
+## How we work
 
-In game/ run:
-- Install with `npm ci`. Install Chromium via `npx playwright install chromium` if needed.
-- Run `npm run dev` locally. Test with `npm test` and `npm run e2e`.
-- Build with `npm run build`.
-- After checks pass, run `npm run publish:pages`, commit game/ and generated root index.html, party-assets/ and .nojekyll together, pull, then push main.
+- Do only what the current message asks for, and do it really well. Don't start the next piece. Don't add extra modes, menus, buttons or rules. If you have an idea, put it in one line at the end of your reply.
+- When it's done, publish it, say how to try it in three short lines, and stop.
+- You can't tell whether something is fun, pretty or clear. The owner decides that. Don't write reviews, scores or check reports.
+- Keep `docs/NOTES.md` under 60 lines: how the code is laid out, what exists so far, and what the owner liked or hated. No other planning files.
+
+## What went wrong last time
+
+An earlier version had 15 games built in one night. The owner said it looked ugly, the controls were confusing and the rules were unclear. So:
+
+- **Look.** Nothing that looks like a placeholder goes live. If `docs/look.png` exists, it's the target. Put your screenshot next to it and fix whatever is worse before you publish.
+- **Controls.** As few as possible. A button only appears once it does something. The player's character never moves by itself.
+- **Words.** Almost none. Anything written on screen is six words at most and can only mean one thing. Each thing has one name, used everywhere.
+
+## Pixel art
+
+- Fine, detailed pixel art. Every pixel on screen is the same size, scaled up by a whole number, with crisp edges.
+- All sprites share one palette.
+- Light, glow, haze and bloom can be smooth and sit on top of the pixels. Only things that give off light should glow. The picture stays sharp and keeps real darks.
+- No emoji, no default fonts, no smooth vector shapes.
+
+## Tech
+
+- An iPad in Safari, held sideways, comes first: touch controls, 60 frames a second, no page scrolling or zooming, safe areas respected. Other devices come later.
+- Source goes in `game/`. To publish, build it with base path `/PartyTrio/`, copy the result to the top folder of `main` and push. It goes live at <https://dreamertone.github.io/PartyTrio/>.
+- `index.html`, `party-assets/` and `rooms.json` at the top are the old game, still live. Your first publish deletes and replaces them. Don't reuse anything from it.
+- The repo is public, so keep secrets and personal details out of it. Pull before you push, and never rewrite history.

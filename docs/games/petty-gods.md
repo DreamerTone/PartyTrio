@@ -1,9 +1,0 @@
-# Petty Gods
-
-*Look after your little people, and mess with everyone else’s.*
-
-Fly a cloud over a tiny round planet. A ring shows where the next miracle lands. Action drops the selected miracle. Special cycles Rain, Seed, Cow, Bridge, Bolt and Frog. Jump gusts straight home. The 25-second practice starts near your flag. Drop rain, cycle to seed, move and plant, then gust back. Fly south to the striped island behind your village and drop on its infinity sign to choose free play. A majority of humans opts the room in. Otherwise race. In free play, do that again to end together. The numbers show who lives there, with no clock, winner or parts.
-
-At minute one you see people tend crops and build homes. Up to seven workers per tribe are outside at a time. The counter includes those at home. Every four seconds your tribe eats, gains one villager with five food to spare or loses one if hungry or overcrowded. Your flag is your colour. Water a seed, put a cow on a farm, bridge a channel to give people land. Freeze water with rain in the cold. Strike a forest and the fire spreads until rain reaches it. A very big frog lands, hops and eats. Villagers remember who hurt them and retaliate. By minute ten you’ve chosen between feeding at home and risking a grudge across the sea. In hour three, experiment with ice crossings, firebreaks, herd placement and a frog that can upset everyone’s plans.
-
-The biggest tribe after ten minutes of play wins. Nine seasons keep the same planet and villages. Three climates change it in turn. Green Atolls reward farms and crossings. Frost Fair makes temporary ice roads. Cinder Orchard makes fire travel fast. Miracles cost one to five charges in the race. One comes back every three seconds. Between seasons the smallest tribe picks among paired twists. Double rain, Buffalo twins, Wild growth, Chain lightning, Long bridges and Frog parade. With two, start on opposite shores. Solo supplies two rival gods.
