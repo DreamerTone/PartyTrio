@@ -7,8 +7,8 @@
 5. Fishy Business — live
 6. Cloudflare room server (tested locally, disabled) — live
 7. Rigged — live
-8. Backseat Drivers — checking
-9. Act Natural — waiting
+8. Backseat Drivers — live
+9. Act Natural — building
 10. Pillow Fort — waiting
 11. Nest Egg — waiting
 12. Meltdown — waiting

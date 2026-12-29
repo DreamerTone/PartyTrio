@@ -43,7 +43,10 @@ try {
     const forward = z > 0 ? 's' : 'w',
       side = x < 0 ? 'a' : 'd'
     const diagonalMs = (1000 * Math.SQRT2) / 7
-    const straight = Math.abs(x) > Math.abs(z) ? side : forward
+    // Keep walking into the wall through the vote. The far corner
+    // side door is a little farther forwards than it is sideways.
+    const onSide = Math.abs(x) === 20
+    const straight = onSide ? side : forward
     await page.keyboard.down(straight)
     if (x === 0) {
       // Leave room for the cannon, then align with the center door.
@@ -58,10 +61,11 @@ try {
       const second = straight === side ? forward : side
       await page.keyboard.down(second)
       await page.waitForTimeout(
-        Math.round(diagonalMs * Math.min(Math.abs(x), Math.abs(z))),
+        Math.round(diagonalMs * (onSide ? Math.abs(z) : Math.abs(x))),
       )
       await page.keyboard.up(second)
     }
+    console.log('Approach', await page.innerText('#aim'))
     await page.waitForFunction(
       (name) => document.querySelector('#place').textContent === name,
       name,
@@ -70,6 +74,9 @@ try {
     await page.keyboard.up(straight)
     await page.waitForFunction(() =>
       document.querySelector('#players').textContent.includes('Practice'),
+    )
+    await page.waitForFunction(
+      () => !!document.querySelector('#gameInfo')?.textContent,
     )
     await page.screenshot({ path: 'test-results/live-game.png' })
     console.log(name, await page.innerText('#aim'))

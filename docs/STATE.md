@@ -1,16 +1,16 @@
 # Party Trio
 
-The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge, Fishy Business and Rigged are live at https://dreamertone.github.io/PartyTrio/. Public releases e97b25b, ef3efed, 223f936, 0a920c8, 3487524 and a3ad079 were checked through Chromium on Pages. No REVIEW.md or FEEDBACK.md at the start of Backseat Drivers.
+The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge, Fishy Business, Rigged and Backseat Drivers are live at https://dreamertone.github.io/PartyTrio/. Public releases e97b25b, ef3efed, 223f936, 0a920c8, 3487524, a3ad079 and 27e80da were checked through Chromium on Pages. No REVIEW.md or FEEDBACK.md at the start of Act Natural.
 
 ## In progress
 
-Job 8 Backseat Drivers. Independent checks passed including all devices and three fresh rooms. Open door in this release. Confirm Pages from the Boardwalk, then start job 9 Act Natural. Local server client b46e891 is live, public setting blank and optional Worker off. Its local smoke test also passed through Rigged.
+Job 9 Act Natural. Design in docs/games/act-natural.md. First build a block party, verify the bots and play full matches. Finish the arenas, disguised characters, sound, replay and prompts before independent checks and launch. Job 10 Pillow Fort follows. Local server client b46e891 is live, public setting blank and optional Worker off. Its local smoke test also passed through Backseat Drivers.
 
 ## How to continue
 
 Work under game/. Node 24, npm ci and system Chromium. npm test for rules and bots, npm run e2e for the three-browser room and cannon. The other browser scripts under tests/ use separate Chromium processes and the real worker clock with fixed-step bursts for time skips. Use SwiftShader. Local room tests use a loopback relay. Network and browser commands in this workspace require sandbox escalation. Run browser suites separately when the software GPU is busy.
 
-Publish with npm run publish:pages in game/. Commit game, updated docs, generated root index.html, party-assets and .nojekyll together. Keep older hashed chunks. Pull before pushing to main. Use node tests/live.mjs "Backseat Drivers" when the public script matches the local build. Eight hourly follow-ups were scheduled for this chat.
+Publish with npm run publish:pages in game/. Commit game, updated docs, generated root index.html, party-assets and .nojekyll together. Keep older hashed chunks. Pull before pushing to main. Use node tests/live.mjs "Act Natural" when the public script matches the local build. Eight hourly follow-ups were scheduled for this chat.
 
 ## Decisions and limits
 

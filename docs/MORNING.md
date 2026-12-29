@@ -1,7 +1,7 @@
 # Party Trio
 
-[Play here](https://dreamertone.github.io/PartyTrio/). Try Rigged first. Make a room, share the link or QR and meet at the fifth door along the front. Place a piece, then race to the flag. If everyone finishes, nobody scores. Build a route you can survive and keep a dash ready for the gaps.
+[Play here](https://dreamertone.github.io/PartyTrio/). Try Backseat Drivers first. Share a room link or QR and head to the far end on the left. Get five loads across the line. In a pair, steering gets the horn and wipers, and pedals gets the booster and grabber. In a trio the third person takes all four. Watch who gets the wheel at each gate.
 
-Fry Fight, Stack Shack, Pass the Smudge and Fishy Business are also open. Solo adds two bots. Ten games remain boarded. The optional server passed local tests and is off. You only need [the phone setup](../server/README.md) if you want to switch from direct rooms.
+Fry Fight, Stack Shack, Pass the Smudge, Fishy Business and Rigged are also open. Solo adds two bots. Nine games are still boarded. The optional server was tested locally and stays off. Only use the [phone instructions](../server/README.md) to switch from direct rooms.
 
-With friends, notice which traps force a detour, whether the last four lava heats are too hard, and how the brush feels with a real Pencil. Testing used separate browsers on one machine and simulated touch and pen input. Real iPads and connections between homes still need a try.
+With friends, notice whether the seat changes are easy to follow, how often you risk the orange shortcut and whether Rigged’s last four heats are too hard. Real iPads, Apple Pencil and play across different homes still need a try.
