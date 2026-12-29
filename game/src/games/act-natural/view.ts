@@ -29,7 +29,11 @@ export function make(scene: T.Scene): View {
       players = positions
     },
     fact: (p) =>
-      p.stat === 0 ? 'No pies on target' : p.stat + ' tin suits caught',
+      p.stat === 0
+        ? 'No pies on target'
+        : p.stat === 1
+          ? '1 tin suit caught'
+          : p.stat + ' tin suits caught',
     camera(aim, cam, yaw, pitch, focus) {
       if (film) {
         aim.set(0, 0, -0.22)

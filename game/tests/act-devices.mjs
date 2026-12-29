@@ -22,6 +22,29 @@ const stations = (ctx) =>
     return stations(trio.state.data.arena)
   })
 
+// A slow first WebGL frame can span an entire short controller tap.
+// Hold the simulated button until the real sampler sees its down edge.
+async function press(ctx, people, key, frames) {
+  if ((await ctx.host.evaluate(() => trio.controls.device)) !== 'pad')
+    return ctx.tap(people, key, frames)
+  await Promise.all(
+    people.map(async (a) => {
+      const mask = { jump: 1, special: 2, action: 4 }[key]
+      const sampled = (down) =>
+        a.page.waitForFunction(
+          ([mask, down]) => Boolean(trio.controls.padButtons & mask) === down,
+          [mask, down],
+          { polling: 12, timeout: 5000 },
+        )
+      await sampled(false)
+      await a.button(key, true)
+      await sampled(true)
+      await a.button(key, false)
+    }),
+  )
+  return ctx.tick(frames)
+}
+
 // Exercise the other two common controls on the same device. The touch
 // gesture uses the right half of the screen without touching the buttons.
 async function lookAndWave(ctx) {
@@ -69,7 +92,7 @@ async function errand(ctx, s, map, shot) {
   const { people } = ctx
   const jobs = new Map(people.map((a) => [a, nextJob(s, a, map)]))
   await ctx.walk(people, (a) => map[jobs.get(a)], 1.38, speed(s))
-  const acting = await ctx.tap(people, 'action', 6)
+  const acting = await press(ctx, people, 'action', 6)
   for (const a of people) {
     const c = crew(acting, a)
     assert.equal(c.station, jobs.get(a))
@@ -88,18 +111,18 @@ async function errand(ctx, s, map, shot) {
 
 async function jump(ctx) {
   const { people } = ctx
-  const s = await ctx.tap(people, 'jump', 6)
+  const s = await press(ctx, people, 'jump', 6)
   for (const a of people) assert.ok(s.players[a.seat].y > 0, 'Jumped')
   return ctx.step(24)
 }
 
 async function bluff(ctx, s) {
-  const { people, walk, tap } = ctx
+  const { people, walk } = ctx
   // Crowd collisions push the guests apart. Any spot on the open floor
   // works for the fake routine, away from the two rows of stations.
   const x = people.length === 1 ? s.players[0].x : 0
   await walk(people, { x, z: 0 }, 3.1, speed(s))
-  const posing = await tap(people, 'action', 7)
+  const posing = await press(ctx, people, 'action', 7)
   for (const a of people) {
     assert.equal(crew(posing, a).station, -1)
     assert.ok(crew(posing, a).pose > 0)
@@ -115,7 +138,7 @@ async function fire(ctx, ready, shot = none) {
     ready.phase === 'warm' || ready.round % 3 === 1
       ? all
       : [all[(ready.round - 1) % all.length]]
-  const thrown = await ctx.tap(people, 'special', 3)
+  const thrown = await press(ctx, people, 'special', 3)
   for (const a of people) {
     assert.equal(crew(thrown, a).pies, crew(ready, a).pies - 1, 'Threw a pie')
     assert.ok(thrown.data.pies.some((pie) => pie.from === a.id))
@@ -147,6 +170,7 @@ async function aim(ctx, ready) {
 
 export async function practice(ctx, shot = none) {
   const { people, now, step, sync } = ctx
+  await Promise.all(ctx.pages.map((page) => page.waitForSelector('.tin-score')))
   const start = await now()
   assert.equal(start.phase, 'warm')
   assert.equal(start.data.crowd.length, 25)
@@ -172,7 +196,7 @@ async function finishErrands(ctx, s, map) {
   const spectators = people.filter((a) => crew(s, a).out)
   const survivors = (state) => state.players.filter((p) => !crew(state, p).out)
   if (spectators.length && survivors(s).length > 1) {
-    const after = await ctx.tap(spectators, 'action', 3)
+    const after = await press(ctx, spectators, 'action', 3)
     for (const a of spectators) {
       const watching = crew(after, a).watch
       if (survivors(after).length > 1)

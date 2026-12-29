@@ -4,7 +4,7 @@ The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge, Fishy Business, Rigged a
 
 ## In progress
 
-Job 9 Act Natural is in final checks with a development-only door. See docs/games/act-natural.md. Run node tests/act-devices.mjs, node tests/act-matches.mjs and node tests/act-frames.mjs under game/. The first independent review spotted clipped station signs. World labels now avoid the controls, the announcement and one another. Finish reviewing the new captures and results before opening the door. Record all ten verdicts in docs/checks/act-natural.md. To publish, move Act Natural out of the DEV condition in game/src/kit/types.ts. Job 10 Pillow Fort follows. Local server client b46e891 is live, public setting blank and optional Worker off. Its local smoke test also passed through Backseat Drivers.
+Act Natural passed all ten checks in docs/checks/act-natural.md. Door open in the build. Push, check the current script and play the public door in Chromium. Once verified, mark it live and begin the next job in docs/QUEUE.md. Read any new feedback before starting.
 
 ## How to continue
 

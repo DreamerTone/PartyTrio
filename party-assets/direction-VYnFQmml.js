@@ -1,0 +1,1 @@
+var e=[`Ahead`,`Ahead right`,`Right`,`Behind right`,`Behind`,`Behind left`,`Left`,`Ahead left`];function t(t,n,r){return e[(Math.round((Math.atan2(n.x-t.x,t.z-n.z)+r)*4/Math.PI)%8+8)%8]}export{t};
