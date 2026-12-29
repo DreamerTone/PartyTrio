@@ -317,7 +317,39 @@ it('gives each twist a measurable change to the same encounter', () => {
   expect(deep.e.frozen).toBeGreaterThan(1)
   expect(push.e.vz).toBeLessThan(0)
   expect(turbo.d.progress).toBeGreaterThan(regular.d.progress)
+  const cone = encounter(),
+    cannon = encounter(4)
+  for (const a of [cone, cannon]) a.step(1, {}, { held: true })
+  expect(cannon.e.vz).toBeCloseTo(2 * cone.e.vz)
+  console.log(
+    'Scooper damage',
+    20 - regular.e.hp,
+    'Double scoops',
+    20 - double.e.hp,
+    'Escort radius',
+    regular.d.ring,
+    'Huge escort ring',
+    huge.d.ring,
+    'Ice seconds',
+    regular.e.frozen,
+    'Deep freeze',
+    deep.e.frozen,
+    'Cone velocity',
+    cone.e.vz,
+    'Double shoves',
+    cannon.e.vz,
+    'Seconds to finish',
+    driveTime(regular.s),
+    'Turbo truck',
+    driveTime(turbo.s),
+  )
   for (const a of [regular, moon]) a.step(25)
+  console.log(
+    'After 26 frames, jump height',
+    regular.p.y,
+    'Moon jumps',
+    moon.p.y,
+  )
   expect(regular.p.ground).toBe(true)
   expect(moon.p.y).toBeGreaterThan(2)
 })

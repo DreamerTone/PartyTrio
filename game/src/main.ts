@@ -218,7 +218,7 @@ function boardHud(s: State, p: Player): [string, string, string, string] {
         : 'Step closer to vote'
       : d.name + ' • Coming soon'
   if (ball && !d) tip = 'Kick the beach ball!'
-  if (s.loaded && !d)
+  if (s.loaded && !d && (!q?.bot || can))
     tip = loaded
       ? 'Launch in ' + Math.ceil(s.loadTime) + '…'
       : (q?.profile.name || 'Friend') + ' is loaded • Fire the cannon!'

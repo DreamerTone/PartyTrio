@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { harness } from './browsers.mjs'
 import { setup, session } from './rigged-devices.mjs'
 
+const brief = process.argv.includes('--recheck')
 let seed = 741280
 function sample(min, max) {
   seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
@@ -15,9 +16,52 @@ await harness(async (launch) => {
   )
   const ctx = await session([page], 'touch', 'Meltdown')
   const { sync, people, tap, step } = ctx
+  if (brief || process.argv.includes('--door')) {
+    await ctx.manual(true)
+    await ctx.walk(people, { x: -11.2, z: 13.2 }, 0.8)
+    await ctx.tick(8)
+    // The clock can be paused during the bots' shared cannon close-up.
+    for (let i = 0; i < 10; i++) {
+      const s = await ctx.now()
+      if (s.focusTime <= 0 && s.newsTime <= 0) break
+      await step(12)
+    }
+    await page.waitForFunction(() => {
+      const p = trio.position()
+      return p && Math.abs(p.x + 11.2) < 2 && Math.abs(p.z - 13.2) < 2
+    })
+    await page.evaluate(() => {
+      trio.controls.face(Math.PI / 2)
+      trio.controls.pitch = 0.19
+    })
+    await page.evaluate(
+      () =>
+        new Promise((ok) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => ok())),
+        ),
+    )
+    await page.evaluate(async () => {
+      for (let i = 0; i < 10; i++)
+        await new Promise((ok) => requestAnimationFrame(ok))
+    })
+    const stats = await page.evaluate(() => trio.stats())
+    console.log(
+      'Boardwalk',
+      stats,
+      await page.evaluate(() => [
+        trio.position(),
+        trio.controls.yaw,
+        trio.state.focusTime,
+      ]),
+    )
+    assert.ok(stats.calls < 150 && stats.triangles < 150000)
+    await page.screenshot({ path: 'test-results/melt-entrance.png' })
+    if (!brief) return
+  }
   await ctx.enter()
   await page.waitForSelector('.mt-head')
   async function capture(name) {
+    if (brief && !['lesson', 'sun', 'beam'].includes(name)) return
     await page.evaluate(
       () =>
         new Promise((ok) =>
@@ -49,12 +93,16 @@ await harness(async (launch) => {
         progress: Math.round(100 * d.progress),
         saved: d.saved,
         combos: d.combos,
+        tags: document.querySelectorAll('.tag:not([hidden])').length,
+        goal: document.querySelector('.mt-head>strong').innerText,
         news: s.news,
         tip: document.getElementById('aim').innerText,
         ...trio.stats(),
       }
     })
     console.log(name, JSON.stringify(log))
+    if (log.boss) assert.equal(log.tags, 0)
+    if (name === 'lesson') assert.match(log.goal, /One tub per stop/)
     assert.ok(log.calls < 150 && log.triangles < 150000)
     await page.screenshot({ path: 'test-results/melt-' + name + '.png' })
   }
@@ -84,6 +132,10 @@ await harness(async (launch) => {
   await ctx.walk(people, { x: -2.19, z: 15.53 }, 0.6)
   await step(265)
   await capture('begin')
+  if (brief) {
+    await step(114)
+    await capture('lesson')
+  }
   await page.evaluate(() =>
     Object.defineProperty(document, 'hidden', {
       configurable: true,
@@ -94,6 +146,18 @@ await harness(async (launch) => {
   let n = 0
   for (let round = 1; round <= 9; round++) {
     const start = await sync('play', round)
+    if (brief && round === 9) {
+      await step(784)
+      await capture('sun')
+      for (let i = 0; i < 95; i++) {
+        const s = await step(5)
+        if (s.phase !== 'play' || s.data.finished) break
+        if (s.data.charge > 0) {
+          await capture('beam')
+          break
+        }
+      }
+    }
     if (round === 2) {
       await step(97)
       await capture('fork')

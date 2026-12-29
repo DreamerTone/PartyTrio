@@ -44,6 +44,8 @@ export function make(scene: T.Scene): View {
     update(t, s, me, device, yaw) {
       const d = s.data as Match
       if (!d.truck) return ['', '', 'Get ready', '']
+      // Keep the boss and beam warning clear. Roles stay on the crew strip.
+      this.hideTags = d.enemies.some((e) => e.boss)
       this.jump = d.finished ? '' : 'Jump'
       const { x, z } = d.truck
       const a = x - me.x,

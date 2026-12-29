@@ -146,7 +146,7 @@ function lobby(s: State, p: Player, i: Input, n: number) {
       s.loaded = p.id
       s.loadTime = 5
       Object.assign(p, body(0, 0, 1.8))
-      announce(s, 'load', p.profile.name + ' is in the cannon!')
+      announce(s, 'load', p.bot ? '' : p.profile.name + ' is in the cannon!')
       return
     }
   }
@@ -193,6 +193,12 @@ function fire(s: State, q: Player, p: Player) {
   s.loaded = ''
   q.cool = 1.98
   Object.assign(q, body(0, -1, 2), { vy: 10, vz: -13, ground: false, angle: 0 })
+  // Solo bots play with the cannon often. Keep the camera on the player
+  // finding a door unless someone at the cannon is human.
+  if (p.bot && q.bot) {
+    announce(s, 'fire')
+    return
+  }
   announce(
     s,
     'fire',

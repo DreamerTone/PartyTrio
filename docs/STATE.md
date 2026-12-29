@@ -4,7 +4,7 @@ The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge, Fishy Business, Rigged, 
 
 ## In progress
 
-Job 12 Meltdown has a full nine-stop escort behind its development gate. A phone played the block version, and bots tested both roads with all pairs. Armoured enemies, heat waves and the beach boss now punish missed combos. Run node tests/melt-frames.mjs, melt-devices.mjs, melt-matches.mjs separately. Finish the fresh check against docs/BRIEF.md section 9, then publish only after ten passes. No review or feedback files were present.
+Meltdown passed all ten checks in docs/checks/meltdown.md. Door open in the build. Push, check the current script and play the public door in Chromium. Once verified, mark it live and begin the next job in docs/QUEUE.md. Read any new feedback before starting.
 
 ## How to continue
 

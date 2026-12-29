@@ -15,7 +15,13 @@ register(game, rules)
 
 // Walk two helpers through all the same choices by input alone. After the
 // fork, give both the same driving policy, optionally withholding big moves.
-function escort(pair: number[], road: number, power: boolean, seed: number) {
+function escort(
+  pair: number[],
+  road: number,
+  power: boolean,
+  seed: number,
+  upgrade = road,
+) {
   const s = create()
   Object.assign(s, { game, phase: 'warm', frame: seed * 197, time: 25 })
   for (let n = 0; n < pair.length; n++)
@@ -44,7 +50,7 @@ function escort(pair: number[], road: number, power: boolean, seed: number) {
             if (nearStand(s, p) === role) i.action = true
             else i = towards(p, stands[role])
           } else if (s.round > 1) {
-            if (c.upgrade < 0) i = towards(p, gates[road])
+            if (c.upgrade < 0) i = towards(p, gates[upgrade])
             else if (c.vote < 0) i = towards(p, forks[road])
           }
         } else {
@@ -63,7 +69,7 @@ function escort(pair: number[], road: number, power: boolean, seed: number) {
         for (const [n, p] of s.players.entries()) {
           const c = d.crew[p.id]
           expect(c.role).toBe(pair[n])
-          if (stop > 1 && c.vote === road && c.upgrade === road) choices++
+          if (stop > 1 && c.vote === road && c.upgrade === upgrade) choices++
         }
         heat += d.heat
         saved += Number(d.won)
@@ -90,6 +96,8 @@ function escort(pair: number[], road: number, power: boolean, seed: number) {
   }
 }
 it('measures both roads and the value of combining powers with every two-helper pairing', () => {
+  let helped = 0,
+    basic = 0
   for (const pair of [
     [0, 1],
     [0, 2],
@@ -99,6 +107,10 @@ it('measures both roads and the value of combining powers with every two-helper 
     for (const road of [0, 1]) {
       const a = escort(pair, road, true, 7),
         b = escort(pair, road, false, 7)
+      helped += a.saved
+      basic += b.saved
+      expect(a.boss).toBe(1)
+      expect(a.choices).toBe(pair.length * 8)
       console.log(pair.join(''), road ? 'short' : 'quiet', {
         saved: a.saved,
         without: b.saved,
@@ -113,4 +125,23 @@ it('measures both roads and the value of combining powers with every two-helper 
       expect(a.casts).toBeGreaterThan(0)
     }
   }
+  expect(helped).toBeGreaterThan(basic)
+}, 60000)
+it('isolates road and upgrade choices by repeating the drive with the same three helpers', () => {
+  const trips = []
+  for (const route of [0, 1]) {
+    for (const upgrade of [0, 1]) {
+      const a = escort([0, 1, 2], route, true, 7, upgrade)
+      expect(a.choices).toBe(24)
+      trips.push(a)
+      console.log(route ? 'Short' : 'Quiet', upgrade ? 'Quick' : 'Wide', a)
+    }
+  }
+  const [quietWide, quietQuick, shortWide, shortQuick] = trips
+  expect(quietWide.seconds).toBeGreaterThan(shortWide.seconds)
+  expect(quietQuick.seconds).toBeGreaterThan(shortQuick.seconds)
+  expect(quietQuick.heat).toBeLessThan(shortQuick.heat)
+  expect(quietWide.heat).toBeLessThan(shortWide.heat)
+  expect(quietQuick.casts).toBeGreaterThan(quietWide.casts)
+  expect(shortQuick.casts).toBeGreaterThan(shortWide.casts)
 }, 60000)

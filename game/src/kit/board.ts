@@ -66,9 +66,10 @@ function shop(parent: T.Object3D, i: number) {
   group.position.set(x, 0, z)
   group.rotation.y = i < 5 ? 0 : i < 10 ? pi * 0.5 : -pi * 0.5
   parent.add(group)
-  const b = new Batch(),
-    tint = pick(i)
   const active = open.includes(name)
+  const sundae = active && name === 'Meltdown'
+  const b = new Batch(),
+    tint = sundae ? 0xf93d7b : pick(i)
   const roof = i % 3 !== 0 || i === 3
   const height = 3.65 + ((i * 7) % 3) * 0.18
   // A broad front, striped canvas valance and a framed doorway.
@@ -106,7 +107,7 @@ function shop(parent: T.Object3D, i: number) {
       )
       b.box(0xb5f3ff, s * 1.985, 1.95, -0.61, 0.84, 0.056, 0.044)
       b.box(tint, s * 1.985, 0.976, -0.565, 1.19, 0.186, 0.383, 0.028)
-      if (i === 1) {
+      if (i === 1 || sundae) {
         b.cyl(ink, s * 1.991, 0.405, -0.706, 0.469, 0.367, 0, pi / 2)
         b.cyl(0x8ab9ce, s * 1.991, 0.405, -0.502, 0.226, 0.056, 0, pi / 2)
       }
@@ -223,7 +224,47 @@ function shop(parent: T.Object3D, i: number) {
       pi / 4,
     )
   }
-  if (i >= 4) {
+  if (sundae) {
+    // Match the truck's three flavours and cherry, even at plaza distance.
+    const base = height + 0.185
+    b.cyl(0xf9a243, 0, base + 0.32, -1.71, 1.2, 0.642, 0.048)
+    b.cyl(gold, 0, base + 0.644, -1.71, 1.32, 0.213, 0.041)
+    for (const side of [-1, 1])
+      b.add(
+        shape.ball,
+        side < 0 ? mint : cream,
+        side * 0.58,
+        base + 1.015,
+        -1.66,
+        0.738,
+        0.672,
+        0.702,
+        0.048,
+      )
+    b.add(
+      shape.ball,
+      0xff7ea5,
+      0,
+      base + 1.783,
+      -1.71,
+      0.811,
+      0.714,
+      0.78,
+      0.048,
+    )
+    b.add(
+      shape.ball,
+      0xe81843,
+      0,
+      base + 2.55,
+      -1.71,
+      0.247,
+      0.237,
+      0.234,
+      0.033,
+    )
+    b.cyl(0x5a4925, 0.082, base + 2.844, -1.71, 0.043, 0.346, 0, 0, -0.44)
+  } else if (i >= 4) {
     b.cyl(ink, 0, height + 0.346, -1.85, 0.061, 2.79)
     b.box(tint, 0.64, height + 1.364, -1.85, 1.28, 0.624, 0.056, 0.037)
   }

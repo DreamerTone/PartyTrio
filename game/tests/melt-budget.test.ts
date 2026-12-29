@@ -1,11 +1,9 @@
-import { it, expect } from 'vitest'
+import { it, expect, vi } from 'vitest'
 import * as T from 'three'
 import { critter } from '../src/kit/art'
 import { create, add } from '../src/kit/rules'
-import { van } from '../src/games/meltdown/van'
-import { arenas } from '../src/games/meltdown/arenas'
-import { swarm } from '../src/games/meltdown/swarm'
-import { tools, circle } from '../src/games/meltdown/kit'
+import { make } from '../src/games/meltdown/view'
+vi.mock('../src/kit/menu', () => ({ escape: (s: string) => s }))
 import { rules, type Match, type Enemy } from '../src/games/meltdown/rules'
 import { count } from './mesh-budget'
 
@@ -21,11 +19,9 @@ it('keeps the beach boss, beam, melting waves and a frozen swarm in phone budget
   })
   const hands = birds.map((a) => a.rightHand),
     positions = birds.map((a) => a.group.position)
-  const draw = arenas(scene),
-    serve = van(scene),
-    power = tools(scene),
-    rush = swarm(scene),
-    ring = circle(scene)
+  const view = make(scene)
+  view.hands?.(hands)
+  view.arrange?.(s, s.players[0], positions)
   let calls = 0,
     triangles = 0
   for (const round of [2, 5, 9]) {
@@ -75,11 +71,8 @@ it('keeps the beach boss, beam, melting waves and a frozen swarm in phone budget
         })
       }
       const t = step / 15
-      draw(t, s, s.players[0])
-      serve(t, d, false)
-      power(t, s, positions, hands)
-      rush(t, d, 0)
-      ring(t, d, s.players[0])
+      view.update(t, s, s.players[0], 'touch', 0)
+      expect(view.hideTags).toBe(step > 0)
       const c = count(scene)
       calls = Math.max(calls, c.calls)
       triangles = Math.max(triangles, c.triangles)

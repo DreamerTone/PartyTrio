@@ -79,6 +79,8 @@ export function hud(
       return 'Save five tubs, including the beach delivery'
     }
     if (boss) return 'Defeat the sun • Keep the truck cold'
+    if (s.round === 1 && d.ticks >= 346 && d.ticks < 530)
+      return 'One tub per stop • Keep it cold to the line'
     if (d.enemies.some((e) => e.brute))
       return 'Armoured critter • Use a power or combo'
     if (d.heat > 72) return 'Ice cream melting • Clear the ring!'
@@ -117,7 +119,7 @@ export function hud(
       return (
         big +
         ' now • ' +
-        ['Strike three times', 'Block the beam', 'Freeze the sun'][r]
+        ['Strike three times', 'Block the beam', 'Stop the beam'][r]
       )
     if (d.charge > 0) return 'Hold ' + use + ' • Hit the sun together'
     if (imminent)
