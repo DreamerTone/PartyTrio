@@ -152,11 +152,32 @@ function renderer(gl, images) {
   gl.uniform1f(u('line'), layout.waterline)
   gl.uniform2f(u('boards'), floor.back, floor.front)
   gl.uniform2fv(u('posts[0]'), layout.posts.flat())
-  for (const [name, kind] of [['leftSign', 'neon-fries'], ['rightSign', 'neon-fish']]) {
-    const { x, y } = lights.find(l => l.kind === kind)
-    gl.uniform2f(u(name), x, y)
+  // Keep a few slots free for moving lights. Updating a light's position or
+  // power changes its reflection on the next frame without a new texture.
+  const positions = new Float32Array(24 * 4)
+  const colors = new Float32Array(positions.length)
+  const lightPos = u('lights[0]'), lightColor = u('lightColors[0]'), lightCount = u('lightCount')
+  gl.uniform1i(u('fries'), lights.findIndex(l => l.kind === 'neon-fries'))
+  gl.uniform1i(u('fish'), lights.findIndex(l => l.kind === 'neon-fish'))
+  function updateLights() {
+    for (let i = 0; i < lights.length; i++) {
+      const { x, y, radius, color, kind, power = 1 } = lights[i]
+      const rgb = parseInt(color.slice(1), 16)
+      const j = i * 4
+      positions[j] = x
+      positions[j + 1] = y
+      positions[j + 2] = radius
+      positions[j + 3] = power
+      colors[j] = (rgb >> 16) / 255
+      colors[j + 1] = ((rgb >> 8) & 255) / 255
+      colors[j + 2] = (rgb & 255) / 255
+      colors[j + 3] = +(kind === 'bulb')
+    }
+    gl.uniform1i(lightCount, lights.length)
+    gl.uniform4fv(lightPos, positions)
+    gl.uniform4fv(lightColor, colors)
   }
-  gl.uniform2fv(u('bulbs[0]'), lights.filter(l => l.kind === 'bulb').flatMap(l => [l.x, l.y]))
+
   gl.uniform3f(u('stripSize'), small, medium, big)
   const clock = u('time'), blend = u('night'), storm = u('storm')
   const scroll = u('scroll'), wind = u('wind'), rain = u('rain'), swell = u('swell')
@@ -176,6 +197,7 @@ function renderer(gl, images) {
   const emission = [scene.textures[1]]
   return (time, mood, fx) => {
     pass(draw, scene, sources)
+    updateLights()
     gl.uniform1f(clock, time)
     gl.uniform1f(blend, mood.night + mood.storm)
     gl.uniform1f(storm, mood.storm)

@@ -10,7 +10,10 @@ uniform vec3 stripSize, scroll;
 uniform vec2 strike;
 uniform float storm, wind, rain, swell, flash, dip, sputter;
 uniform vec3 sun, wheel;
-uniform vec2 moon, beacon, boards, posts[6], bulbs[15], leftSign, rightSign;
+uniform vec2 moon, beacon, boards, posts[6];
+uniform int lightCount, fries, fish;
+uniform vec4 lights[24];      // world x, y, radius, power
+uniform vec4 lightColors[24]; // RGB, bulb flag
 uniform float time, night, horizon, line;
 
 layout(location=0) out vec4 paint;
@@ -32,34 +35,77 @@ float voltage(bool left) {
   return (1. + night * (hum - dropout)) * (1. - .88 * fault) * (1. - .84 * dip);
 }
 
-vec3 wetWood(vec3 c, vec2 p) {
-  float pink = smoothstep(.08, .48, min(c.r, c.b) - c.g);
-  float blue = smoothstep(.08, .45, min(c.g, c.b) - c.r);
-  float ripple = field(vec2(p.x * .108 - time * .94, p.y * .73 + time * .28)).r;
-  float light = pink + blue;
-  // A specular core may contain almost no pigment.
-  float core = smoothstep(.65, .97, min(c.r, min(c.g, c.b)));
-  // The center streaks come from the shore. Follow the nearby signs only.
-  float local = max(pink, core) * (1. - smoothstep(55., 110., abs(p.x - leftSign.x)))
-              + max(blue, core) * (1. - smoothstep(60., 105., abs(p.x - rightSign.x)));
-  float flicker = (voltage(p.x < wheel.x) - 1.) * local;
-  float shine = (ripple - .5) * (.07 + .32 * light);
-  if (storm > 0. && (p.x < 162. || p.x > 500.)) {
-    // Broken reflections on the wet boards. Sample the glass in the
-    // storm glow map, following the same circuits as the signs above.
-    bool windowLight = p.x > 90. && p.x < 162.;
-    vec2 sign = p.x < 90. ? leftSign : rightSign;
-    float center = windowLight ? 130. : sign.x;
-    ivec2 tube = windowLight ? ivec2(129, 202) :
-                 (p.x < 90. ? ivec2(36, 212) : ivec2(525, 202));
-    vec3 pigment = texelFetch(stormPierLight, tube, 0).rgb;
-    float v = windowLight ? .48 * (1. - dip) : voltage(p.x < 90.);
-    float x = p.x - center + (ripple - .5) * 13.;
-    float lobes = exp(-sq(x / (windowLight ? 7. : 10.)));
-    float grain = field(vec2(p.x * .33, p.y * 1.4 + .6 * time)).b;
-    c += (1. - c) * pigment * lobes * v * storm * (.18 + .48 * grain);
+float bulbFlicker(int i) {
+  float phase = float(i) * 8.71;
+  return .043 * sin(time * 5.6 + phase) + .028 * sin(time * 14.1 + phase * 2.7);
+}
+
+vec3 stormWood(ivec2 pos) {
+  vec3 wood = texelFetch(stormPier, pos, 0).rgb;
+  // Three cyan highlights remain in the storm PNG between the stalls.
+  // Borrow unlit grain from the same plank only on those bright pixels,
+  // before projecting lights. The floor edges and dark seams stay intact.
+  if (float(pos.y) <= boards.x + 1. || float(pos.y) >= boards.y) return wood;
+  int x = pos.x;
+  bool highlight = (x >= 170 && x < 204) || (x >= 283 && x < 306)
+                || (x >= 383 && x < 407);
+  if (highlight && wood.b - wood.r > .26) {
+    int offset = x < 204 ? 45 : -47;
+    return texelFetch(stormPier, pos + ivec2(offset, 0), 0).rgb;
   }
-  return c * (1. + .59 * flicker + night * shine);
+  return wood;
+}
+
+vec3 wetWood(vec3 c, vec2 p) {
+  if (night == 0.) return c;
+
+  // The wood grain is fixed. Only the water caught in it moves.
+  vec4 grain = field(vec2(p.x * .135, p.y * 2. + .5));
+  vec4 ripple = field(vec2(p.x * .095 - time * .71, p.y * 1.4 + time * .38));
+  float plank = smoothstep(.065, .32, dot(c, vec3(.25, .5, .25)));
+  float facet = .42 * grain.r + .40 * ripple.g + .18 * grain.b;
+  float dashes = smoothstep(.33, .70, facet);
+  float puddle = storm * smoothstep(.27, .77, ripple.r);
+  float wet = (.15 + .85 * plank) * (.24 + 1.15 * dashes + .44 * puddle);
+  float depth = (p.y - boards.x) / (boards.y - boards.x);
+  float deck = smoothstep(.12, .27, depth) * (1. - .34 * smoothstep(.87, 1., depth));
+  float jitter = round((grain.a - .5) * 6. + (ripple.b - .5) * (5. + 4. * storm));
+
+  vec3 reflection = vec3(0.), strings = vec3(0.);
+  for (int i = 0; i < lightCount; i++) {
+    vec4 source = lights[i];
+    bool bulb = lightColors[i].a > .5;
+    float radius = source.z * (bulb ? .30 : .50) * (1. + .14 * storm);
+    float dx = p.x + .5 - source.x;
+    if (abs(dx) >= radius || p.y < source.y || source.w <= 0.) continue;
+    float power = source.w * (1. - .82 * dip);
+    if (i == fries || i == fish) power *= voltage(i == fries);
+    if (bulb) {
+      float height = max(0., boards.x - source.y);
+      power *= (.92 + 2. * bulbFlicker(i)) * (.13 + .32 * (1. - smoothstep(70., 200., height)));
+    }
+
+    // Broad color with a narrow specular core. Break the core into short
+    // horizontal facets without letting the footprint wander off the light.
+    float edge = 1. - smoothstep(.55, 1., abs(dx) / radius);
+    float x = (dx + jitter * (bulb ? .6 : 1.)) / radius;
+    float pool = exp(-3.2 * sq(x));
+    float core = exp(-sq(x * (4.3 + 3.2 * grain.g)));
+    vec3 hue = lightColors[i].rgb;
+    vec3 streak = hue * hue * (.93 * pool + .93 * core);
+    streak += core * smoothstep(.55, .80, facet) * .89;
+    if (bulb) strings += power * edge * streak;
+    else reflection += power * edge * streak;
+  }
+
+  // A line of bulbs crosses the fries sign. Keep its hot pink visible
+  // through the overlap, letting the gold show through as the sign dips.
+  float peak = max(reflection.r, max(reflection.g, reflection.b));
+  reflection += strings * (1. - .87 * smoothstep(.12, 1., peak));
+  c += (1. - c) * reflection * wet * deck * (night + .31 * storm);
+  // The lightning is the only broad source above the open deck.
+  c += (1. - c) * vec3(.48, .68, 1.) * flash * (.16 + .43 * wet);
+  return c;
 }
 
 vec3 pier(vec2 p, vec3 c, inout vec3 lamp) {
@@ -67,7 +113,7 @@ vec3 pier(vec2 p, vec3 c, inout vec3 lamp) {
   if (p.y >= boards.y) return c;
 
   bool left = p.x < wheel.x;
-  vec2 signDist = abs(p - (left ? leftSign : rightSign));
+  vec2 signDist = abs(p - lights[left ? fries : fish].xy);
   vec2 extent = left ? vec2(20., 26.) : vec2(26., 13.);
   if (all(lessThanEqual(signDist, extent + 3.))) {
     float v = voltage(left);
@@ -77,11 +123,11 @@ vec3 pier(vec2 p, vec3 c, inout vec3 lamp) {
     c *= 1. + (v - 1.) * max(tube * .64, spill * .25);
     lamp *= v;
   } else if (lamp.r > 0.) {
-    for (int i = 0; i < 15; i++) {
-      vec2 d = p - bulbs[i];
+    for (int i = 0; i < lightCount; i++) {
+      if (lightColors[i].a < .5) continue;
+      vec2 d = p - lights[i].xy;
       if (dot(d,d) < 49.) {
-        float phase = float(i) * 8.71;
-        float flicker = .043 * sin(time * 5.6 + phase) + .028 * sin(time * 14.1 + phase * 2.7);
+        float flicker = bulbFlicker(i);
         lamp *= .92 + flicker * 2.;
         c *= .99 + flicker * .48;
         break;
@@ -198,18 +244,14 @@ vec3 sea(vec2 p) {
   float edge = smoothstep(-.5, 5., z + 2. * drift + 2. * jitter);
   float reflectedWood = wood.a * (.16 + .36 * shadow) * edge * (1. - storm);
   c = mix(c, wood.rgb * .68, reflectedWood);
-  // Occasional facets catch the high lights beyond the edge of the deck.
+  // Only the actual lamp pixels can add light to the mirrored water.
   float beam = field(vec2(p.x * .05 + time * .32, p.y * .98 + time * .3)).a;
-  float ry = floor(boards.x + 2. + 29. * chop.r);
-  vec3 shine = texelFetch(nightPier, ivec2(x, ry), 0).rgb;
-  c += wetWood(shine, vec2(x, ry)) * (night - storm) * (.19 * smoothstep(.54, .96, beam)) * smoothstep(4., 35., z);
-
   float ly = floor(224. - z * 2.6 + 33. * crest + 14. * jitter);
   ivec2 lampPixel = ivec2(x, ly);
   vec3 reflected = mix(texelFetch(dayPierLight, lampPixel, 0).rgb,
                        texelFetch(nightPierLight, lampPixel, 0).rgb, night);
   bool left = x < wheel.x;
-  vec2 toSign = abs(vec2(x, ly) - (left ? leftSign : rightSign));
+  vec2 toSign = abs(vec2(x, ly) - lights[left ? fries : fish].xy);
   if (toSign.x < 27. && toSign.y <= (left ? 26. : 13.)) reflected *= voltage(left);
   c += (1. - c) * reflected * (1. - storm) * (.09 + .36 * beam) * smoothstep(1., 11., z);
   return c;
@@ -313,7 +355,7 @@ void main() {
     c = mix(plank.rgb, cool, night);
     lamp = mix(texelFetch(dayPierLight, pos, 0).rgb, neon, night);
     if (storm > 0.) {
-      c += storm * (texelFetch(stormPier, pos, 0).rgb - cool);
+      c += storm * (stormWood(pos) - cool);
       lamp += storm * (texelFetch(stormPierLight, pos, 0).rgb - neon);
       float bulb = smoothstep(.04, .77, lamp.r);
       c *= 1. - .56 * dip * bulb;
