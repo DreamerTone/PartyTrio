@@ -1,3 +1,4 @@
+import { chapter, stretch, progress, pace } from './checkpoints'
 import { hats, type Player, type State } from './types'
 import { picker, type Rules } from './rules'
 import { el, escape, parts, read, save } from './menu'
@@ -113,21 +114,24 @@ function resultView(
   const points = (p: Player) => (rules?.total ? p.score : p.rounds)
   const gods = s.game === 'Petty Gods',
     sandbox = gods && s.data.free
-  const unit = gods
-    ? 'villager'
-    : rules?.total
-      ? s.game === 'Fishy Business'
-        ? 'coin'
-        : s.game === 'Side Hustle'
-          ? 'dollar'
-          : 'point'
-      : s.game === 'Inside Job'
-        ? 'job'
-        : s.game === 'Deep Trouble'
-          ? 'dig'
-          : s.game === 'Meltdown'
-            ? 'tub'
-            : 'win'
+  const unit =
+    s.game === 'Spin Cycle'
+      ? 'leg'
+      : gods
+        ? 'villager'
+        : rules?.total
+          ? s.game === 'Fishy Business'
+            ? 'coin'
+            : s.game === 'Side Hustle'
+              ? 'dollar'
+              : 'point'
+          : s.game === 'Inside Job'
+            ? 'job'
+            : s.game === 'Deep Trouble'
+              ? 'dig'
+              : s.game === 'Meltdown'
+                ? 'tub'
+                : 'win'
   const standings = sandbox
     ? s.players
     : [...s.players].sort(
@@ -136,44 +140,51 @@ function resultView(
           Number(b.id === s.winner) - Number(a.id === s.winner),
       )
   const bonus = s.game === 'Inside Job' && s.data.best >= 4
-  const reason = gods
-    ? sandbox
-      ? 'Your little people wave goodbye'
-      : standings[0].score === standings[1].score
-        ? 'Tribes share the lead'
-        : 'Biggest tribe • ' +
-          standings[0].score +
-          ' villagers • ' +
-          (standings[0].score - standings[1].score) +
-          ' ahead'
-    : s.game === 'Inside Job'
-      ? me.rounds +
-        ' / 9 jobs • ' +
-        (me.rounds < 5
-          ? 'Reach the loot target in 5 jobs'
-          : bonus
-            ? 'Bonus haul! Best score ' + s.data.best
-            : 'The crew got away!')
-      : s.game === 'Deep Trouble'
-        ? me.rounds +
-          ' / 9 digs • ' +
-          (me.rounds >= 5
-            ? 'You got the haul home!'
-            : 'Need 5 with gems and a survivor')
-        : s.game === 'Meltdown'
-          ? s.data.won
-            ? me.rounds >= 5
-              ? 'The beach is open!'
-              : 'You needed five tubs'
-            : s.data.reason || 'Save the last truck to win'
-          : s.game === 'Side Hustle'
-            ? 'Sunset • $' +
+  const reason =
+    s.game === 'Spin Cycle'
+      ? s.winner === 'team'
+        ? 'All four chapters • Everyone made it out!'
+        : s.news
+      : gods
+        ? sandbox
+          ? 'Your little people wave goodbye'
+          : standings[0].score === standings[1].score
+            ? 'Tribes share the lead'
+            : 'Biggest tribe • ' +
               standings[0].score +
-              ' after costs • ' +
-              (standings[0].score === standings[1].score
-                ? 'Tied at the top'
-                : '$' + (standings[0].score - standings[1].score) + ' ahead')
-            : ''
+              ' villagers • ' +
+              (standings[0].score - standings[1].score) +
+              ' ahead'
+        : s.game === 'Inside Job'
+          ? me.rounds +
+            ' / 9 jobs • ' +
+            (me.rounds < 5
+              ? 'Reach the loot target in 5 jobs'
+              : bonus
+                ? 'Bonus haul! Best score ' + s.data.best
+                : 'The crew got away!')
+          : s.game === 'Deep Trouble'
+            ? me.rounds +
+              ' / 9 digs • ' +
+              (me.rounds >= 5
+                ? 'You got the haul home!'
+                : 'Need 5 with gems and a survivor')
+            : s.game === 'Meltdown'
+              ? s.data.won
+                ? me.rounds >= 5
+                  ? 'The beach is open!'
+                  : 'You needed five tubs'
+                : s.data.reason || 'Save the last truck to win'
+              : s.game === 'Side Hustle'
+                ? 'Sunset • $' +
+                  standings[0].score +
+                  ' after costs • ' +
+                  (standings[0].score === standings[1].score
+                    ? 'Tied at the top'
+                    : '$' +
+                      (standings[0].score - standings[1].score) +
+                      ' ahead')
+                : ''
   const rows = standings
     .map((p) => {
       const won = p.id === s.winner || s.winner === 'team'
@@ -200,11 +211,15 @@ function resultView(
 function twistView(s: State, me: Player, rules: Rules) {
   const chooser = picker(s, rules)
   const canPick = rules.coop || me.id === chooser.id
-  const title = rules.coop
-    ? 'Vote together'
-    : canPick
-      ? 'Pick a twist'
-      : escape(chooser.profile.name) + ' picks'
+  const title =
+    s.game === 'Spin Cycle' && s.round % 6 === 0
+      ? ['Runaway Sock', 'Hot Press', 'Lint Monster'][s.round / 6 - 1] +
+        ' • Vote'
+      : rules.coop
+        ? 'Vote together'
+        : canPick
+          ? 'Pick a twist'
+          : escape(chooser.profile.name) + ' picks'
   const options = s.options
     .map(
       (id, i) => `
@@ -214,8 +229,22 @@ function twistView(s: State, me: Player, rules: Rules) {
     </button>`,
     )
     .join('')
+  let recap = 'Round ' + s.round + ' · ' + outcome(s, false)
+  if (s.game === 'Spin Cycle') {
+    const d = progress()
+    const saved = d.next > s.round ? 'Saved' : 'Save unavailable'
+    const best = d.records[s.round - 1]
+    recap =
+      'Ch ' +
+      chapter(s.round) +
+      ' • ' +
+      stretch(s.round) +
+      '/6 • ' +
+      saved +
+      (best ? ' • Best ' + pace(best) : '')
+  }
   return `<section class="pt-interlude">
-    <div class="pt-recap">Round ${s.round} · ${outcome(s, false)}</div>
+    <div class="pt-recap">${recap}</div>
     <span class="pt-why">${escape(s.news)}</span>
     <h2>${title} <span id="twistClock"></span></h2>
     <div class="pt-choices">${options}</div>

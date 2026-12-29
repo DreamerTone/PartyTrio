@@ -12,6 +12,7 @@ export type Input = {
   choice?: string
   ink?: string
   prompt?: string
+  checkpoint?: number
 }
 export const idle = (): Input => ({
   x: 0,
@@ -93,6 +94,7 @@ export const open: string[] = [
   'Deep Trouble',
   'Inside Job',
   'Petty Gods',
+  ...(import.meta.env?.DEV ? ['Spin Cycle'] : []),
 ]
 export const doors = names.map((name, i) => ({
   name,

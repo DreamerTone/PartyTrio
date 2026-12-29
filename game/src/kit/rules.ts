@@ -322,7 +322,16 @@ function next(s: State, r: Rules) {
     if (!r.total || s.round === 1) p.score = 0
   }
   r.start(s)
-  announce(s, 'vote', 'Round ' + s.round)
+  announce(
+    s,
+    'vote',
+    s.game === 'Spin Cycle'
+      ? 'Chapter ' +
+          Math.ceil(s.round / 6) +
+          ' • Stretch ' +
+          (1 + ((s.round - 1) % 6))
+      : 'Round ' + s.round,
+  )
 }
 function match(s: State, r: Rules, ins: Record<string, Input>) {
   if (s.phase === 'warm' && !s.data.started) {

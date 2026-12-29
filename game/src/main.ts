@@ -1,4 +1,5 @@
 import './style.css'
+import { bookmark, progress, chapter, stretch } from './kit/checkpoints'
 import { direction } from './kit/direction'
 import { type State, type Player, idle, doors, cannon, open } from './kit/types'
 import { distance } from './kit/rules'
@@ -33,6 +34,7 @@ let state: State | undefined,
   last = performance.now(),
   eventId = 0
 let motion = idle()
+let checkpoint = 1
 const select = (v: string) => {
   choice = v
 }
@@ -54,8 +56,21 @@ function dialog(body = '') {
   if (body) el('close').onclick = () => dialog()
 }
 function pause() {
+  const trail = state?.game === 'Spin Cycle' ? progress().next : 0
+  const message =
+    trail > 1
+      ? 'Your latest save is chapter ' +
+        chapter(trail) +
+        ', stretch ' +
+        stretch(trail) +
+        '. Step on the gold pad in practice to continue.'
+      : trail === 1
+        ? 'Clear a stretch to save on this device.'
+        : ''
   dialog(
-    '<h2>Take five</h2><p>Friends can keep playing while you’re here.</p><button id="exit">Leave room</button>',
+    '<h2>Take five</h2><p>Friends can keep playing while you’re here.</p>' +
+      (message ? '<p>' + message + '</p>' : '') +
+      '<button id="exit">Leave room</button>',
   )
   el('exit').onclick = leave
 }
@@ -135,6 +150,13 @@ function start(mode: 'join' | 'host' | 'solo', code: string) {
         (state?.phase !== 'warm' || state.data.spawnYaw?.[user] === undefined)
       )
         controls.face(s.data.spawnYaw[user])
+      if (
+        s.game === 'Spin Cycle' &&
+        (s.phase !== state?.phase || s.round !== state?.round)
+      ) {
+        if (s.phase === 'warm') checkpoint = progress().next
+        else bookmark(s)
+      }
       if (s.eventId !== eventId) {
         eventId = s.eventId
         sound(s.event)
@@ -171,6 +193,12 @@ function start(mode: 'join' | 'host' | 'solo', code: string) {
       motion.choice = choice
       choice = ''
     }
+    if (
+      state?.game === 'Spin Cycle' &&
+      state.phase === 'warm' &&
+      checkpoint > 1
+    )
+      motion.checkpoint = checkpoint
     room?.send(motion)
   }, 1000 / 60)
   if (import.meta.env.DEV)
@@ -261,11 +289,16 @@ function render(now: number) {
       s.game
         ? s.phase === 'warm'
           ? 'Practice • ' + Math.ceil(s.time) + 's'
-          : s.game === 'Petty Gods'
-            ? s.data.free
-              ? 'Sandbox'
-              : 'Season ' + s.round + ' / 9'
-            : 'Round ' + s.round + ' / ' + (rules?.length?.(s) ?? rules?.rounds)
+          : s.game === 'Spin Cycle'
+            ? 'Ch ' + chapter(s.round) + ' • ' + stretch(s.round) + ' / 6'
+            : s.game === 'Petty Gods'
+              ? s.data.free
+                ? 'Sandbox'
+                : 'Season ' + s.round + ' / 9'
+              : 'Round ' +
+                s.round +
+                ' / ' +
+                (rules?.length?.(s) ?? rules?.rounds)
         : s.players.filter((p) => !p.bot).length +
             ' of 3 friends' +
             (s.players.some((p) => p.bot) ? ' + bots' : ''),

@@ -26,6 +26,13 @@ export class Controller {
         Number.isInteger(input.emote) && input.emote >= 1 && input.emote <= 4
           ? input.emote
           : before.emote,
+      checkpoint:
+        typeof input.checkpoint === 'number' &&
+        Number.isInteger(input.checkpoint) &&
+        input.checkpoint >= 1 &&
+        input.checkpoint <= 24
+          ? input.checkpoint
+          : before.checkpoint,
       ink:
         typeof input.ink === 'string' &&
         input.ink.length <= 2400 &&

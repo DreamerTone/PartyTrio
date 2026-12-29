@@ -15,5 +15,5 @@
 13. Side Hustle — live
 14. Deep Trouble — live
 15. Inside Job — live
-16. Petty Gods — checking
-17. Spin Cycle — waiting
+16. Petty Gods — live
+17. Spin Cycle — building
