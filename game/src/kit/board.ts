@@ -390,6 +390,46 @@ function shop(parent: T.Object3D, i: number) {
       0.033,
     )
     b.cyl(0x5a4925, 0.082, base + 2.844, -1.71, 0.043, 0.346, 0, 0, -0.44)
+  } else if (active && name === 'Spin Cycle') {
+    // A foaming washer, with a striped sock escaping through the porthole.
+    b.setFrame(0, height + 1.48, -1.71, 0, 0, -0.09)
+    b.box(cream, 0, 0, 0, 2.95, 2.86, 1.77, 0.056)
+    b.box(0x25b3da, 0, 1.107, 0.918, 2.84, 0.51, 0.099, 0.026)
+    b.cyl(ink, -0.89, 1.11, 0.985, 0.171, 0.17, 0, pi / 2)
+    b.box(gold, 0.67, 1.11, 0.983, 0.934, 0.177, 0.096, 0.035)
+    b.cyl(0x72e7f2, 0, -0.163, 1.008, 1.019, 0.299, 0.05, pi / 2)
+    b.cyl(0x30307b, 0, -0.163, 1.173, 0.789, 0.117, 0, pi / 2)
+    for (let n = 0; n < 6; n++) {
+      b.add(
+        shape.ball,
+        n % 2 ? 0xa0f2ff : cream,
+        0.53 * Math.sin(n),
+        -0.42 + 0.12 * Math.cos(1.7 * n),
+        1.273,
+        0.272,
+        0.225,
+        0.201,
+        0.022,
+      )
+    }
+    b.box(red, 0.09, -0.677, 1.355, 0.591, 1.451, 0.386, 0.038, 0, 0, -0.16)
+    for (const i of [0, 1])
+      b.box(
+        cream,
+        0.168 - i * 0.048,
+        -0.168 - i * 0.273,
+        1.364,
+        0.597,
+        0.138,
+        0.405,
+        0,
+        0,
+        0,
+        -0.16,
+      )
+    b.add(shape.ball, red, -0.336, -1.294, 1.361, 0.561, 0.35, 0.239, 0.034)
+    b.add(shape.ball, gold, -0.688, -1.312, 1.365, 0.282, 0.325, 0.246, 0.029)
+    b.setFrame()
   } else if (i >= 4) {
     b.cyl(ink, 0, height + 0.346, -1.85, 0.061, 2.79)
     b.box(tint, 0.64, height + 1.364, -1.85, 1.28, 0.624, 0.056, 0.037)

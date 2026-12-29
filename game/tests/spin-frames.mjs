@@ -19,6 +19,13 @@ const rng = () =>
   (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32
 await harness(async (launch, base) => {
   const page = await launch(844, 390, true, setup)
+  if (bare)
+    await page.route('**/games/spin-cycle/view.ts*', (route) =>
+      route.fulfill({
+        contentType: 'text/javascript',
+        body: "export * from '/PartyTrio/tests/spin-blocks.ts'",
+      }),
+    )
   async function enter() {
     await page.tap('#solo')
     await page.waitForFunction(
@@ -120,10 +127,21 @@ await harness(async (launch, base) => {
       assert.equal(s.phase, 'play')
       await shot(n++)
     }
+    if (!bare && [7, 19, 23].includes(k)) {
+      s = await step(144)
+      if (k === 7) {
+        for (let q = 0; q < 10 && s.players[0].z > -52; q++) s = await step(24)
+        await shot('sock')
+      } else {
+        for (let q = 0; q < 16 && s.players[0].z > -39; q++) s = await step(19)
+        await shot(k === 19 ? 'monster' : 'charge')
+      }
+    }
     if (k === 24) {
       let count = 0
       while (s.phase === 'play' && count++ < 120) {
         if (s.data.beat === 9 && s.data.pads.every((p) => p.on)) {
+          await page.waitForTimeout(1230)
           await shot('finale')
           break
         }
@@ -197,6 +215,7 @@ await harness(async (launch, base) => {
     assert.ok(end.players.every((p) => p.stat > 0 && p.rounds === 24))
     assert.equal(end.winner, 'team')
     assert.equal((await local()).completed, true)
+    await page.waitForTimeout(730)
     await page.screenshot({ path: prefix + 'end.png' })
   }
 }, 9764)

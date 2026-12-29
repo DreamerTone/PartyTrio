@@ -16,4 +16,4 @@
 14. Deep Trouble — live
 15. Inside Job — live
 16. Petty Gods — live
-17. Spin Cycle — building
+17. Spin Cycle — checking

@@ -274,7 +274,7 @@ function render(now: number) {
   if (!s || !me) preview(now * 0.001)
   else {
     const { view, rules } = activity()
-    const blocked = rounds(s, me, rules, select, (p) => view?.fact(p) || '')
+    const blocked = rounds(s, me, rules, select, (p) => view?.fact(p, s) || '')
     controls.enabled = !blocked && !el('modal').childElementCount
     el('hud').hidden = blocked
     el('hud').classList.toggle('match', Boolean(s.game))

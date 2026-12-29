@@ -43,7 +43,7 @@ export interface View {
   arrange?(s: State, me: Player, positions: T.Vector3[]): void
   visible?(s: State, p: Player, me: Player): boolean
   constrain?(pos: T.Vector3, s: State): void
-  fact(p: Player): string
+  fact(p: Player, state?: State): string
 }
 type Mod = { make: (scene: T.Scene) => View; rules: Rules }
 const views = import.meta.glob<Mod>('../games/*/view.ts')

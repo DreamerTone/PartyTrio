@@ -93,6 +93,7 @@ export type Spin = {
   patched: boolean
   roles: number[]
   riders: Rider[]
+  tales: { soaked: number; jolts: number; flights: number; bursts: number }[]
   pads: Socket[]
   parcels: (Point | null)[]
   hazards: Hazard[]
@@ -101,6 +102,7 @@ export type Spin = {
   short: Point | null
   pattern: number
   wind: number
+  pressure: number
 }
 
 export function track(d: Spin) {
@@ -124,7 +126,12 @@ export function power(s: State, _p: Player, n: number) {
 export function target(s: State, _p: Player, n: number): Point {
   const d: Spin = s.data,
     role = d.roles[n]
-  return d.parcels[role] ?? (d.pads[role].on ? d.riders[n].shortcut && d.short || d.exit : d.pads[role])
+  return (
+    d.parcels[role] ??
+    (d.pads[role].on
+      ? (d.riders[n].shortcut && d.short) || d.exit
+      : d.pads[role])
+  )
 }
 
 const jobs = [
@@ -143,21 +150,36 @@ export function hint(s: State, p: Player, n: number): string {
     role = d.roles[n],
     pad = d.pads[role]
   if (r.arrived)
-    return open(d) ? 'Use power to pull friends' : 'Waiting for the crew'
+    return open(d) ? 'Use power to pull friends' : 'Wait or head back to help'
   const h = d.surge
-  const near = p.z-h.z
+  const near = p.z - h.z
   if (!r.shield) {
-    if (h.kind==='wave' && h.active && near>0 && near<21) return 'Jump the heart wave!'
-    if (h.kind==='jolt' && h.phase>.69 && !d.patched) return 'Jump the jolt!'
-    if (h.kind==='roller' && h.active && near>1 && near<8 && Math.abs(p.x-h.x)<4) return 'Bounce off the roller'
+    if (h.kind === 'wave' && h.active && near > 0 && near < 21)
+      return 'Jump the heart wave!'
+    if (h.kind === 'jolt' && h.phase > 0.69 && !d.patched)
+      return 'Jump the jolt!'
+    if (
+      h.kind === 'roller' &&
+      h.active &&
+      near > 1 &&
+      near < 8 &&
+      Math.abs(p.x - h.x) < 4
+    )
+      return 'Bounce off the roller'
   }
-  if (pad.source>=0 && !d.pads[pad.source].on && d.parcels[role] && distance(p,d.parcels[role]!)<4)
-    return 'Catch from '+ names[d.chapter][pad.source]
+  if (
+    pad.source >= 0 &&
+    !d.pads[pad.source].on &&
+    d.parcels[role] &&
+    distance(p, d.parcels[role]!) < 4
+  )
+    return 'Catch from ' + names[d.chapter][pad.source]
   if (d.parcels[role])
     return 'Grab your ' + ['fuse', 'thread', 'valve', 'bait'][d.chapter]
   if (pad.on) {
     if (r.shortcut && d.short) return 'Take the fast zip!'
-    if (h.kind==='geyser' && near>-.5 && near<9) return 'Ride the jet or go around'
+    if (h.kind === 'geyser' && near > -0.5 && near < 9)
+      return 'Ride the jet or go around'
     if (!d.patched && p.z > d.gap && p.z - d.gap < 13)
       return 'Jump or go ' + (d.lane > 0 ? 'right' : 'left')
     return 'Meet at the zip'
@@ -214,7 +236,7 @@ function begin(s: State, d: Spin, beat: number) {
   d.beat = beat
   d.pattern = pattern
   d.clock = 0
-  d.steer = d.wind = 0
+  d.steer = d.wind = d.pressure = 0
   d.title = routes[pattern][c]
   d.gap = -45 - (seed % 7)
   d.span =
@@ -225,8 +247,13 @@ function begin(s: State, d: Spin, beat: number) {
   d.short = pattern >= 2 ? { x: -d.lane * 5.2, y: 0, z: d.gap - 9 } : null
   d.turn = seed % 9
   d.surge = {
-    kind: (['roller','jolt','geyser','wave'] as const)[c],
-    phase:0,active:false,x:0,y:0,z:0,width:c%2?16:4,
+    kind: (['roller', 'jolt', 'geyser', 'wave'] as const)[c],
+    phase: 0,
+    active: false,
+    x: 0,
+    y: 0,
+    z: 0,
+    width: c % 2 ? 16 : 4,
   }
   d.riders = s.players.map((p, n) => {
     Object.assign(p, body([0, -3, 3][n], 6), {
@@ -268,10 +295,11 @@ function begin(s: State, d: Spin, beat: number) {
     const high = c === 0 && role === 0
     // A late shuttle turns the course sideways, running along the
     // machines. On the return leg the second worker doubles back.
-    const shuttle = pattern===4 || pattern===8 || pattern===9
-    const x = (high ? 7 : pos === 1 ? -4.9 : pos ? 4.5 : (c===0 ? -5.1 : 4.7)) * side
+    const shuttle = pattern === 4 || pattern === 8 || pattern === 9
+    const x =
+      (high ? 7 : pos === 1 ? -4.9 : pos ? 4.5 : c === 0 ? -5.1 : 4.7) * side
     const z = shuttle
-      ? [-26, -16, d.gap+10][pos]
+      ? [-26, -16, d.gap + 10][pos]
       : [-13 - (seed % 6), -24 - (seed % 5), d.gap + 9][pos]
     const swing = high
       ? 0
@@ -296,7 +324,7 @@ function begin(s: State, d: Spin, beat: number) {
       needs,
       origin: x,
       swing,
-      source:-1,
+      source: -1,
     }
   })
   d.parcels = d.pads.map((p, r) => {
@@ -304,15 +332,27 @@ function begin(s: State, d: Spin, beat: number) {
     const pos = order.indexOf(r)
     // A fuse, thread, valve or bait can also be a hand-off. The item
     // comes loose at the upstream machine when a friend powers it.
-    if (p.needs >= 0 && (pattern===4 || pattern===9 || tier>=2 && pattern===3)) {
-      p.source=p.needs
-      const source=d.pads[p.source]
-      return {x:source.x*.75,y:0,z:source.z+2.2}
+    if (
+      p.needs >= 0 &&
+      (pattern === 4 || pattern === 9 || (tier >= 2 && pattern === 3))
+    ) {
+      p.source = p.needs
+      const source = d.pads[p.source]
+      return { x: source.x * 0.75, y: 0, z: source.z + 2.2 }
     }
-    const convoy = pattern===8 || pattern===9 || pattern===4 || (tier>=2 && pattern===6)
-    const single = pattern===6 || tier>0 && pattern%2 || tier>3 && pattern===2
-    if (!convoy && !(single && pos === seed%s.players.length)) return null
-    return { x: -Math.sign(p.x) * 5.7, y: 0, z: p.z + (convoy?3:7) + (seed % 3) }
+    const convoy =
+      pattern === 8 ||
+      pattern === 9 ||
+      pattern === 4 ||
+      (tier >= 2 && pattern === 6)
+    const single =
+      pattern === 6 || (tier > 0 && pattern % 2) || (tier > 3 && pattern === 2)
+    if (!convoy && !(single && pos === seed % s.players.length)) return null
+    return {
+      x: -Math.sign(p.x) * 5.7,
+      y: 0,
+      z: p.z + (convoy ? 3 : 7) + (seed % 3),
+    }
   })
   d.hazards = []
   function add(kind: Hazard['kind'], z: number, width: number, phase = 0) {
@@ -415,12 +455,24 @@ function start(s: State) {
     patched: false,
     steer: 0,
     wind: 0,
+    pressure: 0,
     pattern: 0,
     pads: [],
     parcels: [],
     hazards: [],
-    surge:{kind:'roller',phase:0,active:false,x:0,y:0,z:0,width:4},
+    surge: {
+      kind: 'roller',
+      phase: 0,
+      active: false,
+      x: 0,
+      y: 0,
+      z: 0,
+      width: 4,
+    },
     riders: [],
+    tales:
+      (!warm && !first && old.tales) ||
+      s.players.map(() => ({ soaked: 0, jolts: 0, flights: 0, bursts: 0 })),
     exit: { x: 0, y: 0, z: 0 },
     short: null,
   }
@@ -493,8 +545,10 @@ function cast(
     d.steer = Math.abs(i.x) > 0.45 ? Math.sign(i.x) : -d.lane
   }
   if (c === 1 && role === 1 && plug) d.patched = true
-  if (c === 1 && role === 2) d.wind = plug ? 6 : 2
-  if (c === 2 && role === 0) d.turn += Math.PI / 2
+  if (c === 1 && role === 2) d.wind = plug ? 3 : 1.5
+  // Run a quarter turn of pressure down the pipe over the next second,
+  // so another player's moving valve never snaps out from under them.
+  if (c === 2 && role === 0) d.pressure = 1
   if (c === 3 && role === 0 && plug) {
     // Hook strips a moving shield, reeling the snare within reach.
     d.pads[1].swing = 0
@@ -504,7 +558,7 @@ function cast(
       other = d.riders[j]
     if (other.arrived || q.y < -0.2 || (!plug && distance(p, q) > 6)) continue
     if (role === 2) {
-      other.boost = plug ? 5.8 : 2.3
+      other.boost = plug ? 3 : 1.8
       if (c !== 1) {
         other.glide = plug ? 4 : 1.7
         other.shield = Math.max(other.shield, 1.3)
@@ -540,7 +594,11 @@ function use(s: State, d: Spin, p: Player, n: number, i: Input) {
     pad = d.pads[role]
   const near = distance(p, pad) < reach(s),
     parcel = d.parcels[role]
-  if (parcel && distance(p, parcel) < reach(s)) {
+  if (
+    parcel &&
+    (pad.source < 0 || d.pads[pad.source].on) &&
+    distance(p, parcel) < reach(s)
+  ) {
     d.parcels[role] = null
     r.carry = true
     note(r, 'Got it!')
@@ -565,6 +623,72 @@ function use(s: State, d: Spin, p: Player, n: number, i: Input) {
   } else if (i.action && !p.cool) cast(s, d, role, n, false, i)
 }
 
+function cycle(s: State, d: Spin) {
+  const h = d.surge
+  const tier = (s.round - 1) % 6
+  const tempo = 1 + 0.08 * tier + (d.chapter === 3 ? 0.05 * d.beat : 0)
+  h.phase = (h.phase + (dt * tempo * (s.twist === 3 ? 0.38 : 1)) / 5.3) % 1
+  switch (h.kind) {
+    case 'roller':
+      h.active = d.pattern >= 2
+      h.x = 5.9 * Math.cos(h.phase * 2 * Math.PI)
+      h.z = -20 - d.beat
+      break
+    case 'jolt':
+      h.active = !d.patched && h.phase >= 0.94
+      break
+    case 'geyser':
+      h.active = h.phase > 0.5 || d.pads[0].on
+      h.x = -d.lane * 3.6
+      h.z = d.gap + d.span / 2 + 2.2
+      break
+    case 'wave':
+      h.active = !d.pads[2].on
+      h.z = -68 + h.phase * 77
+      break
+  }
+}
+
+function knock(r: Rider, p: Player) {
+  r.hit = 0.42
+  r.shield = 2.2
+  r.dash = r.cling = 0
+  p.vz = 8
+  p.vy = 5
+  p.vx = 0
+  p.ground = false
+}
+
+function ride(s: State, d: Spin, r: Rider, p: Player) {
+  const h = d.surge
+  if (!h.active || r.hit) return
+  if (
+    h.kind !== 'jolt' &&
+    (Math.abs(h.x - p.x) > h.width / 2 || Math.abs(h.z - p.z) > 1.15)
+  )
+    return
+  if (h.kind === 'geyser' || (h.kind === 'roller' && p.y > 0.45)) {
+    if (r.launched || p.y > 2.2) return
+    r.launched = 1.4
+    r.boost = Math.max(r.boost, 1.6)
+    r.glide = Math.max(r.glide, 1.3)
+    p.vy = 13
+    p.ground = false
+    note(r, h.kind === 'geyser' ? 'Steam ride!' : 'Roller bounce!')
+    announce(s, 'jump')
+    return
+  }
+  if (r.shield || p.y > (s.twist === 2 ? 0.45 : 0.9)) return
+  knock(r, p)
+  if (h.kind === 'jolt') {
+    p.vx = 11 * (d.steer || d.lane)
+    p.vz = 2
+    note(r, 'Jump the jolt!')
+  } else if (h.kind === 'wave') note(r, 'Jump the wave!')
+  else note(r, 'Jump on the roller!')
+  announce(s, 'hit')
+}
+
 function bump(s: State, r: Rider, p: Player, h: Hazard) {
   if (
     h.off ||
@@ -579,13 +703,7 @@ function bump(s: State, r: Rider, p: Player, h: Hazard) {
       : p.y > (h.kind === 'wall' ? 3.6 : 1.05) * size
   )
     return
-  r.hit = 0.42
-  r.shield = 2.2
-  r.dash = r.cling = 0
-  p.vz = 8
-  p.vy = 5
-  p.vx = 0
-  p.ground = false
+  knock(r, p)
   const why = {
     rib: 'Rib! Jump it',
     wall: 'Dodge the block',
@@ -609,7 +727,11 @@ function move(s: State, d: Spin, p: Player, n: number, i: Input) {
   r.boost = decay(r.boost)
   r.cool = decay(r.cool)
   r.dash = decay(r.dash)
+  r.launched = decay(r.launched)
   r.coyote = p.ground ? 0.17 : decay(r.coyote)
+  // A runner can leave a closed zip to help carry the next parcel.
+  const back = i.z > 0.4 && !open(d) && !p.bot
+  if (back) r.arrived = false
   if (r.arrived) return
 
   const m = Math.hypot(i.x, i.z)
@@ -627,13 +749,17 @@ function move(s: State, d: Spin, p: Player, n: number, i: Input) {
       r.cool = s.twist === 1 ? 1.5 : 2.5
       r.dash = s.twist === 1 ? 0.36 : 0.24
       r.dashed = true
+      d.tales[n].bursts++
       r.cling = 0
       const speed = s.twist === 1 ? 24 : 17
       p.vx = -Math.sin(p.angle) * speed
       p.vz = -Math.cos(p.angle) * speed
       announce(s, 'dash')
     }
-    if (i.jump && (r.coyote || r.cling) && !lift) {
+    if (
+      i.jump &&
+      (r.coyote || r.cling || (lift && p.y <= pad.y + 0.1 && p.vy < 1))
+    ) {
       p.vy = s.twist === 0 ? 15.5 : s.twist === 4 ? 13 : 10
       p.ground = false
       p.y = Math.max(0, p.y)
@@ -642,7 +768,11 @@ function move(s: State, d: Spin, p: Player, n: number, i: Input) {
       announce(s, 'jump')
     }
     if (!r.dash) {
-      const speed = 5.6 * (r.boost || d.wind ? 1.42 : 1)
+      // Two pairs of hands carry a heavy part at full speed. Lone
+      // carriers can dash through a tough corner or wait for an escort.
+      const heavy =
+        r.carry && !s.players.some((q) => q !== p && distance(q, p) < 4)
+      const speed = 5.6 * (r.boost || d.wind ? 1.42 : heavy ? 0.68 : 1)
       const accel = !p.ground ? 0.22 : d.chapter === 1 ? 0.16 : 0.55
       p.vx += (strafe * speed - p.vx) * accel
       p.vz += (forward * speed - p.vz) * accel
@@ -652,7 +782,7 @@ function move(s: State, d: Spin, p: Player, n: number, i: Input) {
       }
     }
   }
-  if (lift && !r.hit) {
+  if (lift && !r.hit && (p.vy <= 8 || r.cling)) {
     p.vy = clamp((pad.y - p.y) * 7, -5, 8)
     p.ground = false
     if (r.cling) {
@@ -690,23 +820,27 @@ function move(s: State, d: Spin, p: Player, n: number, i: Input) {
     r.shortcut = r.airborne = false
     r.shield = 1.5
     r.falls++
+    d.tales[n].soaked++
     note(r, 'Missed the gap!')
     announce(s, 'fall', p.profile.name + ' fell through!')
     return
   }
   if (p.y < -0.4) return
-  if (before > d.gap && p.z <= d.gap)
-    r.airborne = p.x * d.lane < 4 && p.y > 0
-  const lip = d.gap - d.span/2
+  if (before > d.gap && p.z <= d.gap) r.airborne = p.x * d.lane < 4 && p.y > 0
+  const lip = d.gap - d.span / 2
   if (r.airborne && before > lip && p.z <= lip && p.y >= 0) {
     r.shortcut = true
     if (d.short) note(r, 'Fast zip!')
   }
+  const wasHit = r.hit
+  if (!p.ground && p.y > 1) d.tales[n].flights++
+  ride(s, d, r, p)
   if (!r.shield)
     for (const h of d.hazards) {
       bump(s, r, p, h)
       if (r.hit) break
     }
+  if (r.hit && !wasHit) d.tales[n].jolts++
   if (r.hit) return
   if (
     s.phase === 'warm' &&
@@ -731,6 +865,7 @@ function move(s: State, d: Spin, p: Player, n: number, i: Input) {
     cast(s, d, role, n, true, i)
   if (
     pad.on &&
+    !back &&
     (distance(p, d.exit) < 2.65 ||
       (r.shortcut && d.short && distance(p, d.short) < 2.65))
   ) {
@@ -746,8 +881,13 @@ function step(s: State, inputs: Record<string, Input>) {
   d.elapsed += dt
   d.chapterTime += dt
   d.turn += dt * (s.twist === 3 ? 0.38 : 1)
+  if (d.pressure > 0) {
+    d.turn += (dt * Math.PI) / 2
+    d.pressure = decay(d.pressure)
+  }
   d.wind = decay(d.wind)
   animate(d)
+  cycle(s, d)
   if (s.phase === 'warm') {
     for (const p of s.players) {
       const save = inputs[p.id].checkpoint
@@ -802,7 +942,9 @@ export function pilot(s: State, p: Player, n: number): Input {
     const dz = p.z - d.gap
     if (
       d.short &&
-      (r.shortcut || r.airborne && dz > -d.span/2 || ((n + d.beat) % 3 !== 1 && !r.falls && dz > 0))
+      (r.shortcut ||
+        (r.airborne && dz > -d.span / 2) ||
+        ((n + d.beat) % 3 !== 1 && !r.falls && dz > 0))
     ) {
       goal = d.short
       vault = dz > d.span / 2 - 0.3 && dz < d.span / 2 + 1.3
@@ -820,6 +962,18 @@ export function pilot(s: State, p: Player, n: number): Input {
     return i
   }
   if (p.ground) {
+    const h = d.surge
+    const ahead = p.z - h.z
+    if (
+      (h.kind === 'jolt' && !d.patched && h.phase > 0.89) ||
+      (h.kind === 'wave' && h.active && ahead > 0 && ahead < 6) ||
+      (h.kind === 'roller' &&
+        h.active &&
+        ahead > 1 &&
+        ahead < 3.5 &&
+        Math.abs(h.x - p.x) < 4)
+    )
+      i.jump = true
     for (const h of d.hazards) {
       if (h.off || Math.abs(h.x - p.x) > h.width / 2 + 1.3) continue
       const ahead = p.z - h.z

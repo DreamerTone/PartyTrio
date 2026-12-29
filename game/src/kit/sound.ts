@@ -445,8 +445,48 @@ const effects: Record<string, Note[]> = {
   ],
   tick: [[980, 740, 0.08, 0.11]],
 }
+const suds: Record<string, Note[]> = {
+  dash: [
+    [2934, 354, 0.227, 0.18, 'noise'],
+    [667, 197, 0.136, 0.124, 'triangle'],
+  ],
+  power: [
+    [215, 740, 0.22, 0.145],
+    [460, 1180, 0.17, 0.089, 'triangle', 0.065],
+    [3166, 1800, 0.204, 0.056, 'noise', 0.129],
+  ],
+  hit: [
+    [192, 51, 0.247, 0.19, 'triangle'],
+    [1768, 133, 0.21, 0.18, 'noise'],
+  ],
+  miss: [
+    [245, 149, 0.144, 0.125, 'triangle'],
+    [147, 109, 0.127, 0.137, 'triangle', 0.132],
+  ],
+  fall: [
+    [841, 118, 0.567, 0.105, 'triangle'],
+    [1245, 197, 0.352, 0.089, 'noise', 0.249],
+  ],
+  zip: [
+    [230, 2789, 0.31, 0.128, 'noise'],
+    [380, 981, 0.215, 0.117, 'triangle'],
+    [1490, 1452, 0.276, 0.093, 'sine', 0.163],
+  ],
+  save: [523, 660, 784, 1046].map((f, j) => [
+    f,
+    f,
+    0.32,
+    0.145,
+    'triangle',
+    j * 0.085,
+  ]),
+}
 export function sound(event: string) {
   if (!ctx || !event || document.hidden) return
+  if (track === 'Spin Cycle' && suds[event]) {
+    for (const note of suds[event]) play(ctx.currentTime, note)
+    return
+  }
   if (track === 'Side Hustle') {
     const at = ctx.currentTime
     if (event === 'take') {
@@ -557,6 +597,53 @@ function schedule() {
         play(at, [2 * n, 2 * n, 0.103, 0.02, 'square', 0.025])
       }
       next += step % 2 ? 0.196 : 0.221
+      beat++
+      continue
+    }
+    if (track === 'Spin Cycle') {
+      // Six clunks to a revolution. A plucked tune circles back and
+      // changes register over four verses, with breaks for the spin drum.
+      const beatIn = beat % 12,
+        verse = Math.floor(beat / 96) % 4,
+        measure = Math.floor(beat / 12) % 8
+      const root =
+        [50, 47, 43, 45, 50, 47, 43, 45][measure] + [0, 5, 2, -2][verse]
+      if (beatIn % 3 === 0) {
+        const f = hz(root - 12 + [0, 7, 12, 7][beatIn / 3])
+        play(at, [f * 1.14, f, 0.393, 0.169, 'triangle'])
+        play(at, [119, 57, 0.153, 0.128])
+      }
+      if (beatIn % 6 === 3) {
+        play(at, [394, 293, 0.132, 0.073, 'triangle'])
+        play(at, [4222, 641, 0.19, 0.079, 'noise'])
+      }
+      if (beatIn % 3 === 2) play(at, [6900, 2208, 0.122, 0.037, 'noise'])
+      const note = [0, 7, 12, 16, 11, 14, 7, 9, 4, 7, 2, 0][
+        (beatIn + measure * 3) % 12
+      ]
+      if (
+        measure !== 7 &&
+        (verse !== 3 || beatIn % 3 === 0) &&
+        (beatIn % 3 !== 1 || measure % 2 === 1)
+      ) {
+        const pitch = hz(
+          root + note + (measure === 1 || measure === 5 ? -1 : 0),
+        )
+        play(at, [pitch * 1.012, pitch, 0.369, 0.067, 'triangle'])
+        play(at, [pitch * 2.007, pitch * 2, 0.23, 0.035])
+        if (verse === 1 || verse === 2)
+          play(at, [
+            pitch * 1.492,
+            pitch * 1.5,
+            0.182,
+            0.016,
+            'triangle',
+            0.133,
+          ])
+      }
+      if (measure === 7 && beatIn > 8)
+        play(at, [620, 198, 0.153, 0.061, 'noise'])
+      next += [0.168, 0.193, 0.149, 0.16][verse]
       beat++
       continue
     }
