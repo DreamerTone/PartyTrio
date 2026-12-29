@@ -1,4 +1,5 @@
 // node tests/job-matches.mjs [1|2|3]
+// Add --patrol after 1 for a second solo route that keeps the rear gates open.
 import assert from 'node:assert/strict'
 import { harness } from './browsers.mjs'
 import { wait } from './rigged-devices.mjs'

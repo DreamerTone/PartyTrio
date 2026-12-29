@@ -1,3 +1,4 @@
+import { hud } from '../src/games/inside-job/hud'
 import * as T from 'three'
 import { it, expect, vi } from 'vitest'
 import { create, add } from '../src/kit/rules'
@@ -90,4 +91,37 @@ it('keeps the shoulders apart on the stripe and the grips apart in an open doorw
   expect(a.distanceTo(b)).toBeCloseTo(2.82)
   expect(Math.max(Math.abs(a.x), Math.abs(b.x))).toBeLessThan(1.65)
   expect(a.z).toBe(b.z)
+})
+
+it('calls out the retry and next move on the stripe during both kinds of stun', () => {
+  const s = create()
+  for (let j = 0; j < 3; j++)
+    add(s, 'p' + j, { name: 'Agent', animal: j, hat: j })
+  Object.assign(s, {
+    game: 'Inside Job',
+    round: 7,
+    phase: 'play',
+    twist: 3,
+    time: 20,
+  })
+  rules.start(s)
+  const d = s.data as Job
+  const runner = d.crew[1]
+  const p = s.players[1]
+  for (const burned of [false, true]) {
+    Object.assign(runner, {
+      caught: 0.61,
+      noteTime: 1.12,
+      note: burned ? 'Hot oven! Jump over it' : 'Spotted! Sneak in shade',
+    })
+    const [action, special, guide, info] = hud(s, p, 'touch', 0)
+    console.log('At the exit,', info.replace(/<[^>]+>/g, ' ').trim(), guide)
+    expect(guide).toBe(
+      burned ? 'Jump the hot grates!' : 'Next try • Sneak in shadow',
+    )
+    expect(action + special).toBe('')
+    expect(info).toContain((burned ? 'Toasted' : 'Spotted') + ' • Retry in 1s')
+    expect(info).toContain('Caught')
+    expect(info).not.toContain('Running')
+  }
 })

@@ -245,6 +245,39 @@ export async function heist(ctx, start, shot) {
       }
     }
   }
+  // An alternate operator stays on the move after unlocking the wings.
+  // Revisit expired doors and cut the lights near occupied passages.
+  if (pilot && !runners.length && process.argv.includes('--patrol')) {
+    let reopened = 0
+    const entered = new Set(
+      s.data.doors.filter((q) => q.open).map((q) => q.num),
+    )
+    for (let visit = 0; visit < 46 && s.time > 3; visit++) {
+      const waiting = s.data.doors.filter((q) => !q.open)
+      if (!waiting.length) {
+        s = await ctx.tick(38)
+        continue
+      }
+      const target = waiting.find((q) => q.num === 2) ?? waiting[0]
+      s = await travel(ctx, s, pilot, target)
+      if (distance(s.players[pilot.seat], target) > 2 || s.time < 2) break
+      s = await press(ctx, [pilot], 'action', 4)
+      assert.ok(door(s, target.num).open)
+      reopened += Number(entered.has(target.num))
+      entered.add(target.num)
+      if (!s.data.cooldown) s = await press(ctx, [pilot], 'special', 3)
+    }
+    console.log(
+      'Pilot visited',
+      entered.size,
+      'gates, reopened',
+      reopened,
+      'banked',
+      s.data.bank,
+    )
+    assert.equal(entered.size, 5)
+    assert.ok(reopened > 0)
+  }
   await ctx.tick(30 * (s.time + 3))
   const end = await ctx.sync(
     start.round === jobs ? 'results' : 'twist',

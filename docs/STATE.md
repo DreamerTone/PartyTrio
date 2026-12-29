@@ -4,7 +4,7 @@ The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge, Fishy Business, Rigged, 
 
 ## In progress
 
-Job 15 Inside Job. Block and polished nine-job matches ran. First independent review passed 1, 3, 4, 5, 9. Fixed overlapping hats, a carrying bar going through players, beams leaving the floor plan and caught players getting running advice. 245 tests passed, then both updated budget and positioning tests passed. Review the recheck with node tests/job-frames.mjs --flank, job-devices.mjs and job-matches.mjs before opening the door. See game/test-results/job-{vt,fit,fix,devices,matches}.log in the running workspace. Production still serves Deep Trouble and earlier games.
+Inside Job passed all ten checks in docs/checks/inside-job.md. Door open in the build. Push, check the current script and play the public door in Chromium. Once verified, mark it live and begin the next job in docs/QUEUE.md. Read any new feedback before starting.
 
 ## How to continue
 
