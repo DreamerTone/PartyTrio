@@ -1,0 +1,147 @@
+[data-game='Act Natural'] #gameInfo {
+  position: static;
+  transform: none;
+  font: 400 1em var(--title);
+}
+[data-game='Act Natural'] #event {
+  display: none;
+}
+[data-game='Act Natural'] #aim {
+  font: 400 1.06em/1.15 var(--title);
+  white-space: normal;
+  max-width: 47vw;
+  text-align: center;
+  bottom: max(4.5em, 12vh);
+  border: 2px solid white;
+}
+.tin-score,
+.tin-jobs,
+.tin-top {
+  position: absolute;
+  line-height: 1.06;
+}
+.tin-top {
+  top: max(0.55em, env(safe-area-inset-top));
+  left: 50%;
+  width: 52vw;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 0.16em;
+}
+.tin-score,
+.tin-jobs,
+.tin-top div,
+.tin-top span,
+.tin-top small {
+  padding: 0.31em 0.89em;
+  border-radius: 1.24em;
+  color: white;
+  background: var(--ink);
+  border: 2px solid var(--ink);
+}
+.tin-score,
+.tin-jobs {
+  top: 6.38em;
+  max-width: 20vw;
+  background: #1b1440eb;
+  padding: 0.4em 0.68em 0.5em;
+  border-color: white;
+}
+.tin-score {
+  left: var(--pad);
+  min-width: min(8.6em, 18vw);
+}
+.tin-jobs {
+  right: var(--pad);
+}
+.tin-score strong,
+.tin-jobs strong {
+  display: block;
+  font-weight: 400;
+  color: #ffdb58;
+  margin: 0.1em 0 0.16em;
+}
+.tin-score div,
+.tin-jobs div {
+  display: flex;
+  gap: 0.46em;
+  align-items: center;
+  padding: 0.17em 0;
+  min-height: 1.7em;
+  text-align: left;
+}
+.tin-score i,
+.tin-jobs i {
+  display: grid;
+  place-items: center;
+  width: 1.32em;
+  height: 1.32em;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid white;
+  color: var(--ink);
+  font-style: normal;
+}
+.tin-score i {
+  width: 0.85em;
+  height: 0.85em;
+}
+.tin-score small {
+  color: #ff9ab0;
+}
+.tin-score span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tin-score b {
+  color: #a1edff;
+  font-size: 1.19em;
+  font-weight: 400;
+  margin-left: auto;
+}
+.tin-jobs .complete {
+  opacity: 0.67;
+  text-decoration: line-through;
+}
+.tin-top div {
+  display: flex;
+  gap: 0.7em;
+  align-items: center;
+  padding: 0.13em;
+  font-size: 1.13em;
+}
+.tin-top b {
+  font-weight: 400;
+  color: var(--ink);
+  background: #ffdb49;
+  border-radius: 1.2em;
+  padding: 0.2em 0.66em;
+  white-space: nowrap;
+}
+.tin-top b:last-child {
+  background: #7df4dd;
+}
+.tin-top span {
+  background: #fff8e9;
+  color: var(--ink);
+}
+.tin-top small {
+  font-size: 0.95em;
+  color: #ffed8c;
+}
+@media (max-height: 540px) {
+  .tin-top {
+    font-size: 11.5px;
+  }
+  .tin-score,
+  .tin-jobs {
+    top: 5.7em;
+    font-size: 11.4px;
+  }
+  [data-game='Act Natural'] #aim {
+    font-size: 12px;
+    bottom: 15.7%;
+  }
+}

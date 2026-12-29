@@ -7,26 +7,7 @@ import { street } from '../src/games/backseat-drivers/street'
 import { decorate } from '../src/games/backseat-drivers/van'
 import { rules, road, type Match } from '../src/games/backseat-drivers/rules'
 
-// Upper bound for an arbitrary chase camera. Count everything submitted,
-// even behind the camera, then add a second pass for every shadow caster.
-function count(scene: T.Scene) {
-  let triangles = 0,
-    calls = 0
-  scene.traverseVisible((child) => {
-    if (!(child instanceof T.Mesh)) return
-    const g = child.geometry
-    const elements = Math.min(
-      g.index?.count ?? g.attributes.position.count,
-      g.drawRange.count,
-    )
-    const passes = child.castShadow ? 2 : 1
-    calls += passes
-    triangles +=
-      ((passes * elements) / 3) *
-      (child instanceof T.InstancedMesh ? child.count : 1)
-  })
-  return { triangles, calls }
-}
+import { count } from './mesh-budget'
 
 it('stays inside the rendering budget around every bend with horn, grab and boost together', () => {
   const scene = new T.Scene(),

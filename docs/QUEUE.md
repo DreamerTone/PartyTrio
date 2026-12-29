@@ -8,7 +8,7 @@
 6. Cloudflare room server (tested locally, disabled) — live
 7. Rigged — live
 8. Backseat Drivers — live
-9. Act Natural — building
+9. Act Natural — checking
 10. Pillow Fort — waiting
 11. Nest Egg — waiting
 12. Meltdown — waiting

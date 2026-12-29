@@ -4,7 +4,7 @@ The Boardwalk, Fry Fight, Stack Shack, Pass the Smudge, Fishy Business, Rigged a
 
 ## In progress
 
-Job 9 Act Natural. Design in docs/games/act-natural.md. First build a block party, verify the bots and play full matches. Finish the arenas, disguised characters, sound, replay and prompts before independent checks and launch. Job 10 Pillow Fort follows. Local server client b46e891 is live, public setting blank and optional Worker off. Its local smoke test also passed through Backseat Drivers.
+Job 9 Act Natural is in final checks with a development-only door. See docs/games/act-natural.md. Run node tests/act-devices.mjs, node tests/act-matches.mjs and node tests/act-frames.mjs under game/. The first independent review spotted clipped station signs. World labels now avoid the controls, the announcement and one another. Finish reviewing the new captures and results before opening the door. Record all ten verdicts in docs/checks/act-natural.md. To publish, move Act Natural out of the DEV condition in game/src/kit/types.ts. Job 10 Pillow Fort follows. Local server client b46e891 is live, public setting blank and optional Worker off. Its local smoke test also passed through Backseat Drivers.
 
 ## How to continue
 
@@ -20,5 +20,6 @@ Publish with npm run publish:pages in game/. Commit game, updated docs, generate
 - Fishy Business rotates the inspector over eight two-player or nine three-player shifts. The three ports reward patience, controlled speed and gentle turns. The kit now supports a continuous hold and cumulative point totals.
 - Rigged uses 20 seconds of building and up to 23 of racing in 12 heats. The fixed browser strategy struggled with lava. Adaptive bots got 135 of 180 lava flags. Ask friends for feedback on this difficulty.
 - Backseat Drivers uses two checkpoint swaps over each of nine deliveries. A roof crew now delivers 108 out of 108 in simulation versus 72 without tools. See docs/checks/backseat-drivers.md for the brake and version mismatch rechecks.
+- Act Natural uses 25 party robots plus two or three disguised players. An errand pays one and catching a player pays two. Parties last up to 50 seconds with a five-second replay. Early knockouts can cut duels short. When nobody can score after the last pie lands the replay starts immediately. In twelve matches duels averaged 497 seconds and trios 539. Two duels finished under eight minutes.
 - Only the worker loads Vite rules now. Cloudflare bundles each shared game from its rules.ts, with no per-game registration change. See server/README.md and docs/checks/rooms.md. No Cloudflare credentials are needed locally. The owner controls rooms.json at the repo root.
 - See docs/checks for independent evidence and commands. Real iPad, Pencil and home networks remain unverified. Cloudflare stays off until the owner connects it.

@@ -80,6 +80,39 @@ function play(
 }
 
 const effects: Record<string, Note[]> = {
+  job: [
+    [392, 392, 0.168, 0.129, 'triangle'],
+    [624, 624, 0.235, 0.138, 'triangle', 0.084],
+    [778, 778, 0.366, 0.14, 'triangle', 0.158],
+  ],
+  pose: [
+    [620, 832, 0.116, 0.086, 'square'],
+    [890, 617, 0.134, 0.065, 'square', 0.09],
+  ],
+  pie: [
+    [520, 1280, 0.311, 0.17, 'noise'],
+    [466, 880, 0.23, 0.076, 'triangle'],
+  ],
+  splat: [
+    [830, 91, 0.329, 0.31, 'noise'],
+    [280, 129, 0.19, 0.165],
+    [980, 350, 0.245, 0.072, 'triangle', 0.17],
+  ],
+  caught: [
+    [1860, 133, 0.33, 0.51, 'noise'],
+    [280, 110, 0.19, 0.255],
+    [599, 413, 0.3, 0.12, 'triangle', 0.117],
+    [412, 94, 0.382, 0.143, 'triangle', 0.28],
+  ],
+  miss: [
+    [988, 360, 0.51, 0.061, 'triangle'],
+    [993, 166, 0.45, 0.077, 'noise'],
+  ],
+  rerun: [
+    [244, 1133, 0.323, 0.113, 'triangle'],
+    [837, 194, 0.297, 0.133, 'triangle', 0.27],
+    [1407, 237, 0.298, 0.074, 'noise', 0.19],
+  ],
   throttle: [
     [64, 141, 0.59, 0.112, 'triangle'],
     [132, 280, 0.56, 0.037, 'triangle'],
@@ -251,6 +284,29 @@ function schedule() {
     const chord = chords[(bar + seed) % 4]
     const hz = (m: number) => 440 * 2 ** ((m + (seed % 7) - 69) / 12)
     const at = next + (board && step % 2 ? 0.034 : 0)
+    if (track === 'Act Natural') {
+      // A stop-start spy tune, with clanking feet on the off-beats.
+      const root = [45, 45, 41, 40][bar]
+      const pitch = hz(root + [0, 7, 0, 12, 0, 7, 12, 11][step])
+      if ([0, 3, 4, 7].includes(step)) {
+        play(at, [pitch * 0.549, pitch * 0.5, 0.33, 0.15, 'triangle'])
+        play(at, [170, 53, 0.09, 0.085])
+      }
+      if (step % 2) {
+        play(at, [3451, 399, 0.07, 0.071, 'noise'])
+        play(at, [517, 523, 0.055, 0.035, 'square', 0.037])
+      }
+      if ([0, 2, 3, 6, 7].includes(step) && beat % 64 < 49) {
+        const note = hz(
+          root + [12, 0, 15, 16, 0, 0, 19, 15][step] + (bar === 1 ? -5 : 0),
+        )
+        play(at, [note * 1.13, note, 0.199, 0.074, 'triangle'])
+        play(at, [note * 2, note * 2, 0.22, 0.027])
+      }
+      next += step % 2 ? 0.184 : 0.261
+      beat++
+      continue
+    }
     if (track === 'Backseat Drivers') {
       // Fast backbeat, walking bass and little two-note horn replies.
       const root = [43, 48, 50, 43][bar]
