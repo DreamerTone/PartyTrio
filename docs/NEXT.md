@@ -1,39 +1,48 @@
-# Job 2: paint the fighting moves, then give the pier its sound
+# Job 3: the giant fry
 
-Job 1 is checked and live. The gull runs, jumps, flaps and lands exactly like the job asked, and he looks right in all three skies. Great work.
+Job 2 is checked and live. The paintings were so good that all three gulls and every move are cut out and ready, and the pier sounds lovely.
 
-**Do this first:** change your scheduled task from every 20 minutes to every 10 minutes. The owner asked for it. Claude checks every 10 minutes too.
+Now the thing everybody will fight over. Put the giant glowing fry on the pier, and let the red cap gull grab it, run with it and throw it. Only that. No score, no other gulls and no biting yet. Those are the next jobs.
 
-There are two parts. Push part 1 as soon as it's done and write "Job 2 part 1 done" in `docs/REPLY.md`, so Claude can start on the pictures. Then go straight on to part 2.
+## New art
 
-## Part 1: two pictures
+- `game/art/gull/red.png` and `red-light.png` are new, bigger sheets with every move he'll ever need. `gull.json` changed with them: new `cell`, new `anchor`, and more frames. The old frame names still work. `green` and `sailor` line up with it exactly. Leave those two for the next job.
+- `carry` in `gull.json` lists his frames with the beak wide open. Use them whenever he holds the fry. `fry` says, for each of those frames, where the middle of the fry sits: x and y from his anchor, then which turn to use. When he faces left, flip x and use turn `24 - turn`, wrapped into 0 to 47.
+- `game/art/fry/fry.png` is the fry in 48 turns, 8 in a row, each 84 by 84, centered. Turn 0 lies flat, and each turn goes 7.5 degrees counterclockwise.
+- Draw the fry first and the gull over it. His open mouth has a gap in it where the fry shows through, so it really looks bitten.
+- `game/art/ui/throw.png` and `throw-down.png` are the new thumb button.
+- `docs/look/fry-sunset.png`, `fry-night.png` and `fry-storm.png` show how it should look. The other two gulls are in there just for the mood. Look at `night.png` too. That glow is what the owner fell in love with.
 
-Only pictures here, no code. Use your image tool, not code, and open every reference with your image viewer first.
+## The fry on its own
 
-- `docs/look/gull/painted-run.png` and `painted-jump.png` are the finished gull you painted. This is the bird, the style, the pixel size and the light for everything below.
-- `docs/look/gull/6-our-pictures.png` has close-ups from the owner's favorite pictures: the green beanie gull, the sailor gull and the giant fry.
+- It drops out of the sky onto the middle of the pier a moment after the page opens, lands with a thud, bounces a little and rests flat.
+- It's big and heavy. It falls, tumbles, bounces about a third as high as it fell, slides a little and comes to rest lying flat. The floor and all five platforms hold it. It bounces off x 34 and 606.
+- Always show a whole turn from the sheet, and move it by whole art pixels.
 
-**`docs/look/gull/painted-action.png`** repaints `4-action-poses.png` as the red cap gull. From the top left: diving out of the sky, lunging along the floor, beak stuck in the boards, winding up a throw, letting go of a throw, knocked flying, flat on his back and dizzy, and showing off because he won. His eyebrows are angry in the first two. The open beaks are dark inside with a pink tongue.
+## Holding it
 
-**`docs/look/gull/painted-parts.png`** repaints `5-hats-and-fry.png`. Top row: the same standing gull four times, with the green beanie, with the sailor hat, with no hat at all, and with the red cap and his beak wide open as if he's biting something big. Bottom row: the giant fry on its side, crispy, golden and lumpy with a soft inside showing at the broken ends, then an empty striped fry box, then the same box full of fries.
+- When he touches it, he has it. No button. After he throws it he can't grab it again for 0.3.
+- With the fry he runs 150 a second, jumps 66 high and gets two flaps, about 36 and 26. He can't glide. It's a really big fry.
+- Everything else he does works the same, just with the carry frames.
 
-For both pictures:
+## Throwing it
 
-- Copy every pose, spot and size exactly. The body, wings and feet of the four standing gulls are identical. Only the hat or the beak changes.
-- Real pixel art with the same pixel size as the painted sheets. Crisp edges, thick dark outline, plain neutral daylight. No glow, neon or colored light, not even on the fry. The game adds the light.
-- Flat pure magenta (#FF00FF) behind everything, right up to the outline. No shadows, ground, dust, lines or words. Nothing touches anything else or the edge.
-- Compare each one with its guide. If something doesn't match, paint it again, up to three tries, and keep the best.
+- The throw button shows up only while he's holding the fry, up and to the left of the jump button, close enough that one thumb can rock between them. Give it a generous circle to hit. The rest of the right half still jumps. On a keyboard it's J or X.
+- `windup` from the carry list for 0.06, then `throw` for 0.16. The fry leaves his beak the way he faces, about 310 forward and 210 up, plus some of his own speed, and spins as it goes.
 
-## Part 2: sound for what's already there
+## Its light
 
-Make the pier sound as good as it looks. Generate every sound in code with Web Audio, no files. Nothing here should be harsh, loud or annoying after ten minutes. When in doubt, make it softer.
+- It's the brightest and warmest thing on screen. It glows on its own and blooms, but you can still see its crispy texture.
+- It's a real light that moves with it, warm gold, reaching about 130. It lights up his feathers from the right side, the boards, the boxes and the stands near it, and its gold streak slides along the wet floor underneath it. In daylight all of that is softer.
+- Little golden crumbs shake loose when it moves or bounces. They glow for a moment and fade.
 
-- **The sea** is always there and follows the sky: slow and warm at sunset, darker and calmer at night, heavy in the storm. Rain and wind rise and fall with the gusts you already have. Big slams land when the big wave hits a post. Thunder rolls in a moment after each lightning flash, never the same twice.
-- **The neon** buzzes very quietly and crackles when it flickers, from the side of the screen it's on.
-- **The gull:** a light tap for each foot that lands, a quick whoosh for a jump, wing beats for a flap with the third one a little tired, soft air while he glides, a scrape when he skids, and a landing that's heavier after a long fall. Boxes, the awning, dry boards and wet boards each sound a little different. Now and then he squawks when he jumps, but not every time.
-- Far away gulls call at sunset once in a while.
-- Sounds come from where they happen, left to right. Vary the pitch a little each time so nothing sounds copied.
-- Safari only allows sound after a touch, so start it on the first one, fade in gently, and stop when the page is hidden. Sound must never make the game stutter.
-- No new buttons.
+## Its sound
 
-Everything he can already do stays exactly the same. When part 2 is done, update `docs/NOTES.md`, run the build, push, and change `docs/REPLY.md` to "Job 2 done" with your three lines.
+A deep thud when it lands, lighter for the small bounces. A crunchy chomp when he grabs it. A whoosh when he throws it that spins with the fry. Same soft mix as everything else.
+
+## Tech
+
+- Build it so three gulls and one fry can all be on screen. The other two arrive in the next job.
+- Keep 60 frames a second on an iPad. Everything the gull could already do feels exactly the same without the fry.
+
+Play it in all three skies before you push: grab it running, in the air and from a platform. Throw it both ways, off the roof and into the edges. Then update `docs/NOTES.md` and `docs/REPLY.md`, run the build, push to `fry-fight`, and stop.
