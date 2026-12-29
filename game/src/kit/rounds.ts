@@ -71,7 +71,9 @@ function outcome(s: State, final: boolean) {
 
 // Count once per result, including when a browser rejoins the same results
 // screen. Room seat IDs are stable on a reload. A new match clears the marker.
-function earn(me: Player) {
+function earn(me: Player, bonus: boolean) {
+  const amount = bonus ? 2 : 1
+  const reward = bonus ? '+2 parts · ' : '+1 part · '
   const marker = 'trio:reward:' + me.id
   let total = parts()
   let granted = false
@@ -79,17 +81,18 @@ function earn(me: Player) {
     granted = sessionStorage.getItem(marker) === 'earned'
   } catch {}
   if (!granted) {
-    save('parts', String(++total))
+    total += amount
+    save('parts', String(total))
     try {
       sessionStorage.setItem(marker, 'earned')
     } catch {}
   }
   const upcoming = 3 + Math.floor(total / 3)
-  const unlocked = total > 0 && total % 3 === 0 ? hats[upcoming - 1] : ''
-  if (unlocked) return '+1 part · ' + escape(unlocked) + ' unlocked!'
+  const unlocked = total >= 3 && total % 3 < amount ? hats[upcoming - 1] : ''
+  if (unlocked) return reward + escape(unlocked) + ' unlocked!'
   if (hats[upcoming])
-    return '+1 part · ' + (3 - (total % 3)) + ' until ' + escape(hats[upcoming])
-  return '+1 part · ' + total + ' collected'
+    return reward + (3 - (total % 3)) + ' until ' + escape(hats[upcoming])
+  return reward + total + ' collected'
 }
 
 function keyHint(index: number) {
@@ -113,37 +116,48 @@ function resultView(
       : s.game === 'Side Hustle'
         ? 'dollar'
         : 'point'
-    : s.game === 'Deep Trouble'
-      ? 'dig'
-      : s.game === 'Meltdown'
-        ? 'tub'
-        : 'win'
+    : s.game === 'Inside Job'
+      ? 'job'
+      : s.game === 'Deep Trouble'
+        ? 'dig'
+        : s.game === 'Meltdown'
+          ? 'tub'
+          : 'win'
   const standings = [...s.players].sort(
     (a, b) =>
       points(b) - points(a) ||
       Number(b.id === s.winner) - Number(a.id === s.winner),
   )
+  const bonus = s.game === 'Inside Job' && s.data.best >= 4
   const reason =
-    s.game === 'Deep Trouble'
+    s.game === 'Inside Job'
       ? me.rounds +
-        ' / 9 digs • ' +
-        (me.rounds >= 5
-          ? 'You got the haul home!'
-          : 'Need 5 with gems and a survivor')
-      : s.game === 'Meltdown'
-        ? s.data.won
-          ? me.rounds >= 5
-            ? 'The beach is open!'
-            : 'You needed five tubs'
-          : s.data.reason || 'Save the last truck to win'
-        : s.game === 'Side Hustle'
-          ? 'Sunset • $' +
-            standings[0].score +
-            ' after costs • ' +
-            (standings[0].score === standings[1].score
-              ? 'Tied at the top'
-              : '$' + (standings[0].score - standings[1].score) + ' ahead')
-          : ''
+        ' / 9 jobs • ' +
+        (me.rounds < 5
+          ? 'Reach the loot target in 5 jobs'
+          : bonus
+            ? 'Bonus haul! Best score ' + s.data.best
+            : 'The crew got away!')
+      : s.game === 'Deep Trouble'
+        ? me.rounds +
+          ' / 9 digs • ' +
+          (me.rounds >= 5
+            ? 'You got the haul home!'
+            : 'Need 5 with gems and a survivor')
+        : s.game === 'Meltdown'
+          ? s.data.won
+            ? me.rounds >= 5
+              ? 'The beach is open!'
+              : 'You needed five tubs'
+            : s.data.reason || 'Save the last truck to win'
+          : s.game === 'Side Hustle'
+            ? 'Sunset • $' +
+              standings[0].score +
+              ' after costs • ' +
+              (standings[0].score === standings[1].score
+                ? 'Tied at the top'
+                : '$' + (standings[0].score - standings[1].score) + ' ahead')
+            : ''
   const rows = standings
     .map((p) => {
       const won = p.id === s.winner || s.winner === 'team'
@@ -158,7 +172,7 @@ function resultView(
       <h2>${outcome(s, true)}</h2>
       ${reason ? '<strong class="pt-reason">' + escape(reason) + '</strong>' : ''}
       <div class="pt-standings">${rows}</div>
-      <div class="pt-reward">✦ ${earn(me)}</div>
+      <div class="pt-reward">✦ ${earn(me, bonus)}</div>
       <div class="row">
         <button data-choice="again" class="primary">${keyHint(0)} Again</button>
         <button data-choice="board" class="teal">${keyHint(1)} Boardwalk</button>

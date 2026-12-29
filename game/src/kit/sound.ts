@@ -353,6 +353,39 @@ const effects: Record<string, Note[]> = {
     [690, 1273, 0.429, 0.075, 'noise'],
     [133, 84, 0.144, 0.149, 'triangle', 0.31],
   ],
+  ping: [
+    [987, 987, 0.163, 0.12],
+    [1975, 1975, 0.46, 0.069, 'sine', 0.087],
+  ],
+  dark: [
+    [311, 38, 0.426, 0.123, 'triangle'],
+    [3800, 112, 0.364, 0.064, 'noise'],
+  ],
+  door: [
+    [1287, 820, 0.063, 0.093, 'triangle'],
+    [192, 121, 0.17, 0.125, 'triangle', 0.086],
+    [2338, 724, 0.104, 0.103, 'noise', 0.102],
+  ],
+  sneak: [
+    [1321, 410, 0.151, 0.115, 'noise'],
+    [167, 145, 0.116, 0.09],
+  ],
+  grab: [
+    [385, 677, 0.13, 0.098, 'triangle'],
+    [655, 1123, 0.148, 0.084, 'triangle', 0.058],
+  ],
+  drop: [
+    [231, 76, 0.177, 0.16, 'triangle'],
+    [1266, 273, 0.087, 0.109, 'noise'],
+  ],
+  clear: [349, 440, 523, 698, 880, 1046].map((n, i) => [
+    n,
+    n,
+    0.54,
+    0.104,
+    'triangle',
+    0.067 * i,
+  ]),
   bank: [523, 659, 784, 1046].map((n, i) => [
     n,
     n,
@@ -489,6 +522,33 @@ function schedule() {
         play(at, [2 * n, 2 * n, 0.103, 0.02, 'square', 0.025])
       }
       next += step % 2 ? 0.196 : 0.221
+      beat++
+      continue
+    }
+    if (track === 'Inside Job') {
+      // Upright bass walking in pairs and brushed snare with a vibraphone reply.
+      const base = [38, 41, 43, 37][bar]
+      if ([0, 2, 3, 5, 6].includes(step)) {
+        const f = hz(base + [0, 0, 7, 12, 0, 7, 3, 0][step])
+        play(at, [f * 1.065, f, 0.24, 0.139, 'triangle'])
+        play(at, [f * 2, f, 0.063, 0.069])
+      }
+      if (step === 2 || step === 6) play(at, [3290, 786, 0.25, 0.062, 'noise'])
+      else if (step % 2) play(at, [5713, 3642, 0.067, 0.038, 'noise'])
+      const key = [
+        62, 0, 0, 65, 0, 0, 0, 69, 0, 0, 68, 0, 65, 0, 0, 0, 0, 70, 69, 0, 67,
+        0, 0, 62, 0, 0, 0, 61, 64, 0, 69, 0,
+      ][beat % 32]
+      if (key && beat % 128 < 96) {
+        const f = hz(key + (beat % 64 < 32 ? 12 : 0))
+        play(at, [f, f, 0.441, 0.075])
+        play(at, [f * 3.02, f * 3, 0.106, 0.028])
+        play(at, [f, f, 0.22, 0.013, 'sine', 0.219])
+      }
+      if (step === 4)
+        for (const k of [10, 15, 19])
+          play(at, [hz(base + k), hz(base + k), 0.309, 0.034, 'triangle'])
+      next += step % 2 ? 0.187 : 0.265
       beat++
       continue
     }

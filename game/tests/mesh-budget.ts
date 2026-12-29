@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // Upper bound for an arbitrary chase camera. Count everything submitted,
 // even behind the camera, then add a second pass for every shadow caster.
-export function count(scene: T.Scene) {
+export function count(scene: T.Scene, shadows = true) {
   let triangles = 0,
     calls = 0
   scene.traverseVisible((child) => {
@@ -12,7 +12,7 @@ export function count(scene: T.Scene) {
       g.index?.count ?? g.attributes.position.count,
       g.drawRange.count,
     )
-    const passes = child.castShadow ? 2 : 1
+    const passes = shadows && child.castShadow ? 2 : 1
     calls += passes
     triangles +=
       ((passes * elements) / 3) *

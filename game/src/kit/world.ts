@@ -15,6 +15,8 @@ export interface View {
   ): [string, string, string, string]
   sample?(input: Input, held: boolean, dt: number, yaw: number): void
   dispose?(): void
+  // Optional live picture-in-picture. Measure both passes against the same phone budget.
+  feed?(): { camera: T.Camera; rect: DOMRect } | undefined
   jump?: string
   studio?: boolean
   closeup?: boolean
@@ -292,7 +294,31 @@ export function play(
         'px)'
     }
   }
-  renderer.render(arena, camera)
+  if (!view?.feed) {
+    renderer.render(arena, camera)
+    return hud
+  }
+  renderer.info.autoReset = false
+  renderer.info.reset()
+  try {
+    renderer.render(arena, camera)
+    const extra = view.feed()
+    if (extra) {
+      const { left, bottom, width, height } = extra.rect
+      const y = innerHeight - bottom
+      renderer.setViewport(left, y, width, height)
+      renderer.setScissor(left, y, width, height)
+      renderer.setScissorTest(true)
+      // Lighting and shadows already include all the objects in the live view.
+      renderer.shadowMap.autoUpdate = false
+      renderer.render(arena, extra.camera)
+    }
+  } finally {
+    renderer.info.autoReset = true
+    renderer.shadowMap.autoUpdate = true
+    renderer.setScissorTest(false)
+    renderer.setViewport(0, 0, innerWidth, innerHeight)
+  }
   return hud
 }
 export function position(id: string) {

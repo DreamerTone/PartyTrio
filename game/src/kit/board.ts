@@ -224,6 +224,26 @@ function shop(parent: T.Object3D, i: number) {
       pi / 4,
     )
   }
+  if (active && name === 'Inside Job') {
+    b.setFrame(-0.06, height + 1.63, -1.532, 0, 0, 0.61)
+    b.box(gold, -0.59, 0, 0, 3.34, 0.442, 0.46, 0.04)
+    for (const x of [-2.03, -1.311])
+      b.box(gold, x, -0.38, 0, 0.382, 0.838, 0.449, 0.04)
+    b.add(
+      new T.TorusGeometry(0.844, 0.284, 7, 14),
+      gold,
+      1.631,
+      0,
+      0,
+      1,
+      1,
+      1,
+      0.05,
+    )
+    b.box(cream, 1.631, 0.85, 0.275, 0.348, 0.104, 0.066)
+    b.box(cream, 1.631, 0.85, 0.275, 0.093, 0.38, 0.064)
+    b.setFrame()
+  }
   if (active && name === 'Deep Trouble') {
     b.setFrame(-0.43, height + 1.426, -1.48, 0, 0, -0.61)
     b.box(0x974831, 0, 0, 0, 0.343, 3.276, 0.289, 0.037)
