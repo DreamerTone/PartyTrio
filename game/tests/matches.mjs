@@ -412,11 +412,31 @@ async function match(launch, n) {
     if (round < rounds) {
       await Promise.all(
         pages.map(async (page) => {
-          const choice = page.locator('.pt-twist').nth(round % 2)
-          if (await choice.isEnabled()) await choice.click({ timeout: 4000 })
+          // The third pointer click can race a co-op majority. Key
+          // shortcuts go through the same real UI without waiting for
+          // Playwright to find a stable bounding box on an exiting card.
+          if (game === 'Stack Shack')
+            await page.keyboard.press(round % 2 ? 'q' : 'e')
+          else {
+            const choice = page.locator('.pt-twist').nth(round % 2)
+            if (await choice.isEnabled()) await choice.click({ timeout: 4000 })
+          }
         }),
       )
-      await host.waitForTimeout(450)
+      if (game === 'Stack Shack') {
+        await host.waitForFunction(
+          (vote) => {
+            const s = trio.state
+            const humans = s.players.filter((p) => !p.bot)
+            return (
+              s.phase === 'play' ||
+              humans.filter((p) => p.vote === vote).length > humans.length / 2
+            )
+          },
+          String(round % 2),
+          { polling: 25, timeout: 4000 },
+        )
+      } else await host.waitForTimeout(450)
       await host.evaluate(() => {
         if (trio.state.phase === 'twist') trio.advance(11 * 30)
       })
