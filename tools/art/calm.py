@@ -139,8 +139,18 @@ def folk(out):
             # All four steps on one floor and around one middle, so nobody jitters.
             high = max(p.shape[0] for p, *_ in row); wide = max(p.shape[1] for p, *_ in row)
             for i, (p, x, y) in enumerate(row[:4]): c = np.zeros((high, wide, 4), np.uint8); c[high - p.shape[0]:, :p.shape[1]] = p; put(out, f'folk/{who}/{i}', c, 8, 16)
+def boat(out):
+    awning, lantern, *_ = [None] * 3; found = [t[0] for r in things(NEW + 'parts/boat.png') for t in r]
+    wide = [p for p in found if p.shape[1] > 1200]; tall = [p for p in found if p.shape[0] > 600]; lantern = [p for p in found if p.shape[1] < 200 and p.shape[0] < 300][0]
+    awning, board, table = sorted(wide, key=lambda p: p.shape[0])[0], max(wide, key=lambda p: p.shape[0]), sorted(wide, key=lambda p: p.shape[0])[1]
+    put(out, 'boat/awning', awning, 3, 12); put(out, 'boat/post', tall[0], 3, 8); put(out, 'boat/lantern', lantern, 3, 18)
+    # Board and table are the same from left to right, so they fit every screen. The light on them is live.
+    def column(q, x, high): c = q[:, x:x + 24, :3]; ys = ((np.arange(high) + .5) * len(c) / high).astype(int); return np.median(c, 1)[ys].astype(np.uint8)
+    top = np.flatnonzero(board[:, 700, 3] > 0)[0]
+    for key, col in (('boat/board', column(board[top:], 700, 106)), ('boat/table', column(table, 760, 110))): p = np.zeros((len(col), 16, 4), np.uint8); p[..., :3] = col[:, None]; p[..., 3] = 255; out[key] = [(p, 1, 0, 0, 16 * G, len(col) * G)]
+    x = np.flatnonzero(board[2, :, 3] > 0); x = x[x < 200]; put(out, 'boat/stake', board[:, x[0]:x[-1] + 1], 3, 8)
 def world():
-    out = {}; folk(out); pack(out, 'world')
+    out = {}; boat(out); folk(out); pack(out, 'world')
 def reliefs():
     """Which way every pixel faces, for the live light. Cats and paws go on where the table or the screen cuts them off."""
     for name in ('alley', 'river', 'catfish', 'common'):

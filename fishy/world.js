@@ -220,8 +220,10 @@ function makeWorld(pen, paint, game, table) {
       else for (const d of drops) if (d.near) streak(d)
     })
     paint.front()
-    pen.put('boat/rail', 768, rail - 28, { ay: 0 })
-    pen.put('boat/table', 768, B + 2, { ay: 1 })
+    const middle = (L + R) / 2, edge = tables[world.place].edge, across = name => ({ ay: 0, sx: (R - L + 10) / (pen.has(name)?.w || 40) })
+    pen.put('boat/board', middle, rail - 14, across('boat/board'))
+    for (const x of [110, 512, 1010, 1440, -290, 1840]) pen.put('boat/stake', x, rail - 28, { ay: 0 })
+    pen.put('boat/table', middle, edge, across('boat/table'))
   }
   const band = (a, b, tint) => pen.put('soft/dot', (L + R) / 2, (a + b) / 2, { sx: (R - L + 20) / 8, sy: (b - a) / 8, tint })
   const streak = d => pen.put('soft/dot', d.x, d.y, { sx: 2.5 / 8, sy: (d.near ? 30 : 17) / 8, tint: d.near ? [.62, .74, .92] : [.42, .52, .74], alpha: d.near ? .55 : .45 })
@@ -273,9 +275,10 @@ function makeWorld(pen, paint, game, table) {
   }
   // Last, what hangs above the table, in front of the cats.
   function front() {
-    pen.put('boat/post-left', L, T, { ax: 0, ay: 0 })
-    pen.put('boat/post-right', R, T, { ax: 1, ay: 0 })
-    pen.put('boat/awning', 768, T - 4, { ay: 0 })
+    pen.put('boat/post', L - 8, T - 60, { ax: 0, ay: 0 })
+    pen.put('boat/post', R + 8, T - 60, { ax: 1, ay: 0 })
+    const roof = pen.has('boat/awning')?.w || 900
+    for (const i of [-1, 0, 1]) pen.put('boat/awning', 768 + i * (roof - 2.5), T - 12, { ay: 0, flip: !!i })
     const [x, y] = world.lantern
     for (let i = 0; i < 4; i++) pen.put('soft/dot', lerp(world.hook, x, (i + .5) / 5.6), lerp(T, y, (i + .5) / 5.6), { sx: 2.5 / 8, sy: 40 / 8, turn: -world.swing, tint: [.12, .09, .16] })
     pen.put('boat/lantern', x, y, { ay: .5, turn: -world.swing, ...(lit > .5 ? { lamp: true } : {}), tint: lit > .5 ? null : [.5, .46, .55] })
