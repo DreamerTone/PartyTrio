@@ -42,6 +42,7 @@ S['over']=mixin(*[(.42*k,1.,reed((57,56,55,54)[k],(.36,.36,.36,1.0)[k])*(1+(.35*
 S['fed']=mixin(*[(.11*k,.8,bars((69,72,76,81,84,88)[k],.9)) for k in range(6)],*[(.02*k,.6,P(n+12,1.4,.5,.8,.15)) for k,n in enumerate(GTR['Am'][1:])])
 n=sec(3.2); t=T(3.2); S['thunder']=mixin((0,1.,lp(rng.normal(0,1,n),190)*np.exp(-t*1.1)*(1+.6*np.sin(2*np.pi*3.1*t+np.sin(7*t)))*4),(0,.5,noise(sec(.5),300,3500)*np.exp(-T(.5)*9)))
 S['wheel']=mixin((0,1.,ring(sec(.16),((1310,1,26,0),(1960,.5,34,.4)))),(.05,.7,ring(sec(.14),((1190,1,30,0),(1790,.4,36,.2)))))
+S['coin']=mixin((0,.55,bell(95,.09,30)),(.045,1.,bell(100,.42,11)),(.045,.25,ring(sec(.2),((4180,1,26,0),(6270,.5,34,.4)))))      # one coin lands on the others: play it a half tone higher for each one that follows
 if __name__=='__main__':
     R=HERE+'/../../../stack/'; os.makedirs(R+'sounds',exist_ok=True); os.makedirs(R+'music',exist_ok=True); out=[]; table={}; at=0.
     for k,x in S.items(): x=hp(np.asarray(x,float),42); x=x/np.abs(x).max()*.92; e=sec(.008); x[-e:]*=np.linspace(1,0,e); table[k]=[round(at,4),round(len(x)/SR,4),round(float(loud(x)),1)]; out+=[x,np.zeros(sec(.05))]; at+=(len(x)+sec(.05))/SR
