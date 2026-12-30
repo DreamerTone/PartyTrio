@@ -135,8 +135,8 @@ function makeTable(pen, game) {
     let frame = mood
     if (mood === 'sell') frame = Math.sin(clock * 15 + id) + Math.sin(clock * 9.7) > -.2 ? 'sell' : 'talk'
     if (mood === 'calm' && c.blink < 0) frame = 'blink'
-    if (!pen.find(name + '/' + frame)) frame = pen.find(name + '/' + mood) ? mood : pen.find(name + '/calm') ? 'calm' : 'cats'
-    if (isDark(s) && game.phase === 'play' && pen.find(name + '/calm')) frame = 'calm'
+    if (!pen.has(name + '/' + frame)) frame = pen.has(name + '/' + mood) ? mood : pen.has(name + '/calm') ? 'calm' : 'cats'
+    if (isDark(s) && game.phase === 'play' && pen.has(name + '/calm')) frame = 'calm'
     const p = pen.find(name + '/' + frame), middle = base.ox + base.w / 2
     // A new mood lands with a little squash, then the cat just breathes.
     const pop = age < .32 ? Math.sin(age / .32 * Math.PI * 2) * (1 - age / .32) : 0
