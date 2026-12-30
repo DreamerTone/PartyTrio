@@ -79,7 +79,10 @@ function makeGamepads(inputs, game, unlock) {
     if (!target.what) return controls.flip(target.which)
     if (target.what === hand.toss) tray.hop(target.which)
     if (!id) controls.send(target.what, target.which)
-    else slot.queue.push(packHand(target.what, target.which))
+    else {
+      closeup.tap(s, target.what, target.which)
+      slot.queue.push(packHand(target.what, target.which))
+    }
   }
   function poll(seconds) {
     let pads

@@ -1283,7 +1283,7 @@ const sounds = {
 }
 
 
-const shaders = {"air.frag":"#version 300 es\nprecision highp float;\nprecision highp sampler2D;\nuniform sampler2D noiseMap;\nflat in vec4 vSpot, vTint, vForm;\nlayout(location=0) out vec4 result;\nlayout(location=1) out vec4 glow;\nconst int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);\nvoid main() {\n  ivec2 at = ivec2(gl_FragCoord.xy);\n  float grain = (float(dots[(at.x & 3) + 4 * (at.y & 3)]) + .5) / 16.;\n  vec4 c = vTint;\n  int kind = int(vForm.x);\n  if (kind > 0) {\n    vec2 d = (gl_FragCoord.xy - vSpot.xy - .5 * vSpot.zw) / (.5 * vSpot.zw);\n    float r = length(d);\n    if (kind == 1) { // a puff with a lit and a dark side\n      float lumps = texture(noiseMap, d * .055 * min(3., vSpot.z / 12.) + vForm.y).r;\n      float size = 1. - .55 * lumps;\n      if (r > size) discard;\n      if (grain > c.a * (1.35 - .5 * r / size)) discard;\n      float side = dot(d, vec2(-.55, -.8)) + .9 * (lumps - .5);\n      c.rgb *= side > .12 ? 1. : side > -.32 ? .87 : .73;\n      c.a = 1.;\n    } else { // a ring\n      float line = vForm.y / vSpot.z;\n      if (r > 1. || r < 1. - 2. * line * (1. - vForm.w)) discard;\n      if (grain > c.a) discard;\n      c.a = 1.;\n    }\n  }\n  result = c;\n  glow = vec4(c.rgb * vForm.z, c.a);\n}\n","air.vert":"#version 300 es\n// Dust, smoke, sparks, rain: thin things on top of the finished light.\nlayout(location=0) in vec4 spot;\nlayout(location=1) in vec4 tint;\nlayout(location=2) in vec4 form; // kind, seed, glow, share of its life\nuniform vec2 size;\nflat out vec4 vSpot, vTint, vForm;\nvoid main() {\n  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);\n  vSpot = spot;\n  vTint = tint;\n  vForm = form;\n  gl_Position = vec4((spot.xy + corner * spot.zw) / size * 2. - 1., 0., 1.);\n}\n","light.frag":"#version 300 es\nprecision highp float;\nprecision highp sampler2D;\n// Every painted pixel gets its light here: sun or moon, all the lamps and the\n// air between us and the mountains. Where nothing was painted there is sky.\nuniform sampler2D paint, facts, noiseMap;\nuniform vec2 corner; // where the world begins on the canvas\nuniform float time, stars, power, storm, flash;\nuniform vec3 sky[4], haze, ambient, sunlight, cloudLit, cloudShade;\nuniform vec4 sun, moon; // x, y, radius, strength\nuniform highp uvec2 lit[32], tile;\nuniform vec4 lamps[24];      // x, y, radius, strength\nuniform vec4 lampColors[24]; // rgb, 1 for fire\nlayout(location=0) out vec4 result;\nlayout(location=1) out vec4 glow;\n\nconst int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);\nfloat grain() {\n  ivec2 p = ivec2(gl_FragCoord.xy) & 3;\n  return (float(dots[p.x + 4 * p.y]) + .5) / 16.;\n}\nfloat steps(float v, float n) { return floor(v * n + grain()) / n; }\nfloat hash(vec2 p) {\n  vec3 q = fract(vec3(p.xyx) * .1031);\n  q += dot(q, q.yzx + 33.33);\n  return fract((q.x + q.y) * q.z);\n}\n\n// Five bands of light, like shading done by hand. Flat ground gets a fine grain\n// instead, otherwise the edges of the bands would show on it.\nfloat soften = .5;\nfloat facing(vec3 normal, vec3 d) {\n  float cosine = dot(normal, d) * inversesqrt(max(dot(d, d), 1.));\n  return .25 * floor(4. * clamp(cosine, 0., 1.) + soften);\n}\n\nvec3 starlight(vec2 p) {\n  vec3 c = vec3(0.);\n  float up = 1. - smoothstep(120., 270., p.y);\n  float s = hash(p);\n  float band = texture(noiseMap, p / vec2(340., 190.)).r;\n  float stripe = (p.y - 150. + .42 * p.x - 60. * (band - .5)) / 34.;\n  float milky = exp(-stripe * stripe);\n  if (s > .9972 - .006 * milky * band) c += vec3(.75, .85, 1.) * (.25 + .75 * hash(p + 9.)) * (.7 + .3 * sin(time * (1. + 4. * s) + s * 900.));\n  // A few big ones, a whole cross of pixels.\n  vec2 cell = floor(p / 46.), o = p - cell * 46. - floor(6. + 34. * vec2(hash(cell + 3.), hash(cell + 7.)));\n  float m = abs(o.x) + abs(o.y);\n  if (m < 2.5 && min(abs(o.x), abs(o.y)) < .5 && hash(cell) > .45) {\n    float blink = .6 + .4 * sin(time * 1.7 + 6. * hash(cell));\n    c += vec3(.9, .95, 1.) * (m < .5 ? 1. : m < 1.5 ? .55 * blink : .2 * blink);\n  }\n  c += steps(milky * band * .5, 5.) * vec3(.16, .17, .34);\n  return c * up * stars;\n}\n\nvoid heaven(vec2 p) {\n  float s = clamp(p.y / 306., 0., .999) * 3.;\n  int i = int(s);\n  vec3 c = mix(sky[i], sky[i + 1], steps(fract(s), 7.));\n  glow = vec4(0., 0., 0., 1.);\n  if (stars > 0.) {\n    vec3 far = starlight(p);\n    c += far * (1. - c);\n    glow.rgb += .35 * far;\n  }\n  if (sun.w > 0.) {\n    vec2 d = p - floor(sun.xy) - .5;\n    float r = length(d), halo = exp(-length(d * vec2(.8, 1.15)) / 62.);\n    c += (1. - c) * steps(halo, 9.) * .72 * sun.w * sunlight / max(sunlight.r, .001);\n    if (r < sun.z) {\n      c = mix(vec3(1., .86, .52), vec3(1., .97, .86), step(r, sun.z - 2.5));\n      glow.rgb = vec3(1., .62, .26) * sun.w;\n    }\n  }\n  if (moon.w > 0.) c += (1. - c) * steps(exp(-length(p - floor(moon.xy) - .5) / 44.), 8.) * .38 * moon.w * vec3(.55, .68, 1.);\n  c = mix(c, vec3(.75, .85, 1.), flash * .55);\n  result = vec4(c, 1.);\n}\n\nvoid main() {\n  ivec2 at = ivec2(gl_FragCoord.xy);\n  vec4 base = texelFetch(paint, at, 0), fact = texelFetch(facts, at, 0);\n  vec2 p = gl_FragCoord.xy - corner;\n  if (base.a < .5) {\n    heaven(p);\n    return;\n  }\n  float far = fact.a;\n  int what = int(fact.b * 255. + .5);\n  glow = vec4(0., 0., 0., 1.);\n  if (far > .97) { // signs and pictures: always readable\n    result = vec4(base.rgb, 1.);\n    if (what == 64) glow.rgb = base.rgb * vec3(1., .82, .55) * .42 * power;\n    return;\n  }\n  if (far > .955) { // the moon\n    vec3 c = mix(sky[1], base.rgb, moon.w);\n    result = vec4(c, 1.);\n    glow.rgb = vec3(.42, .5, .72) * moon.w;\n    return;\n  }\n  if (far > .9) { // clouds have their own two colours\n    float lum = smoothstep(.74, .97, dot(base.rgb, vec3(.3, .5, .2)));\n    vec3 c = mix(cloudShade, cloudLit, lum);\n    c = mix(c, vec3(.86, .92, 1.), flash * .6 * lum);\n    result = vec4(c, 1.);\n    return;\n  }\n  float edge = what == 255 ? 1. : 0.;\n  vec3 n = vec3(fact.xy * 2. - 1., 0.);\n  if (dot(n, n) < .001) {\n    n = vec3(0.);\n    soften = grain();\n  }\n  n.z = sqrt(max(0., 1. - dot(n, n)));\n  float near = 1. - smoothstep(.02, .2, far);\n  vec3 source = sun.w > 0. ? vec3(sun.xy - p, 60.) : vec3(moon.xy - p, 60.);\n  vec3 light = sunlight * (n.z > .999 ? .55 : facing(n, source));\n  vec3 warm = vec3(0.);\n  highp uvec2 cell = uvec2(at) / tile;\n  highp uint mask = near > 0. ? lit[cell.x].x & lit[cell.y].y : 0u;\n  for (int i = 0; mask != 0u; ++i, mask >>= 1) {\n    if ((mask & 1u) == 0u) continue;\n    vec4 lamp = lamps[i];\n    vec2 d = lamp.xy - p;\n    float r2 = dot(d, d) / (lamp.z * lamp.z);\n    if (r2 >= 1.) continue;\n    float strength = lamp.w * (1. - r2) * (1. - r2);\n    warm += lampColors[i].rgb * facing(n, vec3(d, .36 * lamp.z)) * strength;\n  }\n  warm *= near;\n  if (flash > 0.) light += flash * vec3(.5, .7, 1.) * (.4 + facing(n, vec3(-40., -200., 60.)));\n  vec3 c = base.rgb * (ambient * (1. + .07 * facing(n, vec3(0., -1., 0.))) + light + 1.15 * warm);\n  c += .10 * warm * smoothstep(.1, .55, base.rgb);\n  // Ink facing a lamp catches it along the outline.\n  vec3 all = .55 * light * power + warm;\n  float peak = max(all.r, max(all.g, all.b));\n  c = mix(c, all / max(peak, .001) * vec3(1., .96, .9), edge * min(.88, max(0., peak - .06) * 1.05));\n  if (what == 64) { // paper lanterns\n    c = mix(c, base.rgb * 1.35 + .16, power);\n    glow.rgb = base.rgb * base.rgb * power * .95;\n  } else if (what == 128) { // lamp glass\n    c = mix(c, vec3(1., .86, .48), power);\n    glow.rgb = vec3(1., .62, .2) * power;\n  } else if (what == 192) { // fire\n    c = base.rgb * 1.12;\n    glow.rgb = base.rgb * base.rgb * vec3(1., .72, .5) * (.5 + .5 * power);\n  }\n  // Air: the farther away, the more of it.\n  float air = far * 1.1;\n  c = mix(c, haze, clamp(air, 0., 1.));\n  result = vec4(min(c, 1.), 1.);\n}\n","shade.frag":"#version 300 es\nprecision highp float;\n// A soft shadow lying on whatever has been drawn so far. It multiplies.\nflat in vec4 vSpot, vBend;\nlayout(location=0) out vec4 paint;\nlayout(location=1) out vec4 facts;\nconst int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);\nvoid main() {\n  ivec2 at = ivec2(gl_FragCoord.xy);\n  vec2 d = (gl_FragCoord.xy - vSpot.xy - .5 * vSpot.zw) / (.5 * vSpot.zw);\n  float r = 1. - dot(d, d);\n  if (r <= 0.) discard;\n  float grain = (float(dots[(at.x & 3) + 4 * (at.y & 3)]) + .5) / 16.;\n  float deep = floor(min(1., r * vBend.y) * 3. + grain) / 3.;\n  paint = vec4(mix(vec3(1.), vec3(.56, .47, .60), deep * vBend.x), 1.);\n  facts = vec4(1.);\n}\n","sprite.frag":"#version 300 es\nprecision highp float;\nprecision highp sampler2D;\nuniform sampler2D atlas, relief;\nflat in highp ivec3 direct;\nflat in vec4 vSpot, vCut, vBend, vLook;\nlayout(location=0) out vec4 paint;\nlayout(location=1) out vec4 facts; // which way it faces, what it is, how far away\n\nconst int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);\n\nvoid main() {\n  ivec2 at = ivec2(gl_FragCoord.xy);\n  if (direct.z == 1) {\n    ivec2 pos = at + direct.xy;\n    vec4 c = texelFetch(atlas, pos, 0);\n    if (c.a < .5) discard;\n    paint = vec4(c.rgb, 1.);\n    facts = vec4(texelFetch(relief, pos, 0).rgb, vLook.y);\n    return;\n  }\n  ivec2 q = at - ivec2(vSpot.xy), full = ivec2(vCut.zw);\n  int kind = int(vBend.x), pad = int(vBend.y);\n  float a = vBend.z, b = vBend.w, away = vLook.y;\n  if (kind == 1) { // leg: the knee gives way, the foot slides\n    int foot = 15, tall = int(vSpot.w);\n    q.y = q.y < tall - foot ? q.y * (full.y - foot) / (tall - foot) : full.y - tall + q.y;\n    float down = clamp(float(q.y) / float(full.y - foot), 0., 1.);\n    q.x -= pad + int(round(a * down * down * (3. - 2. * down)));\n  } else if (kind == 2) { // cloth: tied at the top, the hem moves in the wind\n    float x = float(q.x), hem = clamp(float(q.y - pad) / float(full.y), 0., 1.);\n    float loose = sin(3.1416 * (x + 8.) / float(full.x + 16));\n    q.y -= pad + int(round(hem * loose * ((1. + .7 * b) * sin(x * .05 - a * 1.9) + b * 1.6 * sin(x * .11 - a * 5.3) - 2.2 * b)));\n  } else if (kind == 3) { // leaning by whole pixels\n    q.y -= pad + int(round((float(q.x) - .5 * float(full.x)) * a));\n  } else if (kind == 4) { // endless strip\n    q.x = int(mod(float(q.x) + a, float(full.x)));\n  } else if (kind == 5) { // ground: the nearer a row, the faster it passes\n    q.x = int(mod(floor(float(q.x) + a * (float(q.y) + b)), float(full.x)));\n    away = max(0., .2 * (1. - float(q.y) / 90.));\n    if (q.y >= full.y) q.y = 2 * full.y - 2 - q.y;\n  } else if (kind == 6) { // neck: as long as it has to be, never quite still. Its top hangs over by b.\n    float t = 1. - float(q.y) / vSpot.w;\n    q.x -= pad + int(round(b * t * t + (1. - t) * t * 3. * sin(a + 2. * t)));\n    q.y = q.y % full.y;\n  } else if (kind == 7) q.y = q.y % full.y; // repeated downwards\n  if (vLook.x > .5) q.x = full.x - 1 - q.x;\n  if (q.x < 0 || q.y < 0 || q.x >= full.x || q.y >= full.y) discard;\n  if (vLook.w > 0. && float(dots[(at.x & 3) + 4 * (at.y & 3)]) < vLook.w * 16.) discard;\n  ivec2 from = ivec2(vCut.xy) + q;\n  vec4 c = texelFetch(atlas, from, 0);\n  if (c.a < .5) discard;\n  vec3 r = texelFetch(relief, from, 0).rgb;\n  if (vLook.x > .5) r.x = 1. - r.x;\n  paint = vec4(mix(c.rgb, vec3(1.), vLook.z), 1.);\n  facts = vec4(r, away);\n}\n","sprite.vert":"#version 300 es\n// One picture from the atlas on whole art pixels. The canvas runs from top to\n// bottom until the very last pass turns it over.\nlayout(location=0) in vec4 spot; // left, top, width, height\nlayout(location=1) in vec4 cut;  // the same in the atlas\nlayout(location=2) in vec4 bend; // how it is bent, see sprite.frag\nlayout(location=3) in vec4 look; // mirrored, distance, white, faded\nuniform vec2 size;\nflat out vec4 vSpot, vCut, vBend, vLook;\nflat out ivec3 direct;\nvoid main() {\n  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);\n  // The shack, body and most small pictures are unmodified atlas cuts.\n  // Compute their source offset once per vertex instead of per pixel.\n  direct = ivec3(ivec2(cut.xy - spot.xy),\n    int(bend.x == 0. && look.x == 0. && look.z == 0. && look.w == 0.));\n  vSpot = spot;\n  vCut = cut;\n  vBend = bend;\n  vLook = look;\n  gl_Position = vec4((spot.xy + corner * spot.zw) / size * 2. - 1., 0., 1.);\n}\n"}
+const shaders = {"air.frag":"#version 300 es\nprecision highp float;\nprecision highp sampler2D;\nuniform sampler2D noiseMap;\nflat in vec4 vSpot, vTint, vForm;\nlayout(location=0) out vec4 result;\nlayout(location=1) out vec4 glow;\nconst int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);\nvoid main() {\n  ivec2 at = ivec2(gl_FragCoord.xy);\n  float grain = (float(dots[(at.x & 3) + 4 * (at.y & 3)]) + .5) / 16.;\n  vec4 c = vTint;\n  int kind = int(vForm.x);\n  if (kind > 0) {\n    vec2 d = (gl_FragCoord.xy - vSpot.xy - .5 * vSpot.zw) / (.5 * vSpot.zw);\n    float r = length(d);\n    if (kind == 1) { // a puff with a lit and a dark side\n      float lumps = texture(noiseMap, d * .055 * min(3., vSpot.z / 12.) + vForm.y).r;\n      float size = 1. - .55 * lumps;\n      if (r > size) discard;\n      if (grain > c.a * (1.35 - .5 * r / size)) discard;\n      float side = dot(d, vec2(-.55, -.8)) + .9 * (lumps - .5);\n      c.rgb *= side > .12 ? 1. : side > -.32 ? .87 : .73;\n      c.a = 1.;\n    } else { // a ring\n      float line = vForm.y / vSpot.z;\n      if (r > 1. || r < 1. - 2. * line * (1. - vForm.w)) discard;\n      if (grain > c.a) discard;\n      c.a = 1.;\n    }\n  }\n  result = c;\n  glow = vec4(c.rgb * vForm.z, c.a);\n}\n","air.vert":"#version 300 es\n// Dust, smoke, sparks, rain: thin things on top of the finished light.\nlayout(location=0) in vec4 spot;\nlayout(location=1) in vec4 tint;\nlayout(location=2) in vec4 form; // kind, seed, glow, share of its life\nuniform vec2 size;\nflat out vec4 vSpot, vTint, vForm;\nvoid main() {\n  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);\n  vSpot = spot;\n  vTint = tint;\n  vForm = form;\n  gl_Position = vec4((spot.xy + corner * spot.zw) / size * 2. - 1., 0., 1.);\n}\n","light.frag":"#version 300 es\nprecision highp float;\nprecision highp sampler2D;\n// Every painted pixel gets its light here: sun or moon, all the lamps and the\n// air between us and the mountains. Where nothing was painted there is sky.\nuniform sampler2D paint, facts, noiseMap;\nuniform vec2 corner; // where the world begins on the canvas\nuniform float time, stars, power, storm, flash;\nuniform vec3 sky[4], haze, ambient, sunlight, cloudLit, cloudShade;\nuniform vec4 sun, moon; // x, y, radius, strength\nuniform highp uvec2 lit[32], tile;\nuniform vec4 lamps[24];      // x, y, radius, strength\nuniform vec4 lampColors[24]; // rgb, inverse squared radius\nlayout(location=0) out vec4 result;\nlayout(location=1) out vec4 glow;\n\nconst int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);\nfloat grain() {\n  ivec2 p = ivec2(gl_FragCoord.xy) & 3;\n  return (float(dots[p.x + 4 * p.y]) + .5) / 16.;\n}\nfloat steps(float v, float n) { return floor(v * n + grain()) / n; }\nfloat hash(vec2 p) {\n  vec3 q = fract(vec3(p.xyx) * .1031);\n  q += dot(q, q.yzx + 33.33);\n  return fract((q.x + q.y) * q.z);\n}\n\n// Five bands of light, like shading done by hand. Flat ground gets a fine grain\n// instead, otherwise the edges of the bands would show on it.\nfloat soften = .5;\nfloat facing(vec3 normal, vec3 d) {\n  float cosine = dot(normal, d) * inversesqrt(max(dot(d, d), 1.));\n  return .25 * floor(4. * clamp(cosine, 0., 1.) + soften);\n}\n\nvec3 starlight(vec2 p) {\n  vec3 c = vec3(0.);\n  float up = 1. - smoothstep(120., 270., p.y);\n  float s = hash(p);\n  float band = texture(noiseMap, p / vec2(340., 190.)).r;\n  float stripe = (p.y - 150. + .42 * p.x - 60. * (band - .5)) / 34.;\n  float milky = exp(-stripe * stripe);\n  if (s > .9972 - .006 * milky * band) c += vec3(.75, .85, 1.) * (.25 + .75 * hash(p + 9.)) * (.7 + .3 * sin(time * (1. + 4. * s) + s * 900.));\n  // A few big ones, a whole cross of pixels.\n  vec2 cell = floor(p / 46.), o = p - cell * 46. - floor(6. + 34. * vec2(hash(cell + 3.), hash(cell + 7.)));\n  float m = abs(o.x) + abs(o.y);\n  if (m < 2.5 && min(abs(o.x), abs(o.y)) < .5 && hash(cell) > .45) {\n    float blink = .6 + .4 * sin(time * 1.7 + 6. * hash(cell));\n    c += vec3(.9, .95, 1.) * (m < .5 ? 1. : m < 1.5 ? .55 * blink : .2 * blink);\n  }\n  c += steps(milky * band * .5, 5.) * vec3(.16, .17, .34);\n  return c * up * stars;\n}\n\nvoid heaven(vec2 p) {\n  float s = clamp(p.y / 306., 0., .999) * 3.;\n  int i = int(s);\n  vec3 c = mix(sky[i], sky[i + 1], steps(fract(s), 7.));\n  glow = vec4(0., 0., 0., 1.);\n  if (stars > 0.) {\n    vec3 far = starlight(p);\n    c += far * (1. - c);\n    glow.rgb += .35 * far;\n  }\n  if (sun.w > 0.) {\n    vec2 d = p - floor(sun.xy) - .5;\n    float r = length(d), halo = exp(-length(d * vec2(.8, 1.15)) / 62.);\n    c += (1. - c) * steps(halo, 9.) * .72 * sun.w * sunlight / max(sunlight.r, .001);\n    if (r < sun.z) {\n      c = mix(vec3(1., .86, .52), vec3(1., .97, .86), step(r, sun.z - 2.5));\n      glow.rgb = vec3(1., .62, .26) * sun.w;\n    }\n  }\n  if (moon.w > 0.) c += (1. - c) * steps(exp(-length(p - floor(moon.xy) - .5) / 44.), 8.) * .38 * moon.w * vec3(.55, .68, 1.);\n  c = mix(c, vec3(.75, .85, 1.), flash * .55);\n  result = vec4(c, 1.);\n}\n\nvoid main() {\n  ivec2 at = ivec2(gl_FragCoord.xy);\n  vec4 base = texelFetch(paint, at, 0), fact = texelFetch(facts, at, 0);\n  vec2 p = gl_FragCoord.xy - corner;\n  if (base.a < .5) {\n    heaven(p);\n    return;\n  }\n  float far = fact.a;\n  int what = int(fact.b * 255. + .5);\n  glow = vec4(0., 0., 0., 1.);\n  if (far > .97) { // signs and pictures: always readable\n    result = vec4(base.rgb, 1.);\n    if (what == 64) glow.rgb = base.rgb * vec3(1., .82, .55) * .42 * power;\n    return;\n  }\n  if (far > .955) { // the moon\n    vec3 c = mix(sky[1], base.rgb, moon.w);\n    result = vec4(c, 1.);\n    glow.rgb = vec3(.42, .5, .72) * moon.w;\n    return;\n  }\n  if (far > .9) { // clouds have their own two colours\n    float lum = smoothstep(.74, .97, dot(base.rgb, vec3(.3, .5, .2)));\n    vec3 c = mix(cloudShade, cloudLit, lum);\n    c = mix(c, vec3(.86, .92, 1.), flash * .6 * lum);\n    result = vec4(c, 1.);\n    return;\n  }\n  vec3 n = vec3(fact.xy * 2. - 1., 0.);\n  if (dot(n, n) < .001) {\n    n = vec3(0.);\n    soften = grain();\n  }\n  n.z = sqrt(max(0., 1. - dot(n, n)));\n  float near = 1. - smoothstep(.02, .2, far);\n  vec3 source = sun.w > 0. ? vec3(sun.xy - p, 60.) : vec3(moon.xy - p, 60.);\n  vec3 light = sunlight * (n.z > .999 ? .55 : facing(n, source));\n  vec3 warm = vec3(0.);\n  highp uvec2 cell = uvec2(at) / tile;\n  highp uint mask = near > 0. ? lit[cell.x].x & lit[cell.y].y : 0u;\n  for (int i = 0; mask != 0u; ++i, mask >>= 1) {\n    if ((mask & 1u) == 0u) continue;\n    vec4 lamp = lamps[i];\n    vec2 d = lamp.xy - p;\n    float r2 = dot(d, d) * lampColors[i].w;\n    if (r2 >= 1.) continue;\n    float strength = lamp.w * (1. - r2) * (1. - r2);\n    warm += lampColors[i].rgb * facing(n, vec3(d, .36 * lamp.z)) * strength;\n  }\n  warm *= near;\n  if (flash > 0.) light += flash * vec3(.5, .7, 1.) * (.4 + facing(n, vec3(-40., -200., 60.)));\n  vec3 c = base.rgb * (ambient * (1. + .07 * facing(n, vec3(0., -1., 0.))) + light + 1.15 * warm);\n  c += .10 * warm * smoothstep(.1, .55, base.rgb);\n  // Ink facing a lamp catches it along the outline.\n  if (what == 255) {\n    vec3 all = .55 * light * power + warm;\n    float peak = max(all.r, max(all.g, all.b));\n    c = mix(c, all / max(peak, .001) * vec3(1., .96, .9), clamp((peak - .06) * 1.05, 0., .88));\n  }\n  if (what == 64) { // paper lanterns\n    c = mix(c, base.rgb * 1.35 + .16, power);\n    glow.rgb = base.rgb * base.rgb * power * .95;\n  } else if (what == 128) { // lamp glass\n    c = mix(c, vec3(1., .86, .48), power);\n    glow.rgb = vec3(1., .62, .2) * power;\n  } else if (what == 192) { // fire\n    c = base.rgb * 1.12;\n    glow.rgb = base.rgb * base.rgb * vec3(1., .72, .5) * (.5 + .5 * power);\n  }\n  // Air: the farther away, the more of it.\n  float air = far * 1.1;\n  c = mix(c, haze, clamp(air, 0., 1.));\n  result = vec4(min(c, 1.), 1.);\n}\n","shade.frag":"#version 300 es\nprecision highp float;\n// A soft shadow lying on whatever has been drawn so far. It multiplies.\nflat in vec4 vSpot, vBend;\nlayout(location=0) out vec4 paint;\nlayout(location=1) out vec4 facts;\nconst int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);\nvoid main() {\n  ivec2 at = ivec2(gl_FragCoord.xy);\n  vec2 d = (gl_FragCoord.xy - vSpot.xy - .5 * vSpot.zw) / (.5 * vSpot.zw);\n  float r = 1. - dot(d, d);\n  if (r <= 0.) discard;\n  float grain = (float(dots[(at.x & 3) + 4 * (at.y & 3)]) + .5) / 16.;\n  float deep = floor(min(1., r * vBend.y) * 3. + grain) / 3.;\n  paint = vec4(mix(vec3(1.), vec3(.56, .47, .60), deep * vBend.x), 1.);\n  facts = vec4(1.);\n}\n","sprite.frag":"#version 300 es\nprecision highp float;\nprecision highp sampler2D;\nuniform sampler2D atlas, relief;\nflat in highp ivec3 direct;\nflat in vec4 vSpot, vCut, vBend, vLook;\nlayout(location=0) out vec4 paint;\nlayout(location=1) out vec4 facts; // which way it faces, what it is, how far away\n\nconst int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);\n\nvoid main() {\n  ivec2 at = ivec2(gl_FragCoord.xy);\n  if (direct.z == 1) {\n    ivec2 pos = at + direct.xy;\n    vec4 c = texelFetch(atlas, pos, 0);\n    if (c.a < .5) discard;\n    paint = vec4(c.rgb, 1.);\n    facts = vec4(texelFetch(relief, pos, 0).rgb, vLook.y);\n    return;\n  }\n  ivec2 q = at - ivec2(vSpot.xy), full = ivec2(vCut.zw);\n  int kind = int(vBend.x), pad = int(vBend.y);\n  float a = vBend.z, b = vBend.w, away = vLook.y;\n  if (kind == 1) { // leg: the knee gives way, the foot slides\n    int foot = 15, tall = int(vSpot.w);\n    q.y = q.y < tall - foot ? q.y * (full.y - foot) / (tall - foot) : full.y - tall + q.y;\n    float down = clamp(float(q.y) / float(full.y - foot), 0., 1.);\n    q.x -= pad + int(round(a * down * down * (3. - 2. * down)));\n  } else if (kind == 2) { // cloth: tied at the top, the hem moves in the wind\n    float x = float(q.x), hem = clamp(float(q.y - pad) / float(full.y), 0., 1.);\n    float loose = sin(3.1416 * (x + 8.) / float(full.x + 16));\n    q.y -= pad + int(round(hem * loose * ((1. + .7 * b) * sin(x * .05 - a * 1.9) + b * 1.6 * sin(x * .11 - a * 5.3) - 2.2 * b)));\n  } else if (kind == 3) { // leaning by whole pixels\n    q.y -= pad + int(round((float(q.x) - .5 * float(full.x)) * a));\n    if (b > 1.) q.y = int(floor((float(q.y) + .5) * b));\n  } else if (kind == 4) { // endless strip\n    q.x = int(mod(float(q.x) + a, float(full.x)));\n  } else if (kind == 5) { // ground: the nearer a row, the faster it passes\n    q.x = int(mod(floor(float(q.x) + a * (float(q.y) + b)), float(full.x)));\n    away = max(0., .2 * (1. - float(q.y) / 90.));\n    if (q.y >= full.y) q.y = 2 * full.y - 2 - q.y;\n  } else if (kind == 6) { // neck: as long as it has to be, never quite still. Its top hangs over by b.\n    float t = 1. - float(q.y) / vSpot.w;\n    q.x -= pad + int(round(b * t * t + (1. - t) * t * 3. * sin(a + 2. * t)));\n    q.y = q.y % full.y;\n  } else if (kind == 7) q.y = q.y % full.y; // repeated downwards\n  else if (kind == 8) q = ivec2((vec2(q) + .5) * vec2(full) / vSpot.zw);\n  if (vLook.x > .5) q.x = full.x - 1 - q.x;\n  if (q.x < 0 || q.y < 0 || q.x >= full.x || q.y >= full.y) discard;\n  if (vLook.w > 0. && float(dots[(at.x & 3) + 4 * (at.y & 3)]) < vLook.w * 16.) discard;\n  ivec2 from = ivec2(vCut.xy) + q;\n  vec4 c = texelFetch(atlas, from, 0);\n  if (c.a < .5) discard;\n  vec3 r = texelFetch(relief, from, 0).rgb;\n  if (vLook.x > .5) r.x = 1. - r.x;\n  paint = vec4(mix(c.rgb, vec3(1.), vLook.z), 1.);\n  facts = vec4(r, away);\n}\n","sprite.vert":"#version 300 es\n// One picture from the atlas on whole art pixels. The canvas runs from top to\n// bottom until the very last pass turns it over.\nlayout(location=0) in vec4 spot; // left, top, width, height\nlayout(location=1) in vec4 cut;  // the same in the atlas\nlayout(location=2) in vec4 bend; // how it is bent, see sprite.frag\nlayout(location=3) in vec4 look; // mirrored, distance, white, faded\nuniform vec2 size;\nflat out vec4 vSpot, vCut, vBend, vLook;\nflat out ivec3 direct;\nvoid main() {\n  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);\n  // The shack, body and most small pictures are unmodified atlas cuts.\n  // Compute their source offset once per vertex instead of per pixel.\n  direct = ivec3(ivec2(cut.xy - spot.xy),\n    int(bend.x == 0. && look.x == 0. && look.z == 0. && look.w == 0.));\n  vSpot = spot;\n  vCut = cut;\n  vBend = bend;\n  vLook = look;\n  gl_Position = vec4((spot.xy + corner * spot.zw) / size * 2. - 1., 0., 1.);\n}\n"}
 
 // Where everything stands, in art pixels.
 const stage = {
@@ -2188,14 +2188,14 @@ function makeTutor() {
     needed = !!goal
     if (needed) {
       const [x, y, up] = goal, far = Math.hypot(x - tutor.x, y - tutor.y) > 200
-      if (tutor.shown < .05 || far) [tutor.x, tutor.y] = [x, y]
+      if (closeup.on || tutor.shown < .05 || far) [tutor.x, tutor.y] = [x, y]
       const ease = Math.min(1, seconds * 16)
       tutor.x += (x - tutor.x) * ease
       tutor.y += (y - tutor.y) * ease
       tutor.up = !!up
     }
     tutor.shown = clamp(tutor.shown + (needed ? 6 : -8) * seconds, 0, 1)
-    if (tutor.shown > .05) point(tutor.x, tutor.y, time, tutor.shown, tutor.up)
+    if (tutor.shown > .05 && (!closeup.on || needed)) point(tutor.x, tutor.y, time, tutor.shown, tutor.up)
   }
   function point(x, y, time, shown, up) {
     const hop = Math.round(5 * Math.abs(Math.sin(time * 5)))
@@ -2390,6 +2390,7 @@ function makePicture() {
     f.lampColors[i] = r
     f.lampColors[i + 1] = g
     f.lampColors[i + 2] = b
+    f.lampColors[i + 3] = 1 / (radius * radius)
   }
   // Kind 0 is plain pixels, 1 a puff, 2 a ring.
   f.speck = (kind, x, y, w, h, r, g, b, a, glow = 0, seed = 0, age = 0) => {
@@ -2538,13 +2539,13 @@ in vec2 uv;
 uniform sampler2D scene, glow1, glow2, glow3, glow4;
 uniform sampler2D low1, low2, low3, low4;
 uniform float fade;
-uniform vec2 shake;
+uniform vec2 shake, size, inverseSize;
+uniform float aspect;
 uniform float dark, red;
 out vec4 result;
 void main() {
-  vec2 size = vec2(textureSize(scene, 0));
   vec2 pixel = clamp(vec2(gl_FragCoord.x, size.y - gl_FragCoord.y) + shake, vec2(.5), size - .5);
-  vec2 at = pixel / size;
+  vec2 at = pixel * inverseSize;
   vec3 c = texelFetch(scene, ivec2(pixel), 0).rgb;
   vec3 g = .55 * texture(glow1, at).rgb + .95 * texture(glow2, at).rgb + 1.05 * texture(glow3, at).rgb + 1.15 * texture(glow4, at).rgb;
   if (fade > 0.) {
@@ -2554,7 +2555,7 @@ void main() {
   float peak = max(g.r, max(g.g, g.b));
   c += (1. - c) * g / (1. + peak);
   vec2 edge = uv - .5;
-  edge.x = clamp(edge.x * size.x / size.y / 1.5, -.62, .62);
+  edge.x = clamp(edge.x * aspect, -.62, .62);
   float rim = smoothstep(.12, .5, dot(edge, edge));
   c *= 1. - (.10 + .22 * dark) * rim;
   c = mix(c, vec3(.75, .06, .05), red * rim * .7);
@@ -2687,6 +2688,9 @@ function makeRenderer(gl, paint, relief) {
     const levels = fade === 1 ? half : full
     pass(finish, screen, [scene.textures[0], ...levels.map(t => t.textures[0]), ...half.map(t => t.textures[0])])
     gl.uniform1f(finish.at('fade'), fade === 1 ? 0 : fade)
+    gl.uniform2f(finish.at('size'), width, height)
+    gl.uniform2f(finish.at('inverseSize'), 1 / width, 1 / height)
+    gl.uniform1f(finish.at('aspect'), width / height / 1.5)
     gl.uniform2f(finish.at('shake'), f.shakeX, f.shakeY)
     gl.uniform1f(finish.at('dark'), sky.lamps)
     gl.uniform1f(finish.at('red'), f.red)
@@ -2717,10 +2721,14 @@ function makeDay() {
   }
   function goal(s) {
     const g = s.tortoise, age = (s.tick - g.since) / second
-    if (g.at === 'stop') return 3.3 + 1.7 * smooth(0, 4.4, age)
-    if (g.at === 'hungry') return 5
+    if (g.at === 'stop' || g.at === 'hungry') return 5
     if (g.at === 'happy' || g.at === 'cross') return 5 + .8 * smooth(1.6, 4, age)
     if (s.choosing) return s.day === 1 ? 1 : 6 + smooth(0, 5, (s.tick - s.since) / second)
+    // Let the last diners see dusk and the lamps before the supper curtain.
+    if (s.seated >= quota(s) && game.phase === 'play') {
+      const age = (s.tick - Math.max(...s.guests.map(o => o.seen))) / second
+      return 3.3 + 1.7 * smooth(0, 7, age)
+    }
     const t = s.clock / dayLength(s.day)
     return t < .3 ? 1 + t / .3 : t < .62 ? 2 : Math.min(3.3, 2 + (t - .62) / .34)
   }
@@ -2811,7 +2819,7 @@ function makePlace(f) {
     f.bend(i, 4, Math.floor(-place.travel * speed - f.margin))
   }
 
-  function things(list, lane0) {
+  function things(list, lane0, edge = f.height) {
     list.forEach(({ y, gap, full, far, what }, k) => {
       const shift = place.travel * passing(y), first = Math.floor((-f.margin - 90 - shift) / gap), last = Math.floor((f.width - f.margin + 90 - shift) / gap)
       for (let n = first; n <= last; n++) {
@@ -2822,6 +2830,7 @@ function makePlace(f) {
         const name = 'land/' + what[Math.floor(chance(lane0 + k + 40, n) * what.length)], x = n * gap + chance(lane0 + k + 80, n) * gap * .8 + shift
         const base = y + Math.round(3 * chance(lane0 + k + 120, n))
         const width = wide(name)
+        if (base + f.rise - Math.max(atlas[name][5], 12) >= edge) continue
         if (x + f.margin < -width || x + f.margin > f.width + width) continue
         if (base < 450) f.shade(x + 4, base - 1, width * .55 + 3, 3 + width * .04, .8 * (1 - far * 2) * (1 - fade))
         f.put(name, x, base, false, far, 0, fade)
@@ -2830,7 +2839,7 @@ function makePlace(f) {
   }
 
   // The tortoise walks to the left, so the land moves to the right.
-  function behind(time) {
+  function behind(time, edge = f.height) {
     if (f.sky.moon[3] > .02) f.put('moon', f.sky.moon[0], f.sky.moon[1], false, .96, 0, 1 - f.sky.moon[3])
     for (let k = 0; k < 9; k++) {
       const gone = k % 3 ? f.sky.moon[3] : 0
@@ -2844,9 +2853,10 @@ function makePlace(f) {
     const i = f.put('sand', 0, sandTop), s = f.sprites
     s[i] = 0
     s[i + 2] = f.width
-    s[i + 3] = f.height - s[i + 1]
+    s[i + 3] = Math.max(0, edge - s[i + 1])
     f.bend(i, 5, -place.travel / (feet - horizon), sandTop - horizon)
     if (sparse < 1) marks.forEach((m, k) => {
+      if (m.y + f.rise - atlas[m.name][5] >= edge) return
       const span = 380 + 60 * (k % 5), shift = place.travel * passing(m.y), half = 170
       for (let n = Math.floor((-f.margin - half - shift) / span); n <= Math.floor((f.width - f.margin + half - shift) / span); n++) {
         if (chance(k + 200, n) < .3) continue
@@ -2855,7 +2865,7 @@ function makePlace(f) {
         f.put(m.name, x, m.y, chance(k + 320, n) > .5, m.y < 262 ? .16 : 0, 0, sparse)
       }
     })
-    things(lanes, 0)
+    things(lanes, 0, edge)
   }
 
   // Feet stand still on the sand while the body moves on, then swing forward.
@@ -3428,7 +3438,20 @@ const supper_ = supper
 const times = 3
 function makeCloseup(f, place, controls, cast) {
   const view = { on: false, panel: 1, cook: 0, follow, draw, update, cover, at, spot, targets, toKitchen, fromKitchen, reset, base: 290, x: 290, lids: [] }
-  let now = 0, turn = -9, goal = false, sunk = 0, seat = -1, slide = 0, from = 0, geo = {}, flipAt = [-9, -9, -9], drop = -9, shake = Array(12).fill(-9), took = -9, prize = 0
+  let now = 0, turn = -9, goal = false, pitch = times, seat = -1, slide = 0, from = 0, geo = {}, flipAt = [-9, -9, -9], drop = -9, shake = Array(12).fill(-9), took = -9, prize = 0
+
+  const bounced = Array(10).fill(-9), launched = [-9, -9, -9]
+  let refused = -9, alarm = -9
+
+  // Nearest whole source pixel for a turning patty or a bite.
+  function resizeSprite(k, sx, sy) {
+    const q = f.sprites
+    for (let i = 0; i < 2; i++) {
+      const length = q[k + 2 + i]
+      q[k + 2 + i] = Math.max(1, Math.round(length * (i ? sy : sx)))
+    }
+    f.bend(k, 8)
+  }
 
   // Local controllers share the glass. A remote friend always keeps his own view.
   function follow(id) {
@@ -3442,6 +3465,12 @@ function makeCloseup(f, place, controls, cast) {
     view.panel = 1
     turn = -9
     seat = -1
+    pitch = times
+    flipAt.fill(-9)
+    shake.fill(-9)
+    bounced.fill(-9)
+    launched.fill(-9)
+    drop = took = refused = alarm = -9
   }
 
   // ---------- when it's shown
@@ -3452,6 +3481,8 @@ function makeCloseup(f, place, controls, cast) {
     const want = game.phase === 'play' && s.winner < 0 && s.tortoise.at === 'walk' && !s.choosing && (view.on ? true : s.seated > 0 && s.guests.some(g => g.at === 'wait' && s.tick - g.since > 1.7 * second))
     if (want !== goal && time - turn > .7) {
       goal = want
+      audio.play('wheel', 320, -32, 1.55)
+      audio.play('set', 320, -29, goal ? .93 : 1.12, .27)
       turn = time
     }
     if (time - turn > .3 && view.on !== goal) {
@@ -3461,42 +3492,60 @@ function makeCloseup(f, place, controls, cast) {
       air.clear()
     }
     if (!s.people[view.cook] || (view.cook !== game.seat && !game.inputs[view.cook])) view.cook = game.seat
-    const mine = s.cooks[view.cook].seat
+    const cook = s.cooks[view.cook]
+    // Stay for the first bite on an automatic change of order. The next
+    // deliberate action always takes priority.
+    const bite = s.guests[seat]?.at === 'eat' && s.plates[seat].count && cook.busy <= s.plates[seat].since
+    const mine = bite ? seat : cook.seat
     if (mine !== seat) {
+      if (seat >= 0) took = -9
       from = seat < 0 ? 0 : Math.sign(mine - seat)
       slide = 1
       seat = mine
-      sunk = 0
+      drop = -9
     }
     slide = Math.max(0, slide - seconds * 4.5)
     layout(s)
-    const p = s.plates[seat], tall = times * (stackHeight(p) + plateHeight) + 62, room = view.base - controls.view.top - 40
-    sunk += (Math.max(0, tall - room) - sunk) * Math.min(1, seconds * 6)
+    // Short screens overlap the layers a little more. Keep the plate on
+    // the counter and leave room for the pale top bun below the awning.
+    const height = stackHeight(s.plates[seat]), next = wanted(s, seat)
+    const room = view.base - geo.top - (next === CROWN ? 119 : next ? 98 : 73)
+    pitch = Math.min(times, pitch + seconds * 5, room / Math.max(1, height))
+  }
+  // The painter's outermost pixels have an outline and a bevel. Repeat
+  // three interior 88-pixel spans so the join has the same relief as the rest.
+  function strip(name, x, y, far = 0) {
+    const q = f.sprites
+    for (; x < f.width; x += 264) {
+      const n = f.put(name, x, y, false, far)
+      q[n + 4] += 44
+      q[n + 2] = q[n + 6] = 264
+    }
   }
   function cover() {
     const age = now - turn
     if (age > .62) return
     const y = age < .26 ? smooth(0, .26, age) : age < .34 ? 1 : 1 - smooth(.34, .62, age), low = Math.round(y * (f.height + 40))
-    for (let top = low - 49; top > -49; top -= 34) for (let x = 0; x < f.width; x += 352) f.put('big/awning', x, top, false, 1)
+    for (let top = low - 49; top > -49; top -= 34) strip('big/awning', -44, top, 1)
   }
 
   // ---------- where everything is
   function layout(s) {
     const { left, right, top, bottom } = controls.view, wide = right - left
     view.base = bottom - 116
-    view.x = Math.round(left + wide * .48)
+    view.x = Math.round(left + Math.min(wide * .48, wide - 316))
     const both = stationsOf(s, view.cook) === 7, station = both ? view.panel : stationsOf(s, view.cook)
     geo = {
       left, right, top, bottom, both, station, grill: station === 1,
-      ticket: Math.min(view.x + 114, right - 172), guest: Math.min(right - 80, view.x + 226), fox: Math.max(left + 92, view.x - 196),
+      ticket: view.x + 104, guest: Math.min(right - 67, view.x + 252), fox: Math.max(left + 92, view.x - 196),
       raws: [], bowls: [], signs: []
     }
     const raws = s.tray.map((kind, i) => ({ kind, i })).filter(o => isRaw(o.kind))
     const cold = s.tray.map((kind, i) => ({ kind, i })).filter(o => o.kind && !isRaw(o.kind) && (stationOf(o.kind) & station))
     if (geo.grill) {
-      const step = raws.length > 2 ? 84 : 104, start = left + 4 + step * raws.length
+      const step = Math.min(114, Math.floor((wide - 314) / raws.length)), start = left + 4 + step * raws.length
       raws.forEach((o, k) => geo.raws.push({ ...o, x: left + 2 + Math.round(step * (k + .5)), y: bottom - 44, gap: step }))
-      const gap = Math.min(150, (right - start) / 3)
+      const gap = Math.min(166, (right - start) / 3)
       geo.stoves = [0, 1, 2].map(i => ({ x: Math.round(start + gap * (i + .5)), y: bottom - 26 }))
     } else {
       const gap = Math.min(116, Math.floor(wide / cold.length)), start = Math.round((left + right - gap * cold.length) / 2)
@@ -3506,16 +3555,26 @@ function makeCloseup(f, place, controls, cast) {
     const team = [0, 1, 2].filter(id => s.people[id])
     if (both) geo.signs = [{ name: 'flame', panel: 1 }, { name: 'leaf', panel: 6 }].map((o, k) => ({ ...o, x: right - 36, y: top + 90 + 70 * k, on: view.panel === o.panel }))
     else geo.signs = team.map((id, k) => { const st = stationsOf(s, id); return { name: st === 1 ? 'flame' : st === 4 ? 'bun' : 'leaf', id, x: right - 36, y: top + 90 + 66 * k, on: id === view.cook } })
+    // On a short counter keep the signs above the guest's ears.
+    if (view.base - top < 312) {
+      const size = both ? 54 : 38
+      geo.signs.forEach((o, i) => {
+        o.size = size
+        o.x = right - 2 - (geo.signs.length - i - .5) * (size + 3)
+        o.y = top + 51
+      })
+    }
   }
   const shift = () => Math.round(-from * slide * slide * f.width * .8)
-  const plateY = () => view.base + 8 + Math.round(sunk)
-  function fromKitchen(i, x, y) { return { x: view.x + shift() + times * (x - stage.seats[i].plate), y: plateY() - times * (stage.floor - y) } }
-  function toKitchen(x, y) { return { x: stage.seats[seat].plate + (x - view.x) / times, y: stage.floor - (plateY() - y) / times } }
+  const plateY = () => view.base + 8
+  const deck = () => plateY() - times * plateHeight
+  function fromKitchen(i, x, y) { return { x: view.x + shift() + times * (x - stage.seats[i].plate), y: deck() - pitch * (stage.floor - plateHeight - y) } }
+  function toKitchen(x, y) { return { x: stage.seats[seat].plate + (x - view.x) / times, y: stage.floor - plateHeight - (deck() - y) / pitch } }
 
   // ---------- tapping
   function at(s, x, y) {
     const near = (o, w, h) => Math.abs(x - o.x) < w && Math.abs(y - o.y) < h
-    for (const o of geo.signs) if (o.panel && near(o, 38, 36)) return { panel: o.panel }
+    for (const o of geo.signs) if (o.panel && near(o, o.size ? 29 : 38, o.size ? 29 : 36)) return { panel: o.panel }
     if (geo.grill) {
       for (const o of geo.raws) if (near(o, o.gap / 2, 60)) return { tap: [hand.toss, o.i], drag: [hand.take, o.i, o.kind], id: 'raw' + o.i }
       for (let i = 0; i < 3; i++) if (s.grill[i].open && near({ x: geo.stoves[i].x, y: geo.stoves[i].y - 36 }, 60, 62)) {
@@ -3543,16 +3602,16 @@ function makeCloseup(f, place, controls, cast) {
   }
   // Where the arrow for beginners points.
   function spot(s, { what, which }) {
-    const sign = panel => { const o = geo.signs.find(o => o.panel === panel); return o && (o.panel === 1 ? [o.x, o.y - 34] : [o.x, o.y + 34, true]) }
+    const sign = panel => { const o = geo.signs.find(o => o.panel === panel); return o && (o.size ? [o.x, o.y + 31, true] : o.panel === 1 ? [o.x, o.y - 34] : [o.x, o.y + 34, true]) }
     if (what === hand.toss) {
       const o = [...geo.raws, ...geo.bowls].find(o => o.i === which)
-      return o ? [o.x, o.y - (geo.grill ? 26 : 30)] : sign(isRaw(s.tray[which]) ? 1 : 6)
+      return o ? [o.x, o.y - (s.fresh[o.i] && s.clock < 14 * second ? 54 : 36)] : sign(isRaw(s.tray[which]) ? 1 : 6)
     }
-    if (what === hand.turn) return geo.grill ? [geo.stoves[which].x, geo.stoves[which].y - 78] : sign(1)
+    if (what === hand.turn) return geo.grill ? [geo.stoves[which].x, geo.stoves[which].y - 86] : sign(1)
     if (what === hand.shoo) return [cast.birdAt.x, cast.birdAt.y - 84]
     if (which !== seat) { const o = view.lids.find(o => o.seat === which); return o && [o.x, o.y - 40] }
     const p = s.plates[seat], top = fromKitchen(seat, p.x, towerTop(p).y)
-    return [top.x, top.y - 22]
+    return [top.x, Math.max(geo.top + 34, top.y - 53)]
   }
   // Where something that happened in the kitchen is on this screen, if at all.
   view.place = (s, e) => {
@@ -3565,26 +3624,67 @@ function makeCloseup(f, place, controls, cast) {
   // Coins jump out over the guest's head.
   view.purse = () => ({ x: geo.guest - 30, y: view.base - 130 })
   view.hear = (s, e) => {
+    if (!view.on) return
     if (e.type === 'medals' && e.id === seat) {
+      for (let i = 0; i < 3; i++) {
+        const grade = Math.floor(e.value / 3 ** i) % 3
+        audio.play('coin', 235 + i * 85, -28 + grade, [.84, 1, 1.26][i] * (1 + grade * .08), .16 * i)
+      }
       took = now
       prize = e.value
     }
     if (e.type === 'flip') flipAt[e.id] = now
+    if (e.type === 'sizzle') launched[e.id] = now
+    if (e.type === 'full' && e.by === view.cook) refused = now
+    if (e.type === 'creak' && e.id === seat) alarm = now
+    if (e.id === seat && e.by >= 0 && e.by !== view.cook && (e.type === 'perfect' || e.type === 'stack')) {
+      audio.play('catch', e.by < view.cook ? 90 : 550, -23, 1.18)
+    }
     if (e.id === seat && (e.type === 'stack' || e.type === 'perfect' || e.type === 'wrong')) drop = now
     if ((e.type === 'notyet' || e.type === 'full') && e.id >= 0) shake[e.id] = now
   }
+
+  view.tap = (s, what, which) => {
+    if (!view.on) return
+    if (what === hand.toss) {
+      bounced[which] = now
+      if (!isRaw(s.tray[which]) && s.guests[seat].at !== 'wait') refused = now
+    } else if (what === hand.turn && !s.grill[which]?.kind) shake[which] = now
+    else if (what === hand.pat && which === seat && s.plates[seat].wrong < 0 && danger(s.plates[seat]) <= .22) alarm = now
+  }
+
+  // From each guest's foot anchor to the centre of its painted open mouth.
+  const mouths = [[40, 55], [49, 44], [43, 89], [32, 59], [37, 73], [10, 46]]
 
   // ---------- drawing
   const nod = (since, long) => clamp(1 - (now - since) / long, 0, 1)
   function draw(s, time) {
     const { left, right, top, bottom } = geo, W = f.width, base = view.base, p = s.plates[seat], g = s.guests[seat], dx = shift()
     f.onGlass()
-    for (let x = 0; x < W; x += 352) f.put('big/awning', x, 0)
-    f.lamp(view.x, base - 150, 330, .34 + .75 * f.sky.lamps, 1, .86, .62)
+    strip('big/awning', -44, 0)
+    const light = f.sky.lamps
+    // The lamp shader works in world coordinates.
+    for (const side of [-1, 1]) {
+      const x = view.x + side * 89 + Math.round(place.wind * 2)
+      f.put('lamp', x, 38)
+      f.lamp(x - f.margin, 58 - f.rise, 150, .92 * light, 1, .62, .27)
+    }
+    f.lamp(view.x - f.margin, base - 114 - f.rise, 284, .34 + .84 * light, 1, .86, .62)
+    if (f.sky.storm > 0) {
+      const wet = f.sky.storm
+      for (let x = 22; x < W; x += 44) {
+        const a = (time * (1.5 + (x % 5) * .15) + x * .037) % 1
+        const y = 47 + Math.round(93 * a * a), drift = Math.round(12 * place.wind * a)
+        f.speck(0, x, 46, 2, 1 + Math.round(wet * 6 * (1 - a)), .64, .82, .94, wet * .87)
+        f.speck(0, x + drift, y, 1, 2 + Math.round(7 * a), .78, .9, 1, wet * (1 - a))
+      }
+    }
     // The guest comes in from the right, his burger is already waiting for him.
+    const mouth = mouths[g.kind]
     const came = (s.tick - g.since) / second, name = guestNames[g.kind]
     if (g.at !== 'gone') {
       let x = geo.guest + dx, y = base - 2, pose = 'wait', mirror = false
+      let tilt = 0, late = false
       if (g.at === 'wait') {
         const t = clamp(came / .5, 0, 1)
         x += Math.round((1 - t) * (W - geo.guest + 90))
@@ -3593,12 +3693,25 @@ function makeCloseup(f, place, controls, cast) {
           y -= Math.round(12 * Math.abs(Math.sin(t * Math.PI * 3)))
         } else if (g.no) {
           pose = 'cross'
-          x += Math.round(5 * Math.sin(time * 34))
-        } else if (g.left < g.patience * .25) pose = 'cross'
-        else if (time * 1.1 % 3.4 < .14) pose = 'blink'
+          tilt = .105 * Math.sin(time * 30)
+        } else {
+          const taste = came % 2.65, nearly = p.count >= g.size - 1
+          late = g.left < g.patience * .34 && came % 3.2 < 1.1
+          if (late) {
+            pose = 'cross'
+            tilt = .06
+            y -= 3
+          } else if (nearly) {
+            // The open and chewing paintings expose the tongue, then tuck it in.
+            tilt = -.09
+            pose = taste < .19 ? 'open' : taste < .37 ? 'chew' : taste < .5 ? 'blink' : 'happy'
+            y += Math.round(2 * Math.sin(time * 5))
+          } else if (g.left < g.patience * .25) pose = 'cross'
+          else if (time * 1.1 % 3.4 < .14) pose = 'blink'
+        }
       } else {
         const rest = (g.since - s.tick) / second, away = clamp(1 - rest / .5, 0, 1)
-        pose = g.at === 'eat' ? rest > 2 ? 'open' : rest > 1 && Math.floor(time * 7) % 2 ? 'chew' : 'happy' : 'storm'
+        pose = g.at === 'eat' ? rest > 1.44 ? 'open' : rest > .55 && Math.floor(time * 7) % 2 ? 'chew' : 'happy' : 'storm'
         if (g.at === 'storm') x += Math.round(2 * Math.sin(time * 60))
         if (away) {
           pose = 'hop'
@@ -3607,16 +3720,17 @@ function makeCloseup(f, place, controls, cast) {
           y -= Math.round(14 * Math.abs(Math.sin(away * Math.PI * 2)))
         }
       }
-      f.put('mid/' + name + '/' + pose, x, y, mirror)
-      if (pose === 'cross' || pose === 'storm') f.put('mid/cross', x + 34, y - 104 + 2 * Math.sin(time * 9))
+      const body = f.put('mid/' + name + '/' + pose, x, y, mirror)
+      if (tilt) f.bend(body, 6, time, tilt * f.sprites[body + 3], 16)
+      if (late) f.put('ui/medal/time-bronze', x - 40, y - mouth[1] - 26 + Math.sin(time * 10) * 2, false, 1)
+      else if (pose === 'cross' || pose === 'storm') f.put('mid/cross', x + 34, y - 104 + 2 * Math.sin(time * 9))
     }
     fox(s, time)
 
     // The edge of the counter and the boards below it.
-    for (let x = -Math.round(W / 2) % 88; x < W; x += 352) {
-      for (let y = base + 26; y < f.height; y += 34) f.put('big/counter', x - 44, y)
-      f.put('big/counter', x, base - 8)
-    }
+    const joint = -Math.round(W / 2) % 88
+    strip('big/counter', joint - 44, base - 8)
+    for (let y = base + 26; y < f.height; y += 34) strip('big/counter', joint, y)
     air.behindFood()
     burger(s, p, g, time, dx)
     if (geo.grill) grill(s, time)
@@ -3646,30 +3760,60 @@ function makeCloseup(f, place, controls, cast) {
   function fox(s, time) {
     const a = cast.foxes[view.cook], busy = a.until > time, t = time - a.since, k = Math.floor(t * 7) % 2
     let pose = 'stand' + Math.floor(time * 3.4) % 4, x = geo.fox, lean = 0
-    if (busy) {
+    const flip = time - Math.max(...flipAt), dangerNow = danger(s.plates[seat])
+    if (geo.grill && flip < .58) pose = flip < .12 ? 'flip0' : flip < .37 ? 'flip1' : 'flip2'
+    else if (time - took < 1.22 && prize === 26) pose = Math.floor((time - took) * 8) % 2 ? 'clap' : 'cheer1'
+    else if (dangerNow > .5) pose = 'reach'
+    else if (busy) {
       pose = a.act === 'cheer' || a.act === 'sad' ? a.act + k : a.act === 'clap' ? k ? 'clap' : 'cheer1' : a.act === 'flip' ? t < .12 ? 'flip0' : t < .34 ? 'flip1' : 'flip2' : a.act === 'steady' ? 'steady' + Math.floor(t * 9) % 2 : a.act
       if (a.act === 'steady') x = view.x - 128
-    } else if (controls.idle > 7 && time % 9 < 4) pose = 'wait'
+    } else if (controls.idle > 6) pose = 'wait'
+    else if (stackHeight(s.plates[seat]) > 38) {
+      lean = 5
+      pose = 'stand0'
+    }
     if (!atlas['mid/fox0/' + pose]) pose = 'stand0'
-    f.put('mid/fox' + view.cook + '/' + pose, x + lean, view.base - 2)
+    const body = f.put('mid/fox' + view.cook + '/' + pose, x, view.base - 2)
+    if (lean) f.bend(body, 6, time, lean, 8)
   }
 
   function burger(s, p, g, time, dx) {
-    const total = stackHeight(p), y0 = plateY(), x0 = view.x + dx, far = danger(p), shiver = far > .5 ? Math.round(2.4 * Math.sin(time * 45) * far) : 0
+    const total = stackHeight(p), y0 = plateY(), x0 = view.x + dx + Math.round(4 * nod(alarm, .24) * Math.sin(time * 60)), far = danger(p), shiver = far > .5 ? Math.round(2.4 * Math.sin(time * 45) * far) : 0
     // Everything gives a little when something lands on it.
-    const dip = Math.round(4 * nod(drop, .16)), lean = p.lean * times
+    const dip = Math.round(5 * nod(drop, .29) * Math.cos((now - drop) * 21)), lean = p.lean * times
     f.shade(x0, y0 + 2, 84, 7, .8)
     f.put('big/plate', x0, y0)
+    const bite = g.at === 'eat' ? smooth(.15, 1.06, (s.tick - p.since) / second) : 0
+    const [mx, my] = mouths[g.kind], scale = 1 - .98 * bite
     let h = 0
     for (let k = 0; k < p.count; k++) {
-      const t = total ? h / total : 0, x = x0 + p.offs[k] * times + lean * t * Math.sqrt(t) + shiver, y = y0 - times * (plateHeight + h) + 6 + Math.round(dip * t), wrong = p.wrong >= 0 && k >= p.wrong
-      const n = f.put('big/' + foodNames[p.kinds[k]].slice(5), x, y, false, 0, wrong ? .25 + .25 * Math.sin(time * 14) : 0)
+      const t = total ? h / total : 0, x = x0 + p.offs[k] * times + lean * t * Math.sqrt(t) + shiver, y = deck() - pitch * h + 6 + Math.round(dip * (.5 + t)), wrong = p.wrong >= 0 && k >= p.wrong
+      const name = 'big/' + foodNames[p.kinds[k]].slice(5)
+      const n = f.put(name, x, y, false, 0, wrong ? .25 + .25 * Math.sin(time * 14) : 0)
+      // On a short screen leave each ingredient visible above the one below.
+      // Anchor at the underside even when the whole stack tilts.
+      if (pitch < 2.8) {
+        const sy = pitch / times
+        f.sprites[n + 1] += atlas[name][5] - Math.round(atlas[name][5] * sy)
+        resizeSprite(n, 1, sy)
+      }
+      if (bite) {
+        const q = f.sprites, endX = geo.guest + dx - mx, endY = view.base - 2 - my
+        q[n] = Math.round(endX * (1 - scale) + scale * q[n])
+        q[n + 1] = Math.round(endY * (1 - scale) + scale * q[n + 1] - 46 * 4 * bite * (1 - bite))
+        resizeSprite(n, scale, scale)
+        h += foodHeight[p.kinds[k]]
+        continue
+      }
       const slope = total ? p.lean * 1.5 * Math.sqrt(t) / total : 0
-      if (Math.abs(slope) > .012) f.bend(n, 3, slope, 0, 0, Math.ceil(Math.abs(slope) * 80) + 1)
+      if (Math.abs(slope) > .012) {
+        const ratio = f.sprites[n + 7] / f.sprites[n + 3]
+        f.bend(n, 3, slope, ratio, 0, Math.ceil(Math.abs(slope) * 90) + 1)
+      }
       h += foodHeight[p.kinds[k]]
     }
-    const topX = x0 + (p.count ? p.offs[p.count - 1] * times : 0) + lean, topY = y0 - times * (plateHeight + total) + 6
-    if (p.picked) f.put('mid/pick', topX, topY + 14)
+    const topX = x0 + (p.count ? p.offs[p.count - 1] * times : 0) + lean, topY = deck() - pitch * total + 6
+    if (p.picked && !bite) f.put('mid/pick', topX, topY + 14)
     if (g.at !== 'wait') return
     if (p.wrong >= 0) f.put('mid/cross', topX, topY - 26 + 2 * Math.sin(time * 9), false, 1)
     else if (far > .5) f.put('mid/bang', topX, topY - 30 - Math.abs(Math.round(7 * Math.sin(time * 8))), false, 1)
@@ -3677,9 +3821,13 @@ function makeCloseup(f, place, controls, cast) {
       // What comes next hangs over the burger. If it's yours it blinks.
       const next = wanted(s, seat), owner = ownerOf(s, next), mine = owner < 0 || owner === view.cook
       if (next && !controls.drag && !s.foods.some(o => o.kind && o.seat === seat && o.at === 'toss')) {
-        const y = topY - 24 + Math.round(3 * Math.sin(time * 3))
+        const y = Math.max(geo.top + 49 + atlas['big/' + foodNames[next].slice(5)][5], topY - 17 + Math.round(3 * Math.sin(time * 3)))
         f.put('big/' + foodNames[next].slice(5), x0 + p.offs[p.count - 1] * times + lean, y, false, 1, mine ? .45 + .2 * Math.sin(time * 6) : .66)
-        if (!mine) f.put('ui/paw' + owner, x0 + lean, y - foodHeight[next] * times / 2 + 2, false, 1)
+        if (!mine) {
+          const lift = Math.abs(Math.sin(time * 4))
+          const k = f.put('ui/paw' + owner, topX - 11, y - foodHeight[next] * 1.5 - 10 - lift * 6, false, 1, .12 * lift)
+          resizeSprite(k, 2, 2)
+        }
       }
     }
     bird(s, time, topX, topY)
@@ -3711,39 +3859,48 @@ function makeCloseup(f, place, controls, cast) {
       const o = geo.stoves[i], tremble = Math.round(3 * Math.sin(now * 60) * nod(shake[i], .3))
       if (!g.open) return
       f.put('big/stove', o.x + tremble, o.y)
-      f.lamp(o.x, o.y - 30, 150, .55 + .4 * f.sky.lamps + .06 * Math.sin(time * 17 + i), 1, .5, .16)
+      f.lamp(o.x - f.margin, o.y - 30 - f.rise, 150, .55 + .4 * f.sky.lamps + .06 * Math.sin(time * 17 + i), 1, .5, .16)
       if (!g.kind) return
       const t = doneness(s, g), black = isBurnt(g.kind), green = !g.kept && !black && t >= gauge.green
-      const up = clamp((now - flipAt[i]) / .5, 0, 1), air = up < 1 ? Math.round(74 * 4 * up * (1 - up)) : 0, squash = up < 1 ? Math.abs(Math.cos(up * Math.PI * 2)) : 1
-      const kind = g.kind === RAW && g.side && up > .4 ? PATTY : g.kind, y = o.y - 50 - air
-      const n = f.put('mid/' + foodNames[kind].slice(5), o.x + tremble + (green ? Math.round(Math.sin(time * 40)) : 0), y, false, 0, green ? .2 + .2 * Math.sin(time * 9) : 0)
-      if (squash < .95) {
-        // Seen from the edge while it turns over in the air.
-        const q = f.sprites, h = q[n + 3], thin = Math.max(4, Math.round(h * squash))
-        q[n + 1] += Math.round((h - thin) / 2)
-        q[n + 3] = thin
+      const up = clamp((now - flipAt[i]) / .52, 0, 1)
+      const travel = clamp((now - launched[i]) / .29, 0, 1)
+      const source = travel < 1 && geo.raws.find(o => o.kind === g.kind)
+      const kind = g.kind === RAW && g.side && up > .5 ? PATTY : g.kind
+      const arc = 4 * up * (1 - up)
+      const x = o.x + tremble + (source ? (source.x - o.x) * (1 - travel) : 11 * Math.sin(up * 2 * Math.PI))
+      const y = o.y - 50 - 76 * arc + (source ? (source.y + 10 - o.y + 50) * (1 - travel) - 260 * travel * (1 - travel) : 0)
+      const n = f.put('mid/' + foodNames[kind].slice(5), x, y, up > .5 && up < 1, 0, green ? .2 + .2 * Math.sin(time * 9) : 0)
+      if (up < 1) {
+        const height = f.sprites[n + 3]
+        resizeSprite(n, 1, Math.max(.12, Math.abs(Math.cos(up * Math.PI))))
+        f.sprites[n + 1] += Math.round((height - f.sprites[n + 3]) / 2)
       }
       if (!g.kept || time % 1.4 < .8) for (const k of [0, 1]) {
         const wisp = Math.floor(time * 12 + i * 4 + k * 5) % 10
-        if (wisp < 6) f.put('ui/steam' + wisp, o.x - 22 + 44 * k + 6 * Math.sin(time * 3 + k), y - 26 - air, false, 0, 0, g.kept ? .4 : 0)
+        if (wisp < 6) f.put('ui/steam' + wisp, o.x - 22 + 44 * k + 6 * Math.sin(time * 3 + k), y - 26, false, 0, 0, g.kept ? .4 : 0)
       }
       if (g.kept || black) return
       f.put('mid/gauge', o.x, o.y + 12, false, 0, green ? .12 + .1 * Math.sin(time * 9) : 0)
       f.put('mid/needle', o.x - 42 + 84 * Math.min(1, t), o.y + 6)
-      if (green && !lastSide(g)) f.put('mid/icon/flip', o.x, y - 46 - Math.abs(Math.round(4 * Math.sin(time * 6))), false, 1)
+      if (green && !lastSide(g) && !(tutor.shown > .05 && tutor.now?.what === hand.turn && tutor.now.which === i)) f.put('mid/icon/flip', o.x, y - 46 - Math.abs(Math.round(4 * Math.sin(time * 6))), false, 1)
     })
   }
 
   function bowls(s, time) { for (const o of geo.bowls) bowl(s, o, time, 'bowl') }
   function bowl(s, o, time, id) {
-    const down = controls.pressed === id + o.i, held = controls.drag?.id === id + o.i, k = f.put('big/bowl', o.x - 56, o.y - 50, false, 0, down ? .1 : 0), q = f.sprites
-    // Bowls stand edge to edge, so on small screens each gives up a little on both sides.
-    const cut = Math.max(0, Math.floor((112 - o.gap) / 2)), fresh = s.fresh[o.i] && s.clock < 14 * second
-    q[k] += cut
-    q[k + 2] -= 2 * cut
-    q[k + 4] += cut
-    q[k + 6] -= 2 * cut
-    f.put('mid/' + foodNames[o.kind].slice(5), o.x, o.y + 6 + foodHeight[o.kind] + (down ? 2 : 0), false, 0, fresh ? .12 + .12 * Math.sin(time * 6) : 0, held ? .6 : 0)
+    const down = controls.pressed === id + o.i, held = controls.drag?.id === id + o.i
+    const sink = down ? 5 : Math.round(6 * nod(bounced[o.i], .2))
+    const x = o.x + Math.round(5 * Math.sin(now * 60) * nod(refused, .26) * nod(bounced[o.i], .32))
+    // Keep both rims and the ingredient inside this bowl's hit area.
+    const fresh = s.fresh[o.i] && s.clock < 14 * second
+    function fit(k, width) {
+      const q = f.sprites
+      if (q[k + 2] <= width) return
+      resizeSprite(k, width / q[k + 2], 1)
+      q[k] = x - Math.round(width / 2)
+    }
+    fit(f.put('big/bowl', x - 56, o.y - 50 + sink, false, 0, down ? .1 : 0), o.gap)
+    fit(f.put('mid/' + foodNames[o.kind].slice(5), x, o.y + 6 + foodHeight[o.kind] + sink - Math.round(12 * Math.sin(Math.PI * nod(bounced[o.i], .31))), false, 0, fresh ? .12 + .12 * Math.sin(time * 6) : 0, held ? .6 : 0), o.gap - 4)
     if (fresh) f.put('line/new', o.x, o.y - 40 - Math.abs(Math.round(3 * Math.sin(time * 5))), false, 1)
     if (controls.mode === 'key') f.put('num/' + (o.i + 1) % 10, o.x - 3, o.y + 34, false, 1)
   }
@@ -3760,7 +3917,7 @@ function makeCloseup(f, place, controls, cast) {
       if (o.seat !== seat && !(o.seat < 0 && o.by === view.cook)) continue
       const p = s.plates[seat], end = o.seat < 0 ? { x: -90, y: view.base - 40 } : fromKitchen(seat, towerTop(p).x + o.off, towerTop(p).y)
       let a
-      if (o.by !== view.cook) a = { x: geo.left - 90, y: view.base - 120 }
+      if (o.by !== view.cook) a = { x: o.by < view.cook ? geo.left - 90 : geo.right + 90, y: view.base - 115 }
       else if (o.from === 'grill') a = geo.grill ? { x: geo.stoves[o.which].x, y: geo.stoves[o.which].y - 50 } : { x: geo.left, y: geo.bottom }
       else if (o.from === 'tray') a = [...geo.raws, ...geo.bowls].find(q => q.i === o.which) ?? { x: view.x, y: geo.bottom }
       else a = fromKitchen(seat, p.x, towerTop(p).y)
@@ -3786,7 +3943,7 @@ function makeCloseup(f, place, controls, cast) {
   function ticket(s, g, time, dx) {
     if (g.at !== 'wait') return
     const p = s.plates[seat], hidden = manners[g.kind].hides && !g.peek, built = p.wrong < 0 ? p.count : p.wrong
-    const most = view.base - geo.top - 74, step = Math.min(18, Math.floor((most - 40) / g.size)), high = step * g.size + 42
+    const step = Math.min(18, Math.floor((view.base - geo.top - 96) / g.size)), high = step * g.size + 42
     const x = geo.ticket + dx, y = geo.top + 38 - Math.round(260 * (1 - smooth(.35, .8, (s.tick - g.since) / second))) + (g.no ? Math.round(3 * Math.sin(time * 50)) : 0)
     paper(x, y, high)
     const left = g.left / g.patience
@@ -3821,9 +3978,14 @@ function makeCloseup(f, place, controls, cast) {
     const call = geo.both && !geo.grill && s.grill.some(g => g.kind && !g.kept && (isBurnt(g.kind) || doneness(s, g) >= gauge.green))
     for (const o of geo.signs) {
       const wild = call && o.panel === 1
-      f.put('big/sign-' + o.name + (o.on ? '-on' : ''), o.x + (wild ? Math.round(2 * Math.sin(time * 40)) : 0), o.y, false, 1, wild ? .15 + .15 * Math.sin(time * 9) : 0)
+      const n = f.put('big/sign-' + o.name + (o.on ? '-on' : ''), o.x + (wild ? Math.round(2 * Math.sin(time * 40)) : 0), o.y, false, 1, wild ? .15 + .15 * Math.sin(time * 9) : 0)
+      if (o.size) {
+        f.sprites[n] += 32 - o.size / 2
+        f.sprites[n + 1] += 32 - o.size / 2
+        resizeSprite(n, o.size / 64, o.size / 64)
+      }
       if (wild) f.put('mid/bang', o.x - 26, o.y - 18, false, 1)
-      if (o.id !== undefined) f.put('ui/paw' + o.id, o.x + 24, o.y + 22, false, 1)
+      if (o.id !== undefined) f.put('ui/paw' + o.id, o.x + (o.size ? 11 : 24), o.y + (o.size ? 17 : 22), false, 1)
     }
   }
 
@@ -4109,7 +4271,6 @@ function makeControls() {
     audio.play('grab', 480, -27, panel === 1 ? 1 : 1.25)
     state.idle = 0
   }
-  state.flip = flip
   function carry(finger, p) {
     const d = state.drag
     d.gx = p.x
@@ -4328,7 +4489,10 @@ function makeGamepads(inputs, game, unlock) {
     if (!target.what) return controls.flip(target.which)
     if (target.what === hand.toss) tray.hop(target.which)
     if (!id) controls.send(target.what, target.which)
-    else slot.queue.push(packHand(target.what, target.which))
+    else {
+      closeup.tap(s, target.what, target.which)
+      slot.queue.push(packHand(target.what, target.which))
+    }
   }
   function poll(seconds) {
     let pads
@@ -5798,7 +5962,7 @@ function makeWeather(f, place, day, audio) {
       }
       d.x -= slant * d.fast * seconds
       d.y += 560 * d.fast * seconds
-      d.end = roof(d.x)
+      d.end = closeup.on ? closeup.base - f.rise - 6 : roof(d.x)
       if (d.y > d.end && splashes.length < 60) splashes.push({ x: d.x, y: d.end, age: 0 })
     })
     for (let i = splashes.length; i-- > 0;) if ((splashes[i].age += seconds) > .16) splashes.splice(i, 1)
@@ -5873,7 +6037,10 @@ const audio = makeAudio(interrupt), weather = makeWeather(picture, place, day, a
 const game = makeGame(controls, { start: () => { guests.reset(); hud.reset(); tutor.reset(); pads.reset(); closeup.reset(); enterLandscape() }, over: () => audio.play('over', 320, -15, 1, .4) })
 const room = game.room = makeRoom(game, game.inputs, audio, art[0])
 const pads = makeGamepads(game.inputs, game, () => audio.unlock())
-controls.did = tutor.did
+controls.did = (what, which) => {
+  closeup.tap(game.s, what, which)
+  tutor.did(what, which)
+}
 const hud = makeHud(picture, controls, game, place, audio)
 const camera = { x: 0, y: 0, rows: 427, columns: 640, rest: 0, high: 70, shake: 0 }
 let clock = 0, last = null, quality = 0
@@ -6032,7 +6199,8 @@ function draw(seconds = 0) {
   f.red = s.angry && hud.crack < .6 && game.phase !== 'title' ? 1 - hud.crack / .6 : 0
   cast.frame(clock)
   if (closeup.on) {
-    place.behind(clock)
+    // The boards are opaque all the way down.
+    place.behind(clock, closeup.base - 8)
     weather.things()
     weather.draw()
     closeup.draw(s, clock)

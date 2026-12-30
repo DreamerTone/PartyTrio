@@ -7,6 +7,8 @@ The owner wants detailed pixel art, few controls and almost no words. The old co
 ## Stack Shack
 
 - The close-up uses twelve `big/painted-*.png` sheets in `docs/look/stack-shack/`. Follow `tools/art/bigguides.py` for cell sizes. The second food sheet uses 4× pixels, the others 3×. The counter and awning repeat every 88 art pixels.
+- `stack/closeup.js` draws one shared order from each cook's side. `rules/stations.js` divides the food among the cooks who are present, rotating each morning. A solo player switches signs. The wide view returns at supper.
+- Run `node tools/test/closeup.mjs out` to check the counter joins, bowls and ticket and capture both stations on days one and eight. `hands.mjs` exercises taps, dragging and keys.
 - The owner picked `docs/look/stack-shack/3-tortoise-b.png`. Keep the tortoise from that picture. `tools/art/turtle_.py` cuts out its face, legs, shell and straps.
 - The owner wants the three foxes from that same picture. Match `docs/look/stack-shack/fox/model.png` for their pointed faces, happy closed eyes and orange paws. The six painted sheets use a red scarf. The packer makes the green and blue scarves.
 - Run `python3 tools/art/pack.py` for the art in `stack/art/`, then `node stack/build.mjs` for `stack-shack/index.html`. The painted signs, controls and effects are in `docs/look/stack-shack/ui/`.

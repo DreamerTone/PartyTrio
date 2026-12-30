@@ -20,10 +20,14 @@ function makeDay() {
   }
   function goal(s) {
     const g = s.tortoise, age = (s.tick - g.since) / second
-    if (g.at === 'stop') return 3.3 + 1.7 * smooth(0, 4.4, age)
-    if (g.at === 'hungry') return 5
+    if (g.at === 'stop' || g.at === 'hungry') return 5
     if (g.at === 'happy' || g.at === 'cross') return 5 + .8 * smooth(1.6, 4, age)
     if (s.choosing) return s.day === 1 ? 1 : 6 + smooth(0, 5, (s.tick - s.since) / second)
+    // Let the last diners see dusk and the lamps before the supper curtain.
+    if (s.seated >= quota(s) && game.phase === 'play') {
+      const age = (s.tick - Math.max(...s.guests.map(o => o.seen))) / second
+      return 3.3 + 1.7 * smooth(0, 7, age)
+    }
     const t = s.clock / dayLength(s.day)
     return t < .3 ? 1 + t / .3 : t < .62 ? 2 : Math.min(3.3, 2 + (t - .62) / .34)
   }

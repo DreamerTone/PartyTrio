@@ -33,6 +33,7 @@ void main() {
     q.y -= pad + int(round(hem * loose * ((1. + .7 * b) * sin(x * .05 - a * 1.9) + b * 1.6 * sin(x * .11 - a * 5.3) - 2.2 * b)));
   } else if (kind == 3) { // leaning by whole pixels
     q.y -= pad + int(round((float(q.x) - .5 * float(full.x)) * a));
+    if (b > 1.) q.y = int(floor((float(q.y) + .5) * b));
   } else if (kind == 4) { // endless strip
     q.x = int(mod(float(q.x) + a, float(full.x)));
   } else if (kind == 5) { // ground: the nearer a row, the faster it passes
@@ -44,6 +45,7 @@ void main() {
     q.x -= pad + int(round(b * t * t + (1. - t) * t * 3. * sin(a + 2. * t)));
     q.y = q.y % full.y;
   } else if (kind == 7) q.y = q.y % full.y; // repeated downwards
+  else if (kind == 8) q = ivec2((vec2(q) + .5) * vec2(full) / vSpot.zw);
   if (vLook.x > .5) q.x = full.x - 1 - q.x;
   if (q.x < 0 || q.y < 0 || q.x >= full.x || q.y >= full.y) discard;
   if (vLook.w > 0. && float(dots[(at.x & 3) + 4 * (at.y & 3)]) < vLook.w * 16.) discard;

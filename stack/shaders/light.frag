@@ -10,7 +10,7 @@ uniform vec3 sky[4], haze, ambient, sunlight, cloudLit, cloudShade;
 uniform vec4 sun, moon; // x, y, radius, strength
 uniform highp uvec2 lit[32], tile;
 uniform vec4 lamps[24];      // x, y, radius, strength
-uniform vec4 lampColors[24]; // rgb, 1 for fire
+uniform vec4 lampColors[24]; // rgb, inverse squared radius
 layout(location=0) out vec4 result;
 layout(location=1) out vec4 glow;
 
@@ -106,7 +106,6 @@ void main() {
     result = vec4(c, 1.);
     return;
   }
-  float edge = what == 255 ? 1. : 0.;
   vec3 n = vec3(fact.xy * 2. - 1., 0.);
   if (dot(n, n) < .001) {
     n = vec3(0.);
@@ -123,7 +122,7 @@ void main() {
     if ((mask & 1u) == 0u) continue;
     vec4 lamp = lamps[i];
     vec2 d = lamp.xy - p;
-    float r2 = dot(d, d) / (lamp.z * lamp.z);
+    float r2 = dot(d, d) * lampColors[i].w;
     if (r2 >= 1.) continue;
     float strength = lamp.w * (1. - r2) * (1. - r2);
     warm += lampColors[i].rgb * facing(n, vec3(d, .36 * lamp.z)) * strength;
@@ -133,9 +132,11 @@ void main() {
   vec3 c = base.rgb * (ambient * (1. + .07 * facing(n, vec3(0., -1., 0.))) + light + 1.15 * warm);
   c += .10 * warm * smoothstep(.1, .55, base.rgb);
   // Ink facing a lamp catches it along the outline.
-  vec3 all = .55 * light * power + warm;
-  float peak = max(all.r, max(all.g, all.b));
-  c = mix(c, all / max(peak, .001) * vec3(1., .96, .9), edge * min(.88, max(0., peak - .06) * 1.05));
+  if (what == 255) {
+    vec3 all = .55 * light * power + warm;
+    float peak = max(all.r, max(all.g, all.b));
+    c = mix(c, all / max(peak, .001) * vec3(1., .96, .9), clamp((peak - .06) * 1.05, 0., .88));
+  }
   if (what == 64) { // paper lanterns
     c = mix(c, base.rgb * 1.35 + .16, power);
     glow.rgb = base.rgb * base.rgb * power * .95;

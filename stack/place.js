@@ -49,7 +49,7 @@ function makePlace(f) {
     f.bend(i, 4, Math.floor(-place.travel * speed - f.margin))
   }
 
-  function things(list, lane0) {
+  function things(list, lane0, edge = f.height) {
     list.forEach(({ y, gap, full, far, what }, k) => {
       const shift = place.travel * passing(y), first = Math.floor((-f.margin - 90 - shift) / gap), last = Math.floor((f.width - f.margin + 90 - shift) / gap)
       for (let n = first; n <= last; n++) {
@@ -60,6 +60,7 @@ function makePlace(f) {
         const name = 'land/' + what[Math.floor(chance(lane0 + k + 40, n) * what.length)], x = n * gap + chance(lane0 + k + 80, n) * gap * .8 + shift
         const base = y + Math.round(3 * chance(lane0 + k + 120, n))
         const width = wide(name)
+        if (base + f.rise - Math.max(atlas[name][5], 12) >= edge) continue
         if (x + f.margin < -width || x + f.margin > f.width + width) continue
         if (base < 450) f.shade(x + 4, base - 1, width * .55 + 3, 3 + width * .04, .8 * (1 - far * 2) * (1 - fade))
         f.put(name, x, base, false, far, 0, fade)
@@ -68,7 +69,7 @@ function makePlace(f) {
   }
 
   // The tortoise walks to the left, so the land moves to the right.
-  function behind(time) {
+  function behind(time, edge = f.height) {
     if (f.sky.moon[3] > .02) f.put('moon', f.sky.moon[0], f.sky.moon[1], false, .96, 0, 1 - f.sky.moon[3])
     for (let k = 0; k < 9; k++) {
       const gone = k % 3 ? f.sky.moon[3] : 0
@@ -82,9 +83,10 @@ function makePlace(f) {
     const i = f.put('sand', 0, sandTop), s = f.sprites
     s[i] = 0
     s[i + 2] = f.width
-    s[i + 3] = f.height - s[i + 1]
+    s[i + 3] = Math.max(0, edge - s[i + 1])
     f.bend(i, 5, -place.travel / (feet - horizon), sandTop - horizon)
     if (sparse < 1) marks.forEach((m, k) => {
+      if (m.y + f.rise - atlas[m.name][5] >= edge) return
       const span = 380 + 60 * (k % 5), shift = place.travel * passing(m.y), half = 170
       for (let n = Math.floor((-f.margin - half - shift) / span); n <= Math.floor((f.width - f.margin + half - shift) / span); n++) {
         if (chance(k + 200, n) < .3) continue
@@ -93,7 +95,7 @@ function makePlace(f) {
         f.put(m.name, x, m.y, chance(k + 320, n) > .5, m.y < 262 ? .16 : 0, 0, sparse)
       }
     })
-    things(lanes, 0)
+    things(lanes, 0, edge)
   }
 
   // Feet stand still on the sand while the body moves on, then swing forward.

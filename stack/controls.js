@@ -86,7 +86,6 @@ function makeControls() {
     audio.play('grab', 480, -27, panel === 1 ? 1 : 1.25)
     state.idle = 0
   }
-  state.flip = flip
   function carry(finger, p) {
     const d = state.drag
     d.gx = p.x

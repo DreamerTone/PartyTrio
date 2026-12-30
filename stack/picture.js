@@ -105,6 +105,7 @@ function makePicture() {
     f.lampColors[i] = r
     f.lampColors[i + 1] = g
     f.lampColors[i + 2] = b
+    f.lampColors[i + 3] = 1 / (radius * radius)
   }
   // Kind 0 is plain pixels, 1 a puff, 2 a ring.
   f.speck = (kind, x, y, w, h, r, g, b, a, glow = 0, seed = 0, age = 0) => {

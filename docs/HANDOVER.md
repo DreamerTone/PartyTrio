@@ -22,7 +22,7 @@ The owner played the assembly kitchen: "everything small and still hard to see e
 
 - [x] Paint the big pieces (Job 26).
 - [x] Rules for stations (`stack/rules/stations.js`), the close-up (`stack/closeup.js`), hands for it. Live.
-- [ ] Friends tested again, feel, sound, sizes, speed (Job 27, `docs/jobs/27.md`).
+- [x] Friends tested again, feel, sound, sizes, speed (Job 27, `docs/jobs/27.md`).
 - [ ] Live, then the page with every piece (`docs/jobs/22.md`).
 
 ## The new kitchen (30 December, the rules in here still hold, the view has changed)

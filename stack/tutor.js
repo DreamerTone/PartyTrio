@@ -53,14 +53,14 @@ function makeTutor() {
     needed = !!goal
     if (needed) {
       const [x, y, up] = goal, far = Math.hypot(x - tutor.x, y - tutor.y) > 200
-      if (tutor.shown < .05 || far) [tutor.x, tutor.y] = [x, y]
+      if (closeup.on || tutor.shown < .05 || far) [tutor.x, tutor.y] = [x, y]
       const ease = Math.min(1, seconds * 16)
       tutor.x += (x - tutor.x) * ease
       tutor.y += (y - tutor.y) * ease
       tutor.up = !!up
     }
     tutor.shown = clamp(tutor.shown + (needed ? 6 : -8) * seconds, 0, 1)
-    if (tutor.shown > .05) point(tutor.x, tutor.y, time, tutor.shown, tutor.up)
+    if (tutor.shown > .05 && (!closeup.on || needed)) point(tutor.x, tutor.y, time, tutor.shown, tutor.up)
   }
   function point(x, y, time, shown, up) {
     const hop = Math.round(5 * Math.abs(Math.sin(time * 5)))

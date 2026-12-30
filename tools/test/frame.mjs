@@ -14,16 +14,23 @@ try {
     s.day = 9
     s.clock = 30 * T.second
     s.nextGuest = Infinity
-    s.wind = 137
-    for (let i = 1; i < 3; i++) game.inputs[i] = { direction: 0 }
-    for (const g of s.guests) T.seatGuest(s, g)
-    for (const [i, x] of [196, 255, 195, 270].entries()) Object.assign(s.grill[i], { x, y: i < 2 ? 262 : 174, kind: 3, ticks: 100 })
-    for (const [i, x] of [330, 386, 135].entries()) {
-      const plate = s.plates[i]
-      Object.assign(plate, { at: 'rest', x, homeX: x })
-      for (const kind of [1, 4, 6, 8, 7, 4, 7, 8, 6, 4, 7, 2]) T.addLayer(s, plate, kind, 0)
+    s.people.fill(true)
+    T.room.seat = 1 // Day nine puts green at the grill.
+    T.closeup.follow(1)
+    s.tick = 1440
+    for (let i = 0; i < 3; i++) {
+      T.seatGuest(s, i)
+      s.guests[i].since = 400
+      s.cooks[i].seat = i
+      Object.assign(s.grill[i], { open: true, kind: 3, ticks: 100 })
+      const p = s.plates[i]
+      while (p.count < s.guests[i].size - 1) {
+        p.kinds[p.count] = s.guests[i].order[p.count]
+        p.marks[p.count++] = 1
+      }
     }
     for (let i = 0; i < 175; i++) T.advance(1 / 60)
+    if (!T.closeup.on) throw Error('close-up did not open')
     const frame = () => {
       T.advance(1 / 60)
       day.paint(5)
@@ -72,6 +79,6 @@ try {
   })
   console.log(result)
   assert.equal(result.error, 0)
-  assert(result.layers.every(h => h === 12))
+  assert(result.layers.every((h, i) => h === result.orders[i] - 1))
   assert.deepEqual(log.filter(l => !l.includes('404')), [])
 } finally { await end() }

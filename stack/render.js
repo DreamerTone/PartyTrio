@@ -36,13 +36,13 @@ in vec2 uv;
 uniform sampler2D scene, glow1, glow2, glow3, glow4;
 uniform sampler2D low1, low2, low3, low4;
 uniform float fade;
-uniform vec2 shake;
+uniform vec2 shake, size, inverseSize;
+uniform float aspect;
 uniform float dark, red;
 out vec4 result;
 void main() {
-  vec2 size = vec2(textureSize(scene, 0));
   vec2 pixel = clamp(vec2(gl_FragCoord.x, size.y - gl_FragCoord.y) + shake, vec2(.5), size - .5);
-  vec2 at = pixel / size;
+  vec2 at = pixel * inverseSize;
   vec3 c = texelFetch(scene, ivec2(pixel), 0).rgb;
   vec3 g = .55 * texture(glow1, at).rgb + .95 * texture(glow2, at).rgb + 1.05 * texture(glow3, at).rgb + 1.15 * texture(glow4, at).rgb;
   if (fade > 0.) {
@@ -52,7 +52,7 @@ void main() {
   float peak = max(g.r, max(g.g, g.b));
   c += (1. - c) * g / (1. + peak);
   vec2 edge = uv - .5;
-  edge.x = clamp(edge.x * size.x / size.y / 1.5, -.62, .62);
+  edge.x = clamp(edge.x * aspect, -.62, .62);
   float rim = smoothstep(.12, .5, dot(edge, edge));
   c *= 1. - (.10 + .22 * dark) * rim;
   c = mix(c, vec3(.75, .06, .05), red * rim * .7);
@@ -185,6 +185,9 @@ function makeRenderer(gl, paint, relief) {
     const levels = fade === 1 ? half : full
     pass(finish, screen, [scene.textures[0], ...levels.map(t => t.textures[0]), ...half.map(t => t.textures[0])])
     gl.uniform1f(finish.at('fade'), fade === 1 ? 0 : fade)
+    gl.uniform2f(finish.at('size'), width, height)
+    gl.uniform2f(finish.at('inverseSize'), 1 / width, 1 / height)
+    gl.uniform1f(finish.at('aspect'), width / height / 1.5)
     gl.uniform2f(finish.at('shake'), f.shakeX, f.shakeY)
     gl.uniform1f(finish.at('dark'), sky.lamps)
     gl.uniform1f(finish.at('red'), f.red)

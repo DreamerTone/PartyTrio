@@ -69,7 +69,7 @@ function makeWeather(f, place, day, audio) {
       }
       d.x -= slant * d.fast * seconds
       d.y += 560 * d.fast * seconds
-      d.end = roof(d.x)
+      d.end = closeup.on ? closeup.base - f.rise - 6 : roof(d.x)
       if (d.y > d.end && splashes.length < 60) splashes.push({ x: d.x, y: d.end, age: 0 })
     })
     for (let i = splashes.length; i-- > 0;) if ((splashes[i].age += seconds) > .16) splashes.splice(i, 1)

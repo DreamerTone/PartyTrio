@@ -25,7 +25,10 @@ const audio = makeAudio(interrupt), weather = makeWeather(picture, place, day, a
 const game = makeGame(controls, { start: () => { guests.reset(); hud.reset(); tutor.reset(); pads.reset(); closeup.reset(); enterLandscape() }, over: () => audio.play('over', 320, -15, 1, .4) })
 const room = game.room = makeRoom(game, game.inputs, audio, art[0])
 const pads = makeGamepads(game.inputs, game, () => audio.unlock())
-controls.did = tutor.did
+controls.did = (what, which) => {
+  closeup.tap(game.s, what, which)
+  tutor.did(what, which)
+}
 const hud = makeHud(picture, controls, game, place, audio)
 const camera = { x: 0, y: 0, rows: 427, columns: 640, rest: 0, high: 70, shake: 0 }
 let clock = 0, last = null, quality = 0
@@ -184,7 +187,8 @@ function draw(seconds = 0) {
   f.red = s.angry && hud.crack < .6 && game.phase !== 'title' ? 1 - hud.crack / .6 : 0
   cast.frame(clock)
   if (closeup.on) {
-    place.behind(clock)
+    // The boards are opaque all the way down.
+    place.behind(clock, closeup.base - 8)
     weather.things()
     weather.draw()
     closeup.draw(s, clock)
