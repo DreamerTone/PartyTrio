@@ -20,7 +20,7 @@ The owner played the assembly kitchen: "everything small and still hard to see e
 5. Tapping a food drops it from above, a little crooked. Dragging it over the burger drops it exactly where you let go. A crooked tower leans, a tap pushes it straight. A wrong piece: tap the burger, it's flicked away. All as in the rules that are there.
 6. **The whole tortoise** is seen in the title, in the morning (day board, presents, guests hopping on), at supper and when it's over. In between the picture zooms in.
 
-- [ ] Paint the big pieces (Job 26).
+- [x] Paint the big pieces (Job 26).
 - [x] Rules for stations (`stack/rules/stations.js`), the close-up (`stack/closeup.js`), hands for it. Live.
 - [ ] Friends tested again, feel, sound, sizes, speed (Job 27, `docs/jobs/27.md`).
 - [ ] Live, then the page with every piece (`docs/jobs/22.md`).
