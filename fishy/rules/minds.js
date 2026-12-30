@@ -85,7 +85,8 @@ function believes(s, c, cat) {
   const { dish } = s, wit = cat.wit * sharpness(s)
   if (caughtOut(s, c) && chance(s, .55 + .45 * wit)) return false
   let belief = cat.trust + reputation(s.cats[s.seller]) - Math.max(0, dish.price - 6) * .05
-  belief += .5 * c.seen.filter(v => v >= 0).length
+  // On the river everybody lies so that it fits, so fitting signs say less.
+  belief += (s.place === 1 ? .2 : .5) * c.seen.filter(v => v >= 0).length
   if (newsNow(s) !== DARK) belief -= 1.5 * (1 - c.doubt[s.seller]) * Math.min(2, dish.tells) * (.4 + .6 * wit)
   if (s.place === 2) belief += dish.omen ? -1 : .3
   return belief + (random(s) + random(s) - 1) * 2.4 * (1.1 - .8 * wit) > 0

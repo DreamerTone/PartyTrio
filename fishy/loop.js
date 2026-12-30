@@ -1,5 +1,9 @@
 const canvas = document.querySelector('canvas'), box = document.querySelector('#loading')
 const gl = canvas.getContext('webgl2', { alpha: false, depth: false, stencil: false, antialias: false })
+if (!gl) {
+  box.dataset.word = 'This browser is too old for the night market'
+  throw Error('No WebGL 2')
+}
 const pictures = new Map()
 async function picture(name) {
   if (!pictures.has(name)) pictures.set(name, (async () => {
