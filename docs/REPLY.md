@@ -1,3 +1,3 @@
 # Job 38 in progress
 
-[Pose two](look/fishy-business/calm/alley/cats-2.png) puts the ladle in the middle and the fish between both traders. The balcony cats look left while the roof cat reaches up and the sleeper breathes in.
+[Pose three](look/fishy-business/calm/alley/cats-3.png) finishes the stir at the left of the pot. The balcony cats look right, the paw drops, the sleeper exhales and the happy buyer holds the fish. The walking sheet follows.
