@@ -45,12 +45,14 @@ def turned(im,ax,ay,deg):
     cover=64-cnt[...,empty]; cnt[...,empty]=-1; best=cnt.argmax(2); o=cols[best].astype(np.uint8); o[cover<32]=0; return Image.fromarray(o),R,R
 # ---------- the cast
 FOX=dict(run=['run%d'%i for i in range(8)],carry=['carry%d'%i for i in range(8)],stand=['stand0','stand1','stand2','stand3','hold0','hold1','hold2','hold3'],jump=['crouch','rise','float','fall','holdCrouch','holdRise','holdFloat','holdFall'],acts=['windup','let','reach','bend','catch','tip0','tip1','shock'],fun=['cheer0','cheer1','sad0','sad1','slip','sit','clap','point'])
-def kerchief(im,target):    # the red cloth becomes another colour: only the big red patches, never the pink inside the ears
-    a=np.asarray(im).astype(float).copy(); m=a[...,3]>0; h=np.zeros(m.shape); q=h.copy(); v=h.copy(); h[m],q[m],v[m]=hsv(a[m,:3]); red=m&((h<.035)|(h>.955))&(q>.55)&(v>70); l,n=nd.label(red); big=np.bincount(l.ravel(),minlength=n+1)
-    if n:       # the biggest patch is the scarf. Loose ends hang below or behind it, the mouth is in front of it or above
-        t=int(big[1:].argmax())+1; O=nd.find_objects(l); y0,x1=O[t-1][0].start,O[t-1][1].stop
-        def scarf(i): cy,cx=nd.center_of_mass(l==i); return i==t or (cx<x1-3 and cy>y0-1 and ((big[i]>=14 and np.median(q[l==i])>.62) or (big[i]>=3 and np.median(q[l==i])>.7)))
-        red&=np.isin(l,[i for i in range(1,n+1) if scarf(i)])
+def cloths(sheet):          # where the guide has the scarf and where the mouth, for every pose: how far each spot is from them
+    g=np.asarray(Image.open(LOOK+'fox/guide-'+sheet+'.png').convert('RGB'))[2::5,2::5].astype(int); near=lambda c:nd.distance_transform_edt(~c) if c.any() else np.full(c.shape,99.); o=[]
+    for i in range(8):
+        c=g[i//4*94:i//4*94+94,i%4*84:i%4*84+84]; is_=lambda *C:np.any([np.abs(c-np.array(k)).sum(2)<9 for k in C],0); o.append((near(is_((214,52,48),(150,28,36))),near(is_((150,34,46),(240,120,120)))))
+    return o
+def kerchief(im,target,ax,ay,far):      # the red cloth becomes another colour, the mouth stays red. The guide knows which is which
+    a=np.asarray(im).astype(float).copy(); m=a[...,3]>0; h=np.zeros(m.shape); q=h.copy(); v=h.copy(); h[m],q[m],v[m]=hsv(a[m,:3]); red=m&((h<.035)|(h>.955))&(q>.55)&(v>40); l,n=nd.label(red); y,x=np.indices(m.shape); y=(y-round(ay)+84).clip(0,93); x=(x-round(ax)+42).clip(0,83); S_,M_=far[0][y,x],far[1][y,x]
+    red&=np.isin(l,[i for i in range(1,n+1) if np.median(S_[l==i])<=3 and np.median(S_[l==i])<np.median(M_[l==i])])
     k=(v/232.)[...,None]; o=np.array(target)[None,None]*k; a[red,:3]=o[red].clip(0,255); return Image.fromarray(a.round().astype(np.uint8))
 def fur(tone):              # warm orange fur turned into another fox's coat
     def f(c):
@@ -58,9 +60,9 @@ def fur(tone):              # warm orange fur turned into another fox's coat
     return f
 def cast():
     for sheet,names in FOX.items():
-        R,done=frames('fox',sheet,4,2,84,94,42,84)
+        R,done=frames('fox',sheet,4,2,84,94,42,84); far=cloths(sheet)
         for i,part,im,ax,ay in R:
-            for k,c in enumerate(((0,0,0),(92,182,78),(66,132,226))): add(f'fox{k}/'+names[i],kerchief(im,c) if k else im,ax,ay)     # same fur, only the scarf changes
+            for k,c in enumerate(((0,0,0),(92,182,78),(66,132,226))): add(f'fox{k}/'+names[i],kerchief(im,c,ax,ay,far[i]) if k else im,ax,ay)     # same fur, only the scarf changes
     G=['lizard','armadillo','vulture','rabbit','snake','owl']; M=['wait','blink','cross','storm','happy','open','chew','hop']
     for s in range(3):
         for i,part,im,ax,ay in frames('guests','guests-%d'%(s+1),4,4,84,75,44,69)[0]: add(f'{G[2*s+i//8]}/{M[i%8]}',im,ax,ay)
