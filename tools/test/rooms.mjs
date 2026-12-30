@@ -123,6 +123,32 @@ try {
   await together()
   await wait(blue, () => window.sent >= 40)
   console.log('Half speed, jump and reload into the blue seat')
+  // A paused friend gets a helper, then the same cook back. The host
+  // can sleep too: the two friends keep playing through the direct link.
+  const sleep = async p => p.evaluate(() => dispatchEvent(new Event('blur')))
+  const wake = async p => p.touchscreen.tap(600, 360)
+  await sleep(green)
+  await wait(host, () => !T.game.s.people[1])
+  await green.waitForTimeout(3500)
+  await wake(green)
+  await together()
+  await wait(green, () => !T.controls.paused && T.room.connected)
+  console.log('Friend away, then back')
+  await sleep(host)
+  const mark = await host.evaluate(() => T.game.s.tick)
+  await green.waitForTimeout(Number(process.env.HOST_SLEEP_MS ?? 3850))
+  await blue.keyboard.down('d')
+  await wait(green, () => T.game.s.cooks[2].vx > 0)
+  await blue.keyboard.up('d')
+  await wait(green, () => T.game.s.cooks[2].vx === 0)
+  assert.equal(await host.evaluate(() => T.game.s.tick), mark)
+  const carried = await green.evaluate(() => T.game.s.tick)
+  assert(carried > mark + 600)
+  await wake(host)
+  await wait(host, () => !T.controls.paused && !T.room.waiting)
+  assert(await host.evaluate(() => T.game.s.tick) >= carried)
+  await together()
+  console.log('Host slept, both friends played and handed the kitchen back')
   // Set up a catch-up scenario with a burger and shared rewards on the host.
   await host.evaluate(() => {
     const s = T.game.s, p = s.plates[0]

@@ -64,12 +64,30 @@ function makePicture() {
     return i
   }
   f.shade = (x, y, rx, ry, strength = 1, hard = 2) => {
-    const i = row('shade'), s = f.sprites
+    const s = f.sprites, left = Math.round(x - rx) + f.dx, top = Math.round(y - ry) + f.dy
+    const w = Math.round(2 * rx), h = Math.round(2 * ry)
+    if (left + w <= 0 || left >= f.width || top + h <= 0 || top >= f.height) return
+    // Batch shadows across disjoint sprites. Stop at the first overlap:
+    // a shadow falling on a previous object must still darken that object.
+    let i
+    if (run?.type === 'sprite' && f.runs.length > 1) {
+      let j = run.first * 16
+      for (; j < f.count * 16; j += 16) {
+        if (left + w > s[j] && left < s[j] + s[j + 2] && top + h > s[j + 1] && top < s[j + 1] + s[j + 3]) break
+      }
+      if (j === f.count * 16) {
+        i = run.first++ * 16
+        s.copyWithin(i + 16, i, j)
+        f.runs[f.runs.length - 2].count++
+        f.count++
+      }
+    }
+    i ??= row('shade')
     s.fill(0, i, i + 16)
-    s[i] = Math.round(x - rx) + f.dx
-    s[i + 1] = Math.round(y - ry) + f.dy
-    s[i + 2] = Math.round(2 * rx)
-    s[i + 3] = Math.round(2 * ry)
+    s[i] = left
+    s[i + 1] = top
+    s[i + 2] = w
+    s[i + 3] = h
     s[i + 8] = strength
     s[i + 9] = hard
   }

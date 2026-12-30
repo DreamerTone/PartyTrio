@@ -2,6 +2,7 @@
 precision highp float;
 precision highp sampler2D;
 uniform sampler2D atlas, relief;
+flat in highp ivec3 direct;
 flat in vec4 vSpot, vCut, vBend, vLook;
 layout(location=0) out vec4 paint;
 layout(location=1) out vec4 facts; // which way it faces, what it is, how far away
@@ -9,7 +10,16 @@ layout(location=1) out vec4 facts; // which way it faces, what it is, how far aw
 const int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
 
 void main() {
-  ivec2 at = ivec2(gl_FragCoord.xy), q = at - ivec2(vSpot.xy), full = ivec2(vCut.zw);
+  ivec2 at = ivec2(gl_FragCoord.xy);
+  if (direct.z == 1) {
+    ivec2 pos = at + direct.xy;
+    vec4 c = texelFetch(atlas, pos, 0);
+    if (c.a < .5) discard;
+    paint = vec4(c.rgb, 1.);
+    facts = vec4(texelFetch(relief, pos, 0).rgb, vLook.y);
+    return;
+  }
+  ivec2 q = at - ivec2(vSpot.xy), full = ivec2(vCut.zw);
   int kind = int(vBend.x), pad = int(vBend.y);
   float a = vBend.z, b = vBend.w, away = vLook.y;
   if (kind == 1) { // leg: the knee gives way, the foot slides

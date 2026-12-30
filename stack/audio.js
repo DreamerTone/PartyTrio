@@ -1,6 +1,6 @@
 // The song in three versions that run side by side, and one file with every
 // sound. Nothing plays before the first touch, because browsers want it so.
-function makeAudio() {
+function makeAudio(interrupt) {
   const base = artFolder.replace('art/', ''), fetched = name => fetch(base + name).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)
   const effectFile = fetched('sounds/effects.wav'), songs = ['day', 'night', 'storm']
   const loudness = .7, lead = .25, length = 64
@@ -14,11 +14,14 @@ function makeAudio() {
     else ctx.resume().catch(() => {})
   }
   function unlock() {
-    if (paused) return
+    if (paused || document.hidden) return
     if (!ctx) {
       const Context = window.AudioContext || window.webkitAudioContext
       if (!Context) return
       ctx = new Context({ latencyHint: 'interactive' })
+      ctx.addEventListener('statechange', () => {
+        if (ctx.state === 'interrupted') interrupt()
+      })
       try { navigator.audioSession && (navigator.audioSession.type = 'ambient') } catch { /* Only Safari has it. */ }
       const guard = ctx.createDynamicsCompressor()
       guard.threshold.value = -7
@@ -37,7 +40,6 @@ function makeAudio() {
     if (ctx.state !== 'running') ctx.resume().catch(() => {})
   }
   for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, unlock, { passive: true })
-  document.addEventListener('visibilitychange', () => pause(paused))
   async function prepare() {
     if (!ctx || !songFiles || buffers) return
     buffers = []

@@ -20,14 +20,51 @@ const gl = canvas.getContext('webgl2', { alpha: false, depth: false, stencil: fa
 let render = makeRenderer(gl, ...art)
 const picture = makePicture(), day = makeDay(), place = makePlace(picture), air = makeAir(picture, place)
 const budget = makeFrameBudget(), controls = makeControls(), stayAwake = matchWakeLock()
-const guests = makeGuests(picture, place, controls), cast = makeCast(picture, place, guests)
-const audio = makeAudio(), weather = makeWeather(picture, place, day, audio)
+const guests = makeGuests(picture, place, controls), cast = makeCast(picture, place, guests, controls)
+const audio = makeAudio(interrupt), weather = makeWeather(picture, place, day, audio)
 const game = makeGame(controls, { start: () => { guests.reset(); hud.reset(); enterLandscape() }, over: () => audio.play('over', 320, -15, 1, .4) })
 const room = game.room = makeRoom(game, game.inputs, audio, art[0])
 const pollPads = makeGamepads(game.inputs, game, audio.unlock)
 const hud = makeHud(picture, controls, game, place, audio)
 const camera = { x: 0, y: 0, rows: 427, columns: 640, rest: 0, high: 70, shake: 0 }
-let clock = 0, last = null
+let clock = 0, last = null, quality = 0
+
+// Keep a stopped solo game at exactly the same tick, including its music.
+// The first touch back is only for waking up, never a jump or a throw.
+let upright = false, waiting = false, repaint = true
+function interrupt() {
+  last = null
+  waiting ||= game.phase !== 'title'
+  if (controls.paused) return
+  controls.paused = true
+  controls.reset()
+  audio.pause(true)
+  stayAwake(false)
+  room.entry()
+  room.interrupt(true)
+}
+function restore() {
+  if (!controls.paused || document.hidden || upright || gl.isContextLost() || waiting) return
+  last = null
+  controls.paused = false
+  controls.reset()
+  room.interrupt(false)
+  audio.pause(false)
+  repaint = true
+}
+function wake(e) {
+  if (!controls.paused || document.hidden || upright || gl.isContextLost() || e.repeat) return
+  if (waiting) e.stopImmediatePropagation()
+  waiting = false
+  restore()
+  audio.unlock()
+}
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, wake, true)
+addEventListener('blur', interrupt)
+addEventListener('focus', restore)
+addEventListener('pagehide', interrupt)
+addEventListener('pageshow', restore)
+document.addEventListener('visibilitychange', () => document.hidden ? interrupt() : restore())
 
 // The biggest whole number of screen pixels per art pixel that still shows the
 // whole kitchen. Whatever is left over shows more desert and more sky.
@@ -46,17 +83,18 @@ function resize() {
   canvas.style.left = css(x)
   canvas.style.top = '0px'
   // Hooks at the top, the tortoise's feet at the bottom.
-  camera.rest = Math.min(78, Math.round((450 - camera.rows) * .66))
+  camera.rest = Math.min(61, Math.round((450 - camera.rows) * .66))
   const style = getComputedStyle(document.body), inset = side => Math.ceil(parseFloat(style['padding' + side]) * dpr / scale) || 0
   controls.unit = scale / dpr
   controls.x = x / scale
   controls.y = 0
   controls.view = { left: inset('Left') - Math.floor(x / scale) + 2, top: inset('Top') + 2, right: camera.columns + Math.ceil(x / scale) - inset('Right') - 2, bottom: camera.rows - inset('Bottom') - 2 }
-  controls.paused = height > width
-  document.body.classList.toggle('upright', controls.paused)
+  upright = height > width
+  repaint = true
+  document.body.classList.toggle('upright', upright)
   document.querySelector('#turn').style.setProperty('--pixel', css(Math.max(1, Math.floor(width / 200))))
-  if (controls.paused) room.entry()
-  audio.pause(controls.paused)
+  if (upright || document.hidden) interrupt()
+  else restore()
   controls.reset()
 }
 resize()
@@ -76,11 +114,17 @@ function hear(s, e) {
 }
 
 function advance(seconds) {
+  if ((controls.paused && picture.sky) || room.waiting) return
   clock += seconds
   pollPads()
   controls.tick(seconds)
   audio.seat = game.seat
-  const goal = game.phase === 'title' ? camera.rest - camera.high : camera.rest
+  // Start lifting the camera while the tortoise is stopping. Even the
+  // widest open mouth (121 pixels tall) must clear the top on late nights.
+  const neck = game.s.tortoise
+  const nightTop = stage.floor - neck.need + 61 - 121 - controls.view.top - 3
+  const goal = game.phase === 'title' ? camera.rest - camera.high :
+    neck.at === 'walk' ? camera.rest : Math.min(camera.rest, nightTop)
   camera.y += (goal - camera.y) * Math.min(1, 4.5 * seconds)
   if (Math.abs(goal - camera.y) < .4) camera.y = goal
   camera.x = Math.floor((world.width - camera.columns) / 2)
@@ -88,11 +132,13 @@ function advance(seconds) {
   room.frame(seconds)
   day.update(game.s, seconds)
   picture.sky = day
-  place.update(game.s, seconds)
+  // Move one step in half a second. Never change an entire layer at once.
+  quality += clamp(budget.level - quality, -2 * seconds, 2 * seconds)
+  place.update(game.s, seconds, quality)
   guests.update(game.s, clock, game.phase === 'over' ? game.age : 0)
   hud.update(clock)
-  weather.update(game.s, seconds, budget.level)
-  air.update(game.s, seconds, budget.level)
+  weather.update(game.s, seconds, quality)
+  air.update(game.s, seconds, quality)
   audio.update(game.s, seconds, game.phase, day)
   camera.shake = Math.max(0, camera.shake - 2.6 * seconds)
   stayAwake(game.phase === 'play')
@@ -136,17 +182,20 @@ function draw(seconds = 0) {
   weather.draw()
   f.onGlass()
   hud.draw(s, seat, target, clock, seconds)
-  render(f, budget.level, room.qr)
+  render(f, quality, room.qr)
 }
 
 function frame(ms) {
   handle = requestAnimationFrame(frame)
   if (document.hidden || gl.isContextLost()) return
-  budget.sample(ms, game.phase === 'play', last == null)
-  const seconds = last == null ? 0 : Math.min(.1, (ms - last) / 1000)
-  last = ms
-  if (!controls.paused) advance(seconds)
-  else if (!picture.sky) advance(0)
+  if (controls.paused && !repaint) return
+  if (!controls.paused) budget.sample(ms, game.phase === 'play', last == null)
+  const seconds = controls.paused || last == null ? 0 : Math.min(.1, (ms - last) / 1000)
+  if (!controls.paused) {
+    last = ms
+    advance(seconds)
+  } else if (!picture.sky) advance(0)
+  repaint = false
   draw(seconds)
   if (box.isConnected && !box.className) {
     box.className = 'done'
@@ -155,6 +204,12 @@ function frame(ms) {
   }
 }
 let handle = requestAnimationFrame(frame)
-canvas.addEventListener('webglcontextlost', e => e.preventDefault())
-canvas.addEventListener('webglcontextrestored', () => render = makeRenderer(gl, ...art))
-document.addEventListener('visibilitychange', () => last = null)
+canvas.addEventListener('webglcontextlost', e => {
+  e.preventDefault()
+  interrupt()
+})
+canvas.addEventListener('webglcontextrestored', () => {
+  render = makeRenderer(gl, ...art)
+  repaint = true
+  restore()
+})

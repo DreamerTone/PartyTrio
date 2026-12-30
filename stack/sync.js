@@ -30,8 +30,7 @@ function sameKitchen(a, b) {
   return true
 }
 
-function makeSync(seat) {
-  const hosting = seat === 0
+function makeSync(seat, hosting = seat === 0) {
   const state = newKitchen()
   const saves = Array.from({ length: syncSpan }, () => newKitchen())
   const lanes = [0, 1, 2].map(() => ({
@@ -64,7 +63,7 @@ function makeSync(seat) {
     orders.length = 0
     dirty = Infinity
     clock = newest = state.tick
-    friends.length = 0
+    friends.length = offsets.length = 0
     waited = 0
   }
 
@@ -107,7 +106,7 @@ function makeSync(seat) {
   // screen with their own controller: `others` holds their buttons by seat.
   function step(input, others) {
     press(seat, input)
-    if (hosting && others) for (let id = 1; id < 3; id++) if (others[id]) press(id, others[id])
+    if (hosting && !seat && others) for (let id = 1; id < 3; id++) if (others[id]) press(id, others[id])
     return advance(quiet)
   }
 
@@ -203,7 +202,7 @@ function makeSync(seat) {
   // The last tick nobody's buttons can change any more.
   function settled() {
     let tick = state.tick
-    for (let id = 1; id < 3; id++) if (state.people[id]) tick = Math.min(tick, lanes[id].heard)
+    for (let id = 1; id < 3; id++) if (id !== seat && state.people[id]) tick = Math.min(tick, lanes[id].heard)
     return Math.max(tick, state.tick - syncLate)
   }
 

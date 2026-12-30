@@ -18,7 +18,18 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="apple-touch-icon" href="../stack/art/icon-180.png">
+  <meta name="apple-mobile-web-app-title" content="Stack Shack">
+  <link rel="apple-touch-startup-image" href="../stack/art/launch/1170x2532@3x.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="../stack/art/launch/1334x750@2x.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
+  <link rel="apple-touch-startup-image" href="../stack/art/launch/1488x2266@2x.png" media="(device-width: 744px) and (device-height: 1133px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="../stack/art/launch/1640x2360@2x.png" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="../stack/art/launch/2048x2732@2x.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-startup-image" href="../stack/art/launch/2266x1488@2x.png" media="(device-width: 744px) and (device-height: 1133px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
+  <link rel="apple-touch-startup-image" href="../stack/art/launch/2360x1640@2x.png" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
+  <link rel="apple-touch-startup-image" href="../stack/art/launch/2532x1170@3x.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)">
+  <link rel="apple-touch-startup-image" href="../stack/art/launch/2732x2048@2x.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
+  <link rel="apple-touch-startup-image" href="../stack/art/launch/750x1334@2x.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+  <link rel="apple-touch-icon" sizes="180x180" href="../stack/art/icon-180.png">
   <link rel="icon" href="../stack/art/icon-180.png">
   <link rel="manifest" href="../stack/manifest.webmanifest">
   <style>
@@ -1027,7 +1038,7 @@ const sounds = {
 }
 
 
-const shaders = {"air.frag":"#version 300 es\nprecision highp float;\nprecision highp sampler2D;\nuniform sampler2D noiseMap;\nflat in vec4 vSpot, vTint, vForm;\nlayout(location=0) out vec4 result;\nlayout(location=1) out vec4 glow;\nconst int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);\nvoid main() {\n  ivec2 at = ivec2(gl_FragCoord.xy);\n  float grain = (float(dots[(at.x & 3) + 4 * (at.y & 3)]) + .5) / 16.;\n  vec4 c = vTint;\n  int kind = int(vForm.x);\n  if (kind > 0) {\n    vec2 d = (gl_FragCoord.xy - vSpot.xy - .5 * vSpot.zw) / (.5 * vSpot.zw);\n    float r = length(d);\n    if (kind == 1) { // a puff with a lit and a dark side\n      float lumps = texture(noiseMap, d * .055 * min(3., vSpot.z / 12.) + vForm.y).r;\n      float size = 1. - .55 * lumps;\n      if (r > size) discard;\n      if (grain > c.a * (1.35 - .5 * r / size)) discard;\n      float side = dot(d, vec2(-.55, -.8)) + .9 * (lumps - .5);\n      c.rgb *= side > .12 ? 1. : side > -.32 ? .87 : .73;\n      c.a = 1.;\n    } else { // a ring\n      float line = vForm.y / vSpot.z;\n      if (r > 1. || r < 1. - 2. * line * (1. - vForm.w)) discard;\n      if (grain > c.a) discard;\n      c.a = 1.;\n    }\n  }\n  result = c;\n  glow = vec4(c.rgb * vForm.z, c.a);\n}\n","air.vert":"#version 300 es\n// Dust, smoke, sparks, rain: thin things on top of the finished light.\nlayout(location=0) in vec4 spot;\nlayout(location=1) in vec4 tint;\nlayout(location=2) in vec4 form; // kind, seed, glow, share of its life\nuniform vec2 size;\nflat out vec4 vSpot, vTint, vForm;\nvoid main() {\n  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);\n  vSpot = spot;\n  vTint = tint;\n  vForm = form;\n  gl_Position = vec4((spot.xy + corner * spot.zw) / size * 2. - 1., 0., 1.);\n}\n","light.frag":"#version 300 es\nprecision highp float;\nprecision highp sampler2D;\n// Every painted pixel gets its light here: sun or moon, all the lamps and the\n// air between us and the mountains. Where nothing was painted there is sky.\nuniform sampler2D paint, facts, noiseMap;\nuniform vec2 corner; // where the world begins on the canvas\nuniform float time, stars, power, storm, flash;\nuniform vec3 sky[4], haze, ambient, sunlight, cloudLit, cloudShade;\nuniform vec4 sun, moon; // x, y, radius, strength\nuniform int lampCount;\nuniform vec4 lamps[24];      // x, y, radius, strength\nuniform vec4 lampColors[24]; // rgb, 1 for fire\nlayout(location=0) out vec4 result;\nlayout(location=1) out vec4 glow;\n\nconst int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);\nfloat grain() {\n  ivec2 p = ivec2(gl_FragCoord.xy) & 3;\n  return (float(dots[p.x + 4 * p.y]) + .5) / 16.;\n}\nfloat steps(float v, float n) { return floor(v * n + grain()) / n; }\nfloat hash(vec2 p) {\n  vec3 q = fract(vec3(p.xyx) * .1031);\n  q += dot(q, q.yzx + 33.33);\n  return fract((q.x + q.y) * q.z);\n}\n\n// Five bands of light, like shading done by hand. Flat ground gets a fine grain\n// instead, otherwise the edges of the bands would show on it.\nfloat soften = .5;\nfloat facing(vec3 normal, vec3 d) {\n  float cosine = dot(normal, d) * inversesqrt(max(dot(d, d), 1.));\n  return .25 * floor(4. * clamp(cosine, 0., 1.) + soften);\n}\n\nvec3 starlight(vec2 p) {\n  vec3 c = vec3(0.);\n  float up = 1. - smoothstep(120., 270., p.y);\n  float s = hash(p);\n  float band = texture(noiseMap, p / vec2(340., 190.)).r;\n  float milky = exp(-pow((p.y - 150. + .42 * p.x - 60. * (band - .5)) / 34., 2.));\n  if (s > .9972 - .006 * milky * band) c += vec3(.75, .85, 1.) * (.25 + .75 * hash(p + 9.)) * (.7 + .3 * sin(time * (1. + 4. * s) + s * 900.));\n  // A few big ones, a whole cross of pixels.\n  vec2 cell = floor(p / 46.), o = p - cell * 46. - floor(6. + 34. * vec2(hash(cell + 3.), hash(cell + 7.)));\n  float m = abs(o.x) + abs(o.y), blink = .6 + .4 * sin(time * 1.7 + 6. * hash(cell));\n  if (hash(cell) > .45 && min(abs(o.x), abs(o.y)) < .5 && m < 2.5) c += vec3(.9, .95, 1.) * (m < .5 ? 1. : m < 1.5 ? .55 * blink : .2 * blink);\n  c += steps(milky * band * .5, 5.) * vec3(.16, .17, .34);\n  return c * up * stars;\n}\n\nvoid heaven(vec2 p) {\n  float s = clamp(p.y / 306., 0., .999) * 3.;\n  int i = int(s);\n  vec3 c = mix(sky[i], sky[i + 1], steps(fract(s), 7.));\n  glow = vec4(0., 0., 0., 1.);\n  if (stars > 0.) {\n    vec3 far = starlight(p);\n    c += far * (1. - c);\n    glow.rgb += .35 * far;\n  }\n  if (sun.w > 0.) {\n    vec2 d = p - floor(sun.xy) - .5;\n    float r = length(d), halo = exp(-length(d * vec2(.8, 1.15)) / 62.);\n    c += (1. - c) * steps(halo, 9.) * .72 * sun.w * sunlight / max(sunlight.r, .001);\n    if (r < sun.z) {\n      c = mix(vec3(1., .86, .52), vec3(1., .97, .86), step(r, sun.z - 2.5));\n      glow.rgb = vec3(1., .62, .26) * sun.w;\n    }\n  }\n  if (moon.w > 0.) c += (1. - c) * steps(exp(-length(p - floor(moon.xy) - .5) / 44.), 8.) * .38 * moon.w * vec3(.55, .68, 1.);\n  c = mix(c, vec3(.75, .85, 1.), flash * .55);\n  result = vec4(c, 1.);\n}\n\nvoid main() {\n  ivec2 at = ivec2(gl_FragCoord.xy);\n  vec4 base = texelFetch(paint, at, 0), fact = texelFetch(facts, at, 0);\n  vec2 p = gl_FragCoord.xy - corner;\n  if (base.a < .5) {\n    heaven(p);\n    return;\n  }\n  float far = fact.a;\n  int what = int(fact.b * 255. + .5);\n  glow = vec4(0., 0., 0., 1.);\n  if (far > .97) { // signs and pictures: always readable\n    result = vec4(base.rgb, 1.);\n    if (what == 64) glow.rgb = base.rgb * vec3(1., .82, .55) * .42 * power;\n    return;\n  }\n  if (far > .955) { // the moon\n    vec3 c = mix(sky[1], base.rgb, moon.w);\n    result = vec4(c, 1.);\n    glow.rgb = vec3(.42, .5, .72) * moon.w;\n    return;\n  }\n  if (far > .9) { // clouds have their own two colours\n    float lum = smoothstep(.74, .97, dot(base.rgb, vec3(.3, .5, .2)));\n    vec3 c = mix(cloudShade, cloudLit, lum);\n    c = mix(c, vec3(.86, .92, 1.), flash * .6 * lum);\n    result = vec4(c, 1.);\n    return;\n  }\n  float edge = what == 255 ? 1. : 0.;\n  vec3 n = vec3(fact.xy * 2. - 1., 0.);\n  if (dot(n, n) < .001) {\n    n = vec3(0.);\n    soften = grain();\n  }\n  n.z = sqrt(max(0., 1. - dot(n, n)));\n  float near = 1. - smoothstep(.02, .2, far);\n  vec3 source = sun.w > 0. ? vec3(sun.xy - p, 60.) : vec3(moon.xy - p, 60.);\n  vec3 light = sunlight * (n.z > .999 ? .55 : facing(n, source));\n  vec3 warm = vec3(0.);\n  for (int i = 0; i < lampCount; ++i) {\n    vec4 lamp = lamps[i];\n    vec2 d = lamp.xy - p;\n    float r2 = dot(d, d) / (lamp.z * lamp.z);\n    if (r2 >= 1. || lamp.w <= 0.) continue;\n    float strength = lamp.w * (1. - r2) * (1. - r2);\n    warm += lampColors[i].rgb * facing(n, vec3(d, .36 * lamp.z)) * strength;\n  }\n  warm *= near;\n  light += flash * vec3(.5, .7, 1.) * (.4 + facing(n, vec3(-40., -200., 60.)));\n  vec3 c = base.rgb * (ambient * (1. + .07 * facing(n, vec3(0., -1., 0.))) + light + 1.15 * warm);\n  c += .10 * warm * smoothstep(.1, .55, base.rgb);\n  // Ink facing a lamp catches it along the outline.\n  vec3 all = .55 * light * power + warm;\n  float peak = max(all.r, max(all.g, all.b));\n  c = mix(c, all / max(peak, .001) * vec3(1., .96, .9), edge * min(.88, max(0., peak - .06) * 1.05));\n  if (what == 64) { // paper lanterns\n    c = mix(c, base.rgb * 1.35 + .16, power);\n    glow.rgb = base.rgb * base.rgb * power * .95;\n  } else if (what == 128) { // lamp glass\n    c = mix(c, vec3(1., .86, .48), power);\n    glow.rgb = vec3(1., .62, .2) * power;\n  } else if (what == 192) { // fire\n    c = base.rgb * 1.12;\n    glow.rgb = base.rgb * base.rgb * vec3(1., .72, .5) * (.5 + .5 * power);\n  }\n  // Air: the farther away, the more of it.\n  float air = far * 1.1;\n  c = mix(c, haze, clamp(air, 0., 1.));\n  result = vec4(min(c, 1.), 1.);\n}\n","shade.frag":"#version 300 es\nprecision highp float;\n// A soft shadow lying on whatever has been drawn so far. It multiplies.\nflat in vec4 vSpot, vBend;\nlayout(location=0) out vec4 paint;\nlayout(location=1) out vec4 facts;\nconst int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);\nvoid main() {\n  ivec2 at = ivec2(gl_FragCoord.xy);\n  vec2 d = (gl_FragCoord.xy - vSpot.xy - .5 * vSpot.zw) / (.5 * vSpot.zw);\n  float r = 1. - dot(d, d);\n  if (r <= 0.) discard;\n  float grain = (float(dots[(at.x & 3) + 4 * (at.y & 3)]) + .5) / 16.;\n  float deep = floor(min(1., r * vBend.y) * 3. + grain) / 3.;\n  paint = vec4(mix(vec3(1.), vec3(.56, .47, .60), deep * vBend.x), 1.);\n  facts = vec4(1.);\n}\n","sprite.frag":"#version 300 es\nprecision highp float;\nprecision highp sampler2D;\nuniform sampler2D atlas, relief;\nflat in vec4 vSpot, vCut, vBend, vLook;\nlayout(location=0) out vec4 paint;\nlayout(location=1) out vec4 facts; // which way it faces, what it is, how far away\n\nconst int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);\n\nvoid main() {\n  ivec2 at = ivec2(gl_FragCoord.xy), q = at - ivec2(vSpot.xy), full = ivec2(vCut.zw);\n  int kind = int(vBend.x), pad = int(vBend.y);\n  float a = vBend.z, b = vBend.w, away = vLook.y;\n  if (kind == 1) { // leg: the knee gives way, the foot slides\n    int foot = 15, tall = int(vSpot.w);\n    q.y = q.y < tall - foot ? q.y * (full.y - foot) / (tall - foot) : full.y - tall + q.y;\n    float down = clamp(float(q.y) / float(full.y - foot), 0., 1.);\n    q.x -= pad + int(round(a * down * down * (3. - 2. * down)));\n  } else if (kind == 2) { // cloth: tied at the top, the hem moves in the wind\n    float x = float(q.x), hem = clamp(float(q.y - pad) / float(full.y), 0., 1.);\n    float loose = sin(3.1416 * (x + 8.) / float(full.x + 16));\n    q.y -= pad + int(round(hem * loose * ((1. + .7 * b) * sin(x * .05 - a * 1.9) + b * 1.6 * sin(x * .11 - a * 5.3) - 2.2 * b)));\n  } else if (kind == 3) { // leaning by whole pixels\n    q.y -= pad + int(round((float(q.x) - .5 * float(full.x)) * a));\n  } else if (kind == 4) { // endless strip\n    q.x = int(mod(float(q.x) + a, float(full.x)));\n  } else if (kind == 5) { // ground: the nearer a row, the faster it passes\n    q.x = int(mod(floor(float(q.x) + a * (float(q.y) + b)), float(full.x)));\n    away = max(0., .2 * (1. - float(q.y) / 90.));\n    if (q.y >= full.y) q.y = 2 * full.y - 2 - q.y;\n  } else if (kind == 6) { // neck: as long as it has to be, never quite still. Its top hangs over by b.\n    float t = 1. - float(q.y) / vSpot.w;\n    q.x -= pad + int(round(b * t * t + (1. - t) * t * 3. * sin(a + 2. * t)));\n    q.y = q.y % full.y;\n  } else if (kind == 7) q.y = q.y % full.y; // repeated downwards\n  if (vLook.x > .5) q.x = full.x - 1 - q.x;\n  if (q.x < 0 || q.y < 0 || q.x >= full.x || q.y >= full.y) discard;\n  if (vLook.w > 0. && float(dots[(at.x & 3) + 4 * (at.y & 3)]) < vLook.w * 16.) discard;\n  ivec2 from = ivec2(vCut.xy) + q;\n  vec4 c = texelFetch(atlas, from, 0);\n  if (c.a < .5) discard;\n  vec3 r = texelFetch(relief, from, 0).rgb;\n  if (vLook.x > .5) r.x = 1. - r.x;\n  paint = vec4(mix(c.rgb, vec3(1.), vLook.z), 1.);\n  facts = vec4(r, away);\n}\n","sprite.vert":"#version 300 es\n// One picture from the atlas on whole art pixels. The canvas runs from top to\n// bottom until the very last pass turns it over.\nlayout(location=0) in vec4 spot; // left, top, width, height\nlayout(location=1) in vec4 cut;  // the same in the atlas\nlayout(location=2) in vec4 bend; // how it is bent, see sprite.frag\nlayout(location=3) in vec4 look; // mirrored, distance, white, faded\nuniform vec2 size;\nflat out vec4 vSpot, vCut, vBend, vLook;\nvoid main() {\n  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);\n  vSpot = spot;\n  vCut = cut;\n  vBend = bend;\n  vLook = look;\n  gl_Position = vec4((spot.xy + corner * spot.zw) / size * 2. - 1., 0., 1.);\n}\n"}
+const shaders = {"air.frag":"#version 300 es\nprecision highp float;\nprecision highp sampler2D;\nuniform sampler2D noiseMap;\nflat in vec4 vSpot, vTint, vForm;\nlayout(location=0) out vec4 result;\nlayout(location=1) out vec4 glow;\nconst int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);\nvoid main() {\n  ivec2 at = ivec2(gl_FragCoord.xy);\n  float grain = (float(dots[(at.x & 3) + 4 * (at.y & 3)]) + .5) / 16.;\n  vec4 c = vTint;\n  int kind = int(vForm.x);\n  if (kind > 0) {\n    vec2 d = (gl_FragCoord.xy - vSpot.xy - .5 * vSpot.zw) / (.5 * vSpot.zw);\n    float r = length(d);\n    if (kind == 1) { // a puff with a lit and a dark side\n      float lumps = texture(noiseMap, d * .055 * min(3., vSpot.z / 12.) + vForm.y).r;\n      float size = 1. - .55 * lumps;\n      if (r > size) discard;\n      if (grain > c.a * (1.35 - .5 * r / size)) discard;\n      float side = dot(d, vec2(-.55, -.8)) + .9 * (lumps - .5);\n      c.rgb *= side > .12 ? 1. : side > -.32 ? .87 : .73;\n      c.a = 1.;\n    } else { // a ring\n      float line = vForm.y / vSpot.z;\n      if (r > 1. || r < 1. - 2. * line * (1. - vForm.w)) discard;\n      if (grain > c.a) discard;\n      c.a = 1.;\n    }\n  }\n  result = c;\n  glow = vec4(c.rgb * vForm.z, c.a);\n}\n","air.vert":"#version 300 es\n// Dust, smoke, sparks, rain: thin things on top of the finished light.\nlayout(location=0) in vec4 spot;\nlayout(location=1) in vec4 tint;\nlayout(location=2) in vec4 form; // kind, seed, glow, share of its life\nuniform vec2 size;\nflat out vec4 vSpot, vTint, vForm;\nvoid main() {\n  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);\n  vSpot = spot;\n  vTint = tint;\n  vForm = form;\n  gl_Position = vec4((spot.xy + corner * spot.zw) / size * 2. - 1., 0., 1.);\n}\n","light.frag":"#version 300 es\nprecision highp float;\nprecision highp sampler2D;\n// Every painted pixel gets its light here: sun or moon, all the lamps and the\n// air between us and the mountains. Where nothing was painted there is sky.\nuniform sampler2D paint, facts, noiseMap;\nuniform vec2 corner; // where the world begins on the canvas\nuniform float time, stars, power, storm, flash;\nuniform vec3 sky[4], haze, ambient, sunlight, cloudLit, cloudShade;\nuniform vec4 sun, moon; // x, y, radius, strength\nuniform highp uvec2 lit[32], tile;\nuniform vec4 lamps[24];      // x, y, radius, strength\nuniform vec4 lampColors[24]; // rgb, 1 for fire\nlayout(location=0) out vec4 result;\nlayout(location=1) out vec4 glow;\n\nconst int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);\nfloat grain() {\n  ivec2 p = ivec2(gl_FragCoord.xy) & 3;\n  return (float(dots[p.x + 4 * p.y]) + .5) / 16.;\n}\nfloat steps(float v, float n) { return floor(v * n + grain()) / n; }\nfloat hash(vec2 p) {\n  vec3 q = fract(vec3(p.xyx) * .1031);\n  q += dot(q, q.yzx + 33.33);\n  return fract((q.x + q.y) * q.z);\n}\n\n// Five bands of light, like shading done by hand. Flat ground gets a fine grain\n// instead, otherwise the edges of the bands would show on it.\nfloat soften = .5;\nfloat facing(vec3 normal, vec3 d) {\n  float cosine = dot(normal, d) * inversesqrt(max(dot(d, d), 1.));\n  return .25 * floor(4. * clamp(cosine, 0., 1.) + soften);\n}\n\nvec3 starlight(vec2 p) {\n  vec3 c = vec3(0.);\n  float up = 1. - smoothstep(120., 270., p.y);\n  float s = hash(p);\n  float band = texture(noiseMap, p / vec2(340., 190.)).r;\n  float stripe = (p.y - 150. + .42 * p.x - 60. * (band - .5)) / 34.;\n  float milky = exp(-stripe * stripe);\n  if (s > .9972 - .006 * milky * band) c += vec3(.75, .85, 1.) * (.25 + .75 * hash(p + 9.)) * (.7 + .3 * sin(time * (1. + 4. * s) + s * 900.));\n  // A few big ones, a whole cross of pixels.\n  vec2 cell = floor(p / 46.), o = p - cell * 46. - floor(6. + 34. * vec2(hash(cell + 3.), hash(cell + 7.)));\n  float m = abs(o.x) + abs(o.y);\n  if (m < 2.5 && min(abs(o.x), abs(o.y)) < .5 && hash(cell) > .45) {\n    float blink = .6 + .4 * sin(time * 1.7 + 6. * hash(cell));\n    c += vec3(.9, .95, 1.) * (m < .5 ? 1. : m < 1.5 ? .55 * blink : .2 * blink);\n  }\n  c += steps(milky * band * .5, 5.) * vec3(.16, .17, .34);\n  return c * up * stars;\n}\n\nvoid heaven(vec2 p) {\n  float s = clamp(p.y / 306., 0., .999) * 3.;\n  int i = int(s);\n  vec3 c = mix(sky[i], sky[i + 1], steps(fract(s), 7.));\n  glow = vec4(0., 0., 0., 1.);\n  if (stars > 0.) {\n    vec3 far = starlight(p);\n    c += far * (1. - c);\n    glow.rgb += .35 * far;\n  }\n  if (sun.w > 0.) {\n    vec2 d = p - floor(sun.xy) - .5;\n    float r = length(d), halo = exp(-length(d * vec2(.8, 1.15)) / 62.);\n    c += (1. - c) * steps(halo, 9.) * .72 * sun.w * sunlight / max(sunlight.r, .001);\n    if (r < sun.z) {\n      c = mix(vec3(1., .86, .52), vec3(1., .97, .86), step(r, sun.z - 2.5));\n      glow.rgb = vec3(1., .62, .26) * sun.w;\n    }\n  }\n  if (moon.w > 0.) c += (1. - c) * steps(exp(-length(p - floor(moon.xy) - .5) / 44.), 8.) * .38 * moon.w * vec3(.55, .68, 1.);\n  c = mix(c, vec3(.75, .85, 1.), flash * .55);\n  result = vec4(c, 1.);\n}\n\nvoid main() {\n  ivec2 at = ivec2(gl_FragCoord.xy);\n  vec4 base = texelFetch(paint, at, 0), fact = texelFetch(facts, at, 0);\n  vec2 p = gl_FragCoord.xy - corner;\n  if (base.a < .5) {\n    heaven(p);\n    return;\n  }\n  float far = fact.a;\n  int what = int(fact.b * 255. + .5);\n  glow = vec4(0., 0., 0., 1.);\n  if (far > .97) { // signs and pictures: always readable\n    result = vec4(base.rgb, 1.);\n    if (what == 64) glow.rgb = base.rgb * vec3(1., .82, .55) * .42 * power;\n    return;\n  }\n  if (far > .955) { // the moon\n    vec3 c = mix(sky[1], base.rgb, moon.w);\n    result = vec4(c, 1.);\n    glow.rgb = vec3(.42, .5, .72) * moon.w;\n    return;\n  }\n  if (far > .9) { // clouds have their own two colours\n    float lum = smoothstep(.74, .97, dot(base.rgb, vec3(.3, .5, .2)));\n    vec3 c = mix(cloudShade, cloudLit, lum);\n    c = mix(c, vec3(.86, .92, 1.), flash * .6 * lum);\n    result = vec4(c, 1.);\n    return;\n  }\n  float edge = what == 255 ? 1. : 0.;\n  vec3 n = vec3(fact.xy * 2. - 1., 0.);\n  if (dot(n, n) < .001) {\n    n = vec3(0.);\n    soften = grain();\n  }\n  n.z = sqrt(max(0., 1. - dot(n, n)));\n  float near = 1. - smoothstep(.02, .2, far);\n  vec3 source = sun.w > 0. ? vec3(sun.xy - p, 60.) : vec3(moon.xy - p, 60.);\n  vec3 light = sunlight * (n.z > .999 ? .55 : facing(n, source));\n  vec3 warm = vec3(0.);\n  highp uvec2 cell = uvec2(at) / tile;\n  highp uint mask = near > 0. ? lit[cell.x].x & lit[cell.y].y : 0u;\n  for (int i = 0; mask != 0u; ++i, mask >>= 1) {\n    if ((mask & 1u) == 0u) continue;\n    vec4 lamp = lamps[i];\n    vec2 d = lamp.xy - p;\n    float r2 = dot(d, d) / (lamp.z * lamp.z);\n    if (r2 >= 1.) continue;\n    float strength = lamp.w * (1. - r2) * (1. - r2);\n    warm += lampColors[i].rgb * facing(n, vec3(d, .36 * lamp.z)) * strength;\n  }\n  warm *= near;\n  if (flash > 0.) light += flash * vec3(.5, .7, 1.) * (.4 + facing(n, vec3(-40., -200., 60.)));\n  vec3 c = base.rgb * (ambient * (1. + .07 * facing(n, vec3(0., -1., 0.))) + light + 1.15 * warm);\n  c += .10 * warm * smoothstep(.1, .55, base.rgb);\n  // Ink facing a lamp catches it along the outline.\n  vec3 all = .55 * light * power + warm;\n  float peak = max(all.r, max(all.g, all.b));\n  c = mix(c, all / max(peak, .001) * vec3(1., .96, .9), edge * min(.88, max(0., peak - .06) * 1.05));\n  if (what == 64) { // paper lanterns\n    c = mix(c, base.rgb * 1.35 + .16, power);\n    glow.rgb = base.rgb * base.rgb * power * .95;\n  } else if (what == 128) { // lamp glass\n    c = mix(c, vec3(1., .86, .48), power);\n    glow.rgb = vec3(1., .62, .2) * power;\n  } else if (what == 192) { // fire\n    c = base.rgb * 1.12;\n    glow.rgb = base.rgb * base.rgb * vec3(1., .72, .5) * (.5 + .5 * power);\n  }\n  // Air: the farther away, the more of it.\n  float air = far * 1.1;\n  c = mix(c, haze, clamp(air, 0., 1.));\n  result = vec4(min(c, 1.), 1.);\n}\n","shade.frag":"#version 300 es\nprecision highp float;\n// A soft shadow lying on whatever has been drawn so far. It multiplies.\nflat in vec4 vSpot, vBend;\nlayout(location=0) out vec4 paint;\nlayout(location=1) out vec4 facts;\nconst int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);\nvoid main() {\n  ivec2 at = ivec2(gl_FragCoord.xy);\n  vec2 d = (gl_FragCoord.xy - vSpot.xy - .5 * vSpot.zw) / (.5 * vSpot.zw);\n  float r = 1. - dot(d, d);\n  if (r <= 0.) discard;\n  float grain = (float(dots[(at.x & 3) + 4 * (at.y & 3)]) + .5) / 16.;\n  float deep = floor(min(1., r * vBend.y) * 3. + grain) / 3.;\n  paint = vec4(mix(vec3(1.), vec3(.56, .47, .60), deep * vBend.x), 1.);\n  facts = vec4(1.);\n}\n","sprite.frag":"#version 300 es\nprecision highp float;\nprecision highp sampler2D;\nuniform sampler2D atlas, relief;\nflat in highp ivec3 direct;\nflat in vec4 vSpot, vCut, vBend, vLook;\nlayout(location=0) out vec4 paint;\nlayout(location=1) out vec4 facts; // which way it faces, what it is, how far away\n\nconst int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);\n\nvoid main() {\n  ivec2 at = ivec2(gl_FragCoord.xy);\n  if (direct.z == 1) {\n    ivec2 pos = at + direct.xy;\n    vec4 c = texelFetch(atlas, pos, 0);\n    if (c.a < .5) discard;\n    paint = vec4(c.rgb, 1.);\n    facts = vec4(texelFetch(relief, pos, 0).rgb, vLook.y);\n    return;\n  }\n  ivec2 q = at - ivec2(vSpot.xy), full = ivec2(vCut.zw);\n  int kind = int(vBend.x), pad = int(vBend.y);\n  float a = vBend.z, b = vBend.w, away = vLook.y;\n  if (kind == 1) { // leg: the knee gives way, the foot slides\n    int foot = 15, tall = int(vSpot.w);\n    q.y = q.y < tall - foot ? q.y * (full.y - foot) / (tall - foot) : full.y - tall + q.y;\n    float down = clamp(float(q.y) / float(full.y - foot), 0., 1.);\n    q.x -= pad + int(round(a * down * down * (3. - 2. * down)));\n  } else if (kind == 2) { // cloth: tied at the top, the hem moves in the wind\n    float x = float(q.x), hem = clamp(float(q.y - pad) / float(full.y), 0., 1.);\n    float loose = sin(3.1416 * (x + 8.) / float(full.x + 16));\n    q.y -= pad + int(round(hem * loose * ((1. + .7 * b) * sin(x * .05 - a * 1.9) + b * 1.6 * sin(x * .11 - a * 5.3) - 2.2 * b)));\n  } else if (kind == 3) { // leaning by whole pixels\n    q.y -= pad + int(round((float(q.x) - .5 * float(full.x)) * a));\n  } else if (kind == 4) { // endless strip\n    q.x = int(mod(float(q.x) + a, float(full.x)));\n  } else if (kind == 5) { // ground: the nearer a row, the faster it passes\n    q.x = int(mod(floor(float(q.x) + a * (float(q.y) + b)), float(full.x)));\n    away = max(0., .2 * (1. - float(q.y) / 90.));\n    if (q.y >= full.y) q.y = 2 * full.y - 2 - q.y;\n  } else if (kind == 6) { // neck: as long as it has to be, never quite still. Its top hangs over by b.\n    float t = 1. - float(q.y) / vSpot.w;\n    q.x -= pad + int(round(b * t * t + (1. - t) * t * 3. * sin(a + 2. * t)));\n    q.y = q.y % full.y;\n  } else if (kind == 7) q.y = q.y % full.y; // repeated downwards\n  if (vLook.x > .5) q.x = full.x - 1 - q.x;\n  if (q.x < 0 || q.y < 0 || q.x >= full.x || q.y >= full.y) discard;\n  if (vLook.w > 0. && float(dots[(at.x & 3) + 4 * (at.y & 3)]) < vLook.w * 16.) discard;\n  ivec2 from = ivec2(vCut.xy) + q;\n  vec4 c = texelFetch(atlas, from, 0);\n  if (c.a < .5) discard;\n  vec3 r = texelFetch(relief, from, 0).rgb;\n  if (vLook.x > .5) r.x = 1. - r.x;\n  paint = vec4(mix(c.rgb, vec3(1.), vLook.z), 1.);\n  facts = vec4(r, away);\n}\n","sprite.vert":"#version 300 es\n// One picture from the atlas on whole art pixels. The canvas runs from top to\n// bottom until the very last pass turns it over.\nlayout(location=0) in vec4 spot; // left, top, width, height\nlayout(location=1) in vec4 cut;  // the same in the atlas\nlayout(location=2) in vec4 bend; // how it is bent, see sprite.frag\nlayout(location=3) in vec4 look; // mirrored, distance, white, faded\nuniform vec2 size;\nflat out vec4 vSpot, vCut, vBend, vLook;\nflat out ivec3 direct;\nvoid main() {\n  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);\n  // The shack, body and most small pictures are unmodified atlas cuts.\n  // Compute their source offset once per vertex instead of per pixel.\n  direct = ivec3(ivec2(cut.xy - spot.xy),\n    int(bend.x == 0. && look.x == 0. && look.z == 0. && look.w == 0.));\n  vSpot = spot;\n  vCut = cut;\n  vBend = bend;\n  vLook = look;\n  gl_Position = vec4((spot.xy + corner * spot.zw) / size * 2. - 1., 0., 1.);\n}\n"}
 
 // Where everything stands, in art pixels. The art's layout.json has the same numbers.
 const stage = {
@@ -2567,12 +2578,30 @@ function makePicture() {
     return i
   }
   f.shade = (x, y, rx, ry, strength = 1, hard = 2) => {
-    const i = row('shade'), s = f.sprites
+    const s = f.sprites, left = Math.round(x - rx) + f.dx, top = Math.round(y - ry) + f.dy
+    const w = Math.round(2 * rx), h = Math.round(2 * ry)
+    if (left + w <= 0 || left >= f.width || top + h <= 0 || top >= f.height) return
+    // Batch shadows across disjoint sprites. Stop at the first overlap:
+    // a shadow falling on a previous object must still darken that object.
+    let i
+    if (run?.type === 'sprite' && f.runs.length > 1) {
+      let j = run.first * 16
+      for (; j < f.count * 16; j += 16) {
+        if (left + w > s[j] && left < s[j] + s[j + 2] && top + h > s[j + 1] && top < s[j + 1] + s[j + 3]) break
+      }
+      if (j === f.count * 16) {
+        i = run.first++ * 16
+        s.copyWithin(i + 16, i, j)
+        f.runs[f.runs.length - 2].count++
+        f.count++
+      }
+    }
+    i ??= row('shade')
     s.fill(0, i, i + 16)
-    s[i] = Math.round(x - rx) + f.dx
-    s[i + 1] = Math.round(y - ry) + f.dy
-    s[i + 2] = Math.round(2 * rx)
-    s[i + 3] = Math.round(2 * ry)
+    s[i] = left
+    s[i + 1] = top
+    s[i + 2] = w
+    s[i + 3] = h
     s[i + 8] = strength
     s[i + 9] = hard
   }
@@ -2714,6 +2743,15 @@ uniform vec2 far;
 out vec4 result;
 void main() {
   vec2 x = vec2(far.x, 0.), y = vec2(0., far.y);
+  // Exactly 2:1 puts uv halfway between source pixels. The original
+  // separable kernel has weights .27, .23, .23, .27 on each axis there.
+  // Four hardware bilinear reads reproduce all sixteen contributions.
+  if (far.x < 0.) {
+    vec2 d = -far;
+    result = .25 * (texture(light, uv+d) + texture(light, uv-d)
+      + texture(light, uv+vec2(d.x,-d.y)) + texture(light, uv+vec2(-d.x,d.y)));
+    return;
+  }
   result = .16 * texture(light, uv)
          + .12 * (texture(light, uv+x) + texture(light, uv-x) + texture(light, uv+y) + texture(light, uv-y))
          + .09 * (texture(light, uv+x+y) + texture(light, uv-x+y) + texture(light, uv+x-y) + texture(light, uv-x-y));
@@ -2723,14 +2761,21 @@ const finishShader = `#version 300 es
 precision highp float;
 in vec2 uv;
 uniform sampler2D scene, glow1, glow2, glow3, glow4;
+uniform sampler2D low1, low2, low3, low4;
+uniform float fade;
 uniform vec2 shake;
 uniform float dark, red;
 out vec4 result;
 void main() {
   vec2 size = vec2(textureSize(scene, 0));
-  vec2 at = clamp(vec2(uv.x, 1. - uv.y) + shake / size, .5 / size, 1. - .5 / size);
-  vec3 c = texelFetch(scene, ivec2(at * size), 0).rgb;
+  vec2 pixel = clamp(vec2(gl_FragCoord.x, size.y - gl_FragCoord.y) + shake, vec2(.5), size - .5);
+  vec2 at = pixel / size;
+  vec3 c = texelFetch(scene, ivec2(pixel), 0).rgb;
   vec3 g = .55 * texture(glow1, at).rgb + .95 * texture(glow2, at).rgb + 1.05 * texture(glow3, at).rgb + 1.15 * texture(glow4, at).rgb;
+  if (fade > 0.) {
+    vec3 low = .55 * texture(low1, at).rgb + .95 * texture(low2, at).rgb + 1.05 * texture(low3, at).rgb + 1.15 * texture(low4, at).rgb;
+    g = mix(g, low, fade);
+  }
   float peak = max(g.r, max(g.g, g.b));
   c += (1. - c) * g / (1. + peak);
   vec2 edge = uv - .5;
@@ -2766,11 +2811,42 @@ function makeRenderer(gl, paint, relief) {
   const light = program(everywhere, shaders['light.frag'], ['paint', 'facts', 'noiseMap'])
   const air = program(shaders['air.vert'], shaders['air.frag'], ['noiseMap'])
   const blur = program(everywhere, blurShader, ['light'])
-  const finish = program(everywhere, finishShader, ['scene', 'glow1', 'glow2', 'glow3', 'glow4'])
+  const finish = program(everywhere, finishShader, ['scene', 'glow1', 'glow2', 'glow3', 'glow4', 'low1', 'low2', 'low3', 'low4'])
   const pictures = quads(4), specks = quads(3)
-  const painted = target(2, gl.NEAREST), scene = target(2), glows = [2, 4, 8, 16].map(() => target(1))
+  const painted = target(2, gl.NEAREST), scene = target(2)
+  const full = Array.from({ length: 4 }, () => target(1)), half = Array.from({ length: 4 }, () => target(1))
   const screen = { width: 1, height: 1, fbo: null }
   const fill = () => gl.drawArrays(gl.TRIANGLES, 0, 3)
+
+  // Each bit says which lamps reach a column or row. Intersecting the
+  // two in the fragment shader skips every lamp outside the current tile.
+  const lit = new Uint32Array(64)
+  function lights(f) {
+    lit.fill(0)
+    const dx = Math.ceil(f.width / 32), dy = Math.ceil(f.height / 32)
+    for (let i = 0; i < f.lampCount; i++) {
+      const x = f.lamps[i * 4] + f.margin, y = f.lamps[i * 4 + 1] + f.rise, r = f.lamps[i * 4 + 2]
+      const right = Math.min(31, Math.floor((x + r) / dx)), bottom = Math.min(31, Math.floor((y + r) / dy))
+      for (let j = Math.max(0, Math.floor((x - r) / dx)); j <= right; j++) lit[j * 2] |= 1 << i
+      for (let j = Math.max(0, Math.floor((y - r) / dy)); j <= bottom; j++) lit[j * 2 + 1] |= 1 << i
+    }
+    gl.uniform2ui(light.at('tile'), dx, dy)
+    gl.uniform2uiv(light.at('lit[0]'), lit)
+  }
+  function glow(levels, size, width, height) {
+    let from = scene.textures[1], w = width, h = height
+    for (const t of levels) {
+      fit(t, Math.ceil(width / size), Math.ceil(height / size))
+      size *= 2
+      pass(blur, t, [from])
+      const radius = w === 2 * t.width && h === 2 * t.height ? -1.04 : 1.4
+      gl.uniform2f(blur.at('far'), radius / w, radius / h)
+      fill()
+      from = t.textures[0]
+      w = t.width
+      h = t.height
+    }
+  }
 
   let printed
   return (f, quality = 0, board) => {
@@ -2780,24 +2856,25 @@ function makeRenderer(gl, paint, relief) {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, board)
       printed = board
     }
-    const width = screen.width = gl.drawingBufferWidth, height = screen.height = gl.drawingBufferHeight, coarse = quality ? 2 : 1
+    const width = screen.width = gl.drawingBufferWidth, height = screen.height = gl.drawingBufferHeight, fade = smooth(0, 1, quality)
     fit(painted, width, height)
     fit(scene, width, height)
-    glows.forEach((t, i) => fit(t, Math.ceil(width / (2 << i) / coarse), Math.ceil(height / (2 << i) / coarse)))
 
     pictures.fill(f.sprites, f.count)
     pass(sprite, painted, all)
     gl.clearColor(0, 0, 0, 0)
     gl.clear(gl.COLOR_BUFFER_BIT)
+    for (const shader of [shade, sprite]) {
+      gl.useProgram(shader.p)
+      gl.uniform2f(shader.at('size'), width, height)
+    }
+    gl.blendFunc(gl.DST_COLOR, gl.ZERO)
     for (const { type, first, count } of f.runs) {
       if (!count) continue
       const now = type === 'shade' ? shade : sprite
       gl.useProgram(now.p)
-      gl.uniform2f(now.at('size'), width, height)
-      if (type === 'shade') {
-        gl.enable(gl.BLEND)
-        gl.blendFunc(gl.DST_COLOR, gl.ZERO)
-      } else gl.disable(gl.BLEND)
+      if (type === 'shade') gl.enable(gl.BLEND)
+      else gl.disable(gl.BLEND)
       pictures.draw(first, count)
     }
     gl.disable(gl.BLEND)
@@ -2814,7 +2891,7 @@ function makeRenderer(gl, paint, relief) {
     for (const name of ['haze', 'ambient', 'sunlight', 'cloudLit', 'cloudShade']) gl.uniform3fv(u(name), sky[name])
     gl.uniform4fv(u('sun'), sky.sun)
     gl.uniform4fv(u('moon'), sky.moon)
-    gl.uniform1i(u('lampCount'), f.lampCount)
+    lights(f)
     gl.uniform4fv(u('lamps[0]'), f.lamps)
     gl.uniform4fv(u('lampColors[0]'), f.lampColors)
     fill()
@@ -2829,16 +2906,12 @@ function makeRenderer(gl, paint, relief) {
       gl.disable(gl.BLEND)
     }
 
-    let from = scene.textures[1], w = width, h = height
-    for (const t of glows) {
-      pass(blur, t, [from])
-      gl.uniform2f(blur.at('far'), 1.4 / w, 1.4 / h)
-      fill()
-      from = t.textures[0]
-      w = t.width
-      h = t.height
-    }
-    pass(finish, screen, [scene.textures[0], ...glows.map(t => t.textures[0])])
+    // Only draw both resolutions during the short crossfade.
+    if (fade < 1) glow(full, 2, width, height)
+    if (fade > 0) glow(half, 4, width, height)
+    const levels = fade === 1 ? half : full
+    pass(finish, screen, [scene.textures[0], ...levels.map(t => t.textures[0]), ...half.map(t => t.textures[0])])
+    gl.uniform1f(finish.at('fade'), fade === 1 ? 0 : fade)
     gl.uniform2f(finish.at('shake'), f.shakeX, f.shakeY)
     gl.uniform1f(finish.at('dark'), sky.lamps)
     gl.uniform1f(finish.at('red'), f.red)
@@ -2943,7 +3016,9 @@ function makePlace(f) {
   const wide = name => atlas[name][2]
   const place = { travel: 0, gait: 0, speed: 1, lift: 0, wind: 0, wheel: 0, update, behind, below, shack, roof, before }
 
-  function update(s, seconds) {
+  let sparse = 0
+  function update(s, seconds, quality = 0) {
+    sparse = smooth(2, 3, quality)
     const walking = s.tortoise.at === 'walk' ? 1 : 0
     place.speed += clamp(walking - place.speed, -1.4 * seconds, .8 * seconds)
     place.travel += stroll * place.speed * seconds
@@ -2966,10 +3041,15 @@ function makePlace(f) {
       const shift = place.travel * passing(y), first = Math.floor((-f.margin - 90 - shift) / gap), last = Math.floor((f.width - f.margin + 90 - shift) / gap)
       for (let n = first; n <= last; n++) {
         if (chance(lane0 + k, n) > full) continue
+        // The same half of the scenery fades on every frame, with its shadow.
+        const fade = (n + k) & 1 ? sparse : 0
+        if (fade === 1) continue
         const name = 'land/' + what[Math.floor(chance(lane0 + k + 40, n) * what.length)], x = n * gap + chance(lane0 + k + 80, n) * gap * .8 + shift
         const base = y + Math.round(3 * chance(lane0 + k + 120, n))
-        if (base < 450) f.shade(x + 4, base - 1, wide(name) * .55 + 3, 3 + wide(name) * .04, .8 * (1 - far * 2))
-        f.put(name, x, base, false, far)
+        const width = wide(name)
+        if (x + f.margin < -width || x + f.margin > f.width + width) continue
+        if (base < 450) f.shade(x + 4, base - 1, width * .55 + 3, 3 + width * .04, .8 * (1 - far * 2) * (1 - fade))
+        f.put(name, x, base, false, far, 0, fade)
       }
     })
   }
@@ -2991,11 +3071,13 @@ function makePlace(f) {
     s[i + 2] = f.width
     s[i + 3] = f.height - s[i + 1]
     f.bend(i, 5, -place.travel / (feet - horizon), sandTop - horizon)
-    marks.forEach((m, k) => {
+    if (sparse < 1) marks.forEach((m, k) => {
       const span = 380 + 60 * (k % 5), shift = place.travel * passing(m.y), half = 170
       for (let n = Math.floor((-f.margin - half - shift) / span); n <= Math.floor((f.width - f.margin + half - shift) / span); n++) {
         if (chance(k + 200, n) < .3) continue
-        f.put(m.name, n * span + chance(k + 260, n) * span * .7 + shift, m.y, chance(k + 320, n) > .5, m.y < 262 ? .16 : 0)
+        const x = n * span + chance(k + 260, n) * span * .7 + shift
+        if (x + f.margin < -half || x + f.margin > f.width + half) continue
+        f.put(m.name, x, m.y, chance(k + 320, n) > .5, m.y < 262 ? .16 : 0, 0, sparse)
       }
     })
     things(lanes, 0)
@@ -3254,7 +3336,7 @@ const foodNames = [, 'heel', 'crown', 'raw', 'patty', 'burnt', 'cheese', 'lettuc
 const guestNames = manners.map(m => m.name)
 const gearNames = ['', 'stove', 'drum', 'picks', 'net', 'baby0', 'plates', 'ui/heart1']
 
-function makeCast(f, place, guests) {
+function makeCast(f, place, guests, controls) {
   const spins = new Map(), mood = [0, 1, 2].map(() => ({ act: '', until: 0 }))
   const cast = { hear, stove, line, plates, gear, gifts, foods, cooks, bird, head, bubbles, mood, fright: 0, chew: 0, yuck: false, open: 0, mine: 0 }
   let now = 0
@@ -3481,7 +3563,9 @@ function makeCast(f, place, guests) {
       if (t <= 0) return
       let tall = 0
       for (let i = 0; i < g.size; i++) tall += foodHeight[g.order[i]]
-      const x = g.x, base = 191 + Math.round(2 * Math.sin(time * 2 + g.x)) + Math.round(6 * (1 - t)), h = tall + 12, shaky = g.no > 1.2 * second ? Math.round(2 * Math.sin(time * 50)) : 0
+      const x = g.x, h = tall + 12, shaky = g.no > 1.2 * second ? Math.round(2 * Math.sin(time * 50)) : 0
+      const base = Math.max(controls.view.top + h + 12 - f.dy,
+        191 + Math.round(2 * Math.sin(time * 2 + x)) + Math.round(6 * (1 - t)))
       f.put('bubble/foot', x + shaky, base, false, 1)
       const m = f.put('bubble/side', x + shaky, base - h, false, 1), q = f.sprites
       q[m + 3] = h
@@ -3516,11 +3600,11 @@ function makeAir(f, place) {
   let next = 0, now = 0, thin = 1, kitchen
   const roll = (a, b) => a + Math.random() * (b - a)
   function add(x, y, vx, vy, life, more) {
-    if (Math.random() > thin) return
     Object.assign(specks[next++ % most], { x, y, vx, vy, life, age: 0, kind: 0, w: 1, h: 1, grow: 0, pull: 0, drag: 0, r: 1, g: 1, b: 1, a: 1, glow: 0, seed: Math.random(), lit: true, wind: 0, blink: 0 }, more)
   }
   const dust = (x, y, n, power, size = 7) => {
     for (let i = 0; i < n; i++) {
+      if (Math.random() > thin) continue
       const side = roll(-1, 1)
       add(x + side * size, y - roll(0, 3), side * power, -roll(.1, .5) * power, roll(.5, 1.1), { kind: 1, w: roll(.6, 1.2) * size, grow: size * 1.1, drag: 2.4, r: .98, g: .87, b: .70, a: .95, wind: .3 })
     }
@@ -3622,7 +3706,7 @@ function makeAir(f, place) {
       const p = effects[i]
       if ((now - p.start) * 12 >= p.frames) effects.splice(i, 1)
     }
-    thin = budget >= 3 ? .4 : 1
+    thin = 1 - .55 * smooth(1, 2, budget)
     const wind = place.wind * 150
     for (const p of specks) {
       if (p.age >= p.life) continue
@@ -3654,7 +3738,7 @@ function makeAir(f, place) {
     for (const g of s.grill) if (g.x && Math.random() < seconds * 3.4) add(g.x + roll(-14, 14), g.y - 24, roll(-6, 6), -roll(16, 42), roll(.7, 1.6), { r: 1, g: roll(.45, .75), b: .15, glow: .9, drag: .3, lit: false, wind: 1 })
     // Sand in the wind, fireflies at night.
     const blow = Math.abs(place.wind)
-    if (blow > .1) for (let n = blow * 150 * seconds; n > Math.random(); n--) add(wind > 0 ? -f.margin - 10 : f.width - f.margin + 10, roll(120, 420), Math.sign(wind) * roll(280, 520), roll(-14, 14), 2.6, { w: Math.round(roll(2, 7)), r: 1, g: .86, b: .64, a: .75 })
+    if (blow > .1) for (let n = blow * 150 * thin * seconds; n > Math.random(); n--) add(wind > 0 ? -f.margin - 10 : f.width - f.margin + 10, roll(120, 420), Math.sign(wind) * roll(280, 520), roll(-14, 14), 2.6, { w: Math.round(roll(2, 7)), r: 1, g: .86, b: .64, a: .75 })
     if (f.sky.lamps > .6 && Math.random() < seconds * 2.2 * f.sky.lamps) add(roll(-f.margin, f.width - f.margin), roll(250, 410), roll(-9, 9), roll(-9, 3), roll(3, 6), { r: .85, g: 1, b: .42, glow: 1, lit: false, blink: roll(1.6, 3) })
   }
 
@@ -3694,10 +3778,31 @@ function makeControls() {
 
   const here = e => ({ x: e.clientX / state.unit - state.x, y: e.clientY / state.unit - state.y })
   // The two buttons sit in the corner of the right thumb.
-  state.actAt = () => ({ x: state.view.right - 48, y: state.view.bottom - 48 })
+  state.actAt = () => {
+    const { right, bottom } = state.view
+    const deck = stage.floor - Math.round(camera.y)
+    return { x: right - 48, y: Math.min(bottom - 37, Math.max(bottom - 48, deck + 39)) }
+  }
   state.jumpAt = () => ({ x: state.view.right - 122, y: state.view.bottom - 38 })
-  state.ringAt = () => touch.move == null ? { x: state.view.left + 66, y: state.view.bottom - 40 } : {
-    x: clamp(Math.round(touch.center), state.view.left + 58, state.view.right - 58), y: clamp(Math.round(touch.row), state.view.top + 26, state.view.bottom - 26)
+  state.ringAt = () => {
+    const { left, bottom } = state.view
+    const face = 95 - camera.x, chin = 341 - camera.rest
+    // Leave the mouth free. Use the sand below it on tablets and the
+    // space on either side on a short phone, even with a left notch.
+    let x = left + 66, y = bottom - 40
+    if (y - 24 < chin && Math.abs(x - face) < 103) {
+      if (bottom - 51 >= chin) y = chin + 24
+      else x = left + 58 <= face - 90 ? left + 58 : face + 103
+    }
+    if (touch.move != null) {
+      const tx = Math.round(touch.center), ty = Math.round(touch.row)
+      // Keep the ring below the counter when a finger slides upwards.
+      if (ty >= stage.floor - camera.y + 30 && (ty - 24 >= chin || Math.abs(tx - face) >= 103)) {
+        x = clamp(tx, left + 58, (left + state.view.right) / 2 - 58)
+        y = Math.min(ty, bottom - 26)
+      }
+    }
+    return { x, y }
   }
 
   function use(mode, what) {
@@ -3715,6 +3820,8 @@ function makeControls() {
   function reset() {
     keys.clear()
     touch.move = touch.jump = touch.act = point = tapped = signId = null
+    state.pad.direction = 0
+    state.pad.held = false
     state.direction = 0
     state.held = state.pressed = state.action = false
     state.down = ''
@@ -4008,8 +4115,7 @@ function sameKitchen(a, b) {
   return true
 }
 
-function makeSync(seat) {
-  const hosting = seat === 0
+function makeSync(seat, hosting = seat === 0) {
   const state = newKitchen()
   const saves = Array.from({ length: syncSpan }, () => newKitchen())
   const lanes = [0, 1, 2].map(() => ({
@@ -4042,7 +4148,7 @@ function makeSync(seat) {
     orders.length = 0
     dirty = Infinity
     clock = newest = state.tick
-    friends.length = 0
+    friends.length = offsets.length = 0
     waited = 0
   }
 
@@ -4085,7 +4191,7 @@ function makeSync(seat) {
   // screen with their own controller: `others` holds their buttons by seat.
   function step(input, others) {
     press(seat, input)
-    if (hosting && others) for (let id = 1; id < 3; id++) if (others[id]) press(id, others[id])
+    if (hosting && !seat && others) for (let id = 1; id < 3; id++) if (others[id]) press(id, others[id])
     return advance(quiet)
   }
 
@@ -4181,7 +4287,7 @@ function makeSync(seat) {
   // The last tick nobody's buttons can change any more.
   function settled() {
     let tick = state.tick
-    for (let id = 1; id < 3; id++) if (state.people[id]) tick = Math.min(tick, lanes[id].heard)
+    for (let id = 1; id < 3; id++) if (id !== seat && state.people[id]) tick = Math.min(tick, lanes[id].heard)
     return Math.max(tick, state.tick - syncLate)
   }
 
@@ -4287,7 +4393,8 @@ function makeRoom(game, inputs, audio, paper) {
   const prefix = 'partytrio-stack-', version = 1
   const room = {
     status: '', seat: 0, people: inputs.map(Boolean), sync: null, qr: null, drop: 0,
-    press, frame, local, available, entry,
+    press, frame, local, available, entry, interrupt,
+    get waiting() { return !!cover && host() },
     get canType() { return host() && !guests.some(Boolean) },
     get connected() { return room.status === 'host' || room.status === 'friend' },
     get line() {
@@ -4296,6 +4403,7 @@ function makeRoom(game, inputs, audio, paper) {
     }
   }
   let peer, upstream, code, token, url, timer, nextTry, deadline, copiedUntil
+  let cover, catchingUp = false
   let round, lastHost, lastPacket, lastSent, showing = false, registered = false
   const links = new Set(), guests = [null, null, null]
   const returning = new Map()
@@ -4329,8 +4437,9 @@ function makeRoom(game, inputs, audio, paper) {
       fieldY = y
       fieldUnit = unit
       // Leave the native editor at 16 CSS pixels to avoid iOS zoom on focus.
-      Object.assign(field.style, { left: (x - 60) * unit + 'px', top: (y - 12) * unit + 'px',
-        transform: 'scale(' + unit / 2 + ')' })
+      const scale = Math.max(unit / 2, .58)
+      Object.assign(field.style, { left: x * unit - 120 * scale + 'px', top: y * unit - 24 * scale + 'px',
+        transform: 'scale(' + scale + ')' })
       field.hidden = false
     }
   }
@@ -4441,6 +4550,8 @@ function makeRoom(game, inputs, audio, paper) {
   }
 
   function close(message = '') {
+    cover = null
+    catchingUp = false
     entry()
     const seat = room.seat
     room.status = message
@@ -4519,6 +4630,8 @@ function makeRoom(game, inputs, audio, paper) {
         const p = peer = host() ? new Peer(prefix + code, { config }) : new Peer({ config })
         p.on('connection', conn => {
           if (peer === p && host()) attach(conn)
+          else if (peer === p && cover?.lead === room.seat && cover.other === conn.peer &&
+            cover.key === conn.metadata?.key && !cover.link) attach(conn, true)
           else conn.close()
         })
         p.on('open', () => {
@@ -4541,13 +4654,17 @@ function makeRoom(game, inputs, audio, paper) {
       attach(peer.connect(prefix + code, { reliable: true, serialization: 'json' }))
     } catch { /* Signaling may have gone away during the call. */ }
   }
-  function attach(conn) {
+  function attach(conn, temporary = false) {
     if (!conn) return
-    const link = { conn, heard: now(), id: null, finished: 0 }
+    const link = { conn, heard: now(), id: null, finished: 0, temporary }
+    if (temporary) {
+      link.id = 3 - room.seat
+      cover.link = link
+    }
     links.add(link)
     conn.on('close', () => drop(link))
     conn.on('error', () => drop(link))
-    conn.on('data', msg => { if (links.has(link) && msg?.v === version) message(link, msg) })
+    conn.on('data', msg => { if (!temporary && links.has(link) && msg?.v === version) message(link, msg) })
     conn.on('open', () => {
       if (!links.has(link)) return
       try {
@@ -4556,17 +4673,22 @@ function makeRoom(game, inputs, audio, paper) {
         })
         channel.onmessage = e => receive(link, e.data)
         channel.onclose = channel.onerror = () => drop(link)
-        if (!host()) send(link, 'hello', { token })
+        if (temporary && cover?.lead === room.seat) room.sync.take(link.id, true)
+        if (!host() && !temporary) send(link, 'hello', { token })
       } catch { drop(link) }
     })
   }
   function drop(link) {
     if (!links.delete(link)) return
+    if (cover?.link === link) {
+      cover.link = null
+      if (cover.lead === room.seat && playing()) room.sync.take(link.id, false)
+    }
     if (upstream === link) upstream = null
     if (guests[link.id] === link) {
       guests[link.id] = null
       if (host()) {
-        returning.set(link.token, { seat: link.id, until: now() + 3000 })
+        returning.set(link.token, { seat: link.id, until: now() + (link.away || cover ? 120000 : 3000) })
         take(link.id, false)
       }
     }
@@ -4607,6 +4729,14 @@ function makeRoom(game, inputs, audio, paper) {
         take(id, true)
       }
       if (!link.id) return
+      if (m.type === 'away' || m.type === 'back') {
+        link.away = m.type === 'away'
+        link.heard = now()
+        take(link.id, !link.away)
+        return
+      }
+      if (m.type === 'covered' && cover?.lead === link.id && cover.until && m.key === cover.key &&
+          m.n === round.n && snapshot(m.s, m.s?.tick, false)) return finishCover(m.s)
       if (m.type === 'leave') return drop(link)
       if (m.type === 'play' && m.n === room.sync.match) start()
       if (m.type === 'done' && m.n === room.sync.match && room.sync.over) link.finished = m.n
@@ -4619,6 +4749,25 @@ function makeRoom(game, inputs, audio, paper) {
     if (upstream && upstream !== link) return
     if (m.type === 'full' && !upstream && !playing()) return close('full')
     if (m.type === 'here' && upstream && !playing()) lastHost = now()
+    if (link === upstream && m.n === round.n && valid(m.key, 16) && (m.type === 'cover' || m.type === 'home')) {
+      if (!snapshot(m.s, m.s?.tick, false)) return
+      if (m.type === 'cover') {
+        if (cover || !playing() || ![1, 2].includes(m.lead) ||
+            (m.other != null && (typeof m.other !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(m.other)))) return
+        cover = { key: m.key, lead: m.lead, other: m.other, dial: 0 }
+        resumeKitchen(m.s, room.seat === m.lead)
+      } else if (m.key === cover?.key) {
+        if (cover.link) drop(cover.link)
+        cover = null
+        resumeKitchen(m.s, false)
+      }
+      catchingUp = false
+      return
+    }
+    if (link === upstream && m.type === 'return' && cover?.lead === room.seat && m.key === cover.key) {
+      send(upstream, 'covered', { n: round.n, key: cover.key, s: save() })
+      return
+    }
     if (m.type !== 'roster' || ![1, 2].includes(m.id) || !trio(m.people, boolean) || !m.people[0] ||
         !count(m.n) || !boolean(m.again)) return
     if (!upstream) {
@@ -4641,16 +4790,78 @@ function makeRoom(game, inputs, audio, paper) {
     room.people = m.people
   }
 
+  // A sleeping phone cannot be relied on to run even a background timer.
+  // Give one present friend the kitchen for this round. The two guests
+  // use a direct channel while the original host is away. No seats change.
+  const save = () => ({ ...game.s, events: noEvents })
+  function resumeKitchen(state, leading) {
+    const sync = room.sync = makeSync(room.seat, leading)
+    sync.begin(round.n, state)
+    game.s = sync.state
+    lastPacket = -1
+    lastHost = now()
+  }
+
+  function interrupt(away) {
+    if (!room.connected || !room.sync?.match) return
+    if (!host()) {
+      if (!away) {
+        lastHost = now()
+        catchingUp = !cover
+        nextTry = 0
+      }
+      send(upstream, away ? 'away' : 'back')
+      return
+    }
+    if (away && !cover && playing()) {
+      const active = guests.filter(link => link && !link.away && room.people[link.id])
+      if (!active.length) return
+      cover = { lead: active[0].id, key: random(16) }
+      for (const link of active) {
+        const other = active.find(l => l !== link)
+        send(link, 'cover', { ...cover, n: round.n, s: save(), other: other?.conn.peer })
+      }
+    } else if (!away && cover) {
+      cover.until = now() + 4000
+      cover.ask = 0
+      check()
+    }
+  }
+  function finishCover(state) {
+    const key = cover.key
+    cover = null
+    resumeKitchen(state, true)
+    for (const link of guests) if (link) {
+      link.heard = now()
+      send(link, 'home', { key, s: save(), n: round.n })
+    }
+    for (const id of [1, 2]) room.sync.take(id, room.people[id])
+  }
+
   function check() {
-    if (!code) return
+    if (!code || (playing() && inputs[0].paused)) return
     const time = now()
+    if (cover && host()) {
+      if (time >= cover.until) finishCover(game.s)
+      else if (time >= cover.ask) {
+        send(guests[cover.lead], 'return', { key: cover.key })
+        cover.ask = time + 500
+      }
+      return
+    }
+    if (cover && cover.other && cover.lead !== room.seat && !cover.link && time >= cover.dial) {
+      cover.dial = time + 1000
+      try {
+        attach(peer.connect(cover.other, { reliable: true, serialization: 'json', metadata: { key: cover.key } }), true)
+      } catch { /* Retry while the temporary host is reachable. */ }
+    }
     for (const [key, seat] of returning) if (time >= seat.until) returning.delete(key)
     for (const link of links) {
       if (link.id == null && time - link.heard > 12000) drop(link)
       else if (host() && link.id && time - link.heard > 1000) take(link.id, false)
       if (link.id != null && !playing()) send(link, 'here')
     }
-    if (room.status === 'friend' && time - lastHost > 3000) {
+    if (!cover && room.status === 'friend' && time - lastHost > (catchingUp ? 12000 : 3000)) {
       if (playing()) return close()
       if (upstream) drop(upstream)
       room.status = 'finding'
@@ -4677,8 +4888,10 @@ function makeRoom(game, inputs, audio, paper) {
     const time = now()
     if (sync.over && time - lastSent < 250) return
     lastSent = time
-    if (host()) {
-      for (const link of guests) if (link) transmit(link, sync, time)
+    if (cover) {
+      if (cover.link) transmit(cover.link, sync, time)
+    } else if (host()) {
+      for (const link of guests) if (link && !link.away) transmit(link, sync, time)
     } else transmit(upstream, sync, time)
   }
 
@@ -4688,7 +4901,7 @@ function makeRoom(game, inputs, audio, paper) {
   function transmit(link, sync, time) {
     const ch = link?.channel
     if (ch?.readyState !== 'open' || ch.bufferedAmount > 20000) return
-    if (sync.over && (!host() || link.finished === sync.match)) return
+    if (sync.over && ((!host() && cover?.lead !== room.seat) || link.finished === sync.match)) return
     const p = sync.speak(time, link.id, link.packet ??= { v: version })
     if (p.s) {
       p.s = Object.assign(link.snapshot ??= {}, p.s)
@@ -4703,19 +4916,25 @@ function makeRoom(game, inputs, audio, paper) {
     try { p = JSON.parse(data) } catch { return }
     const sync = room.sync, time = now()
     if (p?.v !== version || p.n !== round.n || !p.n || !count(p.t)) return
-    if (host()) {
+    if (inputs[0].paused || link.away || (cover && link !== cover.link)) return
+    if (host() || cover?.lead === room.seat) {
       if (sync.over || !stamp(p.c) || !buttons(p.b) || p.t > sync.state.tick + 120) return
       link.heard = time
-      take(link.id, true)
+      if (host()) take(link.id, true)
       sync.hear(p, time, link.id)
       return
     }
     const first = sync.match !== p.n
-    if (link !== upstream || (!first && (sync.over || (p.t < lastPacket && !p.o))) ||
+    if (link !== (cover?.link ?? upstream) || (!first && (sync.over || (p.t < lastPacket && !p.o))) ||
         !trio(p.h, h => count(h) && h <= p.t) || !trio(p.b, buttons) || !boolean(p.o) ||
         (p.c != null && (!stamp(p.c) || !stamp(p.w))) ||
         ((first || p.o || p.t > sync.state.tick + 240) && !p.s) ||
         (p.s !== undefined && !snapshot(p.s, p.t, p.o))) return
+    if (catchingUp && !first) {
+      if (!p.s) return
+      sync.begin(p.n, p.s)
+    }
+    catchingUp = false
     lastPacket = p.t
     lastHost = time
     sync.hear(p, time)
@@ -4929,19 +5148,30 @@ function makeHud(f, controls, game, place, audio) {
 
     // Hearts on the left, coins on the right.
     const slide = Math.round(40 * (1 - smooth(0, .5, phase === 'play' ? age : 1)))
+    const neck = s.tortoise
+    const raised = neck.at !== 'walk' && phase === 'play' && left + 74 > f.margin + 41 &&
+      stage.floor - neck.need - 60 - camera.rest < top + 30
+    const ageOfPose = (s.tick - neck.since) / second
+    const space = !raised ? 0 : neck.at === 'stop' ? smooth(0, 1, ageOfPose) :
+      neck.at === 'hungry' ? 1 : 1 - smooth(3, 4, ageOfPose)
+    const hearts = left + space * Math.max(0, f.margin + 141 - left)
     for (let i = 0; i < 3; i++) {
       const lost = i >= 3 - s.angry, now = i === 3 - s.angry && hud.crack < .7, back = i === 2 - s.angry && hud.heal < .4
       const frame = back ? 1 : !lost ? 0 : now ? hud.crack < .12 ? 1 : hud.crack < .34 ? 2 : 3 : 4
-      f.put('ui/heart' + frame, left + 16 + 23 * i + (now ? Math.round(2 * Math.sin(time * 70)) : 0), top + 14 - slide, false, 1)
+      f.put('ui/heart' + frame, hearts + 16 + 23 * i + (now ? Math.round(2 * Math.sin(time * 70)) : 0), top + 14 - slide, false, 1)
     }
-    const edge = phase === 'over' && game.room.connected && age >= 1.6 ? boardX(mid, right) - 74 : right
+    // A twelve-layer order can reach right up to the coin counter.
+    const close = right - f.margin < 655 && camera.rest > 26
+    const edge = phase === 'over' && game.room.connected && age >= 1.6 ? boardX(mid, right) - 74 :
+      phase === 'play' && close ? f.margin + 419 : right
     coins(time, edge - 14, top + 14 - slide)
 
     if (hud.dayAge < 3.2 && phase === 'play') {
       const y = top - 4 - Math.round(62 * (hud.dayAge < .5 ? 1 - bounce(hud.dayAge / .5) : smooth(2.7, 3.2, hud.dayAge)))
-      dayBoard(mid - 53, y, s.day)
+      const center = close ? Math.min(mid, edge - 119) : mid
+      dayBoard(center - 53, y, s.day)
       // Two new foods hang below it from the second day on.
-      if (s.day > 1 && s.menu[0]) for (const i of [0, 1]) f.put(foodNames[s.menu[i]], mid - 25 + 50 * i, y + 72, false, 1)
+      if (s.day > 1 && s.menu[0]) for (const i of [0, 1]) f.put(foodNames[s.menu[i]], center - 25 + 50 * i, y + 72, false, 1)
     }
     if (phase === 'play') hands(s, id, target, time)
   }
@@ -5121,7 +5351,7 @@ function makeGame(controls, hooks) {
 
 // The song in three versions that run side by side, and one file with every
 // sound. Nothing plays before the first touch, because browsers want it so.
-function makeAudio() {
+function makeAudio(interrupt) {
   const base = artFolder.replace('art/', ''), fetched = name => fetch(base + name).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)
   const effectFile = fetched('sounds/effects.wav'), songs = ['day', 'night', 'storm']
   const loudness = .7, lead = .25, length = 64
@@ -5135,11 +5365,14 @@ function makeAudio() {
     else ctx.resume().catch(() => {})
   }
   function unlock() {
-    if (paused) return
+    if (paused || document.hidden) return
     if (!ctx) {
       const Context = window.AudioContext || window.webkitAudioContext
       if (!Context) return
       ctx = new Context({ latencyHint: 'interactive' })
+      ctx.addEventListener('statechange', () => {
+        if (ctx.state === 'interrupted') interrupt()
+      })
       try { navigator.audioSession && (navigator.audioSession.type = 'ambient') } catch { /* Only Safari has it. */ }
       const guard = ctx.createDynamicsCompressor()
       guard.threshold.value = -7
@@ -5158,7 +5391,6 @@ function makeAudio() {
     if (ctx.state !== 'running') ctx.resume().catch(() => {})
   }
   for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, unlock, { passive: true })
-  document.addEventListener('visibilitychange', () => pause(paused))
   async function prepare() {
     if (!ctx || !songFiles || buffers) return
     buffers = []
@@ -5340,7 +5572,7 @@ function makeWeather(f, place, day, audio) {
   }
 
   function rain(t, seconds, budget) {
-    const some = drops.length * t * (budget >= 2 ? .45 : 1), slant = 60 + place.wind * 330
+    const some = drops.length * t * (1 - .55 * smooth(1, 2, budget)), slant = 60 + place.wind * 330
     drops.forEach((d, i) => {
       if (d.y > d.end || d.y === 999) {
         if (i >= some) return void (d.y = 999)
@@ -5421,14 +5653,51 @@ const gl = canvas.getContext('webgl2', { alpha: false, depth: false, stencil: fa
 let render = makeRenderer(gl, ...art)
 const picture = makePicture(), day = makeDay(), place = makePlace(picture), air = makeAir(picture, place)
 const budget = makeFrameBudget(), controls = makeControls(), stayAwake = matchWakeLock()
-const guests = makeGuests(picture, place, controls), cast = makeCast(picture, place, guests)
-const audio = makeAudio(), weather = makeWeather(picture, place, day, audio)
+const guests = makeGuests(picture, place, controls), cast = makeCast(picture, place, guests, controls)
+const audio = makeAudio(interrupt), weather = makeWeather(picture, place, day, audio)
 const game = makeGame(controls, { start: () => { guests.reset(); hud.reset(); enterLandscape() }, over: () => audio.play('over', 320, -15, 1, .4) })
 const room = game.room = makeRoom(game, game.inputs, audio, art[0])
 const pollPads = makeGamepads(game.inputs, game, audio.unlock)
 const hud = makeHud(picture, controls, game, place, audio)
 const camera = { x: 0, y: 0, rows: 427, columns: 640, rest: 0, high: 70, shake: 0 }
-let clock = 0, last = null
+let clock = 0, last = null, quality = 0
+
+// Keep a stopped solo game at exactly the same tick, including its music.
+// The first touch back is only for waking up, never a jump or a throw.
+let upright = false, waiting = false, repaint = true
+function interrupt() {
+  last = null
+  waiting ||= game.phase !== 'title'
+  if (controls.paused) return
+  controls.paused = true
+  controls.reset()
+  audio.pause(true)
+  stayAwake(false)
+  room.entry()
+  room.interrupt(true)
+}
+function restore() {
+  if (!controls.paused || document.hidden || upright || gl.isContextLost() || waiting) return
+  last = null
+  controls.paused = false
+  controls.reset()
+  room.interrupt(false)
+  audio.pause(false)
+  repaint = true
+}
+function wake(e) {
+  if (!controls.paused || document.hidden || upright || gl.isContextLost() || e.repeat) return
+  if (waiting) e.stopImmediatePropagation()
+  waiting = false
+  restore()
+  audio.unlock()
+}
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, wake, true)
+addEventListener('blur', interrupt)
+addEventListener('focus', restore)
+addEventListener('pagehide', interrupt)
+addEventListener('pageshow', restore)
+document.addEventListener('visibilitychange', () => document.hidden ? interrupt() : restore())
 
 // The biggest whole number of screen pixels per art pixel that still shows the
 // whole kitchen. Whatever is left over shows more desert and more sky.
@@ -5447,17 +5716,18 @@ function resize() {
   canvas.style.left = css(x)
   canvas.style.top = '0px'
   // Hooks at the top, the tortoise's feet at the bottom.
-  camera.rest = Math.min(78, Math.round((450 - camera.rows) * .66))
+  camera.rest = Math.min(61, Math.round((450 - camera.rows) * .66))
   const style = getComputedStyle(document.body), inset = side => Math.ceil(parseFloat(style['padding' + side]) * dpr / scale) || 0
   controls.unit = scale / dpr
   controls.x = x / scale
   controls.y = 0
   controls.view = { left: inset('Left') - Math.floor(x / scale) + 2, top: inset('Top') + 2, right: camera.columns + Math.ceil(x / scale) - inset('Right') - 2, bottom: camera.rows - inset('Bottom') - 2 }
-  controls.paused = height > width
-  document.body.classList.toggle('upright', controls.paused)
+  upright = height > width
+  repaint = true
+  document.body.classList.toggle('upright', upright)
   document.querySelector('#turn').style.setProperty('--pixel', css(Math.max(1, Math.floor(width / 200))))
-  if (controls.paused) room.entry()
-  audio.pause(controls.paused)
+  if (upright || document.hidden) interrupt()
+  else restore()
   controls.reset()
 }
 resize()
@@ -5477,11 +5747,17 @@ function hear(s, e) {
 }
 
 function advance(seconds) {
+  if ((controls.paused && picture.sky) || room.waiting) return
   clock += seconds
   pollPads()
   controls.tick(seconds)
   audio.seat = game.seat
-  const goal = game.phase === 'title' ? camera.rest - camera.high : camera.rest
+  // Start lifting the camera while the tortoise is stopping. Even the
+  // widest open mouth (121 pixels tall) must clear the top on late nights.
+  const neck = game.s.tortoise
+  const nightTop = stage.floor - neck.need + 61 - 121 - controls.view.top - 3
+  const goal = game.phase === 'title' ? camera.rest - camera.high :
+    neck.at === 'walk' ? camera.rest : Math.min(camera.rest, nightTop)
   camera.y += (goal - camera.y) * Math.min(1, 4.5 * seconds)
   if (Math.abs(goal - camera.y) < .4) camera.y = goal
   camera.x = Math.floor((world.width - camera.columns) / 2)
@@ -5489,11 +5765,13 @@ function advance(seconds) {
   room.frame(seconds)
   day.update(game.s, seconds)
   picture.sky = day
-  place.update(game.s, seconds)
+  // Move one step in half a second. Never change an entire layer at once.
+  quality += clamp(budget.level - quality, -2 * seconds, 2 * seconds)
+  place.update(game.s, seconds, quality)
   guests.update(game.s, clock, game.phase === 'over' ? game.age : 0)
   hud.update(clock)
-  weather.update(game.s, seconds, budget.level)
-  air.update(game.s, seconds, budget.level)
+  weather.update(game.s, seconds, quality)
+  air.update(game.s, seconds, quality)
   audio.update(game.s, seconds, game.phase, day)
   camera.shake = Math.max(0, camera.shake - 2.6 * seconds)
   stayAwake(game.phase === 'play')
@@ -5537,17 +5815,20 @@ function draw(seconds = 0) {
   weather.draw()
   f.onGlass()
   hud.draw(s, seat, target, clock, seconds)
-  render(f, budget.level, room.qr)
+  render(f, quality, room.qr)
 }
 
 function frame(ms) {
   handle = requestAnimationFrame(frame)
   if (document.hidden || gl.isContextLost()) return
-  budget.sample(ms, game.phase === 'play', last == null)
-  const seconds = last == null ? 0 : Math.min(.1, (ms - last) / 1000)
-  last = ms
-  if (!controls.paused) advance(seconds)
-  else if (!picture.sky) advance(0)
+  if (controls.paused && !repaint) return
+  if (!controls.paused) budget.sample(ms, game.phase === 'play', last == null)
+  const seconds = controls.paused || last == null ? 0 : Math.min(.1, (ms - last) / 1000)
+  if (!controls.paused) {
+    last = ms
+    advance(seconds)
+  } else if (!picture.sky) advance(0)
+  repaint = false
   draw(seconds)
   if (box.isConnected && !box.className) {
     box.className = 'done'
@@ -5556,9 +5837,15 @@ function frame(ms) {
   }
 }
 let handle = requestAnimationFrame(frame)
-canvas.addEventListener('webglcontextlost', e => e.preventDefault())
-canvas.addEventListener('webglcontextrestored', () => render = makeRenderer(gl, ...art))
-document.addEventListener('visibilitychange', () => last = null)
+canvas.addEventListener('webglcontextlost', e => {
+  e.preventDefault()
+  interrupt()
+})
+canvas.addEventListener('webglcontextrestored', () => {
+  render = makeRenderer(gl, ...art)
+  repaint = true
+  restore()
+})
 
   </script>
 </body>

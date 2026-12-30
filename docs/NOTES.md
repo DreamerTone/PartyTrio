@@ -13,6 +13,9 @@ The owner wants detailed pixel art, few controls and almost no words. The old co
 - `stack/guests.js` draws arrivals and keeps up to four departures moving with the sand. `stepWithCues` checks the layer offsets for the burst and lower cheer. `hud.js` counts coins as they land. Run `node tools/test/guests.mjs out/` for the handoff and goodbye pictures.
 - `stack/room.js` shares the room by link, QR and typed code. `stack-pass` remembers the cook across a reload. The host assigns friends and extra controllers to free seats, with helpers in every empty seat.
 - `stack/sync.js` keeps 168 kitchen ticks and accepts late buttons for 96. It packs five directions, replays without repeating effects and eases corrections in `cast.js`. The host confirms the shared ending.
+- `loop.js` pauses the kitchen and audio until touch after an interruption. In a room a helper fills a guest's seat. While the host is away a friend runs the kitchen and returns its state over the reliable channel.
+- `render.js` limits light calculations to nearby lamps. `picture.js` batches shadows that can safely move earlier. The frame budget eases through half-resolution glow, less dust and rain, then fewer plants and no ground marks.
+- `tools/test/screens.mjs` captures the nine layouts. `frame.mjs` times a storm, `budget.mjs` checks all levels and `resume.mjs 60` tests a minute away. `node tools/art/launch.mjs` captures iOS launch images from the built loading screen.
 - `node tools/test/rooms.mjs out` exercises three browser windows using local signaling and real WebRTC. Set `WEBKIT` to a Playwright WebKit executable and `ROOM_ICE` to a JSON RTC configuration if the machine needs a relay.
 
 ## What the next game can share

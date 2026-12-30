@@ -7,8 +7,13 @@ layout(location=2) in vec4 bend; // how it is bent, see sprite.frag
 layout(location=3) in vec4 look; // mirrored, distance, white, faded
 uniform vec2 size;
 flat out vec4 vSpot, vCut, vBend, vLook;
+flat out ivec3 direct;
 void main() {
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+  // The shack, body and most small pictures are unmodified atlas cuts.
+  // Compute their source offset once per vertex instead of per pixel.
+  direct = ivec3(ivec2(cut.xy - spot.xy),
+    int(bend.x == 0. && look.x == 0. && look.z == 0. && look.w == 0.));
   vSpot = spot;
   vCut = cut;
   vBend = bend;

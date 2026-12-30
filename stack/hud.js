@@ -149,19 +149,30 @@ function makeHud(f, controls, game, place, audio) {
 
     // Hearts on the left, coins on the right.
     const slide = Math.round(40 * (1 - smooth(0, .5, phase === 'play' ? age : 1)))
+    const neck = s.tortoise
+    const raised = neck.at !== 'walk' && phase === 'play' && left + 74 > f.margin + 41 &&
+      stage.floor - neck.need - 60 - camera.rest < top + 30
+    const ageOfPose = (s.tick - neck.since) / second
+    const space = !raised ? 0 : neck.at === 'stop' ? smooth(0, 1, ageOfPose) :
+      neck.at === 'hungry' ? 1 : 1 - smooth(3, 4, ageOfPose)
+    const hearts = left + space * Math.max(0, f.margin + 141 - left)
     for (let i = 0; i < 3; i++) {
       const lost = i >= 3 - s.angry, now = i === 3 - s.angry && hud.crack < .7, back = i === 2 - s.angry && hud.heal < .4
       const frame = back ? 1 : !lost ? 0 : now ? hud.crack < .12 ? 1 : hud.crack < .34 ? 2 : 3 : 4
-      f.put('ui/heart' + frame, left + 16 + 23 * i + (now ? Math.round(2 * Math.sin(time * 70)) : 0), top + 14 - slide, false, 1)
+      f.put('ui/heart' + frame, hearts + 16 + 23 * i + (now ? Math.round(2 * Math.sin(time * 70)) : 0), top + 14 - slide, false, 1)
     }
-    const edge = phase === 'over' && game.room.connected && age >= 1.6 ? boardX(mid, right) - 74 : right
+    // A twelve-layer order can reach right up to the coin counter.
+    const close = right - f.margin < 655 && camera.rest > 26
+    const edge = phase === 'over' && game.room.connected && age >= 1.6 ? boardX(mid, right) - 74 :
+      phase === 'play' && close ? f.margin + 419 : right
     coins(time, edge - 14, top + 14 - slide)
 
     if (hud.dayAge < 3.2 && phase === 'play') {
       const y = top - 4 - Math.round(62 * (hud.dayAge < .5 ? 1 - bounce(hud.dayAge / .5) : smooth(2.7, 3.2, hud.dayAge)))
-      dayBoard(mid - 53, y, s.day)
+      const center = close ? Math.min(mid, edge - 119) : mid
+      dayBoard(center - 53, y, s.day)
       // Two new foods hang below it from the second day on.
-      if (s.day > 1 && s.menu[0]) for (const i of [0, 1]) f.put(foodNames[s.menu[i]], mid - 25 + 50 * i, y + 72, false, 1)
+      if (s.day > 1 && s.menu[0]) for (const i of [0, 1]) f.put(foodNames[s.menu[i]], center - 25 + 50 * i, y + 72, false, 1)
     }
     if (phase === 'play') hands(s, id, target, time)
   }

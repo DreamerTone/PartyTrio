@@ -9,11 +9,11 @@ function makeAir(f, place) {
   let next = 0, now = 0, thin = 1, kitchen
   const roll = (a, b) => a + Math.random() * (b - a)
   function add(x, y, vx, vy, life, more) {
-    if (Math.random() > thin) return
     Object.assign(specks[next++ % most], { x, y, vx, vy, life, age: 0, kind: 0, w: 1, h: 1, grow: 0, pull: 0, drag: 0, r: 1, g: 1, b: 1, a: 1, glow: 0, seed: Math.random(), lit: true, wind: 0, blink: 0 }, more)
   }
   const dust = (x, y, n, power, size = 7) => {
     for (let i = 0; i < n; i++) {
+      if (Math.random() > thin) continue
       const side = roll(-1, 1)
       add(x + side * size, y - roll(0, 3), side * power, -roll(.1, .5) * power, roll(.5, 1.1), { kind: 1, w: roll(.6, 1.2) * size, grow: size * 1.1, drag: 2.4, r: .98, g: .87, b: .70, a: .95, wind: .3 })
     }
@@ -115,7 +115,7 @@ function makeAir(f, place) {
       const p = effects[i]
       if ((now - p.start) * 12 >= p.frames) effects.splice(i, 1)
     }
-    thin = budget >= 3 ? .4 : 1
+    thin = 1 - .55 * smooth(1, 2, budget)
     const wind = place.wind * 150
     for (const p of specks) {
       if (p.age >= p.life) continue
@@ -147,7 +147,7 @@ function makeAir(f, place) {
     for (const g of s.grill) if (g.x && Math.random() < seconds * 3.4) add(g.x + roll(-14, 14), g.y - 24, roll(-6, 6), -roll(16, 42), roll(.7, 1.6), { r: 1, g: roll(.45, .75), b: .15, glow: .9, drag: .3, lit: false, wind: 1 })
     // Sand in the wind, fireflies at night.
     const blow = Math.abs(place.wind)
-    if (blow > .1) for (let n = blow * 150 * seconds; n > Math.random(); n--) add(wind > 0 ? -f.margin - 10 : f.width - f.margin + 10, roll(120, 420), Math.sign(wind) * roll(280, 520), roll(-14, 14), 2.6, { w: Math.round(roll(2, 7)), r: 1, g: .86, b: .64, a: .75 })
+    if (blow > .1) for (let n = blow * 150 * thin * seconds; n > Math.random(); n--) add(wind > 0 ? -f.margin - 10 : f.width - f.margin + 10, roll(120, 420), Math.sign(wind) * roll(280, 520), roll(-14, 14), 2.6, { w: Math.round(roll(2, 7)), r: 1, g: .86, b: .64, a: .75 })
     if (f.sky.lamps > .6 && Math.random() < seconds * 2.2 * f.sky.lamps) add(roll(-f.margin, f.width - f.margin), roll(250, 410), roll(-9, 9), roll(-9, 3), roll(3, 6), { r: .85, g: 1, b: .42, glow: 1, lit: false, blink: roll(1.6, 3) })
   }
 

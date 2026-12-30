@@ -8,7 +8,7 @@ uniform vec2 corner; // where the world begins on the canvas
 uniform float time, stars, power, storm, flash;
 uniform vec3 sky[4], haze, ambient, sunlight, cloudLit, cloudShade;
 uniform vec4 sun, moon; // x, y, radius, strength
-uniform int lampCount;
+uniform highp uvec2 lit[32], tile;
 uniform vec4 lamps[24];      // x, y, radius, strength
 uniform vec4 lampColors[24]; // rgb, 1 for fire
 layout(location=0) out vec4 result;
@@ -39,12 +39,16 @@ vec3 starlight(vec2 p) {
   float up = 1. - smoothstep(120., 270., p.y);
   float s = hash(p);
   float band = texture(noiseMap, p / vec2(340., 190.)).r;
-  float milky = exp(-pow((p.y - 150. + .42 * p.x - 60. * (band - .5)) / 34., 2.));
+  float stripe = (p.y - 150. + .42 * p.x - 60. * (band - .5)) / 34.;
+  float milky = exp(-stripe * stripe);
   if (s > .9972 - .006 * milky * band) c += vec3(.75, .85, 1.) * (.25 + .75 * hash(p + 9.)) * (.7 + .3 * sin(time * (1. + 4. * s) + s * 900.));
   // A few big ones, a whole cross of pixels.
   vec2 cell = floor(p / 46.), o = p - cell * 46. - floor(6. + 34. * vec2(hash(cell + 3.), hash(cell + 7.)));
-  float m = abs(o.x) + abs(o.y), blink = .6 + .4 * sin(time * 1.7 + 6. * hash(cell));
-  if (hash(cell) > .45 && min(abs(o.x), abs(o.y)) < .5 && m < 2.5) c += vec3(.9, .95, 1.) * (m < .5 ? 1. : m < 1.5 ? .55 * blink : .2 * blink);
+  float m = abs(o.x) + abs(o.y);
+  if (m < 2.5 && min(abs(o.x), abs(o.y)) < .5 && hash(cell) > .45) {
+    float blink = .6 + .4 * sin(time * 1.7 + 6. * hash(cell));
+    c += vec3(.9, .95, 1.) * (m < .5 ? 1. : m < 1.5 ? .55 * blink : .2 * blink);
+  }
   c += steps(milky * band * .5, 5.) * vec3(.16, .17, .34);
   return c * up * stars;
 }
@@ -113,16 +117,19 @@ void main() {
   vec3 source = sun.w > 0. ? vec3(sun.xy - p, 60.) : vec3(moon.xy - p, 60.);
   vec3 light = sunlight * (n.z > .999 ? .55 : facing(n, source));
   vec3 warm = vec3(0.);
-  for (int i = 0; i < lampCount; ++i) {
+  highp uvec2 cell = uvec2(at) / tile;
+  highp uint mask = near > 0. ? lit[cell.x].x & lit[cell.y].y : 0u;
+  for (int i = 0; mask != 0u; ++i, mask >>= 1) {
+    if ((mask & 1u) == 0u) continue;
     vec4 lamp = lamps[i];
     vec2 d = lamp.xy - p;
     float r2 = dot(d, d) / (lamp.z * lamp.z);
-    if (r2 >= 1. || lamp.w <= 0.) continue;
+    if (r2 >= 1.) continue;
     float strength = lamp.w * (1. - r2) * (1. - r2);
     warm += lampColors[i].rgb * facing(n, vec3(d, .36 * lamp.z)) * strength;
   }
   warm *= near;
-  light += flash * vec3(.5, .7, 1.) * (.4 + facing(n, vec3(-40., -200., 60.)));
+  if (flash > 0.) light += flash * vec3(.5, .7, 1.) * (.4 + facing(n, vec3(-40., -200., 60.)));
   vec3 c = base.rgb * (ambient * (1. + .07 * facing(n, vec3(0., -1., 0.))) + light + 1.15 * warm);
   c += .10 * warm * smoothstep(.1, .55, base.rgb);
   // Ink facing a lamp catches it along the outline.

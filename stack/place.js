@@ -29,7 +29,9 @@ function makePlace(f) {
   const wide = name => atlas[name][2]
   const place = { travel: 0, gait: 0, speed: 1, lift: 0, wind: 0, wheel: 0, update, behind, below, shack, roof, before }
 
-  function update(s, seconds) {
+  let sparse = 0
+  function update(s, seconds, quality = 0) {
+    sparse = smooth(2, 3, quality)
     const walking = s.tortoise.at === 'walk' ? 1 : 0
     place.speed += clamp(walking - place.speed, -1.4 * seconds, .8 * seconds)
     place.travel += stroll * place.speed * seconds
@@ -52,10 +54,15 @@ function makePlace(f) {
       const shift = place.travel * passing(y), first = Math.floor((-f.margin - 90 - shift) / gap), last = Math.floor((f.width - f.margin + 90 - shift) / gap)
       for (let n = first; n <= last; n++) {
         if (chance(lane0 + k, n) > full) continue
+        // The same half of the scenery fades on every frame, with its shadow.
+        const fade = (n + k) & 1 ? sparse : 0
+        if (fade === 1) continue
         const name = 'land/' + what[Math.floor(chance(lane0 + k + 40, n) * what.length)], x = n * gap + chance(lane0 + k + 80, n) * gap * .8 + shift
         const base = y + Math.round(3 * chance(lane0 + k + 120, n))
-        if (base < 450) f.shade(x + 4, base - 1, wide(name) * .55 + 3, 3 + wide(name) * .04, .8 * (1 - far * 2))
-        f.put(name, x, base, false, far)
+        const width = wide(name)
+        if (x + f.margin < -width || x + f.margin > f.width + width) continue
+        if (base < 450) f.shade(x + 4, base - 1, width * .55 + 3, 3 + width * .04, .8 * (1 - far * 2) * (1 - fade))
+        f.put(name, x, base, false, far, 0, fade)
       }
     })
   }
@@ -77,11 +84,13 @@ function makePlace(f) {
     s[i + 2] = f.width
     s[i + 3] = f.height - s[i + 1]
     f.bend(i, 5, -place.travel / (feet - horizon), sandTop - horizon)
-    marks.forEach((m, k) => {
+    if (sparse < 1) marks.forEach((m, k) => {
       const span = 380 + 60 * (k % 5), shift = place.travel * passing(m.y), half = 170
       for (let n = Math.floor((-f.margin - half - shift) / span); n <= Math.floor((f.width - f.margin + half - shift) / span); n++) {
         if (chance(k + 200, n) < .3) continue
-        f.put(m.name, n * span + chance(k + 260, n) * span * .7 + shift, m.y, chance(k + 320, n) > .5, m.y < 262 ? .16 : 0)
+        const x = n * span + chance(k + 260, n) * span * .7 + shift
+        if (x + f.margin < -half || x + f.margin > f.width + half) continue
+        f.put(m.name, x, m.y, chance(k + 320, n) > .5, m.y < 262 ? .16 : 0, 0, sparse)
       }
     })
     things(lanes, 0)

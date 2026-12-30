@@ -58,7 +58,7 @@ function makeWeather(f, place, day, audio) {
   }
 
   function rain(t, seconds, budget) {
-    const some = drops.length * t * (budget >= 2 ? .45 : 1), slant = 60 + place.wind * 330
+    const some = drops.length * t * (1 - .55 * smooth(1, 2, budget)), slant = 60 + place.wind * 330
     drops.forEach((d, i) => {
       if (d.y > d.end || d.y === 999) {
         if (i >= some) return void (d.y = 999)

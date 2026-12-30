@@ -5,7 +5,8 @@ function makeRoom(game, inputs, audio, paper) {
   const prefix = 'partytrio-stack-', version = 1
   const room = {
     status: '', seat: 0, people: inputs.map(Boolean), sync: null, qr: null, drop: 0,
-    press, frame, local, available, entry,
+    press, frame, local, available, entry, interrupt,
+    get waiting() { return !!cover && host() },
     get canType() { return host() && !guests.some(Boolean) },
     get connected() { return room.status === 'host' || room.status === 'friend' },
     get line() {
@@ -14,6 +15,7 @@ function makeRoom(game, inputs, audio, paper) {
     }
   }
   let peer, upstream, code, token, url, timer, nextTry, deadline, copiedUntil
+  let cover, catchingUp = false
   let round, lastHost, lastPacket, lastSent, showing = false, registered = false
   const links = new Set(), guests = [null, null, null]
   const returning = new Map()
@@ -47,8 +49,9 @@ function makeRoom(game, inputs, audio, paper) {
       fieldY = y
       fieldUnit = unit
       // Leave the native editor at 16 CSS pixels to avoid iOS zoom on focus.
-      Object.assign(field.style, { left: (x - 60) * unit + 'px', top: (y - 12) * unit + 'px',
-        transform: 'scale(' + unit / 2 + ')' })
+      const scale = Math.max(unit / 2, .58)
+      Object.assign(field.style, { left: x * unit - 120 * scale + 'px', top: y * unit - 24 * scale + 'px',
+        transform: 'scale(' + scale + ')' })
       field.hidden = false
     }
   }
@@ -159,6 +162,8 @@ function makeRoom(game, inputs, audio, paper) {
   }
 
   function close(message = '') {
+    cover = null
+    catchingUp = false
     entry()
     const seat = room.seat
     room.status = message
@@ -237,6 +242,8 @@ function makeRoom(game, inputs, audio, paper) {
         const p = peer = host() ? new Peer(prefix + code, { config }) : new Peer({ config })
         p.on('connection', conn => {
           if (peer === p && host()) attach(conn)
+          else if (peer === p && cover?.lead === room.seat && cover.other === conn.peer &&
+            cover.key === conn.metadata?.key && !cover.link) attach(conn, true)
           else conn.close()
         })
         p.on('open', () => {
@@ -259,13 +266,17 @@ function makeRoom(game, inputs, audio, paper) {
       attach(peer.connect(prefix + code, { reliable: true, serialization: 'json' }))
     } catch { /* Signaling may have gone away during the call. */ }
   }
-  function attach(conn) {
+  function attach(conn, temporary = false) {
     if (!conn) return
-    const link = { conn, heard: now(), id: null, finished: 0 }
+    const link = { conn, heard: now(), id: null, finished: 0, temporary }
+    if (temporary) {
+      link.id = 3 - room.seat
+      cover.link = link
+    }
     links.add(link)
     conn.on('close', () => drop(link))
     conn.on('error', () => drop(link))
-    conn.on('data', msg => { if (links.has(link) && msg?.v === version) message(link, msg) })
+    conn.on('data', msg => { if (!temporary && links.has(link) && msg?.v === version) message(link, msg) })
     conn.on('open', () => {
       if (!links.has(link)) return
       try {
@@ -274,17 +285,22 @@ function makeRoom(game, inputs, audio, paper) {
         })
         channel.onmessage = e => receive(link, e.data)
         channel.onclose = channel.onerror = () => drop(link)
-        if (!host()) send(link, 'hello', { token })
+        if (temporary && cover?.lead === room.seat) room.sync.take(link.id, true)
+        if (!host() && !temporary) send(link, 'hello', { token })
       } catch { drop(link) }
     })
   }
   function drop(link) {
     if (!links.delete(link)) return
+    if (cover?.link === link) {
+      cover.link = null
+      if (cover.lead === room.seat && playing()) room.sync.take(link.id, false)
+    }
     if (upstream === link) upstream = null
     if (guests[link.id] === link) {
       guests[link.id] = null
       if (host()) {
-        returning.set(link.token, { seat: link.id, until: now() + 3000 })
+        returning.set(link.token, { seat: link.id, until: now() + (link.away || cover ? 120000 : 3000) })
         take(link.id, false)
       }
     }
@@ -325,6 +341,14 @@ function makeRoom(game, inputs, audio, paper) {
         take(id, true)
       }
       if (!link.id) return
+      if (m.type === 'away' || m.type === 'back') {
+        link.away = m.type === 'away'
+        link.heard = now()
+        take(link.id, !link.away)
+        return
+      }
+      if (m.type === 'covered' && cover?.lead === link.id && cover.until && m.key === cover.key &&
+          m.n === round.n && snapshot(m.s, m.s?.tick, false)) return finishCover(m.s)
       if (m.type === 'leave') return drop(link)
       if (m.type === 'play' && m.n === room.sync.match) start()
       if (m.type === 'done' && m.n === room.sync.match && room.sync.over) link.finished = m.n
@@ -337,6 +361,25 @@ function makeRoom(game, inputs, audio, paper) {
     if (upstream && upstream !== link) return
     if (m.type === 'full' && !upstream && !playing()) return close('full')
     if (m.type === 'here' && upstream && !playing()) lastHost = now()
+    if (link === upstream && m.n === round.n && valid(m.key, 16) && (m.type === 'cover' || m.type === 'home')) {
+      if (!snapshot(m.s, m.s?.tick, false)) return
+      if (m.type === 'cover') {
+        if (cover || !playing() || ![1, 2].includes(m.lead) ||
+            (m.other != null && (typeof m.other !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(m.other)))) return
+        cover = { key: m.key, lead: m.lead, other: m.other, dial: 0 }
+        resumeKitchen(m.s, room.seat === m.lead)
+      } else if (m.key === cover?.key) {
+        if (cover.link) drop(cover.link)
+        cover = null
+        resumeKitchen(m.s, false)
+      }
+      catchingUp = false
+      return
+    }
+    if (link === upstream && m.type === 'return' && cover?.lead === room.seat && m.key === cover.key) {
+      send(upstream, 'covered', { n: round.n, key: cover.key, s: save() })
+      return
+    }
     if (m.type !== 'roster' || ![1, 2].includes(m.id) || !trio(m.people, boolean) || !m.people[0] ||
         !count(m.n) || !boolean(m.again)) return
     if (!upstream) {
@@ -359,16 +402,78 @@ function makeRoom(game, inputs, audio, paper) {
     room.people = m.people
   }
 
+  // A sleeping phone cannot be relied on to run even a background timer.
+  // Give one present friend the kitchen for this round. The two guests
+  // use a direct channel while the original host is away. No seats change.
+  const save = () => ({ ...game.s, events: noEvents })
+  function resumeKitchen(state, leading) {
+    const sync = room.sync = makeSync(room.seat, leading)
+    sync.begin(round.n, state)
+    game.s = sync.state
+    lastPacket = -1
+    lastHost = now()
+  }
+
+  function interrupt(away) {
+    if (!room.connected || !room.sync?.match) return
+    if (!host()) {
+      if (!away) {
+        lastHost = now()
+        catchingUp = !cover
+        nextTry = 0
+      }
+      send(upstream, away ? 'away' : 'back')
+      return
+    }
+    if (away && !cover && playing()) {
+      const active = guests.filter(link => link && !link.away && room.people[link.id])
+      if (!active.length) return
+      cover = { lead: active[0].id, key: random(16) }
+      for (const link of active) {
+        const other = active.find(l => l !== link)
+        send(link, 'cover', { ...cover, n: round.n, s: save(), other: other?.conn.peer })
+      }
+    } else if (!away && cover) {
+      cover.until = now() + 4000
+      cover.ask = 0
+      check()
+    }
+  }
+  function finishCover(state) {
+    const key = cover.key
+    cover = null
+    resumeKitchen(state, true)
+    for (const link of guests) if (link) {
+      link.heard = now()
+      send(link, 'home', { key, s: save(), n: round.n })
+    }
+    for (const id of [1, 2]) room.sync.take(id, room.people[id])
+  }
+
   function check() {
-    if (!code) return
+    if (!code || (playing() && inputs[0].paused)) return
     const time = now()
+    if (cover && host()) {
+      if (time >= cover.until) finishCover(game.s)
+      else if (time >= cover.ask) {
+        send(guests[cover.lead], 'return', { key: cover.key })
+        cover.ask = time + 500
+      }
+      return
+    }
+    if (cover && cover.other && cover.lead !== room.seat && !cover.link && time >= cover.dial) {
+      cover.dial = time + 1000
+      try {
+        attach(peer.connect(cover.other, { reliable: true, serialization: 'json', metadata: { key: cover.key } }), true)
+      } catch { /* Retry while the temporary host is reachable. */ }
+    }
     for (const [key, seat] of returning) if (time >= seat.until) returning.delete(key)
     for (const link of links) {
       if (link.id == null && time - link.heard > 12000) drop(link)
       else if (host() && link.id && time - link.heard > 1000) take(link.id, false)
       if (link.id != null && !playing()) send(link, 'here')
     }
-    if (room.status === 'friend' && time - lastHost > 3000) {
+    if (!cover && room.status === 'friend' && time - lastHost > (catchingUp ? 12000 : 3000)) {
       if (playing()) return close()
       if (upstream) drop(upstream)
       room.status = 'finding'
@@ -395,8 +500,10 @@ function makeRoom(game, inputs, audio, paper) {
     const time = now()
     if (sync.over && time - lastSent < 250) return
     lastSent = time
-    if (host()) {
-      for (const link of guests) if (link) transmit(link, sync, time)
+    if (cover) {
+      if (cover.link) transmit(cover.link, sync, time)
+    } else if (host()) {
+      for (const link of guests) if (link && !link.away) transmit(link, sync, time)
     } else transmit(upstream, sync, time)
   }
 
@@ -406,7 +513,7 @@ function makeRoom(game, inputs, audio, paper) {
   function transmit(link, sync, time) {
     const ch = link?.channel
     if (ch?.readyState !== 'open' || ch.bufferedAmount > 20000) return
-    if (sync.over && (!host() || link.finished === sync.match)) return
+    if (sync.over && ((!host() && cover?.lead !== room.seat) || link.finished === sync.match)) return
     const p = sync.speak(time, link.id, link.packet ??= { v: version })
     if (p.s) {
       p.s = Object.assign(link.snapshot ??= {}, p.s)
@@ -421,19 +528,25 @@ function makeRoom(game, inputs, audio, paper) {
     try { p = JSON.parse(data) } catch { return }
     const sync = room.sync, time = now()
     if (p?.v !== version || p.n !== round.n || !p.n || !count(p.t)) return
-    if (host()) {
+    if (inputs[0].paused || link.away || (cover && link !== cover.link)) return
+    if (host() || cover?.lead === room.seat) {
       if (sync.over || !stamp(p.c) || !buttons(p.b) || p.t > sync.state.tick + 120) return
       link.heard = time
-      take(link.id, true)
+      if (host()) take(link.id, true)
       sync.hear(p, time, link.id)
       return
     }
     const first = sync.match !== p.n
-    if (link !== upstream || (!first && (sync.over || (p.t < lastPacket && !p.o))) ||
+    if (link !== (cover?.link ?? upstream) || (!first && (sync.over || (p.t < lastPacket && !p.o))) ||
         !trio(p.h, h => count(h) && h <= p.t) || !trio(p.b, buttons) || !boolean(p.o) ||
         (p.c != null && (!stamp(p.c) || !stamp(p.w))) ||
         ((first || p.o || p.t > sync.state.tick + 240) && !p.s) ||
         (p.s !== undefined && !snapshot(p.s, p.t, p.o))) return
+    if (catchingUp && !first) {
+      if (!p.s) return
+      sync.begin(p.n, p.s)
+    }
+    catchingUp = false
     lastPacket = p.t
     lastHost = time
     sync.hear(p, time)

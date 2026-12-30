@@ -1,7 +1,9 @@
-# Job 19 done
+# Job 20 done
 
-- Coins spin out 45 ms apart and count on arrival with rising notes. Larger awards split across twelve coins.
-- A perfect stack gets a ring of bursts and a second, deeper cheer.
-- Guests wave or run in, jump down, hop or stamp twice and drift away with the sand.
+- Adjusted the camera, counters and thumb controls across nine sizes. Added iOS launch images.
+- Batched shadows, skipped distant lamps, reduced glow samples and eased all three quality changes.
+- Play and music wait for a touch after interruptions. Friends keep the kitchen running while the host is away.
 
-I used the happy and hop poses for waves and mirrored the side views for turns. The guest art has no front-facing pose.
+Crowded storm at 1180×820 in software WebKit, three paired runs, median ms/frame 47.38 → 32.38. Isolated passes with readback in ms were lights and particles 18 → 9, sprites 16 → 14, glow 5 → 5 and final blend 6 → 6.
+
+I couldn’t verify 60 fps, native interruptions or a Home Screen install on a physical iPad. The scheduled instructions reserve docs/NEXT.md for Claude, so Job 21 is still in docs/jobs/21.md.

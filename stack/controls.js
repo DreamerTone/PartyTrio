@@ -14,10 +14,31 @@ function makeControls() {
 
   const here = e => ({ x: e.clientX / state.unit - state.x, y: e.clientY / state.unit - state.y })
   // The two buttons sit in the corner of the right thumb.
-  state.actAt = () => ({ x: state.view.right - 48, y: state.view.bottom - 48 })
+  state.actAt = () => {
+    const { right, bottom } = state.view
+    const deck = stage.floor - Math.round(camera.y)
+    return { x: right - 48, y: Math.min(bottom - 37, Math.max(bottom - 48, deck + 39)) }
+  }
   state.jumpAt = () => ({ x: state.view.right - 122, y: state.view.bottom - 38 })
-  state.ringAt = () => touch.move == null ? { x: state.view.left + 66, y: state.view.bottom - 40 } : {
-    x: clamp(Math.round(touch.center), state.view.left + 58, state.view.right - 58), y: clamp(Math.round(touch.row), state.view.top + 26, state.view.bottom - 26)
+  state.ringAt = () => {
+    const { left, bottom } = state.view
+    const face = 95 - camera.x, chin = 341 - camera.rest
+    // Leave the mouth free. Use the sand below it on tablets and the
+    // space on either side on a short phone, even with a left notch.
+    let x = left + 66, y = bottom - 40
+    if (y - 24 < chin && Math.abs(x - face) < 103) {
+      if (bottom - 51 >= chin) y = chin + 24
+      else x = left + 58 <= face - 90 ? left + 58 : face + 103
+    }
+    if (touch.move != null) {
+      const tx = Math.round(touch.center), ty = Math.round(touch.row)
+      // Keep the ring below the counter when a finger slides upwards.
+      if (ty >= stage.floor - camera.y + 30 && (ty - 24 >= chin || Math.abs(tx - face) >= 103)) {
+        x = clamp(tx, left + 58, (left + state.view.right) / 2 - 58)
+        y = Math.min(ty, bottom - 26)
+      }
+    }
+    return { x, y }
   }
 
   function use(mode, what) {
@@ -35,6 +56,8 @@ function makeControls() {
   function reset() {
     keys.clear()
     touch.move = touch.jump = touch.act = point = tapped = signId = null
+    state.pad.direction = 0
+    state.pad.held = false
     state.direction = 0
     state.held = state.pressed = state.action = false
     state.down = ''

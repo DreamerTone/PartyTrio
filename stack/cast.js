@@ -4,7 +4,7 @@ const foodNames = [, 'heel', 'crown', 'raw', 'patty', 'burnt', 'cheese', 'lettuc
 const guestNames = manners.map(m => m.name)
 const gearNames = ['', 'stove', 'drum', 'picks', 'net', 'baby0', 'plates', 'ui/heart1']
 
-function makeCast(f, place, guests) {
+function makeCast(f, place, guests, controls) {
   const spins = new Map(), mood = [0, 1, 2].map(() => ({ act: '', until: 0 }))
   const cast = { hear, stove, line, plates, gear, gifts, foods, cooks, bird, head, bubbles, mood, fright: 0, chew: 0, yuck: false, open: 0, mine: 0 }
   let now = 0
@@ -231,7 +231,9 @@ function makeCast(f, place, guests) {
       if (t <= 0) return
       let tall = 0
       for (let i = 0; i < g.size; i++) tall += foodHeight[g.order[i]]
-      const x = g.x, base = 191 + Math.round(2 * Math.sin(time * 2 + g.x)) + Math.round(6 * (1 - t)), h = tall + 12, shaky = g.no > 1.2 * second ? Math.round(2 * Math.sin(time * 50)) : 0
+      const x = g.x, h = tall + 12, shaky = g.no > 1.2 * second ? Math.round(2 * Math.sin(time * 50)) : 0
+      const base = Math.max(controls.view.top + h + 12 - f.dy,
+        191 + Math.round(2 * Math.sin(time * 2 + x)) + Math.round(6 * (1 - t)))
       f.put('bubble/foot', x + shaky, base, false, 1)
       const m = f.put('bubble/side', x + shaky, base - h, false, 1), q = f.sprites
       q[m + 3] = h

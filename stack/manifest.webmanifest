@@ -3,6 +3,7 @@
   "short_name": "Stack Shack",
   "start_url": "/PartyTrio/stack-shack/",
   "scope": "/PartyTrio/stack-shack/",
+  "display_override": ["fullscreen", "standalone"],
   "display": "standalone",
   "orientation": "landscape",
   "theme_color": "#140d10",

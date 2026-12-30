@@ -59,7 +59,9 @@ try {
   assert(midway > 0 && midway < 12)
   assert.equal(await after(420), 12)
   const rates = await p.evaluate(() => notes)
-  assert.deepEqual(rates, Array.from({ length: 12 }, (_, i) => 1.059 ** i))
+  // WebKit and Node round the last bit of exponentiation differently.
+  assert.equal(rates.length, 12)
+  rates.forEach((rate, i) => assert(Math.abs(rate - 1.059 ** i) < 1e-12))
   await after(580, 'goodbye-1')
   await after(470, 'goodbye-2')
   await after(180, 'goodbye-3')
