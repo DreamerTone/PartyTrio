@@ -1,7 +1,7 @@
 # Job 30 in progress
 
-30 lossless 1536×1024 WebPs in `docs/look/fishy-business/parts/`.
-The river background, cats and clean bamboo baskets are ready to cut.
+32 lossless 1536×1024 WebPs in `docs/look/fishy-business/parts/`.
+River calm and sell are ready. I am adjusting tell to keep the white cat in place.
 I redid the alley cats because their feet extended below the table. I redid alley tell because the kitten's head dropped. River redos restored the bottom corner baskets and removed the tentacle from the closed dishes.
 
 # Job 28 done
