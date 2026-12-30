@@ -7,17 +7,17 @@ const scenes = {
   // The canal through the rainy town.
   alley: {
     sky: ['#1f2647', '#27345b', '#30436e', '#3b5480'].map(rgb), deep: ['#22355a', '#1d2c4e', '#182341'].map(rgb), bright: rgb('#c9d4ee'), stars: 0, streaks: 1,
-    before: [.86, .82, .9], dark: [.2, .22, .34], haze: rgb('#2b3b64'), speed: 34, rain: 1, far: 'far/town', quay: rgb('#1b2145'), edge: rgb('#344270'), front: rgb('#12152e')
+    before: [.86, .82, .9], dark: [.2, .22, .34], haze: rgb('#2b3b64'), speed: 34, shore: 292, hook: 508, rain: 1, far: 'far/town', quay: rgb('#1b2145'), edge: rgb('#344270'), front: rgb('#12152e')
   },
   // The lotus river at blue hour.
   river: {
     sky: ['#263063', '#4a4a86', '#8c6596', '#dd9a92'].map(rgb), deep: ['#5b5685', '#3b4573', '#29365f'].map(rgb), bright: rgb('#ffd9b8'), stars: .5, streaks: 1,
-    before: [.9, .82, .9], dark: [.24, .2, .32], haze: rgb('#5d5a8c'), speed: 26, rain: 0, far: 'far/hills', quay: rgb('#2a2f56'), edge: rgb('#4c4f80'), front: rgb('#1a1e3d')
+    before: [.9, .82, .9], dark: [.24, .2, .32], haze: rgb('#5d5a8c'), speed: 26, shore: 300, hook: 508, rain: 0, far: 'far/hills', quay: rgb('#2a2f56'), edge: rgb('#4c4f80'), front: rgb('#1a1e3d')
   },
   // The wide lake under the moon, where he lives.
   catfish: {
     sky: ['#1a2044', '#21264a', '#2c3c68', '#3a5680'].map(rgb), deep: ['#20506c', '#1b3f5f', '#16304f'].map(rgb), bright: rgb('#7fa9c9'), stars: 1, streaks: .8,
-    before: [.8, .84, .92], dark: [.18, .24, .32], haze: rgb('#27456a'), speed: 20, rain: 0, far: 'far/reeds', moon: [300, 150, 104, 1]
+    before: [.8, .84, .92], dark: [.18, .24, .32], haze: rgb('#27456a'), speed: 20, shore: 352, hook: 330, rain: 0, far: 'far/reeds', moon: [300, 150, 104, 1]
   }
 }
 const stalls = ['noodles', 'fish', 'lanterns', 'tea', 'fruit', 'masks']
@@ -77,7 +77,7 @@ function makeWorld(pen, paint, game, table) {
     R = L + glass[2]
     B = T + glass[3]
     // On a wide screen the banner hangs lower, so the bank moves down too.
-    shore = Math.max(292, T + 226)
+    shore = Math.max(scene.shore, T + scene.shore - 66)
     if (place !== world.place) enter(place)
     clock += seconds
     const news = playing ? newsNow(s) : 0, dark = news === DARK && s.phase !== TALLY && s.phase !== REVEAL
@@ -92,7 +92,7 @@ function makeWorld(pen, paint, game, table) {
     spin += ((push - world.swing) * 9 - spin * .7) * seconds
     world.swing += spin * seconds
     // On the title it hangs beside the sign, at the table between the two cats on the left.
-    world.hook += ((playing ? 508 : 1010) - world.hook) * Math.min(1, seconds * 1.4)
+    world.hook += ((playing ? scene.hook : 1010) - world.hook) * Math.min(1, seconds * 1.4)
     world.lantern = [world.hook + 190 * Math.sin(world.swing), T + 8 + 190 * Math.cos(world.swing)]
     gone += seconds * scene.speed * (tunnel ? 1.6 : 1)
     fill()
