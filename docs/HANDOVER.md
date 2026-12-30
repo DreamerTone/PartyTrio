@@ -124,3 +124,6 @@ The owner went to sleep on 30 December at 01:47 with these words: all three plac
 - [x] Live on `main`
 - [x] Job 32 audio: the loudest moment
 - [x] Job 32: fresh eyes, WebKit once more
+- [x] Checked the live release `890ea85` in Chromium from the title through packing to the first BUY or LIAR screen. The moving gallery and workbook share all 478 numbers. Sound and music played from the gallery. Speed on a physical iPad remains unverified.
+
+Wait for the owner’s feedback on Fishy Business. Start Pass the Smudge only when the owner says they’re happy.
