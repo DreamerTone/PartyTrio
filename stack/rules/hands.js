@@ -28,16 +28,15 @@ function useHand(s, c, n) {
       c.wait = s.tick + Math.round(.13 * second)
       return toss(s, kind, -1, { from: 'tray', which, by })
     }
+    if (!mayUse(s, by, kind)) return
     if (isRaw(kind)) return layOnGrill(s, kind, by)
     if (s.guests[c.seat].at === 'wait') toss(s, kind, c.seat, { from: 'tray', which, by, off: slip(s) })
   }
-  if (what === hand.turn && which < 6) turn(s, c, which)
+  if (what === hand.turn && which < 3 && mayUse(s, by, RAW)) turn(s, c, which)
   if (what === hand.pat && which < 3) pat(s, c, which)
-  if (what === hand.take && s.tray[which]) pickUp(s, c, { kind: s.tray[which], quality: 1 }, x, y)
-  if (what === hand.fork && which < 6) {
-    const w = s.warm[which - 3]
-    const piece = which < 3 ? lift(s, s.grill[which], by) : w.kind ? { ...w } : null
-    if (which >= 3) w.kind = 0
+  if (what === hand.take && s.tray[which] && (s.tortoise.at === 'hungry' || mayUse(s, by, s.tray[which]))) pickUp(s, c, { kind: s.tray[which], quality: 1 }, x, y)
+  if (what === hand.fork && which < 3 && mayUse(s, by, RAW)) {
+    const piece = lift(s, s.grill[which], by)
     if (piece) pickUp(s, c, piece, x, y)
   }
   if (what === hand.peel && which < 3 && s.guests[which].at === 'wait' && s.plates[which].count > 1) pickUp(s, c, removeTop(s.plates[which]), x, y)

@@ -8,7 +8,7 @@ const source = [
   'const atlas = ' + read('art/atlas.json'),
   'const sounds = ' + read('sounds/effects.json'),
   'const shaders = ' + JSON.stringify(shaders),
-  ...['stage', 'food', 'tower', 'grill', 'guests', 'tortoise', 'gifts', 'hands', 'hint', 'kitchen'].map(name => read('rules/' + name + '.js')),
+  ...['stage', 'food', 'tower', 'grill', 'guests', 'tortoise', 'gifts', 'stations', 'hands', 'hint', 'kitchen'].map(name => read('rules/' + name + '.js')),
   read('tutor.js'),
   read('../game/screen.js'),
   ...['picture', 'gl', 'render', 'day', 'place', 'guests', 'cast', 'air', 'controls', 'tray', 'gamepads', 'sync', 'room', 'hud', 'game', 'audio', 'weather', 'loop'].map(name => read(name + '.js'))

@@ -5,7 +5,7 @@ function newKitchen(seed = 0x42554e, people = [true, false, false], ease = 0) {
     tick: 0, seed, people: [...people], events: [], winner: -1, ease,
     day: 1, clock: 0, coins: 0, served: 0, angry: 0, streak: 0, seated: 0, nextGuest: 1.5 * second,
     cooks: [0, 1, 2].map(newCook), foods: Array.from({ length: 24 }, newFood), plates: [0, 1, 2].map(newPlate),
-    grill: [0, 1, 2].map(newPlace), warm: [0, 1, 2].map(newWarm), guests: [0, 1, 2].map(newGuest),
+    grill: [0, 1, 2].map(newPlace), guests: [0, 1, 2].map(newGuest),
     tray: Array(10).fill(0), fresh: Array(10).fill(0),
     bird: { at: 'away', seat: 0, since: 0, wait: 12 * second }, tortoise: newTortoise(),
     gear: Array(8).fill(0), gifts: Array.from({ length: 3 }, newGift), choosing: 0, since: 0,

@@ -3,7 +3,7 @@
 import { load } from './load.mjs'
 export const kinds = { afk: null, child: [1.5, .16, 0], novice: [.95, .07, .1], decent: [.62, .03, .35], good: [.42, .012, .75] }   // seconds per tap, how often it's the wrong one, how often he drags instead of tapping
 export function person(K, kind, id, seed) {
-  const [pace, wrong, drag] = kinds[kind] ?? [9e9, 0, 0]; let r = (seed * 7919 + id * 104729 + 1) >>> 0, wait = 0, plan = []
+  const [pace, wrong, drag] = kinds[kind] ?? [9e9, 0, 0]; let r = (seed * 7919 + id * 104729 + 1) >>> 0, wait = 0, plan = [], panel = 1
   const rnd = () => (r = (Math.imul(1664525, r) + 1013904223) >>> 0) / 4294967296
   return s => {
     if (!kinds[kind]) return 0
@@ -11,6 +11,9 @@ export function person(K, kind, id, seed) {
     if (--wait > 0) return 0
     const night = s.tortoise.at === 'hungry'; wait = Math.round(pace * (night ? .42 : 1) * (.6 + .8 * rnd()) * K.second)
     let h = K.hint(s, id); if (!h) { wait = 20; return 0 }
+    // Alone he has to switch between the grill and the bowls first.
+    const needs = h.what === K.hand.turn || (h.what === K.hand.toss && K.isRaw(s.tray[h.which])) ? 1 : h.what === K.hand.toss ? 6 : panel
+    if (!night && !s.choosing && needs !== panel && s.people.filter(Boolean).length < 2) { panel = needs; wait = Math.round(.5 * pace * K.second); return 0 }
     if (rnd() < (night ? .55 : wrong) && h.what === K.hand.toss) h = { what: h.what, which: Math.floor(rnd() * s.tray.filter(Boolean).length) }
     if (h.what === K.hand.toss && !night && !K.isRaw(s.tray[h.which]) && rnd() < drag) { const p = s.plates[s.cooks[id].seat], top = K.towerTop(p); plan = [K.packHand(K.hand.drop, 0, top.x - p.offs[Math.max(0, p.count - 1)] * .6 + (rnd() + rnd() - 1) * 7, top.y - 24)]; wait = Math.round(.35 * K.second); return K.packHand(K.hand.take, h.which, 320, 380) }
     return K.packHand(h.what, h.which)

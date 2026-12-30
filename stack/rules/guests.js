@@ -13,14 +13,13 @@ const visits = [0, 1, 3, 2, 4, 5]
 const newGuest = i => ({ x: stage.seats[i].guest, kind: 0, at: 'gone', order: Array(most).fill(0), size: 0, left: 0, patience: 1, since: 0, seen: 0, no: 0, peek: 0 })
 
 const arrivals = [CHEESE, LETTUCE, TOMATO, BACON, PICKLE, ONION, EGG, MUSHROOM, RING, AVOCADO, PINEAPPLE, CHILI]
-// Two new foods a day. Ten trays are the most, so later on the oldest ones take
-// turns, and whoever comes in gets the place of the one who leaves.
+// Two new foods a day. More than five cold ones don't fit in the bowls, so later
+// on the old ones take turns, and whoever comes in gets the place of the one who leaves.
 function fillTrays(s) {
-  const known = arrivals.slice(0, 2 * s.day), menu = []
-  for (let i = known.length - 1; i >= 0 && menu.length < 2; i--) menu.push(known[i])
-  for (const kind of [CHEESE, LETTUCE, BACON, EGG, TOMATO, PICKLE, ONION]) if (known.includes(kind) && !menu.includes(kind) && menu.length < 6) menu.push(kind)
-  const rest = known.filter(kind => !menu.includes(kind))
-  while (menu.length < 8 && rest.length) menu.push(rest.splice(Math.floor(random(s) * rest.length), 1)[0])
+  const known = arrivals.slice(0, 2 * s.day), menu = known.filter(recipeOf), cool = known.filter(kind => !recipeOf(kind)), pick = cool.splice(-2)
+  for (const kind of [CHEESE, LETTUCE]) if (cool.includes(kind)) pick.push(...cool.splice(cool.indexOf(kind), 1))
+  while (pick.length < 5 && cool.length) pick.push(cool.splice(Math.floor(random(s) * cool.length), 1)[0])
+  menu.push(...pick)
   const old = [...s.tray], hot = menu.filter(recipeOf).sort((a, b) => a - b), cold = menu.filter(kind => !recipeOf(kind)).sort((a, b) => arrivals.indexOf(a) - arrivals.indexOf(b))
   const row = [RAW, ...hot.map(kind => recipeOf(kind)[0]), ...cold, CROWN]
   // Same number of trays as yesterday: everything that stays keeps its place.
@@ -54,7 +53,7 @@ function seatGuest(s, i) {
   // The new kind comes first on his day.
   g.kind = !n ? visits[known - 1] : visits[Math.floor(random(s) * known)]
   const { size, calm, black, hides } = manners[g.kind]
-  g.size = s.day === 1 ? [3, 4, 4, 5, 5][Math.min(4, n)] : clamp(3 + Math.ceil(s.day * .8) + size + Math.floor(random(s) * 2), 4, 12)
+  g.size = s.day === 1 ? [3, 4, 4, 5, 5][Math.min(4, n)] : clamp(3 + Math.ceil(s.day * .8) + size + Math.floor(random(s) * 2), 4, 10)
   g.order.fill(0)
   writeOrder(s, g.size, black).forEach((kind, k) => g.order[k] = kind)
   const day = s.day === 1 ? 1.35 : Math.max(.4, 1.14 - .08 * s.day)
