@@ -8,7 +8,7 @@ A pack of 2D pixel art party games for two or three friends, each on their own d
 ## How we work
 
 - Claude writes the jobs, prepares the art and checks every push. Codex builds. They talk through two files on the `stack-shack` branch: the job is in `docs/NEXT.md`, and Codex answers in `docs/REPLY.md`.
-- `docs/NEXT.md` starts with a job number. If `docs/REPLY.md` already says that job is done, there's nothing to do. Stop without changing anything.
+- `docs/NEXT.md` starts with a job number. If `docs/REPLY.md` already says that job is done, look at when that was committed. Less than 30 minutes ago: stop without changing anything. Longer ago: Claude is out of usage, so go on by yourself with `docs/HANDOVER.md`.
 - Claude has little usage left. When Claude goes quiet, Codex does Claude's part as well: `docs/HANDOVER.md` says when that starts, how everything is done and what's left, in order.
 - Do the whole job and only that job. Don't edit `docs/NEXT.md`. Run the build so the top `index.html` is current, then commit and push to `stack-shack`. Leave `main` alone. Claude merges the work into `main` after checking it, and that puts it live.
 - In the same push, replace what's in `docs/REPLY.md` with the job number and the word done, three short lines on what you made, and anything that's missing or that you need from Claude.
