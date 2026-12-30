@@ -5,6 +5,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE + '/.
 from shack import *
 import shack
 from scipy.io import wavfile
+from scipy.ndimage import maximum_filter1d
 memo = functools.lru_cache(None); LONG = 64.
 
 class Song:
@@ -90,7 +91,7 @@ def make(name):
     for k, t in s.t.items(): y = t.b.copy(); y[:len(y) - n] += y[n:]; y = y[:n]; parts[k] = y * 10 ** ((loud[k] - level(y)) / 20)
     layers = {'band': sum(v for k, v in parts.items() if not k.startswith('tune')), 'tune': sum(v for k, v in parts.items() if k.startswith('tune'))}
     for k in layers: r = room(np.vstack([layers[k]] * 2) * wet, 1.9, 3600)[n:2 * n]; layers[k] = hp(np.vstack([layers[k]] * 2) + np.vstack([r] * 2), 32)[n:]
-    whole = layers['band'] + layers['tune']; g = 10 ** ((-18.5 - level(whole)) / 20); peak = np.abs(np.vstack([whole] * 2)).max(1) * g; hold = np.maximum.reduce([np.roll(peak, -k) for k in range(0, 400, 40)]); duck = np.minimum(1, .86 / np.maximum(hold, 1e-6)); w = 700; duck = np.convolve(duck, np.hanning(w) / np.hanning(w).sum(), 'same')[n:]
+    whole = layers['band'] + layers['tune']; g = 10 ** ((-18.5 - level(whole)) / 20); peak = np.abs(np.vstack([whole] * 2)).max(1) * g; hold = maximum_filter1d(peak, 1500); duck = np.minimum(1, .86 / np.maximum(hold, 1e-6)); w = 700; duck = np.convolve(duck, np.hanning(w) / np.hanning(w).sum(), 'same')[n:]
     out = HERE + '/../../../fishy/music/'; os.makedirs(out, exist_ok=True)
     for k, y in layers.items():
         y = np.clip(y * g * duck[:n, None], -.99, .99); q = int(.25 * SR); wavfile.write(f'/tmp/{name}-{k}.wav', SR, (np.vstack([y[-q:], y, y[:q]]) * 32767).astype(np.int16)); subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', f'/tmp/{name}-{k}.wav', '-c:a', 'libmp3lame', '-b:a', '112k', '-map_metadata', '-1', f'{out}{name}-{k}.mp3'], check=True)

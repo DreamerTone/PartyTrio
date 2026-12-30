@@ -17,7 +17,7 @@ async function picture(name) {
 }
 let paint = makePaint(gl)
 const pen = makePen(paint), controls = makeControls(canvas), stayAwake = matchWakeLock()
-let shade = 0, clock = 0, last = null, repaint = true, upright = false, waiting = false, safe = { left: 12, right: 12, top: 8, bottom: 8 }, glass = [0, 0, 1536, 1024], loaded = null, loading = null
+let shade = 0, veil = 0, clock = 0, last = null, repaint = true, upright = false, waiting = false, safe = { left: 12, right: 12, top: 8, bottom: 8 }, glass = [0, 0, 1536, 1024], loaded = null, loading = null
 const game = makeGame(controls, { start: () => { table.reset(); showPlace() }, over: won => audio.over(won), clock: () => clock })
 const table = makeTable(pen, game), panels = makePanels(pen, controls, game, table, paint), audio = makeAudio(game, table)
 const room = game.room = makeRoom(game, game.inputs, audio)
@@ -35,6 +35,9 @@ async function showPlace() {
   if (loaded === name || loading === name) return
   loading = name
   await bring(name)
+  if (loading !== name) return
+  // Not before it's dark, so nobody sees the pictures change.
+  for (let i = 0; i < 40 && veil < 1 && loaded && !document.hidden; i++) await new Promise(done => setTimeout(done, 16))
   if (loading !== name) return
   if (loaded) for (const file of filesOf(loaded)) paint.dropSheet(file.replace(/\.\w+$/, ''))
   loaded = name
@@ -125,6 +128,9 @@ function draw(seconds) {
   controls.begin()
   panels.set(glass, world, safe)
   panels.draw(s, clock, seconds)
+  // It gets dark for a moment while we walk to the next place.
+  veil = clamp(veil + seconds * (loading ? 5 : -3), 0, 1)
+  if (veil) pen.put('soft/dot', glass[0] + glass[2] / 2, glass[1] + glass[3] / 2, { sx: glass[2] / 8, sy: glass[3] / 8, tint: [.06, .04, .05], alpha: veil })
   paint.flush()
 }
 function frame(ms) {

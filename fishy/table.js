@@ -16,7 +16,8 @@ function makeTable(pen, game) {
   const puffs = [], coins = [], notes = []
   let clock = 0, act = null, bite = null
   const table = { force: (id, mood) => { cats[id].forced = mood }, looks, update, hear, draw, front, slotOf, headOf, tableNow, reset, who: id => who(id), talks: id => cats[id].mood === 'sell', get act() { return act }, get clock() { return clock }, coins, notes, zoom: 1, dark: 0, flash: 0, shake: 0, rainy: 1, omen: 0, gulp: 0 }
-  function tableNow() { return tables[placeNames[game.s.place]] }
+  // The place whose pictures are here, also while the next one is on its way.
+  function tableNow() { return tables[pen.place] }
   // Whoever sits in our own seat's place is seat 0, everybody else stays put.
   function slotOf(id) { return id === 3 ? 2 : id === 0 ? game.seat - 1 : id - 1 }
   const who = id => id < 3 && (game.s.people[id] || id === 0) ? guestsOf[id] : tableNow().cats[slotOf(id)]
@@ -263,7 +264,7 @@ function makeTable(pen, game) {
   }
 
   function draw(s) {
-    if (s.place === 2) drawFish(s)
+    if (pen.place === 'catfish') drawFish(s)
     for (let id = 0; id < seats; id++) if (id !== game.seat) drawCat(s, id)
     if (game.phase === 'title') return
     for (let id = 0; id < seats; id++) if (id !== game.seat && id !== s.seller) drawDish(s, id)
