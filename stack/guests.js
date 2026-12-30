@@ -1,37 +1,3 @@
-// Serving clears the plate inside the tick. Remember the first crooked layer
-// just long enough to choose the artwork and sound, including on a replay.
-// Nothing is added to the kitchen or to the network save.
-const firstCrooked = [0, 0, 0]
-function stepWithCues(s, inputs) {
-  for (let i = 0; i < s.plates.length; i++) {
-    const p = s.plates[i]
-    let j = 0
-    while (j < p.count && Math.abs(p.offs[j]) < 2) j++
-    firstCrooked[i] = j < p.count ? j + 1 : Infinity
-  }
-  const events = stepKitchen(s, inputs)
-  for (const e of events) if (e.type === 'served') {
-    const g = s.guests[e.id]
-    const i = s.plates.findIndex(p => p.at === 'away' && p.since === s.tick + 2 * second && Math.abs(p.x - e.x) <= 27)
-    if (i < 0) continue
-    // A final layer can land right beside the guest on the serving tick.
-    // Its event gives the new layer number, kind and exact height.
-    const p = s.plates[i]
-    let kept = g.size, straight = true
-    for (const hit of events) {
-      if (hit.type !== 'perfect' && hit.type !== 'stack') continue
-      if (hit.id > g.size || hit.value !== g.order[hit.id - 1] || Math.abs(hit.x - p.x) > 24) continue
-      let y = p.y - plateHeight
-      for (let j = 0; j < hit.id; j++) y -= foodHeight[g.order[j]]
-      if (hit.y !== y) continue
-      kept = Math.min(kept, hit.id - 1)
-      if (hit.type === 'stack') straight = false
-    }
-    e.straight = straight && firstCrooked[i] > kept
-  }
-  return events
-}
-
 // A guest has a place on the sand even after the kitchen reuses the seat.
 function makeGuests(f, place, controls) {
   const leaving = [], seats = stage.seats.map(() => ({}))
@@ -115,7 +81,7 @@ function makeGuests(f, place, controls) {
       let x = g.x, pose = 'wait'
       if (g.at === 'wait') {
         if ((s.tick - g.since) / second < seat.land) return
-        if (g.no > 1.2 * second || g.left < g.patience * .25) pose = 'cross'
+        if (g.no || g.left < g.patience * .25) pose = 'cross'
         else if ((time * 1.1 + i * .7) % 3.4 < .14) pose = 'blink'
       } else if (g.at === 'eat') {
         const left = (g.since - s.tick) / second

@@ -15,6 +15,7 @@ function newKitchen(seed = 0x42554e, people = [true, false, false], ease = 0) {
   return s
 }
 
+const dayLength = () => 120 * second
 function random(s) {
   s.seed = (Math.imul(1664525, s.seed) + 1013904223) >>> 0
   return s.seed / 4294967296
@@ -35,7 +36,11 @@ function stepKitchen(s, hands) {
   s.events.length = 0
   if (s.winner >= 0) return s.events
   s.tick++
-  if (!s.choosing) s.clock++
+  // The sun follows the guests: it goes down while the last ones eat.
+  if (!s.choosing) {
+    const waiting = s.guests.filter(g => g.at === 'wait').length
+    s.clock = Math.min(s.clock + 1.7, dayLength() * (s.tortoise.at === 'walk' ? (s.seated - waiting * .6) / quota(s) : 1))
+  }
   blow(s)
   for (const c of s.cooks) {
     if (c.marker) c.marker--
@@ -106,5 +111,5 @@ function shoo(s, by) {
   b.since = s.tick
   b.wait = Math.round((16 + 12 * random(s)) * second)
   s.coins++
-  emit(s, 'shoo', s.plates[b.seat].x, stage.floor, 1, by)
+  emit(s, 'shoo', s.plates[b.seat].x, stage.floor, 1, b.seat, by)
 }

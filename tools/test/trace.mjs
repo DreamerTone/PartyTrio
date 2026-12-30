@@ -1,8 +1,0 @@
-import { load } from './load.mjs'
-const K = load(), seed = +(process.argv[2] ?? 1000), back = +(process.argv[3] ?? 12), N = ['-', 'heel', 'crown', 'RAW', 'PATTY', 'BURNT', 'chee', 'lett', 'toma', 'onio', 'pick', 'rbac', 'BACON', 'regg', 'EGG', 'mush', 'ring', '', 'PICK', 'bbac', 'begg', 'avoc', 'pine', 'hash', 'chil']
-const s = K.newKitchen(seed, [false, false, false]), log = []; let storms = 0
-for (let t = 0; t < 900 * 240 && s.winner < 0; t++) {
-  const ev = K.stepKitchen(s, [null, null, null]).filter(e => !['jump', 'land', 'step'].includes(e.type)).map(e => e.type + (e.id >= 0 ? e.id : '') + (typeof e.value === 'number' && N[e.value] && e.value ? ':' + N[e.value] : ''))
-  if (ev.length || t % 240 === 0) log.push((t / 240).toFixed(1).padStart(6) + ' ' + s.cooks.map(c => { const b = s.brains[c.id]; return `${c.id}(${c.x.toFixed(0)},${(262 - c.y).toFixed(0)}) ${c.plate >= 0 ? 'P' + c.plate : c.food >= 0 ? N[s.foods[c.food].kind] : '.'} ${b.act}${b.act === 'fetch' ? ' ' + N[b.kind] : ''}>${b.goal.toFixed(0)}${b.high ? '^' : ''}` }).join('|') + ' || ' + s.plates.filter(p => K.usable(p)).map(p => p.at[0] + p.x.toFixed(0) + ':' + p.kinds.slice(0, p.count).map(k => N[k]).join('+')).join(' ; ') + ' || ' + s.grill.filter(g => g.x).map(g => N[g.kind]).join(',') + ' || ' + s.guests.filter(g => g.at === 'wait').map(g => g.order.slice(0, g.size).map(k => N[k]).join('+') + ' ' + (g.left / 240).toFixed(0)).join(' ; ') + ' >> ' + ev.join(' '))
-  if (ev.some(e => e.startsWith('storm')) && ++storms <= +(process.argv[4] ?? 1)) { console.log('day', s.day); const from = t / 240 - back; console.log(log.filter(l => +l.slice(0, 6) >= from).join('\n')) }
-}

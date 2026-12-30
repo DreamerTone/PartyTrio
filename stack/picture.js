@@ -30,6 +30,10 @@ function makePicture() {
   }
   // From here on everything sits on the glass, not in the world.
   f.onGlass = () => { f.dx = f.dy = 0 }
+  f.inWorld = () => {
+    f.dx = f.margin
+    f.dy = f.rise
+  }
   // x and y say where the picture's own anchor goes.
   f.put = (name, x, y, mirror = false, far = 0, white = 0, fade = 0) => {
     const a = atlas[name], i = row('sprite'), s = f.sprites

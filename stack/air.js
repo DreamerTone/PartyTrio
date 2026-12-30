@@ -67,42 +67,38 @@ function makeAir(f, place) {
     enter(s)
     const { type, x, y, value } = e
     switch (type) {
-      case 'jump': dust(x, y, 3, 26, 4); break
-      case 'land':
-        // Let the dust spread out from the leading foot, clear of the tail.
-        if (value > 260) effect('dust', x + 13 * s.cooks[e.id].facing, y - 11)
-        break
-      case 'boing': ring(x, y, 20, .25); break
+      case 'boing': ring(112, 200, 20, .25); break
       case 'stack': crumble(value, x, y, 3, 60); break
       case 'perfect':
         effect('burst', x, y - 6, 4)
         crumble(value, x, y, 2, 50)
         break
-      case 'pinned': sparks(x, y, 10, 90, 1, .8, .4); break
+      case 'steady': sparks(x, y, 8, 70, 1, .9, .6); ring(x, y, 26, .25); break
+      case 'flip': sparks(x, y, 7, 80, 1, .7, .3); break
+      case 'steal': case 'gulp': crumble(value, x, y, 5, 80); break
+      case 'shoo': dust(x, y, 5, 40, 5); break
       case 'splat':
         crumble(value, x, y, 7, 110)
         dust(x, y, 4, 30, 4)
         if (splatOf[value]) stains.push({ name: 'splat/' + splatOf[value], x, y, age: 0 })
         break
-      case 'netted': ring(x, y, 16, .22); break
       case 'topple': ring(x, y, 34, .3, 1, .7, .5); break
       case 'grab': case 'catch': ring(x, y, 11, .16); break
       case 'ready': sparks(x, y, 14, 110, 1, .86, .4); ring(x, y, 24, .3, 1, .9, .5); break
       case 'burnt': for (let i = 0; i < 12; i++) steam(x, y, 1); break
-      case 'fed': effect('love', 87, 280, 9); crumble(value, 80, 321, 6, 70); break
-      case 'gulp': crumble(value, x, y, 4, 60); break
+      case 'fed': case 'yum': {
+        const night = s.tortoise.at === 'hungry'
+        if (type === 'yum' || !night) effect('love', night ? 104 : 87, night ? 172 : 280, 9)
+        crumble(value, night ? 112 : 80, night ? 200 : 321, 6, 70)
+        break
+      }
       case 'served':
         sparks(x, y - 40, 26, 170, 1, .84, .35, .8)
         ring(x, y - 30, 40, .35, 1, .9, .5)
-        if (e.straight) effect('halo', x, y - 31, 6)
         break
-      case 'chomp':
-        effect('love', 111, y - s.tortoise.need - 43, 9)
-        for (let k = 1; k < 9; k++) crumble([1, 4, 7, 8][k % 4], x, y - 18 * k, 4, 150)
-        ring(x, y - 60, 60, .4)
-        break
-      case 'snort': for (let i = 0; i < 14; i++) add(x + roll(-16, 4), y - roll(90, 150), roll(60, 190), roll(-16, 16), roll(.5, 1), { kind: 1, w: roll(4, 8), grow: 13, drag: 1.6, r: .96, g: .96, b: .98, a: .7 }); break
-      case 'set': effect('poof', x, y - (value === NET ? netHeight : 24)); break
+      case 'medals': if (value === 26) effect('halo', x, y - 31, 6); break
+      case 'fedup': for (let k = 0; k < 4; k++) effect('love', 70 + 16 * k, 160 - 9 * (k % 2), 9); ring(96, 190, 60, .4); break
+      case 'set': effect('poof', x, y - 24); break
       case 'clean': effect('poof', x, y - 16); break
       case 'lost': dust(x, feet, 3, 20, 5)
     }

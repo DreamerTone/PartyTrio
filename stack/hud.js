@@ -1,16 +1,13 @@
-// What sits on the glass: the big sign, buttons, hearts, coins. And the small
-// hints inside the kitchen that show what the button would do right now.
-const actIcons = { line: 'grab', food: 'grab', take: 'grab', layer: 'grab', pick: 'grab', gift: 'grab', plate: 'lift', stack: 'stack', grill: 'grill', throw: 'throw', down: 'down', feed: 'feed', set: 'set' }
-
+// What sits on the glass: the big sign, buttons, hearts, coins.
 function makeHud(f, controls, game, place, audio) {
-  const hud = { draw, inKitchen, hear, update, reset, coins: 0, pop: 1, crack: 0, dayAge: 9, heal: 9 }
+  const hud = { draw, hear, update, reset, coins: 0, pop: 1, crack: 0, dayAge: 9, heal: 9 }
   const wide = name => atlas[name][2], high = name => atlas[name][3]
   const bounce = t => t >= 1 ? 1 : 1 - Math.pow(1 - t, 3) * Math.cos(t * 9)
 
   function hear(e, time) {
     if (e.type === 'storm' || e.type === 'sulk') hud.crack = 0
     if (e.type === 'served') pay(e, time)
-    if (e.type === 'chomp') hud.pop = 0
+    if (e.type === 'fedup' || e.type === 'shoo') hud.pop = 0
     if (e.type === 'heal') hud.heal = 0
     if (e.type === 'open') hud.dayAge = 0
   }
@@ -18,11 +15,10 @@ function makeHud(f, controls, game, place, audio) {
   // Keep the full award in transit. For a reward over twelve, share its
   // extra points across the twelve arrivals instead of crediting them early.
   const flights = [], flight = .81, gap = .045
-  let day, takingOrders, landed = -1
+  let day, landed = -1
   function reset() {
     flights.length = 0
     day = game.s.day
-    takingOrders = game.s.clock < dayLength(day)
     hud.coins = game.s.coins
     landed = -1
   }
@@ -40,10 +36,7 @@ function makeHud(f, controls, game, place, audio) {
 
   function update(time) {
     const { s, phase } = game
-    // Settle at closing time once. Guests still waiting after last orders
-    // can pay for their burgers before the tortoise stops for supper.
-    if (phase !== 'play' || s.winner >= 0 || day !== s.day || s.tortoise.at !== 'walk' ||
-        (takingOrders && s.clock >= dayLength(s.day))) {
+    if (phase !== 'play' || s.winner >= 0 || day !== s.day) {
       reset()
       return
     }
@@ -89,38 +82,6 @@ function makeHud(f, controls, game, place, audio) {
     }
   }
 
-  // ---------- inside the kitchen
-  function inKitchen(s, id, target, time) {
-    const c = s.cooks[id], lift = place.lift
-    if (game.phase !== 'play') return
-    const close = s.cooks.some(o => o !== c && Math.abs(o.x - c.x) < 28 && Math.abs(o.y - c.y) < 35)
-    if (c.marker || !c.did || close || game.people > 1 || game.room.connected) {
-      const hop = Math.abs(Math.sin(time * 4)) * 3
-      const n = game.room.sync?.nudge[id]
-      const x = c.x + Math.round(n?.x ?? 0), y = c.y + Math.round(n?.y ?? 0) + lift - hop
-      const above = y - (busy(c) ? 96 : 76) - (c.plate >= 0 ? stackHeight(s.plates[c.plate]) : 0)
-      f.put('ui/you' + id, x, Math.max(controls.view.top + 8 - f.dy, above), false, 1)
-    }
-    if (c.gear && target.act === 'set') {
-      f.put(gearNames[c.gear], target.x, c.y + lift, false, 0, .3 + .2 * Math.sin(time * 8), .5)
-    }
-    // Keyboards and controllers have no picture on the glass, so the key shows
-    // up beside the thing itself until it has been used a few times.
-    if (controls.mode === 'touch' || controls.mode === 'point' || !target.act || (controls.used[target.act] ?? 0) > 2) return
-    if (!tutor.ready && (s.choosing || tutor.shown > .05 || (!c.did && s.day === 1))) return
-    const at = whereIs(s, c, target)
-    if (at) f.put(controls.mode === 'pad' ? 'ui/pad-bite' : 'ui/key-bite', at.x, at.y - 16 - Math.abs(Math.round(3 * Math.sin(time * 5))) + lift, false, 1)
-  }
-  function whereIs(s, c, { act, i }) {
-    if (act === 'line') return { x: lineX(s, i), y: stage.line.y - 14 }
-    if (act === 'food') return { x: s.foods[i].x, y: s.foods[i].y - 10 }
-    if (act === 'take' || act === 'grill') return { x: s.grill[i].x, y: s.grill[i].y - 40 }
-    if (act === 'plate' || act === 'layer' || act === 'stack') return { x: s.plates[i].x, y: stackTop(s.plates[i]).y - 18 }
-    if (act === 'gift') return { x: s.gifts[i].x, y: s.gifts[i].y - 74 }
-    if (act === 'pick') return { x: s.gear[i].x, y: s.gear[i].y - 36 }
-    return { x: c.x + 22 * c.facing, y: c.y - 58 }
-  }
-
   // ---------- on the glass
   function button(name, x, y, enabled) {
     const down = controls.down === name, picture = 'ui/' + name
@@ -130,7 +91,7 @@ function makeHud(f, controls, game, place, audio) {
 
   const boardX = (mid, right) => Math.min(mid + 216, right - 76)
 
-  function draw(s, id, target, time, seconds) {
+  function draw(s, time, seconds) {
     const { left, right, top, bottom } = controls.view, mid = Math.round((left + right) / 2), { phase, age } = game
     for (const k of ['pop', 'crack', 'dayAge', 'heal']) hud[k] += seconds
     controls.signs.length = 0
@@ -151,32 +112,22 @@ function makeHud(f, controls, game, place, audio) {
 
     // Hearts on the left, coins on the right.
     const slide = Math.round(40 * (1 - smooth(0, .5, phase === 'play' ? age : 1)))
-    const neck = s.tortoise
-    const raised = neck.at !== 'walk' && phase === 'play' && left + 74 > f.margin + 41 &&
-      stage.floor - neck.need - 60 - camera.rest < top + 30
-    const ageOfPose = (s.tick - neck.since) / second
-    const space = !raised ? 0 : neck.at === 'stop' ? smooth(0, 1, ageOfPose) :
-      neck.at === 'hungry' ? 1 : 1 - smooth(3, 4, ageOfPose)
-    const hearts = left + space * Math.max(0, f.margin + 141 - left)
+    const hearts = left
     for (let i = 0; i < 3; i++) {
       const lost = i >= 3 - s.angry, now = i === 3 - s.angry && hud.crack < .7, back = i === 2 - s.angry && hud.heal < .4
       const frame = back ? 1 : !lost ? 0 : now ? hud.crack < .12 ? 1 : hud.crack < .34 ? 2 : 3 : 4
       f.put('ui/heart' + frame, hearts + 16 + 23 * i + (now ? Math.round(2 * Math.sin(time * 70)) : 0), top + 14 - slide, false, 1)
     }
-    // A twelve-layer order can reach right up to the coin counter.
-    const close = right - f.margin < 655 && camera.rest > 26
-    const edge = phase === 'over' && game.room.connected && age >= 1.6 ? boardX(mid, right) - 74 :
-      phase === 'play' && close ? f.margin + 419 : right
+    const edge = phase === 'over' && game.room.connected && age >= 1.6 ? boardX(mid, right) - 74 : right
     coins(time, edge - 14, top + 14 - slide)
 
     if (hud.dayAge < 3.2 && phase === 'play') {
       const y = top - 4 - Math.round(62 * (hud.dayAge < .5 ? 1 - bounce(hud.dayAge / .5) : smooth(2.7, 3.2, hud.dayAge)))
-      const center = close ? Math.min(mid, edge - 119) : mid
-      dayBoard(center - 53, y, s.day)
-      // Two new foods hang below it from the second day on.
-      if (s.day > 1 && s.menu[0]) for (const i of [0, 1]) f.put(foodNames[s.menu[i]], center - 25 + 50 * i, y + 72, false, 1)
+      dayBoard(mid - 53, y, s.day)
+      // The new foods hang below it from the second day on.
+      const fresh = s.tray.filter((kind, i) => s.fresh[i])
+      fresh.forEach((kind, i) => f.put(foodNames[kind], mid - 27 * (fresh.length - 1) + 54 * i, y + 72, false, 1))
     }
-    if (phase === 'play') hands(s, id, target, time)
   }
 
   function invitation(mid, top, right, bottom) {
@@ -217,45 +168,5 @@ function makeHud(f, controls, game, place, audio) {
     if (age > 1.3) buttons(game.buttons('again'), mid, y + 78 + Math.round(200 * (1 - bounce(clamp((age - 1.3) / .5, 0, 1)))), age > 1.6)
   }
 
-  // Ring, jump and the button that always shows what it would do.
-  function hands(s, id, target, time) {
-    const { mode, touch, used } = controls, drop = Math.round(130 * (1 - smooth(.3, .9, game.age)))
-    if (mode === 'touch') {
-      const ring = controls.ringAt(), jump = controls.jumpAt(), act = controls.actAt()
-      f.put('ui/button/ring', ring.x, ring.y + drop, false, 1)
-      f.put('ui/button/thumb' + (touch.move == null ? '' : 'Down'), ring.x + (touch.move == null ? 0 : clamp(touch.thumb - touch.center, -24, 24)), ring.y + drop, false, 1)
-      f.put('ui/button/small' + (touch.jump == null ? '' : 'Down'), jump.x, jump.y + drop, false, 1)
-      f.put('ui/icon/jump', jump.x, jump.y + drop + (touch.jump == null ? -1 : 1), false, 1)
-      // It glows when pressing it is exactly what the golden arrow is about.
-      const glow = tutor.ready && touch.act == null ? .16 + .14 * Math.sin(time * 9) : 0
-      f.put('ui/button/big' + (touch.act == null ? '' : 'Down'), act.x, act.y + drop, false, 1, glow)
-      action(s, id, target, act.x, act.y + drop + (touch.act == null ? -1 : 1), time)
-      return
-    }
-    if (mode === 'point') return
-    // One look at the keys, each one goes away when it has been used.
-    const show = (what, x, pictures) => {
-      const gone = (used[what] ?? 0) > (what === 'move' ? 1 : 0) ? 1 : smooth(9, 10, game.age)
-      if (gone >= 1) return
-      const { bottom } = controls.view
-      pictures.forEach(([name, dy]) => f.put(name, x, bottom - 40 + dy + drop + Math.round(90 * gone), false, 1))
-    }
-    const { left, right } = controls.view, kind = mode === 'pad' ? 'ui/pad-' : 'ui/key-'
-    show('move', left + 66, [['ui/button/ring', 0], ['ui/button/thumb', 0], [kind + 'move', 30]])
-    show('jump', right - 122, [['ui/button/small', -2], ['ui/icon/jump', -3], [kind + 'jump', 32]])
-  }
-
-  function action(s, id, target, x, y, time) {
-    const { act, i } = target, c = s.cooks[id]
-    const kind = act === 'line' ? s.line.kinds[i % 16] : act === 'food' ? s.foods[i].kind : act === 'take' ? s.grill[i].kind : act === 'layer' ? s.plates[i].kinds[s.plates[i].count - 1] : act === 'pick' ? PICK : 0
-    if (!act) return void f.put('ui/icon/grab', x, y, false, 1, 0, .6)
-    if (kind) {
-      f.put(foodNames[kind], x, y + Math.round(foodHeight[kind] / 2) - 2, false, 1)
-      f.put('ui/icon/grab', x + 15, y + 17, false, 1)
-    } else if (act === 'gift') {
-      const g = atlas[gearNames[s.gifts[i].kind]]
-      f.put(gearNames[s.gifts[i].kind], x, y + Math.round(g[3] / 2) - (g[3] - g[5]), false, 1)
-    } else f.put('ui/icon/' + actIcons[act], x, y, false, 1)
-  }
   return hud
 }

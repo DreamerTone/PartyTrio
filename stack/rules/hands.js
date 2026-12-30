@@ -19,7 +19,7 @@ function useHand(s, c, n) {
     if (what === hand.drop && c.hold) letGo(s, c)
     return
   }
-  if (c.hold || s.choosing) return
+  if (s.choosing || (c.hold && what > hand.pat)) return
   if (what === hand.toss) {
     const kind = s.tray[which]
     if (!kind) return
@@ -45,7 +45,7 @@ function useHand(s, c, n) {
 
 function pickUp(s, c, { kind, quality }, x, y) {
   Object.assign(c, { hold: kind, quality, x, y })
-  emit(s, 'grab', x, y, kind, c.id)
+  emit(s, 'grab', x, y, kind, -1, c.id)
 }
 
 function letGo(s, c) {
@@ -56,7 +56,7 @@ function letGo(s, c) {
     const i = s.grill.findIndex(g => g.open && !g.kind && Math.abs(g.x - x) < 30)
     return layOnGrill(s, kind, by, i < 0 ? undefined : i)
   }
-  emit(s, 'let', x, y, kind, by)
+  emit(s, 'let', x, y, kind, -1, by)
   addFood(s, kind, 'fall', { from: 'hand', quality, x, y: Math.min(y, stage.floor - 6), by })
 }
 
@@ -67,7 +67,7 @@ function pat(s, c, seat) {
   if (g.at !== 'wait') return
   if (c.seat !== seat) {
     c.seat = seat
-    emit(s, 'mine', g.x, stage.floor, seat, c.id)
+    emit(s, 'mine', g.x, stage.floor, 0, seat, c.id)
   }
   if (manners[g.kind].hides) g.peek = Math.max(g.peek, 3 * second)
   if (p.wrong >= 0) {

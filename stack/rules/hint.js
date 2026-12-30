@@ -46,3 +46,14 @@ function hint(s, id) {
   return null
 }
 const waitsForBlack = s => s.guests.some((g, i) => g.at === 'wait' && g.order.slice(s.plates[i].count, g.size).includes(BURNT))
+
+// Somebody who plays by the hints, for the foxes behind the title.
+function makeBot(id, pace = 1.1) {
+  let wait = second * (1 + id)
+  return s => {
+    if (--wait > 0) return 0
+    wait = Math.round(second * pace * (.6 + .8 * Math.random()) * (s.tortoise.at === 'hungry' ? .35 : 1))
+    const h = hint(s, id)
+    return h ? packHand(h.what, h.which) : 0
+  }
+}

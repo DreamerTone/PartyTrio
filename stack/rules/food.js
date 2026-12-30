@@ -23,7 +23,7 @@ function addFood(s, kind, at, more) {
 // seat -1 is the tortoise's mouth.
 function toss(s, kind, seat, more) {
   const time = seat < 0 ? .5 : .4
-  emit(s, 'toss', seat < 0 ? stage.mouth : stage.seats[seat].plate, stage.floor, kind, more.by ?? -1)
+  emit(s, 'toss', seat < 0 ? stage.mouth : stage.seats[seat].plate, stage.floor, kind, seat, more.by ?? -1)
   return addFood(s, kind, 'toss', { seat, time: Math.round(time * second), ...more })
 }
 
@@ -46,7 +46,7 @@ function stepFoods(s) {
     f.y += f.vy * dt
     if (f.vy > 0 && f.age > 6 && f.from === 'hand' && dropOn(s, f, from)) continue
     if (f.y < stage.floor) continue
-    emit(s, 'splat', f.x, stage.floor, f.kind, f.by)
+    emit(s, 'splat', f.x, stage.floor, f.kind, -1, f.by)
     f.kind = 0
   }
 }

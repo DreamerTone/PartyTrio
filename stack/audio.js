@@ -66,20 +66,30 @@ function makeAudio(interrupt) {
   const steps = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24], note = count => 2 ** (steps[Math.min(steps.length - 1, Math.max(0, count - 1))] / 12)
 
   function hear(s, e, layers) {
-    const { type, x, value, id } = e, other = id >= 0 && id !== audio.seat ? -6 : 0
+    const { type, x, value, by } = e, other = by >= 0 && by !== audio.seat ? -6 : 0
     switch (type) {
-      case 'jump': return play('jump', x, -36 + other, vary())
-      case 'land': return value > 240 ? play('land', x, -35 + other, vary()) : 0
       case 'boing': return play('boing', x, -23 + other, vary())
       case 'grab': return play('grab', x, -29 + other, vary())
-      case 'toss': case 'throw': return play('toss', x, -30 + other, vary())
-      case 'catch': return play('catch', x, -26 + other, vary())
+      case 'toss': case 'let': return play('toss', x, -30 + other, vary())
+      case 'flip': case 'takeoff': case 'warm': return play('catch', x, -24 + other, type === 'flip' ? 1.25 : 1)
+      case 'notyet': case 'full': return play('no', x, -30 + other, 1.3)
+      case 'turnme': return play('ready', x, -24, .8)
+      case 'steady': return play('boing', x, -24 + other, .8)
+      case 'creak': return play('creak', x, -34 + 9 * value, .9 + value / 3)
+      case 'mine': return play('grab', x, -32 + other, 1.3)
+      case 'wrong': case 'early': case 'off': return play('boing', x, -26, 1.3)
+      case 'bird': return play('gulp', x, -28, 1.8)
+      case 'steal': return play('gulp', x, -22, 1.3)
+      case 'shoo':
+        play('no', x, -26, 1.9)
+        return play('coin', 580, -30)
       case 'stack': return play('stack', x, -24, note(layers))
       case 'perfect': return play('perfect', x, -21, note(layers))
-      case 'pinned': return play('ready', x, -25, 1.5)
       case 'topple': return play('topple', x, -17)
       case 'splat': return play('splat', x, -22, vary())
-      case 'netted': return play('boing', x, -27, 1.4)
+      case 'yum':
+        play('chomp', 110, -19, 1.1)
+        return play('heart', 110, -27, 1.4)
       case 'fed':
         play('gulp', 110, -23, .8)
         return play('chomp', 110, -30, 1.2, .1)
@@ -90,18 +100,16 @@ function makeAudio(interrupt) {
       case 'no': return play('no', x, -21)
       case 'served':
         play('served', x, -16)
-        if (e.straight) play('served', x, -21, .76, .19)
         return
+      case 'medals': return value === 26 ? play('served', x, -21, .76, .19) : 0
       case 'storm': return play('storm', x, -16, vary())
-      case 'clean': return play('catch', x, -31, 1.3)
-      case 'down': return play('set', x, -30, 1.5)
       case 'set': return play('set', x, -19)
       case 'heal': return play('heart', x, -17)
       case 'step': return play('step', x, value ? -21 : -30, vary())
       case 'dusk': return play('sulk', 110, -24, 1.35, 2.2)
       case 'hungry': return play('burp', 110, -22, .8)
       case 'snort': return play('snort', 110, -19)
-      case 'chomp':
+      case 'fedup':
         play('chomp', 130, -15)
         play('fed', 200, -18, 1, .5)
         return play('burp', 110, -18, 1, 1.5)
@@ -133,12 +141,6 @@ function makeAudio(interrupt) {
   // runs a tiny bit faster or slower until they meet again.
   function update(s, seconds, phase, day) {
     if (!ctx || ctx.state !== 'running') return
-    const c = s.cooks[audio.seat], p = c.plate >= 0 && s.plates[c.plate]
-    creak -= seconds
-    if (phase === 'play' && p && creak <= 0 && Math.abs(p.lean) > 13 && !p.pinned) {
-      play('creak', p.x, -33 + Math.min(10, Math.abs(p.lean) - 13), .9 + Math.abs(p.lean) / 60)
-      creak = .55
-    }
     if (!buffers?.length) return
     const place = s.tick / second
     if (!loop) return begin(place % length)

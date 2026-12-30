@@ -45,7 +45,7 @@ function wanted(s, seat) {
 function landOn(s, seat, kind, quality, aside, by, dropped) {
   const p = s.plates[seat], g = s.guests[seat], top = towerTop(p)
   const away = type => {
-    emit(s, type, top.x, top.y, kind, seat)
+    emit(s, type, top.x, top.y, kind, seat, by)
     addFood(s, kind, 'fall', { x: top.x + aside, y: top.y - 4, vx: (aside < 0 ? -1 : 1) * (60 + 40 * random(s)), vy: -190, by })
   }
   if (g.at !== 'wait' || p.count >= most - 1) return away('off')
@@ -68,9 +68,9 @@ function landOn(s, seat, kind, quality, aside, by, dropped) {
   if (!right && p.wrong < 0) {
     p.wrong = p.count - 1
     shakeHead(s, g, seat)
-    return emit(s, 'wrong', top.x, top.y, kind, seat)
+    return emit(s, 'wrong', top.x, top.y, kind, seat, by)
   }
-  emit(s, Math.abs(aside) < 1.9 ? 'perfect' : 'stack', top.x + aside, top.y, p.count, seat)
+  emit(s, Math.abs(aside) < 1.9 ? 'perfect' : 'stack', top.x + aside, top.y, kind, seat, by)
   if (s.gear[PICKS] && !p.picked && p.count >= 5) p.picked = true
 }
 

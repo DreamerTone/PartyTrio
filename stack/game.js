@@ -1,21 +1,22 @@
 // Title, playing, shop closed. One person starts, helpers fill the other seats.
+const friendsReady = false
 function makeGame(controls, hooks) {
   const saved = key => { try { return +localStorage.getItem('stack-' + key) || 0 } catch { return 0 } }
   const save = (key, value) => { try { localStorage.setItem('stack-' + key, value) } catch { /* Private window. */ } }
-  const inputs = [controls, null, null], helpers = [null, null, null]
+  const inputs = [controls, null, null]
   const game = {
-    phase: 'title', age: 0, s: demo(), again: false, record: false, best: saved('best'), inputs, people: 1, start, join, press, update,
+    phase: 'title', age: 0, s: null, again: false, record: false, best: saved('best'), inputs, people: 1, start, join, press, update,
     get seat() { return game.room.seat },
-    buttons: first => game.room.connected ? [first, 'share', 'x'] : game.room.status ? ['x'] : [first, 'friends']
+    // Friends come back as soon as the packets carry taps instead of buttons.
+    buttons: first => !friendsReady ? [first] : game.room.connected ? [first, 'share', 'x'] : game.room.status ? ['x'] : [first, 'friends']
   }
   let spare = 0, ease = saved('ease')
 
-  // Behind the title the helpers simply cook. It's late afternoon.
+  // Behind the title the three foxes simply cook.
+  let bots
   function demo() {
-    const s = newKitchen(Math.floor(Math.random() * 4e9), [false, false, false])
-    s.clock = Math.round(dayLength(1) * .72)
-    s.cooks.forEach(c => c.marker = 0)
-    return s
+    bots = [0, 1, 2].map(id => makeBot(id))
+    return newKitchen(Math.floor(Math.random() * 4e9), [true, false, false], 1)
   }
   function start(sync, people = inputs.map(Boolean)) {
     const next = newKitchen(Math.floor(Math.random() * 4e9), people, ease)
@@ -26,7 +27,6 @@ function makeGame(controls, hooks) {
     game.s = sync ? sync.state : local
     game.again = again
     change('play')
-    controls.used = {}
     hooks.start()
   }
   function change(phase) {
@@ -71,19 +71,21 @@ function makeGame(controls, hooks) {
     for (let i = 0; i < steps; i++) {
       const { s } = game
       if (game.phase === 'title') {
-        for (const e of stepWithCues(s, helpers)) hear(s, e)
+        for (const e of stepKitchen(s, bots.map(bot => bot(s)))) hear(s, e)
         if (s.winner >= 0) game.s = demo()
         continue
       }
       if (s.winner >= 0) break
-      controls.sample(s, game.seat, camera)
-      const events = sync ? sync.step(controls, inputs) : stepWithCues(s, game.seat ? game.room.offline : inputs)
-      for (const input of inputs) if (input) input.pressed = input.action = false
+      const hands = [0, 0, 0]
+      hands[game.seat] = controls.sample()
+      if (!sync) for (let id = 1; id < 3; id++) if (inputs[id]) hands[id] = inputs[id].sample()
+      const events = sync ? sync.step(hands[game.seat], inputs) : stepKitchen(s, hands)
       for (const e of events) hear(s, e)
     }
     game.people = game.s.people.filter(Boolean).length
     if (game.phase === 'play' && game.s.winner >= 0 && (!sync || sync.over)) finish()
   }
+  game.s = demo()
   controls.press = press
   return game
 }

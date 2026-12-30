@@ -19,12 +19,12 @@ const art = await Promise.all(['atlas', 'relief'].map(loadImage))
 const gl = canvas.getContext('webgl2', { alpha: false, depth: false, stencil: false, antialias: false })
 let render = makeRenderer(gl, ...art)
 const picture = makePicture(), day = makeDay(), place = makePlace(picture), air = makeAir(picture, place)
-const budget = makeFrameBudget(), controls = makeControls(), stayAwake = matchWakeLock()
-const guests = makeGuests(picture, place, controls), cast = makeCast(picture, place, guests, controls)
+const budget = makeFrameBudget(), controls = makeControls(), tray = makeTray(picture, controls), stayAwake = matchWakeLock()
+const guests = makeGuests(picture, place, controls), cast = makeCast(picture, place, guests, controls), tutor = makeTutor()
 const audio = makeAudio(interrupt), weather = makeWeather(picture, place, day, audio)
-const game = makeGame(controls, { start: () => { guests.reset(); hud.reset(); enterLandscape() }, over: () => audio.play('over', 320, -15, 1, .4) })
+const game = makeGame(controls, { start: () => { guests.reset(); hud.reset(); tutor.reset(); enterLandscape() }, over: () => audio.play('over', 320, -15, 1, .4) })
 const room = game.room = makeRoom(game, game.inputs, audio, art[0])
-const pollPads = makeGamepads(game.inputs, game, audio.unlock)
+controls.did = tutor.did
 const hud = makeHud(picture, controls, game, place, audio)
 const camera = { x: 0, y: 0, rows: 427, columns: 640, rest: 0, high: 70, shake: 0 }
 let clock = 0, last = null, quality = 0
@@ -106,25 +106,19 @@ function hear(s, e) {
   cast.hear(s, e, clock)
   air.hear(s, e)
   if (game.phase === 'title') return
-  audio.hear(s, e, e.type === 'stack' || e.type === 'perfect' ? Math.max(1, ...s.plates.filter(p => Math.abs(p.x - e.x) < 40 && usable(p)).map(p => p.count)) : 0)
+  audio.hear(s, e, e.type === 'stack' || e.type === 'perfect' ? s.plates[e.id].count : 0)
   hud.hear(e, clock)
   if (e.type === 'topple') camera.shake = Math.max(camera.shake, .5)
-  if (e.type === 'storm' || e.type === 'sulk' || e.type === 'chomp') camera.shake = 1
+  if (e.type === 'storm' || e.type === 'sulk') camera.shake = 1
   if (e.type === 'step' && e.value) camera.shake = Math.max(camera.shake, .35)
 }
 
 function advance(seconds) {
   if ((controls.paused && picture.sky) || room.waiting) return
   clock += seconds
-  pollPads()
   controls.tick(seconds)
   audio.seat = game.seat
-  // Start lifting the camera while the tortoise is stopping. Even the
-  // widest open mouth (121 pixels tall) must clear the top on late nights.
-  const neck = game.s.tortoise
-  const nightTop = stage.floor - neck.need + 61 - 121 - controls.view.top - 3
-  const goal = game.phase === 'title' ? camera.rest - camera.high :
-    neck.at === 'walk' ? camera.rest : Math.min(camera.rest, nightTop)
+  const goal = game.phase === 'title' ? camera.rest - camera.high : camera.rest
   camera.y += (goal - camera.y) * Math.min(1, 4.5 * seconds)
   if (Math.abs(goal - camera.y) < .4) camera.y = goal
   camera.x = Math.floor((world.width - camera.columns) / 2)
@@ -151,37 +145,36 @@ function draw(seconds = 0) {
   f.shakeX = Math.round(3 * camera.shake * Math.sin(clock * 71))
   f.shakeY = Math.round(2 * camera.shake * Math.sin(clock * 93))
   f.red = s.angry && hud.crack < .6 && game.phase !== 'title' ? 1 - hud.crack / .6 : 0
-  const target = game.phase === 'play' ? whatNow(s, s.cooks[seat]) : { act: '', i: -1 }
   place.behind(clock)
   place.below(s, clock, () => cast.head(s, clock))
   cast.frame(clock)
   place.shack(s, clock)
   air.behindFood()
-  cast.line(s, target.act === 'line' ? target.i : -1)
-  s.grill.forEach((g, i) => {
-    if (!g.x) return
-    cast.stove(g, clock, (target.act === 'take' || target.act === 'grill') && target.i === i ? .2 + .15 * Math.sin(clock * 9) : 0)
-    f.lamp(g.x, g.y - 16, 96, .5 + .5 * day.lamps + .06 * Math.sin(clock * 17 + i), 1, .5, .16)
-  })
-  cast.gear(s, target)
+  cast.warm(s, clock)
+  cast.cooks(s)
+  cast.gear(s, clock)
+  cast.stoves(s, clock)
   guests.deck(s, clock)
-  cast.plates(s, false, target)
-  cast.bird(s)
+  cast.towers(s, clock)
+  cast.bird(s, clock)
   place.roof(clock)
   air.stainsAndCrumbs()
-  cast.foods(s, clock, target)
-  cast.cooks(s, room.sync?.nudge, seat)
-  cast.gifts(s, clock, target)
+  cast.gifts(s, clock)
   guests.sand(s, clock)
   place.before()
   weather.things()
   cast.bubbles(s, clock)
-  if (game.phase === 'play') tutor.draw(s, seat, clock, seconds)
-  hud.inKitchen(s, seat, target, clock)
+  cast.gems(s, clock)
+  cast.foods(s)
   air.draw()
   weather.draw()
   f.onGlass()
-  hud.draw(s, seat, target, clock, seconds)
+  if (game.phase === 'play') tray.draw(s, clock, game.age)
+  f.inWorld()
+  cast.held(s, seat)
+  f.onGlass()
+  if (game.phase === 'play') tutor.draw(s, seat, clock, seconds)
+  hud.draw(s, clock, seconds)
   render(f, quality, room.qr)
 }
 

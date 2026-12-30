@@ -53,11 +53,11 @@ function stepTortoise(s) {
 
 function swallow(s, f, kind) {
   const g = s.tortoise
-  if (g.at !== 'hungry') return emit(s, 'fed', stage.mouth, stage.floor, kind, f.by)
-  if (!mouthOpen(s)) return emit(s, 'boing', stage.mouth, stage.floor, kind, f.by)
+  if (g.at !== 'hungry') return emit(s, 'fed', stage.mouth, stage.floor, kind, -1, f.by)
+  if (!mouthOpen(s)) return emit(s, 'boing', stage.mouth, stage.floor, kind, -1, f.by)
   const wish = kind === g.wish
   g.full = Math.min(g.need, g.full + (wish ? 3 : isBurnt(kind) || isRaw(kind) ? 0 : 1))
-  emit(s, wish ? 'yum' : 'fed', stage.mouth, stage.floor, kind, f.by)
+  emit(s, wish ? 'yum' : 'fed', stage.mouth, stage.floor, kind, -1, f.by)
   if (wish) makeWish(s)
 }
 

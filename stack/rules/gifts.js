@@ -20,7 +20,7 @@ function choose(s, i, by = -1) {
   if (g.kind === HEART) heal(s)
   else s.gear[g.kind] = 1
   if (g.kind === GRILL) s.grill[2].open = true
-  emit(s, 'set', g.x, g.y, g.kind, by)
+  emit(s, 'set', g.x, g.y, g.kind, -1, by)
   g.kind = 0
   s.choosing = 2
   s.since = s.tick

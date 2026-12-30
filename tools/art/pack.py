@@ -198,6 +198,8 @@ def moon():
     for j in range(2*r):
         for i in range(2*r): c=np.bincount(b[j,i],minlength=5); o[j,i]=C[c[1:].argmax()+1] if c[0]<32 else C[0]
     pieces['moon']=(Image.fromarray(o),r,r,dict(flat=True))
+def dot():                  # the dotted line under food that hangs at a finger
+    im=np.zeros((4,4,4),np.uint8); im[:]=(38,20,28,255); im[1:3,1:3]=(255,240,200,255); im[0,0]=im[0,3]=im[3,0]=im[3,3]=0; add('ui/drop',Image.fromarray(im),2,2,flat=True)
 def loading():              # a burger that grows while the pictures arrive, nine steps side by side
     order=[('plate',5),('heel',9),('patty',10),('cheese',3),('lettuce',5),('tomato',6),('onion',5),('pickle',4),('crown',0)]; W,H=72,70; o=Image.new('RGBA',(9*W,H))
     for k in range(9):
@@ -205,7 +207,7 @@ def loading():              # a burger that grows while the pictures arrive, nin
         for n,h in order[:k+1]: im,ax,ay=pieces['food/'+n][:3]; o.alpha_composite(im,(int(k*W+W//2-ax),int(y-ay))); y-=h
     o.save(OUT+'loading.png',optimize=True)
 def build():
-    cast(); food(); place(); tortoise(); land(); signs(); moon(); ui(); small(); arrows(); loading()
+    cast(); food(); place(); tortoise(); land(); signs(); moon(); ui(); small(); arrows(); dot(); loading()
     # tall ones first, onto shelves
     W=2048; order=sorted(pieces,key=lambda n:(-pieces[n][0].height,-pieces[n][0].width)); shelves=[]; at={}
     for n in order:
