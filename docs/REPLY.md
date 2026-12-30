@@ -1,7 +1,7 @@
-# Job 11 done
+# Job 12 done
 
-- Garden A and B show the mouse kitchen inside a lunchbox.
-- I redid Snow A twice because the timber posts over blue ice looked like the pier.
-- I retried the tortoise deck height and kept both originals. The decks sit about 58% down the picture against a 70% target.
+- Painted the 16 burger layers in `painted-1.png`.
+- Painted the plate, pick, extras, four splats and 36 crumbs in `painted-2.png`.
+- Kept the third pass of each for the charred textures and distinct highlights.
 
-All six PNGs are untouched at 1536 × 1024 in `docs/look/stack-shack/`. The site is unchanged.
+All three attempts returned 1677 × 938 against the 1680 × 940 guides. The outlines shift by a few pixels and the magenta varies slightly from #FF00FF. I left both PNGs untouched. Use the guides for exact masks and stacking positions.
