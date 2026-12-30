@@ -172,7 +172,7 @@ function makeTable(pen, game) {
     if (active && s.phase === REVEAL && s.clock >= lidTime) open = true
     // Our own lid stays up a crack, so only we see what's under it.
     const peek = mine && !open && (s.phase === SERVE || s.phase === JUDGE || s.phase === REVEAL && s.clock < .7 * second)
-    if (peek) tilt = -.2
+    if (peek) tilt = -.4 - .02 * Math.sin(clock * 2)
     if (!open && !peek && !tilt && !lift && !(mine && s.phase === PACK && !s.cats[id].ready)) return void pen.put('dish/' + kind, x, y, { ay: 1, scale: k, turn })
     const plate = pen.find('plate/' + kind), lid = pen.find('lid/' + kind)
     if (!plate || !lid) return void pen.put('dish/' + kind, x, y, { ay: 1, scale: k, turn })
@@ -181,14 +181,15 @@ function makeTable(pen, game) {
     if (open || peek || packing) {
       const jump = open ? bounce(age / .35) : 1, hop = open ? 26 * Math.abs(Math.sin(clock * 5)) * Math.max(0, 1 - age / 1.6) : 0
       if (open) pen.put('soft/rays', x, y - 130, { scale: 7 * ease(age / .3), turn: clock * .25, tint: s.dish.lie ? [.5, .9, .3] : [1, .8, .4], alpha: .5, add: true })
-      drawThing(thing, x, y - 34 * k - hop, { scale: (peek ? .66 : packing ? .74 : .98) * jump * k * .92 })
+      drawThing(thing, x + (peek ? 26 : 0), y - 34 * k - hop, { scale: (peek ? .62 : packing ? .74 : .98) * jump * k * .92 })
     }
     if (packing) return
     if (open) {
       if (age < .75) pen.put('lid/' + kind, x + 260 * age, y - 30 * k - 760 * ease(age / .7), { ay: 1, scale: k, turn: age * 2.4, alpha: 1 - smooth((age - .4) / .3) })
       return
     }
-    pen.put('lid/' + kind, x + (tilt < 0 ? lid.w * .46 : -lid.w * .46) * k, y - 28 * k - lift, { ax: tilt < 0 ? .96 : .04, ay: 1, scale: k, turn: turn - tilt * (tilt < 0 ? -1 : 1) * (tilt < 0 ? 1 : 1) })
+    // It swings up around the rim on its other side.
+    pen.put('lid/' + kind, x + (tilt < 0 ? -.46 : .46) * lid.w * k, y - 28 * k - lift, { ax: tilt < 0 ? .04 : .96, ay: 1, scale: k, turn: turn + tilt })
   }
   const drawThing = (thing, x, y, o) => pen.put('thing/' + things[thing].name, x, y, { ay: 1, ...o })
 
@@ -201,7 +202,8 @@ function makeTable(pen, game) {
     const age = act ? clock - act.at : 9, slide = s.phase === SERVE ? 1 - ease((t - 1.2) / .5) : 0
     if (mine) {
       pen.put(tag + 'left', fx - 232, fy + 30 + rest + 200 * slide, { ay: 1 })
-      pen.put(tag + 'pinch', fx + 150, fy - 20 - rest + 220 * slide, { ay: 1 })
+      // The right paw holds the lid by its rim.
+      pen.put(tag + 'pinch', fx + 122, fy - 152 - rest + 420 * slide, { ax: .1, ay: .16 })
     } else if (act?.k === SOUND && age < .9) {
       const x = Math.sin(age * 42) * 22 * (1 - age / .9)
       pen.put(tag + 'hold-left', fx - 205 + x, fy + 30, { ay: 1 })

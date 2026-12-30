@@ -46,7 +46,7 @@ function makePanels(pen, controls, game, table, paint) {
 
   function banner(text, o = {}) {
     if (!text) return
-    const t = bounce(age('banner' + text) / .35), size = pen.wide(text, 'm') > glass[2] * .62 ? 's' : 'm', w = pen.wide(text, size) + 150, x = (L + R) / 2, y = T + 62 - 150 * (1 - t)
+    const t = bounce(age('banner' + text) / .35), size = pen.wide(text, 'm') > (R - L) * .5 ? 's' : 'm', w = pen.wide(text, size) + 150, x = (L + R) / 2, y = T + 62 - 150 * (1 - t)
     const cloth = pen.find('ui/banner')
     if (cloth) pen.put('ui/banner', x, y, { sx: Math.max(.5, w / (cloth.w * .86)), sy: .62 })
     else box(x, y, w - 60, 78, [.5, .1, .12], .92)
@@ -69,7 +69,7 @@ function makePanels(pen, controls, game, table, paint) {
   // What he says it is: a picture, so nobody has to read.
   function bubble(s) {
     const id = s.seller, mine = id === game.seat, { dish } = s, t = s.phase === SERVE ? (s.clock - 14) / 18 : 1
-    if (t <= 0 || (s.phase === REVEAL && s.clock > .9 * second)) return
+    if (mine || t <= 0 || (s.phase === REVEAL && s.clock > .9 * second)) return
     const [hx, hy] = over(...table.headOf(id)), right = !mine && table.slotOf(id) === 2, k = bounce(t)
     let x = mine ? hx - 250 : right ? hx - 262 : hx + 262, y = mine ? hy - 40 : Math.max(T + 215, hy + 40)
     x = clamp(x, L + 170, R - 170)
@@ -93,8 +93,8 @@ function makePanels(pen, controls, game, table, paint) {
   }
   function tools(s, c) {
     const { signs, name } = things[s.dish.claim], seen = c.seen, x = L + 84, hop = ease(age('tools') / .3)
-    box(x + 138 + 420 * (hop - 1), B - 208, 424, 104, [.13, .07, .09], .8)
-    pen.say(name === 'koi' ? 'koi:' : name + ':', x - 60 + 420 * (hop - 1), B - 282, 's', { align: 0 })
+    box(x + 138 + 420 * (hop - 1), B - 226, 424, 150, [.13, .07, .09], .84)
+    pen.say(nameOf(s.dish.claim) + ' is:', x + 138 + 420 * (hop - 1), B - 280, 's', { scale: .9 })
     for (let k = 0; k < 3; k++) {
       const cx = x + k * 138, cost = lookPrice(s, c), can = canLook(s, k) && !c.vote && c.coins >= cost
       if (column(k, cx, signs[k], seen[k], { key: s.round * 4 + s.turn, wait: .75 })) continue
@@ -118,18 +118,19 @@ function makePanels(pen, controls, game, table, paint) {
 
   // My own face, so I see my ear before the others do.
   function mirror(s, c) {
-    const x = R - 186, y = B - 176, hop = bounce(age('mirror') / .4), press = controls.button('face', x, y, 320, 330, hand.face), alarm = c.twitch > 0
+    const x = R - 176, y = B - 214, hop = bounce(age('mirror') / .4), press = controls.button('face', x, y + 30, 330, 400, hand.face), alarm = c.twitch > 0
     const jump = alarm ? 5 * Math.sin(clock * 55) : 0, face = c.shown ? 'tell' : alarm ? 'twitch' : clock % 4 < .13 ? 'blink' : 'calm'
     if (alarm) pen.put('soft/spot', x, y, { scale: 4.4 + .3 * Math.sin(clock * 20), tint: [1, .3, .15], alpha: .8, add: true })
-    const p = pen.find('ui/mirror'), k = (p ? 330 / Math.max(p.w, p.h) : 1) * hop * press
-    pen.put('ui/mirror', x + jump, y, { scale: k })
-    pen.put('face/' + cuffs[game.seat] + '/' + face, x + jump, y - 30, { scale: hop * press * fit('face/red/calm', 196) })
-    pen.say(alarm ? 'Tap!' : c.shown ? 'Oh no!' : '', x, y + 136, 'm', { scale: alarm ? 1.2 + .1 * Math.sin(clock * 20) : 1 })
+    // The glass sits in the upper part of the frame, our face goes right into it.
+    const p = pen.find('ui/mirror'), k = (p ? 440 / p.h : 1) * hop * press
+    if (p) pen.put('ui/mirror', x + jump, y, { scale: k, ay: .385 })
+    pen.put('face/' + cuffs[game.seat] + '/' + face, x + jump, y, { scale: p ? k * p.w * .6 / (pen.find('face/' + cuffs[game.seat] + '/' + face)?.w || 1) : 1 })
+    pen.say(alarm ? 'Tap!' : c.shown ? 'Oh no!' : '', x, y + 164, 'm', { scale: alarm ? 1.2 + .1 * Math.sin(clock * 20) : 1 })
   }
   function secret(s) {
     const { claim, signs, lie } = s.dish, x = L + 84
-    box(x + 138, B - 208, 424, 104, [.13, .07, .09], .8)
-    pen.say('you say ' + things[claim].name, x - 60, B - 282, 's', { align: 0 })
+    box(x + 138, B - 226, 424, 150, [.13, .07, .09], .84)
+    pen.say('you say: ' + things[claim].name, x + 138, B - 280, 's', { scale: .9 })
     for (let k = 0; k < 3; k++) {
       const found = s.cats.some(c => c.id !== s.seller && c.seen[k] >= 0)
       column(k, x + k * 138, things[claim].signs[k], signs[k], { key: 'mine' + s.round })
@@ -153,7 +154,7 @@ function makePanels(pen, controls, game, table, paint) {
       }
       return
     }
-    const thing = c.ice[c.pick], menu = s.menu.filter(f => f >= 0), wide = Math.min(228, (R - L - 24) / menu.length), y = B - 432, now = signsOf(thing, c.trick)
+    const thing = c.ice[c.pick], menu = s.menu.filter(f => f >= 0), wide = Math.min(228, (R - L - 24) / menu.length), y = B - 405, now = signsOf(thing, c.trick)
     menu.forEach((claim, i) => {
       const x = middle + (i - (menu.length - 1) / 2) * wide, hop = bounce((age('cards') - .05 * i) / .3), k = controls.button('claim' + i, x, y, wide - 6, 306, hand.claim, i) * hop
       const name = 'thing/' + things[claim].name, card = pen.find('ui/card'), true_ = claim === thing
@@ -203,7 +204,7 @@ function makePanels(pen, controls, game, table, paint) {
       const [x, y] = over(...table.headOf(id)), talking = s.phase === REVEAL && s.clock < 4.9 * second && c.vote
       purse(x, Math.max(T + 120, y - 34) - (talking ? 78 : 0), c.coins, { crown: alone && c.coins === top })
       // Who has decided already gets a little paw.
-      if (s.phase === JUDGE && c.vote) pen.put('ui/badge', x + 92, Math.max(T + 120, y - 34), { scale: fit('ui/badge', 60) })
+      if (s.phase === JUDGE && c.vote) pen.put('ui/bell', x + 92, Math.max(T + 116, y - 38), { scale: fit('ui/bell', 58) * bounce(age('voted' + id + s.turn) / .3), turn: .12 * Math.sin(clock * 9) * Math.max(0, 1 - age('voted' + id + s.turn)) })
     })
     const mine = s.cats[game.seat]
     purse(R - 120, T + 58, mine.coins, { size: 'l', crown: false })
