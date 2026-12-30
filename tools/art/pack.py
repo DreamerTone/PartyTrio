@@ -47,7 +47,10 @@ def turned(im,ax,ay,deg):
 FOX=dict(run=['run%d'%i for i in range(8)],carry=['carry%d'%i for i in range(8)],stand=['stand0','stand1','stand2','stand3','hold0','hold1','hold2','hold3'],jump=['crouch','rise','float','fall','holdCrouch','holdRise','holdFloat','holdFall'],acts=['windup','let','reach','bend','catch','tip0','tip1','shock'],fun=['cheer0','cheer1','sad0','sad1','slip','sit','clap','point'])
 def kerchief(im,target):    # the red cloth becomes another colour: only the big red patches, never the pink inside the ears
     a=np.asarray(im).astype(float).copy(); m=a[...,3]>0; h=np.zeros(m.shape); q=h.copy(); v=h.copy(); h[m],q[m],v[m]=hsv(a[m,:3]); red=m&((h<.035)|(h>.955))&(q>.55)&(v>70); l,n=nd.label(red); big=np.bincount(l.ravel(),minlength=n+1)
-    if n: top=big[1:].max(); red&=np.isin(l,[i for i in range(1,n+1) if (big[i]>=max(14,.12*top) and np.median(q[l==i])>.66) or (big[i]>=4 and np.median(q[l==i])>.73)])
+    if n:       # the biggest patch is the scarf. Loose ends hang below or behind it, the mouth is in front of it or above
+        t=int(big[1:].argmax())+1; O=nd.find_objects(l); y0,x1=O[t-1][0].start,O[t-1][1].stop
+        def scarf(i): cy,cx=nd.center_of_mass(l==i); return i==t or (cx<x1-3 and cy>y0-1 and ((big[i]>=14 and np.median(q[l==i])>.62) or (big[i]>=3 and np.median(q[l==i])>.7)))
+        red&=np.isin(l,[i for i in range(1,n+1) if scarf(i)])
     k=(v/232.)[...,None]; o=np.array(target)[None,None]*k; a[red,:3]=o[red].clip(0,255); return Image.fromarray(a.round().astype(np.uint8))
 def fur(tone):              # warm orange fur turned into another fox's coat
     def f(c):
