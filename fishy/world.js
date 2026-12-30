@@ -11,8 +11,8 @@ const scenes = {
   },
   // The lotus river at blue hour.
   river: {
-    sky: ['#263063', '#4a4a86', '#8c6596', '#dd9a92'].map(rgb), deep: ['#5b5685', '#3b4573', '#29365f'].map(rgb), bright: rgb('#ffd9b8'), stars: .5, streaks: 1,
-    before: [.9, .82, .9], dark: [.24, .2, .32], haze: rgb('#5d5a8c'), speed: 26, green: [90, 260], reeds: .12, shore: 300, hook: 508, rain: 0, far: 'far/hills', quay: rgb('#2a2f56'), edge: rgb('#4c4f80'), front: rgb('#1a1e3d')
+    sky: ['#29365f', '#3e427b', '#7a5c8c', '#dd9a92'].map(rgb), deep: ['#5d4f86', '#423f78', '#2b3463'].map(rgb), bright: rgb('#ffd9b8'), stars: .5, streaks: 1,
+    before: [.9, .82, .9], dark: [.24, .2, .32], haze: rgb('#5d5a8c'), speed: 26, green: [90, 260], reeds: .12, shore: 300, hook: 508, rain: 0, far: 'far/hills', land: true, floats: .34, willow: [260, 700]
   },
   // The wide lake under the moon, where he lives.
   catfish: {
@@ -55,6 +55,10 @@ function makeWorld(pen, paint, game, table) {
       }
       while (list.length && list[0].x + list[0].w - gone * share < L - 300) list.shift()
     }
+    if (scene.land) next(bank, mid, end => {
+      const last = bank.slice(-3).map(o => o.name), name = one(['temple', 'gate', 'hut', 'stone', 'pines/0', 'pines/1', 'pines/2', 'pines/0', 'pines/1'].map(n => 'river/' + n).filter(n => !last.includes(n) && has(n)) || []) || 'river/none', p = pen.has(name)
+      return { name, x: end + any(40, 300), w: p ? p.w : 200, h: p ? p.h : 60, lamp: { 'river/temple': [0, -70, 260, .7], 'river/hut': [0, -50, 150, .5], 'river/stone': [0, -60, 150, .6] }[name], seed: chance() * 99 }
+    })
     if (scene.quay) {
       next(rear, far, end => {
         const n = Math.floor(chance() * 6), p = pen.has('house/' + n)
@@ -73,15 +77,15 @@ function makeWorld(pen, paint, game, table) {
     let end = green.length ? green[green.length - 1].at : L - 200
     while (end - gone < R + 1600) {
       end += any(...scene.green)
-      const y = shore + 18 + (rail - 40 - shore) * chance() ** 1.3, share = .5 + .9 * (y - shore) / (rail - shore), reeds = chance() < scene.reeds
-      green.push({ at: end, y, share, x: end * share + (1 - share) * gone * 0, name: reeds ? 'reed/' + Math.floor(chance() * 3) : 'pads/' + Math.floor(chance() * 3), bloom: !reeds && chance() < .6 ? 'lotus/' + Math.floor(chance() * 3) : '', dx: any(-20, 20), seed: chance() * 9 })
+      const y = shore + 18 + (rail - 40 - shore) * chance() ** 1.3, share = .5 + .9 * (y - shore) / (rail - shore), reeds = chance() < scene.reeds, glow = !reeds && chance() < (scene.floats || 0) && has('float')
+      green.push({ at: end, y, share, x: end * share + (1 - share) * gone * 0, glow, name: glow ? 'float' : reeds ? 'reed/' + Math.floor(chance() * 3) : 'pads/' + Math.floor(chance() * 3), bloom: !glow && !reeds && chance() < .6 ? 'lotus/' + Math.floor(chance() * 3) : '', dx: any(-20, 20), seed: chance() * 9 })
     }
     while (green.length && green[0].at - gone < L - 1700) green.shift()
   }
   const kinds = ['red', 'old', 'child', 'monger', 'lady', 'friends']
   function stroll(x) {
     const who = one(kinds)
-    if (!scene.quay || !has('folk/' + who + '/0')) return
+    if (!scene.quay && !scene.land || !has('folk/' + who + '/0')) return
     folk.push({ who, x, v: (chance() < .5 ? -1 : 1) * any(20, 38) * (who === 'old' ? .6 : 1), step: any(0, 9), stay: 0, bob: 0 })
   }
 
@@ -125,7 +129,7 @@ function makeWorld(pen, paint, game, table) {
     lit = clamp(lit + seconds * (cover > .55 ? -3 : 1.4), 0, 1)
     world.out = 1 - lit
 
-    if (clock > nextFolk && folk.length < 7) {
+    if (clock > nextFolk && folk.length < (scene.land ? 3 : 7)) {
       stroll(chance() < .5 ? R + 60 + gone * mid : L - 60 + gone * mid)
       nextFolk = clock + any(1.5, 5)
     }
@@ -200,10 +204,15 @@ function makeWorld(pen, paint, game, table) {
     lamps.push([lx, ly, 640, .72 * lit * flicker(0), 1, .74, .42])
     for (const o of bank) {
       const x = o.x - gone * mid + o.w / 2
-      if (x < L - 200 || x > R + 200) continue
-      lamps.push([x, shore - 60, 190, (o.bridge ? .3 : .55) * open(x) * flicker(o.seed), 1, .62, .32])
+      if (x < L - 200 || x > R + 200 || scene.land && !o.lamp) continue
+      if (o.lamp) lamps.push([x, shore + o.lamp[1], o.lamp[2], o.lamp[3] * open(x) * flicker(o.seed), 1, .66, .34])
+      else lamps.push([x, shore - 60, 190, (o.bridge ? .3 : .55) * open(x) * flicker(o.seed), 1, .62, .32])
     }
     for (const o of swim) if (o.kind === 'boat' && o.who === 'lamp' || o.kind === 'float') lamps.push([o.x + (o.kind === 'boat' ? o.v - scene.speed * o.share < 0 ? -65 : 65 : 0), o.y - 56, 170, .5 * open(o.x) * flicker(o.y), 1, .66, .36])
+    for (const o of green) if (o.glow) {
+      const x = (o.at - gone) * o.share + (1 - o.share) * 768
+      if (x > L - 80 && x < R + 80) lamps.push([x, o.y - 24, 150, .5 * open(x) * flicker(o.seed), 1, .68, .36])
+    }
     if (scene.moon) lamps.push([scene.moon[0], scene.moon[1], 900, .3 * (1 - world.under), .7, .86, 1])
     const c = world.under, tone = (a, b) => a.map((v, i) => lerp(v, b[i], c))
     world.before = tone(scene.before, scene.dark)
@@ -227,6 +236,11 @@ function makeWorld(pen, paint, game, table) {
         band(line - 14, line, scene.front)
         for (const f of folk) if (f.fast) person(f, line - 14)
       }
+      if (scene.land) {
+        strip('river/land', gone * mid, line + 2)
+        for (const o of bank) pen.put(o.name, o.x - gone * mid, line - 14, { ax: 0, ay: 1 })
+        for (const f of folk) person(f, line - 8)
+      }
       if (world.place === 'catfish') giant(line)
     })
     paint.water({ deep: scene.deep, time: clock, line, low: rail + 60, rough: world.rock + .5 * wind, calm: 1, wake: gone })
@@ -234,6 +248,7 @@ function makeWorld(pen, paint, game, table) {
       const list = [...swim, ...green.map(o => ({ ...o, kind: 'green', x: (o.at - gone) * o.share + (1 - o.share) * 768 }))].filter(o => o.x > L - 260 && o.x < R + 260)
       for (const o of list.sort((a, b) => a.y - b.y)) o.kind === 'green' ? plant(o, bob) : afloat(o, bob)
       for (const r of rings) pen.put('soft/ring', r.x, r.y + bob, { scale: (.3 + .9 * r.age / .55) * (.35 + .65 * (r.y - shore) / (rail - shore)), alpha: .5 * (1 - r.age / .55) })
+      if (scene.willow) willows()
       if (tunnel) stones()
       else for (const d of drops) if (d.near) streak(d)
     })
@@ -254,6 +269,15 @@ function makeWorld(pen, paint, game, table) {
       else if (part > .4 && part < .52) pen.put('soft/dot', cx + (w - 2) * grid * ((part - .4) / .12 - .5), cy + grid, { sx: 2 * grid / 8, sy: (h - 1) * grid / 8, tint: [.2, .13, .2] })
     })
   }
+  // Branches hang down from a willow we pass below. They're close, so they hurry.
+  function willows() {
+    const [least, most] = scene.willow, room = (least + most) / 2, first = Math.floor((gone * 1.45 + L) / room) - 1
+    for (let i = first; i < first + 9; i++) {
+      const h = Math.abs(Math.sin(i * 127.1 + 3) * 43758.5) % 1, x = i * room + h * (most - least) - gone * 1.45
+      if (h < .3 || x < L - 160 || x > R + 160) continue
+      pen.put('river/willow/' + Math.floor(h * 97) % 4, x, T - 10, { ay: 0, lean: -.03 * Math.sin(clock * .8 + i) - .1 * wind, dull: true })
+    }
+  }
   const band = (a, b, tint) => pen.put('soft/dot', (L + R) / 2, (a + b) / 2, { sx: (R - L + 20) / 8, sy: (b - a) / 8, tint })
   const streak = d => pen.put('soft/dot', d.x, d.y, { sx: 2.5 / 8, sy: (d.near ? 30 : 17) / 8, tint: d.near ? [.62, .74, .92] : [.42, .52, .74], alpha: d.near ? .55 : .45 })
   function strip(name, shift, y) {
@@ -270,6 +294,11 @@ function makeWorld(pen, paint, game, table) {
     if (o.name.startsWith('reed')) {
       pen.put(o.name, o.x, y - 3, { ay: 1, sy: -.7, mirror: true, alpha: .4 })
       return void pen.put(o.name, o.x, y, { ay: 1, lean: .02 * Math.sin(clock * .9 + o.seed) + .07 * wind })
+    }
+    if (o.glow) {
+      const dip = grid * Math.round(Math.sin(clock * 1.5 + o.seed))
+      pen.put('float', o.x + sway, y - 2 + dip, { ay: 1, sy: -1.5, mirror: true, alpha: .75 })
+      return void pen.put('float', o.x + sway, y + dip, { ay: 1 })
     }
     pen.put(o.name, o.x + sway, y, { ay: 1 })
     if (o.bloom) pen.put(o.bloom, o.x + o.dx + sway, y - 12, { ay: 1, dull: true })

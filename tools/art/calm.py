@@ -198,8 +198,15 @@ def lake(out):
 def far(out):
     for name, r in zip(('town', 'hills', 'reeds'), things(NEW + 'parts/far.png', 3)):
         q = max(r, key=lambda t: t[0].shape[1])[0]; put(out, 'far/' + name, q, 3, 5)
+def river(out):
+    path = NEW + 'parts/river.png'
+    if not os.path.exists(path): return
+    names = json.load(open(NEW + 'parts/river.json'))    # looked at and named by hand: name -> somewhere inside it
+    found = [t for r in things(path, 4, 30) for t in r]
+    for key, (x, y) in names.items():
+        q = min(found, key=lambda t: max(t[1] - x, 0, x - t[1] - t[0].shape[1]) + max(t[2] - y, 0, y - t[2] - t[0].shape[0]))[0]; put(out, 'river/' + key, q, 3, 14)
 def world():
-    out = {}; boat(out); folk(out); panes = houses(out); stalls(out); tunnel(out); boats(out); giant(out); lake(out); far(out); put(out, 'bridge', things(NEW + 'parts/bridge.png', 4)[0][0][0], 3, 8); pack(out, 'world')
+    out = {}; boat(out); folk(out); panes = houses(out); stalls(out); tunnel(out); boats(out); giant(out); lake(out); far(out); river(out); put(out, 'bridge', things(NEW + 'parts/bridge.png', 4)[0][0][0], 3, 8); pack(out, 'world')
     j = json.load(open(OUT + 'world.json')); j['panes'] = panes; json.dump(j, open(OUT + 'world.json', 'w'), separators=(',', ':'))
 def reliefs():
     """Which way every pixel faces, for the live light. Cats and paws go on where the table or the screen cuts them off."""
