@@ -1,7 +1,7 @@
 # Job 30 in progress
 
-17 lossless 1536×1024 WebPs in `docs/look/fishy-business/parts/`.
-All 20 items and eight red-cuffed poses are ready. On fish, the salmon tail runs just past x=384.
+20 lossless 1536×1024 WebPs in `docs/look/fishy-business/parts/`.
+All three cuff colours line up. The first four player moods are ready.
 I redid the alley cats because their feet extended below the table. I redid alley tell because the kitten's head dropped.
 
 # Job 28 done
