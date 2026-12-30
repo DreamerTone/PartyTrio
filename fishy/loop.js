@@ -21,6 +21,7 @@ async function picture(name) {
 }
 let paint = makePaint(gl)
 const pen = makePen(paint), controls = makeControls(canvas), stayAwake = matchWakeLock()
+let budget = makeFrameBudget(), level = 0, pace = 16, before = 16, since = 0, capped = false
 let shade = 0, veil = 0, clock = 0, last = null, repaint = true, upright = false, waiting = false, safe = { left: 12, right: 12, top: 8, bottom: 8 }, glass = [0, 0, 1536, 1024], loaded = null, loading = null
 const game = makeGame(controls, { start: () => { table.reset(); showPlace() }, over: won => audio.over(won), quiet: () => audio.quiet(), clock: () => clock })
 const table = makeTable(pen, game), panels = makePanels(pen, controls, game, table, paint), audio = makeAudio(game, table)
@@ -113,15 +114,41 @@ document.addEventListener('visibilitychange', () => document.hidden ? interrupt(
 
 // The painting is 3 to 2. Taller screens lose a bit at the sides, wider ones a
 // bit of the awning, and very wide ones see more of the market left and right.
+function size() {
+  // A device that can't keep up gets a few pixels less, and nobody waits.
+  const k = Math.min(1, document.body.clientWidth * devicePixelRatio / glass[2]) * [1, .82, .68, .56][level]
+  canvas.width = Math.round(glass[2] * k)
+  canvas.height = Math.round(glass[3] * k)
+  paint.resize(canvas.width, canvas.height)
+}
+// To save its battery a tablet may show thirty pictures a second whatever we
+// do. When far fewer pixels don't make it any faster, it gets them all back.
+function keepUp(ms) {
+  if (last == null || capped) {
+    if (last != null) pace += (Math.min(200, ms - last) - pace) * .05
+    capped &&= pace > 20 && pace < before * 1.3
+    return budget.sample(ms, false, true)
+  }
+  pace += (Math.min(200, ms - last) - pace) * .05
+  budget.sample(ms, game.phase === 'play', false)
+  if (budget.level !== level) {
+    if (!level) before = pace
+    level = budget.level
+    since = ms
+    size()
+  } else if (level === 3 && ms - since > 3000 && pace > before * .9) {
+    capped = true
+    level = 0
+    budget = makeFrameBudget()
+    size()
+  }
+}
 function resize() {
-  const { clientWidth: w, clientHeight: h } = document.body, dpr = devicePixelRatio, wide = w / h
+  const { clientWidth: w, clientHeight: h } = document.body, wide = w / h
   let height = wide <= 1.5 ? 1024 : Math.max(872, 1536 / wide), width = height * wide
   const x = Math.round((1536 - width) / 2), y = 1024 - height
   glass = [x, y, width, height]
-  const k = Math.min(1, w * dpr / width)
-  canvas.width = Math.round(width * k)
-  canvas.height = Math.round(height * k)
-  paint.resize(canvas.width, canvas.height)
+  size()
   const style = getComputedStyle(document.body), unit = w / width, inset = side => (parseFloat(style['padding' + side]) || 0) / unit
   safe = { left: Math.max(12, inset('Left')), right: Math.max(12, inset('Right')), top: Math.max(8, inset('Top')), bottom: Math.max(8, inset('Bottom') * .5) }
   controls.view = glass
@@ -169,6 +196,7 @@ function frame(ms) {
   requestAnimationFrame(frame)
   if (document.hidden || gl.isContextLost()) return
   if (controls.paused && !repaint) return
+  if (!controls.paused) keepUp(ms)
   const seconds = controls.paused || last == null ? 0 : Math.min(.1, (ms - last) / 1000)
   last = controls.paused ? null : ms
   clock += seconds

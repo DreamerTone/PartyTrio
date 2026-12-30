@@ -218,7 +218,8 @@ for (const [i,group] of groups.entries()) {
         const h = row.fish?810:row.h+(row.cat?24:0)
         canvas.width=row.scene?w:0
         canvas.height=row.scene?h:0
-        const scale = Math.max(1,Math.ceil(88/Math.max(w,h)))
+        // Big cats shrink to fit a phone, small things grow until you can tap them.
+        const space = Math.min(innerWidth,1200)-46, scale = w>space ? space/w : Math.max(1,Math.ceil(88/Math.max(w,h)))
         if (!row.scene) {
           canvas.style.width=w*scale+'px'
           canvas.style.height=h*scale+'px'

@@ -29,6 +29,9 @@ def cut(a):
     g = rgb[..., 1:2]
     pink = near[..., None] & (np.minimum(rgb[..., :1], rgb[..., 2:]) > g + 24) & (alpha < 1)[..., None]
     rgb = np.where(pink, np.minimum(rgb, g + 24), rgb)
+    # Thin white things like whiskers and cotton threads caught some of the magenta. Real pink is much redder than it's blue.
+    low = np.minimum(rgb[..., 0], rgb[..., 2]); lilac = nd.binary_dilation(back, iterations=6) & (alpha > 0) & (low - rgb[..., 1] > 14) & (np.abs(rgb[..., 0] - rgb[..., 2]) < 46)
+    rgb = np.where(lilac[..., None], rgb - (low - rgb[..., 1] - 6)[..., None] * np.array([1, 0, 1], np.float32), rgb)
     # Specks that belong to nothing.
     lab, n = nd.label(alpha > 0, np.ones((3, 3)))
     if n: alpha = np.where(np.isin(lab, 1 + np.flatnonzero(nd.sum(alpha > 0, lab, range(1, n + 1)) < 14)), 0, alpha)
@@ -208,6 +211,8 @@ def common():
         pieces.update({'cream/' + k: v for k, v in cells('you/' + sheet, 2, 2, moods).items()})
     pieces.update({'ui/' + k: v for k, v in cells('ui/signs', 3, 4, ('green', 'red', 'plank', 'shake', 'sniff', 'knock', 'lemon', 'cotton', 'musicbox', 'coin', 'bell', 'mirror')).items()})
     pieces.update({'mark/' + k: v for k, v in cells('ui/marks', 3, 3, ('soft', 'hard', 'wet', 'nothing', 'sea', 'stink', 'still', 'scratch', 'wobble'), 1).items()})
+    if 'ui/cotton' in pieces:    # its loose threads are cotton, not pink
+        p, x, y = pieces['ui/cotton']; pink = (p[..., 2] > p[..., 1] + 4) & (p[..., :3].max(2) > 110); p[..., :3] = np.where(pink[..., None], p[..., :1] * np.array([1, .92, .82], np.float32), p[..., :3])
     # The signs lie on the screen, they don't hang: off with the ropes.
     for k in ('green', 'red', 'plank'):
         if 'ui/' + k in pieces: p, x, y = pieces['ui/' + k]; wide = (p[..., 3] > 0).sum(1); top = int(np.flatnonzero(wide > wide.max() * .6)[0]); pieces['ui/' + k] = trim(p[top:], x, y + top)

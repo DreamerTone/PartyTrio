@@ -3,7 +3,9 @@ import { open, night, clean } from './lab.mjs'
 import assert from 'node:assert/strict'
 const l = await open(9878, {width:667,height:331,dpr:0.5})
 try {
-  for (let n=1;n<=9;n++) {
+  for (let n=1;n<=12;n++) {
+    // Every present turns up in one of these nights.
+    await l.p.evaluate(charms => { T.game.charms = charms }, n*73&511)
     await night(l.p,n).catch(async e => {
       console.log(l.log, await l.p.evaluate(() => [T.pen.place,T.game.s.place,[...T.pictures.keys()]]))
       throw e
