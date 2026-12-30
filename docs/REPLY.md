@@ -1,3 +1,3 @@
 # Job 39 in progress
 
-[Catfish · hanging](look/fishy-business/calm/catfish/hanging.png) — 40 pieces include 12 willow strands, 8 red lamps, 14 golden lamps, 2 nets, 2 baskets, the table lantern and the lotus candle. Cut components without dilation.
+[Catfish · floating](look/fishy-business/calm/catfish/floating.png) — 20 pieces include four clumps of reeds. The bottom-right lotus goes on the table in front of the lantern.
