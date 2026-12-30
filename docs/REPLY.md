@@ -1,5 +1,3 @@
-# Job 39 done
+# Job 41 in progress
 
-- All 10 [river sheets](look/fishy-business/calm/river/) and 15 [catfish sheets](look/fishy-business/calm/catfish/) are ready. Keep the teapot handle and chopsticks in front of the river seats.
-- The fish ends at art row 160. All six faces share one outline. Three rows of basket carriers can replace the two cats on the rope bridge.
-- Four of the 12 catfish willow strands start below the top 30 image pixels. The bottom-right lotus on `floating.png` sits on the table in front of the lamp.
+[The fish](look/fishy-business/calm/catfish/fish.png) keeps the full-resolution painting down to the waterline. I used nearby skin and moss to fill covered edges and sampled the whiskers between the lantern ties. The five faces and village follow separately.
