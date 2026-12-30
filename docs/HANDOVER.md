@@ -137,3 +137,9 @@ Wait for the owner’s feedback on Fishy Business. Start Pass the Smudge only wh
 The branch at that revision still has the earlier dishes in `fishy/pix/`. The director's preview used `python3 tools/art/calm.py cats common reliefs` and `node fishy/build.mjs`. Use the same sheets for the game and the final gallery. The [hidden eye on a phone](look/fishy-business/alive/phone-frown.jpg) occurs in both builds. Job 44 covers the offer alone.
 
 Review limits at `4525f13` — Three seats rejoined with matching coins using local WebRTC and longer browser timeouts. The twelve random nights finished in WebKit after Chromium timed out. Physical iPad speed, Pencil input and listening on speakers remain unchecked. The separate Stack Shack checks for `screens`, `guests`, `resume` and `rooms` still failed as written.
+
+- [x] Job 44 at `8fd2bc2`. Both eyes stay clear through [the sailor’s offer](look/fishy-business/alive/phone-offer.jpg). Checked all three sellers, the 16-coin koi and the change of expression at all four sizes in WebKit and Chromium. The eye check caught all three overlaps on the previous build.
+
+The [banner over the ginger cat](look/fishy-business/alive/phone-reveal.png) appears later, when the lid comes off. Job 45 covers that close-up.
+
+Two seats rejoined cleanly over local WebRTC. Three reached the end together but logged an `emitError` exception once. The unchanged retry finished with matching coins and no errors. The four Stack Shack checks listed above still failed. Physical iPad speed, Pencil and speaker playback remain unverified.
