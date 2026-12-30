@@ -12,7 +12,7 @@ const manners = [
 const visits = [0, 1, 3, 2, 4, 5]
 const newGuest = i => ({ x: stage.seats[i].guest, kind: 0, at: 'gone', order: Array(most).fill(0), size: 0, left: 0, patience: 1, since: 0, seen: 0, no: 0, peek: 0 })
 
-const arrivals = [CHEESE, LETTUCE, TOMATO, BACON, PICKLE, ONION, EGG, MUSHROOM, RING, AVOCADO, PINEAPPLE, HASH, CHILI]
+const arrivals = [CHEESE, LETTUCE, TOMATO, BACON, PICKLE, ONION, EGG, MUSHROOM, RING, AVOCADO, PINEAPPLE, CHILI]
 // Two new foods a day. Ten trays are the most, so later on the oldest ones take
 // turns, and whoever comes in gets the place of the one who leaves.
 function fillTrays(s) {

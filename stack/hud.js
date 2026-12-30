@@ -29,7 +29,7 @@ function makeHud(f, controls, game, place, audio) {
     const y = e.y - atlas[name + '/happy'][5] - 7
     for (let i = 0; i < n; i++) {
       const value = Math.floor((i + 1) * e.value / n) - Math.floor(i * e.value / n)
-      flights.push({ x: e.x, y, start: time + i * gap, i, value })
+      flights.push({ x: e.x, y, start: time + .7 + i * gap, i, value })
     }
     flights.sort((a, b) => a.start - b.start)
   }

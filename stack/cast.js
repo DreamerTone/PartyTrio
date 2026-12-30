@@ -19,7 +19,7 @@ function makeCast(f, place, guests, controls) {
   const alone = s => persons(s) < 2
   const home = (s, id) => {
     if (s.tortoise.at === 'hungry') return 190 + 62 * [1, 2, 0][id]
-    if (alone(s) || !s.people[id]) return id === 1 ? 262 : id === 2 ? 322 : s.guests[s.cooks[0].seat].at === 'wait' ? stage.seats[s.cooks[0].seat].plate - 36 : 318
+    if (alone(s) || !s.people[id]) return id === 1 ? 262 : id === 2 ? foxes[0].goal < 350 ? 288 : 322 : s.guests[s.cooks[0].seat].at === 'wait' ? stage.seats[s.cooks[0].seat].plate - 36 : 318
     return stage.seats[s.cooks[id].seat].plate - 36 - 9 * s.people.slice(0, id).filter(Boolean).length
   }
   function act(s, e, job, name, seconds, x, face = 1) {
@@ -352,7 +352,7 @@ function makeCast(f, place, guests, controls) {
       const t = age - .12 * i, grade = Math.floor(value / 3 ** i) % 3
       if (t < 0) return
       const pop = Math.min(1, t / .22), y = 172 - 16 * (1 - (1 - pop) ** 3) - 10 * smooth(1.6, 2.1, age)
-      f.put('ui/medal/' + name + '-' + ['bronze', 'silver', 'gold'][grade], g.x - 26 + 26 * i, y - (i === 1 ? 6 : 0), false, 1, .7 * (1 - pop) + (grade === 2 && t < .5 ? .3 * Math.sin(t * 20) ** 2 : 0), age > 1.9 ? .5 : 0)
+      f.put('ui/medal/' + name + '-' + ['bronze', 'silver', 'gold'][grade], g.x - 50 + 27 * i, y - 14 - (i === 1 ? 6 : 0), false, 1, .7 * (1 - pop) + (grade === 2 && t < .5 ? .3 * Math.sin(t * 20) ** 2 : 0), age > 1.9 ? .5 : 0)
     })
   }
   return cast
