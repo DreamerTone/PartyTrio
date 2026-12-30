@@ -1,7 +1,5 @@
-# Job 24 done
+# Job 26 in progress
 
-- Friends opens a v2 room. Each cook starts with a separate guest. Taps survive loss and play once.
-- Tested two and three windows with 150 ms delay each way and 5% packet loss through supper, presents, reload and restart.
-- Controllers move coloured paws between targets. A taps and the shoulders switch guests.
-
-I used emulated controllers and a local WebRTC relay. Physical pads and a home network remain untested.
+1 of 12 sheets pushed, through `painted-foods-1.png`. The first fifteen burger layers are ready.
+Each sheet matches its guide’s size, cells and silhouette. Next up is `foods-2.png`.
+I set Job 25 aside and left the game code alone.
