@@ -3,7 +3,9 @@
 A pack of 2D pixel art party games for two or three friends, each on their own device. It's a remake: the old pack was shallow and rushed, so there will be 15 again in the end, but each one deep and well made, a small full game of its own. It's being built one game at a time and one small piece at a time. The owner plays each game when it's finished and points out what to fix.
 
 - **Fry Fight** is finished and live. Gulls fight over one giant glowing fry on a pier. Leave it alone unless a job says otherwise.
-- **Stack Shack** is the one we're making now. Three cooks run one tiny kitchen together. They stack the burger a guest wants, layer by layer, and carry it over before the guest storms out. The taller it gets, the more it wobbles. The owner chose the place: the shack stands on the back of a giant old tortoise that walks through a desert canyon, and the cooks are three desert foxes. The picture the owner picked is `docs/look/stack-shack/3-tortoise-b.png`.
+- **Stack Shack** is finished and live. Three cooks run one tiny kitchen together. They stack the burger a guest wants, layer by layer, and carry it over before the guest storms out. The taller it gets, the more it wobbles. The owner chose the place: the shack stands on the back of a giant old tortoise that walks through a desert canyon, and the cooks are three desert foxes. The picture the owner picked is `docs/look/stack-shack/3-tortoise-b.png`.
+- **Fishy Business** is finished and live. Cats sell each other fish under a lid and lie about it, in three night markets: a rainy street, a river at sunset and a village on the back of a giant catfish. The owner picked three paintings and they are the law: `docs/look/fishy-business/1-rain-a.png`, `2-river-a.png` and `3-catfish-b.png`. He's looking through it now and tells us what to fix.
+- **Pass the Smudge** comes next, but only when the owner says so. Paintings first, he picks.
 
 ## How we work
 
@@ -39,5 +41,5 @@ An earlier version had 15 games built in one night. The owner said it looked ugl
 ## Tech
 
 - An iPad in Safari, held sideways, comes first: touch controls, 60 frames a second, no page scrolling or zooming, safe areas respected. Other devices come later.
-- Fry Fight's source is in `game/`, and `node game/build.mjs` builds it into the top `index.html`. It's live at <https://dreamertone.github.io/PartyTrio/>. Never edit the built file by hand. Stack Shack's source is in `stack/`, `node stack/build.mjs` builds it into `stack-shack/index.html`, and `tools/` has the art and test scripts.
+- Fry Fight's source is in `game/`, and `node game/build.mjs` builds it into the top `index.html`. It's live at <https://dreamertone.github.io/PartyTrio/>. Never edit the built file by hand. Stack Shack's source is in `stack/`, `node stack/build.mjs` builds it into `stack-shack/index.html`. Fishy Business is in `fishy/`, `node fishy/build.mjs` builds it into `fishy-business/index.html`, and `tools/` has the art and test scripts.
 - The repo is public, so keep secrets and personal details out of it. Pull before you push, and never rewrite history.
