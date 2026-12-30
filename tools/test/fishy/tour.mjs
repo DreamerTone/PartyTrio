@@ -1,0 +1,48 @@
+// A short walk through one night with pictures of every kind of moment.
+// node tools/test/fishy/tour.mjs <night> <folder> [width] [height]   (only the shape of the window matters, small is quick)
+import { open, night, clean } from './lab.mjs'
+import { mkdirSync } from 'node:fs'
+const [n = 1, out = '/tmp/tour', width = 590, height = 410] = process.argv.slice(2)
+mkdirSync(out, { recursive: true })
+const l = await open(9893, { width: +width, height: +height }), { p } = l
+let count = 0
+const snap = name => p.screenshot({ path: `${out}/${String(count++).padStart(2, '0')}-${name}.png` })
+try {
+  await p.evaluate(() => __step(30, 60))
+  await snap('title')
+  await p.evaluate(n => { T.game.night = n; T.game.start(); __step(4, 60) }, +n)
+  await p.waitForFunction(() => T.ready, null, { polling: 40, timeout: 45000 })
+  await p.evaluate(() => __step(20, 60))
+  if (await p.evaluate(() => T.game.lesson)) await snap('lesson')
+  await night(p, +n)
+  const seen = new Set()
+  for (let i = 0; i < 900 && await p.evaluate(() => T.game.phase === 'play'); i++) {
+    const now = await p.evaluate(() => {
+      const { game, controls } = T, s = game.s, c = s.cats[0], names = controls.targets.map(t => t.name)
+      const mine = s.seller === 0
+      const kind = ['pack', 'serve', 'judge', 'reveal', 'tally'][s.phase] + (s.phase === T.JUDGE ? mine ? '-mine' : c.vote ? '-voted' : '' : s.phase === T.REVEAL || s.phase === T.SERVE ? mine ? '-mine' : '' : s.phase === T.PACK ? c.ready ? '-ready' : names.includes('go') ? '-chosen' : '' : '')
+      return { kind, names }
+    })
+    if (!seen.has(now.kind)) {
+      await p.evaluate(() => __step(14, 60))
+      await snap(now.kind)
+      seen.add(now.kind)
+    }
+    await p.evaluate(i => {
+      const { game, controls, tap } = T, s = game.s, c = s.cats[0], has = name => controls.targets.some(t => t.name === name)
+      if (s.phase === T.PACK && !c.ready) {
+        const free = controls.targets.filter(t => /^(pick|claim)\d/.test(t.name))
+        if (has('go') && i % 3 === 2) tap('go')
+        else if (free.length) tap(free[i * 7 % free.length].name)
+      } else if (s.phase === T.JUDGE && s.seller !== 0 && !c.vote) {
+        if (i % 4 === 0 && has('look' + i % 3)) tap('look' + i % 3)
+        else if (i % 4 === 3) tap(i % 8 === 3 ? 'buy' : has('liar') ? 'liar' : 'buy')
+      } else if (has('face') && i % 2) tap('face')
+      __step(12, 60)
+    }, i)
+  }
+  await p.evaluate(() => __step(60, 60))
+  await snap('over')
+  console.log([...seen].join(' '))
+  await clean(l)
+} finally { await l.end() }

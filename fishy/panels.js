@@ -209,21 +209,28 @@ function makePanels(pen, controls, game, table, paint) {
   }
 
   function verdicts(s) {
-    const t = s.clock / second
-    s.cats.forEach((c, id) => {
-      if (id === s.seller || !c.vote || t > 4.9) return
-      const [x, y] = over(...table.headOf(id)), k = bounce((t - .1 * id) / .28), buy = c.vote === BUY
-      if (id === game.seat) return
-      const at = Math.max(T + 215, y + 30), p = pen.find(buy ? 'ui/green' : 'ui/red'), side = x + (table.slotOf(id) === 1 ? 215 : table.slotOf(id) ? -165 : 165)
+    const t = s.clock / second, level = y => Math.max(T + 215, y + 30)
+    let left = null
+    // From left to right, so that the cat in the middle knows where the first sign is.
+    for (const id of s.cats.map((_, id) => id).sort((a, b) => table.slotOf(a) - table.slotOf(b))) {
+      const c = s.cats[id], slot = table.slotOf(id)
+      if (id === game.seat || id === s.seller || !c.vote || t > 4.9) continue
+      const [x, y] = over(...table.headOf(id)), k = bounce((t - .1 * id) / .28), buy = c.vote === BUY, p = pen.find(buy ? 'ui/green' : 'ui/red')
+      let side = x + [165, -222, -165][slot], at = level(y)
+      if (slot === 0) left = at
+      // He holds it lower where his coins are beside his head, and higher where his neighbour's sign is.
+      if (slot === 1 && purseAt(id)[0] < x) side = x + 190, at = y + 190
+      else if (slot === 1 && left != null) at = Math.min(at, left - 92)
       if (p) pen.put(buy ? 'ui/green' : 'ui/red', side, at, { scale: k * 236 / p.w, turn: .05 * Math.sin(clock * 3 + id) })
       pen.say(buy ? 'buy' : 'liar!', side, at + 8, 'm', { scale: k * .9 })
-    })
+    }
   }
 
-  // Above the head, or beside it where the banner hangs too low.
+  // Above the head, or beside it where the banner hangs too low. It stays on
+  // its side when we lean in.
   function purseAt(id) {
-    const [x, y] = over(...table.headOf(id)), slot = table.slotOf(id)
-    if (y - 34 > T + 150) return [x, y - 34]
+    const head = table.headOf(id), [x, y] = over(...head), slot = table.slotOf(id)
+    if (head[1] - 34 > T + 150) return [x, Math.max(T + 40, y - 34)]
     return slot === 1 ? [x - 262, Math.max(T + 178, y + 20)] : [x + (slot ? 118 : -60), T + 164]
   }
   function purses(s) {
@@ -394,8 +401,11 @@ function makePanels(pen, controls, game, table, paint) {
 
   function title(s) {
     const middle = (L + R) / 2, t = game.age, p = pen.find('ui/title')
-    if (p) pen.put('ui/title', middle, T + 10 - 500 * (1 - bounce(t / .6)), { ay: 0, scale: Math.min(1.02, (B - T) * .47 / p.h, (R - L) * .62 / p.w), turn: .012 * Math.sin(clock * 1.1) })
-    else pen.say('Fishy Business', middle, T + 170, 'l', { scale: 1.6 })
+    if (p) {
+      // Over the kitten, so that all three faces look at you. Where that gets too small, it hangs in the middle.
+      const big = Math.min(1.02, (B - T) * .47 / p.h, (R - L) * .62 / p.w), beside = Math.min(big, (408 - T) / p.h, (655 - L) / p.w), left = !game.room.status && beside > big * .75
+      pen.put('ui/title', left ? L + p.w * beside / 2 : middle, T + (left ? 2 : 10) - 500 * (1 - bounce(t / .6)), { ay: 0, scale: left ? beside : big, turn: .012 * Math.sin(clock * 1.1) })
+    }
     lobby()
     if (!game.room.status) {
       const k = controls.button('home rules', R - 78, T + 78, 130, 130, 'rules')
