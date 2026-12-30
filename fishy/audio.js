@@ -109,10 +109,14 @@ function makeAudio(game, table) {
         if (value > 0) for (let i = 0; i < Math.min(8, value); i++) play('coin', (mine ? -24 : -34) - i * .4, 1 + i * .06, side, .05 * i)
         if (value < 0) play('lost', mine ? -22 : -32, 1, side)
         const c = s.cats[by], sells = by === s.seller, right = c.vote && (c.vote === BUY) !== s.dish.lie
-        const name = sells ? value > 0 ? 'laugh' : s.dish.lie ? 'eek' : '' : !c.vote ? '' : right ? c.vote === BUY ? 'yum' : 'laugh' : c.vote === BUY ? 'yuck' : 'eek'
+        const name = by === eater(s) ? '' : sells ? value > 0 ? 'laugh' : s.dish.lie ? 'eek' : '' : !c.vote ? '' : right ? c.vote === BUY ? 'yum' : 'laugh' : c.vote === BUY ? 'yuck' : 'eek'
         if (name) play(name, mine ? -25 : -24, voice(by) * vary(), side, .1 + .12 * by)
         return
       }
+      case 'eat':
+        play('slide', -30, 1.7)
+        play('gulp', mine ? -17 : -20, voice(by), side, .5)
+        return play(id ? 'yum' : 'yuck', mine ? -20 : -21, voice(by) * vary(), side, .72)
       case 'twitch': return mine && play('twitch', -19)
       case 'calm': return mine && play('calm', -22)
       case 'tell': return newsNow(s) !== DARK && play('tell', mine ? -20 : -25, voice(by), side)

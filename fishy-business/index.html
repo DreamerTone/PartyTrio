@@ -191,7 +191,7 @@ const RAIN = 1, DARK = 2, HICCUPS = 3, SHARP = 4
 const BUY = 1, LIAR = 2
 const rounds = 3, purse = 20
 const serveTime = 2 * second, tallyTime = 3.6 * second
-const lidTime = 2 * second, payTime = 2.7 * second, revealTime = 5.4 * second
+const lidTime = 2 * second, payTime = 2.7 * second, eatTime = 3.7 * second, revealTime = 5.8 * second
 
 const newCat = id => ({
   id, coins: purse, ice: [0, 0, 0, 0], tools: [1, 1, 1], pick: -1, trick: -1, claim: -1, ready: 0,
@@ -403,6 +403,7 @@ function stepReveal(s) {
   if (s.clock === Math.round(.9 * second)) emit(s, 'drum')
   if (s.clock === lidTime) emit(s, 'lid', s.seller, dish.thing, dish.lie ? 1 : 0)
   if (s.clock === payTime) pay(s)
+  if (s.clock === eatTime && eater(s) >= 0) emit(s, 'eat', eater(s), dish.thing, isFish(dish.thing) && !dish.lie ? 1 : 0)
   if (s.clock >= revealTime) nextDish(s)
 }
 
@@ -433,6 +434,12 @@ function pay(s) {
   seller.past.shift()
   seller.past.push(dish.lie ? 0 : 1)
   for (const c of s.cats) emit(s, 'pay', c.id, c.change)
+}
+// Somebody has to eat it: a liar who got caught, or else the first buyer.
+function eater(s) {
+  const { dish } = s, judges = s.cats.filter(c => c.id !== s.seller)
+  if (dish.lie && judges.some(c => c.vote === LIAR)) return s.seller
+  return judges.find(c => c.vote === BUY)?.id ?? -1
 }
 function give(s, c, n) {
   c.coins += n
@@ -498,7 +505,7 @@ function useHand(s, c, n) {
   if (what === hand.face) touchFace(s, c)
   // Alone you may move on as soon as the coins have landed.
   if (what === hand.go && s.people.filter(Boolean).length === 1) {
-    if (s.phase === REVEAL && s.clock > payTime + .8 * second) s.clock = revealTime
+    if (s.phase === REVEAL && s.clock > eatTime + .6 * second) s.clock = revealTime
     if (s.phase === TALLY && s.clock > second) s.clock = tallyTime
   }
 }
@@ -1041,11 +1048,11 @@ const sides = ['left', 'middle', 'right']
 const guestsOf = ['cream', 'kitten', 'ginger'], cuffs = ['red', 'green', 'blue']
 
 function makeTable(pen, game) {
-  const cats = Array.from({ length: seats }, () => ({ mood: '', since: 0, pop: 0, blink: 2 * Math.random(), said: 0 }))
+  const cats = Array.from({ length: seats }, () => ({ mood: '', since: 0, pop: 0, blink: 2 * Math.random(), said: -9, dream: '', next: 2 + 4 * Math.random() }))
   const looks = Array.from({ length: seats }, () => ({ at: -9, k: 0, sign: 0 }))
   const puffs = [], coins = [], notes = []
-  let clock = 0, act = null, knocks = 0
-  const table = { update, hear, draw, front, slotOf, headOf, tableNow, reset, who: id => who(id), talks: id => cats[id].mood === 'sell', get act() { return act }, get clock() { return clock }, coins, notes, zoom: 1, dark: 0, flash: 0, shake: 0, rainy: 1, omen: 0, gulp: 0 }
+  let clock = 0, act = null, bite = null
+  const table = { looks, update, hear, draw, front, slotOf, headOf, tableNow, reset, who: id => who(id), talks: id => cats[id].mood === 'sell', get act() { return act }, get clock() { return clock }, coins, notes, zoom: 1, dark: 0, flash: 0, shake: 0, rainy: 1, omen: 0, gulp: 0 }
   function tableNow() { return tables[placeNames[game.s.place]] }
   // Whoever sits in our own seat's place is seat 0, everybody else stays put.
   function slotOf(id) { return id === 3 ? 2 : id === 0 ? game.seat - 1 : id - 1 }
@@ -1064,6 +1071,8 @@ function makeTable(pen, game) {
     if (s.phase === SERVE) return sells ? 'sell' : 'calm'
     if (s.phase === JUDGE) return c.shown && newsNow(s) !== DARK ? 'tell' : sells ? (t + id) % 5.5 < 2 ? 'sell' : 'calm' : c.vote ? 'calm' : 'think'
     if (s.phase === REVEAL) {
+      // Whoever has to eat it makes the fitting face.
+      if (bite && bite.by === id && clock - bite.at > .55) return bite.good ? 'yum' : 'yuck'
       if (s.clock < lidTime) return sells ? 'calm' : c.vote === LIAR && t > .15 && t < 1.7 ? 'liar' : 'calm'
       if (sells) return !dish.lie ? 'win' : c.vote || s.cats.filter(o => o.vote === LIAR).length > s.cats.filter(o => o.vote === BUY).length ? 'caught' : 'win'
       return !c.vote ? 'calm' : (c.vote === BUY) === !dish.lie ? c.vote === BUY ? 'yum' : 'win' : c.vote === BUY ? 'yuck' : 'caught'
@@ -1075,7 +1084,7 @@ function makeTable(pen, game) {
   function hear(s, e) {
     if (e.type === 'look') {
       looks[e.by] = { at: clock, k: e.value, sign: e.id }
-      if (e.by === game.seat) { act = { at: clock, k: e.value, sign: e.id }; knocks = 0 }
+      if (e.by === game.seat) { act = { at: clock, k: e.value, sign: e.id } }
     }
     if (e.type === 'lid') table.flash = .5
     if (e.type === 'tell') cats[e.by].pop = clock
@@ -1085,13 +1094,15 @@ function makeTable(pen, game) {
       const [fx, fy] = front(), many = Math.min(9, Math.abs(e.value))
       for (let i = 0; i < many; i++) coins.push({ at: clock + i * .05, from: e.value > 0 ? [fx, fy - 140] : [x, y + 60], to: e.value > 0 ? [x, y + 60] : [fx, fy - 140], spin: Math.random() * 6 })
     }
-    if (e.type === 'serve' || e.type === 'round') act = null
+    if (e.type === 'serve' || e.type === 'round') act = bite = null
     if (e.type === 'swallow') {
       table.gulp = clock
       const [x, y] = headOf(e.by)
       for (let i = 0; i < 12; i++) coins.push({ at: clock + .5 + i * .07, from: [x, y + 40], to: [768, 300], spin: Math.random() * 6 })
     }
     if (e.type === 'lid') table.shake = .5
+    if (e.type === 'eat') bite = { at: clock, by: e.by, good: e.id }
+    if (e.type === 'vote' && e.by === game.seat) cats[e.by].said = s.cats[e.by].vote === LIAR ? clock : -9
     if (e.type === 'votes') table.shake = .25
   }
 
@@ -1131,7 +1142,13 @@ function makeTable(pen, game) {
   }
 
   function drawCat(s, id) {
-    const c = cats[id], mood = game.phase === 'title' && !c.said ? 'cats' : moodOf(s, id), name = who(id)
+    const c = cats[id], name = who(id)
+    // On the title they sit like in the painting, and now and then one stirs.
+    if (game.phase === 'title' && clock > c.next) {
+      c.dream = c.dream || Math.random() < .35 ? '' : ['sell', 'think', 'tell', 'win', 'calm', 'yum'][Math.floor(Math.random() * 6)]
+      c.next = clock + (c.dream ? 1.6 + 1.2 * Math.random() : 2.5 + 5 * Math.random())
+    }
+    const mood = game.phase === 'title' ? c.dream || 'cats' : moodOf(s, id)
     if (mood !== c.mood) {
       c.mood = mood
       c.since = clock
@@ -1219,6 +1236,8 @@ function makeTable(pen, game) {
     if (open || peek || packing) {
       const jump = open ? bounce(age / .35) : 1, hop = open ? 26 * Math.abs(Math.sin(clock * 5)) * Math.max(0, 1 - age / 1.6) : 0
       if (open) pen.put('soft/rays', x, y - 130, { scale: 7 * ease(age / .3), turn: clock * .25, tint: s.dish.lie ? [.5, .9, .3] : [1, .8, .4], alpha: .5, add: true })
+      const flown = open && bite ? (clock - bite.at) / .6 : 0
+      if (flown > 0) return throwIt(thing, x, y - 34 * k, flown)
       drawThing(thing, x + (peek ? 26 : 0), y - 34 * k - hop, { scale: (peek ? .62 : packing ? .74 : .98) * jump * k * .92 })
     }
     if (packing) return
@@ -1228,6 +1247,13 @@ function makeTable(pen, game) {
     }
     // It swings up around the rim on its other side.
     pen.put('lid/' + kind, x + (tilt < 0 ? -.46 : .46) * lid.w * k, y - 28 * k - lift, { ax: tilt < 0 ? .04 : .96, ay: 1, scale: k, turn: turn + tilt })
+  }
+  // Down the hatch! Into a cat's mouth, or right into our own.
+  function throwIt(thing, x, y, t) {
+    if (t >= 1) return
+    const mine = bite.by === game.seat, p = pen.find(who(bite.by) + '/calm'), [hx, hy] = headOf(bite.by), k = smooth(t)
+    const tx = mine ? x : hx, ty = mine ? 1240 : hy + (p ? p.h * .42 : 150)
+    drawThing(thing, lerp(x, tx, k), lerp(y, ty, k) - (mine ? 160 : 240) * Math.sin(t * Math.PI), { scale: mine ? .9 + 1.1 * k : .9 - .66 * k, turn: t * (mine ? 1 : 7) })
   }
   const drawThing = (thing, x, y, o) => pen.put('thing/' + things[thing].name, x, y, { ay: 1, ...o })
 
@@ -1420,7 +1446,8 @@ function makePanels(pen, controls, game, table, paint) {
     const p = pen.find('ui/mirror'), k = (p ? 440 / p.h : 1) * hop * press
     if (p) pen.put('ui/mirror', x + jump, y, { scale: k, ay: .385 })
     pen.put('face/' + cuffs[game.seat] + '/' + face, x + jump, y, { scale: p ? k * p.w * .6 / (pen.find('face/' + cuffs[game.seat] + '/' + face)?.w || 1) : 1 })
-    pen.say(alarm ? 'Tap!' : c.shown ? 'Oh no!' : '', x, y + 164, 'm', { scale: alarm ? 1.2 + .1 * Math.sin(clock * 20) : 1 })
+    if (!alarm && !c.shown && !s.dish.lie) pen.say('Tap: twitch', x, y + 168, 's', { scale: .84 })
+    pen.say(alarm ? 'Tap!' : c.shown ? (s.dish.lie ? 'Oh no!' : 'Hihi!') : '', x, y + 164, 'm', { scale: alarm ? 1.2 + .1 * Math.sin(clock * 20) : 1 })
   }
   function secret(s) {
     const { claim, signs, lie } = s.dish, x = L + 84
@@ -1505,6 +1532,13 @@ function makePanels(pen, controls, game, table, paint) {
       if (id === game.seat) return
       const [x, y] = purseAt(id)
       purse(x, y, c.coins, { crown: alone && c.coins === top })
+      // What he's just trying, and on the river also what he found out.
+      const l = table.looks[id], t = table.clock - l.at
+      if (s.phase === JUDGE && t < 2) {
+        const k = bounce(t / .25) * (1 - smooth((t - 1.75) / .25))
+        pen.put('ui/' + toolNames[l.k], x - 104, y - 4, { scale: k * fit('ui/shake', 84), turn: .16 * Math.sin(t * 16) * Math.max(0, 1 - t) })
+        if (s.place === 1 && t > .8) pen.put(markName(l.k, l.sign), x - 104, y + 84, { scale: k * bounce((t - .8) / .25) * fit(markName(0, 0), 84) })
+      }
       // Who has decided already rings a little bell.
       if (s.phase === JUDGE && c.vote) pen.put('ui/bell', x + 92, y - 4, { scale: fit('ui/bell', 58) * bounce(age('voted' + id + s.turn) / .3), turn: .12 * Math.sin(clock * 9) * Math.max(0, 1 - age('voted' + id + s.turn)) })
     })
@@ -1639,7 +1673,9 @@ function makePanels(pen, controls, game, table, paint) {
       // Every night you've reached can be played again.
       const x = middle - (n - 1) / 2 * 372
       box(x, y, 230, 96)
-      pen.say('Night ' + game.night, x, y + 4, 'm')
+      pen.say('Night ' + game.night, x, y - 10, 'm')
+      const got = game.won(game.night)
+      for (let i = 0; i < 3; i++) pen.put(['ui/crown', 'ui/mirror', 'ui/coin'][i], x + (i - 1) * 46, y + 28, { scale: fit(['ui/crown', 'ui/mirror', 'ui/coin'][i], 34), tint: got >> i & 1 ? null : [.24, .22, .26] })
       for (const [name, way, on] of [['earlier', -1, game.night > 1], ['later', 1, game.night < game.unlocked]]) {
         const k = on ? controls.button(name, x + way * 138, y, 92, 120, name) : 1
         pen.put('ui/badge', x + way * 138, y, { scale: k * fit('ui/badge', 84), tint: on ? null : [.4, .37, .42] })
@@ -1649,7 +1685,14 @@ function makePanels(pen, controls, game, table, paint) {
   }
   function finish(s) {
     const won = s.winner === game.seat, middle = (L + R) / 2, y = B - 104
-    banner(won ? 'You win the night!' : 'Not rich enough tonight', { tint: won ? [1, .9, .5] : null })
+    banner(won ? s.night === 9 && !game.room?.connected ? 'The whole market is yours!' : 'You win the night!' : 'Not rich enough tonight', { tint: won ? [1, .9, .5] : null })
+    // Three little medals: won, never caught, really rich.
+    if (!game.room?.connected && won) game.medals(s).forEach((on, i) => {
+      const x = middle + (i - 1) * 210, k = bounce((game.age - .5 - .25 * i) / .35), name = ['ui/crown', 'ui/mirror', 'ui/coin'][i]
+      box(x, B - 478, 190 * k, 176 * k)
+      pen.put(name, x, B - 496, { scale: k * fit(name, 104), tint: on ? null : [.2, .18, .22] })
+      pen.say(['won', 'never caught', purseFor + ' coins'][i], x, B - 418, 's', { scale: k * .56, tint: on ? [1, .85, .45] : [.5, .47, .5] })
+    })
     pen.say(won ? 'You win!' : ['', '1st', '2nd', '3rd', '4th'][1 + s.cats.filter(c => c.coins > s.cats[game.seat].coins).length] + ' place', middle, B - 300, 'l', { scale: 1.35 * bounce(game.age / .4), wave: x => 7 * Math.sin(clock * 5 + x / 70) })
     if (game.age < 1) return
     for (const [i, b] of game.buttons().entries()) sign(b.name, b.piece, b.text, middle + (i - (game.buttons().length - 1) / 2) * 400, y, 380, b.name, 0, { size: 'm' })
@@ -1712,7 +1755,7 @@ function makePanels(pen, controls, game, table, paint) {
     known(s)
     flying()
     headline(s)
-    if ((s.phase === REVEAL && s.clock > payTime + .8 * second || s.phase === TALLY) && s.people.filter(Boolean).length === 1) controls.button('go', (L + R) / 2, (T + B) / 2 + 120, R - L, B - T - 240, hand.go)
+    if ((s.phase === REVEAL && s.clock > eatTime + .6 * second || s.phase === TALLY) && s.people.filter(Boolean).length === 1) controls.button('go', (L + R) / 2, (T + B) / 2 + 120, R - L, B - T - 240, hand.go)
     arrow(s)
     if (game.menu) {
       controls.targets.length = 0
@@ -1834,10 +1877,14 @@ function makeAudio(game, table) {
         if (value > 0) for (let i = 0; i < Math.min(8, value); i++) play('coin', (mine ? -24 : -34) - i * .4, 1 + i * .06, side, .05 * i)
         if (value < 0) play('lost', mine ? -22 : -32, 1, side)
         const c = s.cats[by], sells = by === s.seller, right = c.vote && (c.vote === BUY) !== s.dish.lie
-        const name = sells ? value > 0 ? 'laugh' : s.dish.lie ? 'eek' : '' : !c.vote ? '' : right ? c.vote === BUY ? 'yum' : 'laugh' : c.vote === BUY ? 'yuck' : 'eek'
+        const name = by === eater(s) ? '' : sells ? value > 0 ? 'laugh' : s.dish.lie ? 'eek' : '' : !c.vote ? '' : right ? c.vote === BUY ? 'yum' : 'laugh' : c.vote === BUY ? 'yuck' : 'eek'
         if (name) play(name, mine ? -25 : -24, voice(by) * vary(), side, .1 + .12 * by)
         return
       }
+      case 'eat':
+        play('slide', -30, 1.7)
+        play('gulp', mine ? -17 : -20, voice(by), side, .5)
+        return play(id ? 'yum' : 'yuck', mine ? -20 : -21, voice(by) * vary(), side, .72)
       case 'twitch': return mine && play('twitch', -19)
       case 'calm': return mine && play('calm', -22)
       case 'tell': return newsNow(s) !== DARK && play('tell', mine ? -20 : -25, voice(by), side)
@@ -2811,6 +2858,8 @@ function makeGamepads(controls, game, unlock) {
 
 
 // Title, playing, the night is over. Empty seats belong to the cats.
+// So many coins make you really rich.
+const purseFor = 80
 function makeGame(controls, hooks) {
   const saved = (key, value) => { try { return +localStorage.getItem('fishy-' + key) || value } catch { return value } }
   const save = (key, value) => { try { localStorage.setItem('fishy-' + key, value) } catch { /* Private window. */ } }
@@ -2818,7 +2867,7 @@ function makeGame(controls, hooks) {
   const inputs = [controls, null, null]
   const game = {
     phase: 'title', age: 0, s: null, inputs, room: null, unlocked: saved('night', 1), night: 1, ease: saved('ease', 0),
-    menu: false, lesson: false, note: { id: -1, at: -9 }, start, join, update, press, buttons, seen, watch, get seat() { return game.room?.seat ?? 0 }
+    menu: false, lesson: false, note: { id: -1, at: -9 }, start, join, update, press, buttons, seen, watch, medals, won: n => prizes[n] || 0, get seat() { return game.room?.seat ?? 0 }
   }
   // With friends every night is at another place.
   const together = [2, 5, 8, 3, 6, 9]
@@ -2827,7 +2876,8 @@ function makeGame(controls, hooks) {
   const friends = () => game.room?.connected
 
   // A notebook about every cat: how often he lied, and what his face did.
-  let book = {}
+  let book = {}, prizes = {}
+  try { prizes = JSON.parse(localStorage.getItem('fishy-prizes')) || {} } catch { /* None yet. */ }
   try { book = JSON.parse(localStorage.getItem('fishy-book')) || {} } catch { /* A new one, then. */ }
   function seen(name) { return book[name] ??= { dishes: 0, lies: 0, told: 0, shy: 0 } }
   function watch(name, { lie, tells }) {
@@ -2862,6 +2912,7 @@ function makeGame(controls, hooks) {
     game.age = spare = 0
     controls.reset()
   }
+  function medals(s) { return [s.winner === game.seat, !s.cats[game.seat].caught, s.cats[game.seat].coins >= purseFor] }
   function press(name, which) {
     if (name === 'menu' || name === 'on') return game.menu = name === 'menu'
     // The four rules come up before the very first night, and whenever asked for.
@@ -2897,6 +2948,8 @@ function makeGame(controls, hooks) {
       if (won) {
         game.night = game.s.night + 1
         if (game.night > game.unlocked) save('night', game.unlocked = game.night)
+        prizes[game.s.night] = medals(game.s).reduce((n, on, i) => n | (on ? 1 << i : 0), prizes[game.s.night] || 0)
+        save('prizes', JSON.stringify(prizes))
       }
       save('ease', game.ease = clamp(game.ease + (won ? -.25 : .35), 0, 1))
     }

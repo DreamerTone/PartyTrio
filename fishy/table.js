@@ -11,11 +11,11 @@ const sides = ['left', 'middle', 'right']
 const guestsOf = ['cream', 'kitten', 'ginger'], cuffs = ['red', 'green', 'blue']
 
 function makeTable(pen, game) {
-  const cats = Array.from({ length: seats }, () => ({ mood: '', since: 0, pop: 0, blink: 2 * Math.random(), said: 0 }))
+  const cats = Array.from({ length: seats }, () => ({ mood: '', since: 0, pop: 0, blink: 2 * Math.random(), said: -9, dream: '', next: 2 + 4 * Math.random() }))
   const looks = Array.from({ length: seats }, () => ({ at: -9, k: 0, sign: 0 }))
   const puffs = [], coins = [], notes = []
-  let clock = 0, act = null, knocks = 0
-  const table = { update, hear, draw, front, slotOf, headOf, tableNow, reset, who: id => who(id), talks: id => cats[id].mood === 'sell', get act() { return act }, get clock() { return clock }, coins, notes, zoom: 1, dark: 0, flash: 0, shake: 0, rainy: 1, omen: 0, gulp: 0 }
+  let clock = 0, act = null, bite = null
+  const table = { looks, update, hear, draw, front, slotOf, headOf, tableNow, reset, who: id => who(id), talks: id => cats[id].mood === 'sell', get act() { return act }, get clock() { return clock }, coins, notes, zoom: 1, dark: 0, flash: 0, shake: 0, rainy: 1, omen: 0, gulp: 0 }
   function tableNow() { return tables[placeNames[game.s.place]] }
   // Whoever sits in our own seat's place is seat 0, everybody else stays put.
   function slotOf(id) { return id === 3 ? 2 : id === 0 ? game.seat - 1 : id - 1 }
@@ -34,6 +34,8 @@ function makeTable(pen, game) {
     if (s.phase === SERVE) return sells ? 'sell' : 'calm'
     if (s.phase === JUDGE) return c.shown && newsNow(s) !== DARK ? 'tell' : sells ? (t + id) % 5.5 < 2 ? 'sell' : 'calm' : c.vote ? 'calm' : 'think'
     if (s.phase === REVEAL) {
+      // Whoever has to eat it makes the fitting face.
+      if (bite && bite.by === id && clock - bite.at > .55) return bite.good ? 'yum' : 'yuck'
       if (s.clock < lidTime) return sells ? 'calm' : c.vote === LIAR && t > .15 && t < 1.7 ? 'liar' : 'calm'
       if (sells) return !dish.lie ? 'win' : c.vote || s.cats.filter(o => o.vote === LIAR).length > s.cats.filter(o => o.vote === BUY).length ? 'caught' : 'win'
       return !c.vote ? 'calm' : (c.vote === BUY) === !dish.lie ? c.vote === BUY ? 'yum' : 'win' : c.vote === BUY ? 'yuck' : 'caught'
@@ -45,7 +47,7 @@ function makeTable(pen, game) {
   function hear(s, e) {
     if (e.type === 'look') {
       looks[e.by] = { at: clock, k: e.value, sign: e.id }
-      if (e.by === game.seat) { act = { at: clock, k: e.value, sign: e.id }; knocks = 0 }
+      if (e.by === game.seat) { act = { at: clock, k: e.value, sign: e.id } }
     }
     if (e.type === 'lid') table.flash = .5
     if (e.type === 'tell') cats[e.by].pop = clock
@@ -55,13 +57,15 @@ function makeTable(pen, game) {
       const [fx, fy] = front(), many = Math.min(9, Math.abs(e.value))
       for (let i = 0; i < many; i++) coins.push({ at: clock + i * .05, from: e.value > 0 ? [fx, fy - 140] : [x, y + 60], to: e.value > 0 ? [x, y + 60] : [fx, fy - 140], spin: Math.random() * 6 })
     }
-    if (e.type === 'serve' || e.type === 'round') act = null
+    if (e.type === 'serve' || e.type === 'round') act = bite = null
     if (e.type === 'swallow') {
       table.gulp = clock
       const [x, y] = headOf(e.by)
       for (let i = 0; i < 12; i++) coins.push({ at: clock + .5 + i * .07, from: [x, y + 40], to: [768, 300], spin: Math.random() * 6 })
     }
     if (e.type === 'lid') table.shake = .5
+    if (e.type === 'eat') bite = { at: clock, by: e.by, good: e.id }
+    if (e.type === 'vote' && e.by === game.seat) cats[e.by].said = s.cats[e.by].vote === LIAR ? clock : -9
     if (e.type === 'votes') table.shake = .25
   }
 
@@ -101,7 +105,13 @@ function makeTable(pen, game) {
   }
 
   function drawCat(s, id) {
-    const c = cats[id], mood = game.phase === 'title' && !c.said ? 'cats' : moodOf(s, id), name = who(id)
+    const c = cats[id], name = who(id)
+    // On the title they sit like in the painting, and now and then one stirs.
+    if (game.phase === 'title' && clock > c.next) {
+      c.dream = c.dream || Math.random() < .35 ? '' : ['sell', 'think', 'tell', 'win', 'calm', 'yum'][Math.floor(Math.random() * 6)]
+      c.next = clock + (c.dream ? 1.6 + 1.2 * Math.random() : 2.5 + 5 * Math.random())
+    }
+    const mood = game.phase === 'title' ? c.dream || 'cats' : moodOf(s, id)
     if (mood !== c.mood) {
       c.mood = mood
       c.since = clock
@@ -189,6 +199,8 @@ function makeTable(pen, game) {
     if (open || peek || packing) {
       const jump = open ? bounce(age / .35) : 1, hop = open ? 26 * Math.abs(Math.sin(clock * 5)) * Math.max(0, 1 - age / 1.6) : 0
       if (open) pen.put('soft/rays', x, y - 130, { scale: 7 * ease(age / .3), turn: clock * .25, tint: s.dish.lie ? [.5, .9, .3] : [1, .8, .4], alpha: .5, add: true })
+      const flown = open && bite ? (clock - bite.at) / .6 : 0
+      if (flown > 0) return throwIt(thing, x, y - 34 * k, flown)
       drawThing(thing, x + (peek ? 26 : 0), y - 34 * k - hop, { scale: (peek ? .62 : packing ? .74 : .98) * jump * k * .92 })
     }
     if (packing) return
@@ -198,6 +210,13 @@ function makeTable(pen, game) {
     }
     // It swings up around the rim on its other side.
     pen.put('lid/' + kind, x + (tilt < 0 ? -.46 : .46) * lid.w * k, y - 28 * k - lift, { ax: tilt < 0 ? .04 : .96, ay: 1, scale: k, turn: turn + tilt })
+  }
+  // Down the hatch! Into a cat's mouth, or right into our own.
+  function throwIt(thing, x, y, t) {
+    if (t >= 1) return
+    const mine = bite.by === game.seat, p = pen.find(who(bite.by) + '/calm'), [hx, hy] = headOf(bite.by), k = smooth(t)
+    const tx = mine ? x : hx, ty = mine ? 1240 : hy + (p ? p.h * .42 : 150)
+    drawThing(thing, lerp(x, tx, k), lerp(y, ty, k) - (mine ? 160 : 240) * Math.sin(t * Math.PI), { scale: mine ? .9 + 1.1 * k : .9 - .66 * k, turn: t * (mine ? 1 : 7) })
   }
   const drawThing = (thing, x, y, o) => pen.put('thing/' + things[thing].name, x, y, { ay: 1, ...o })
 

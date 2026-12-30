@@ -7,7 +7,7 @@ const RAIN = 1, DARK = 2, HICCUPS = 3, SHARP = 4
 const BUY = 1, LIAR = 2
 const rounds = 3, purse = 20
 const serveTime = 2 * second, tallyTime = 3.6 * second
-const lidTime = 2 * second, payTime = 2.7 * second, revealTime = 5.4 * second
+const lidTime = 2 * second, payTime = 2.7 * second, eatTime = 3.7 * second, revealTime = 5.8 * second
 
 const newCat = id => ({
   id, coins: purse, ice: [0, 0, 0, 0], tools: [1, 1, 1], pick: -1, trick: -1, claim: -1, ready: 0,
@@ -219,6 +219,7 @@ function stepReveal(s) {
   if (s.clock === Math.round(.9 * second)) emit(s, 'drum')
   if (s.clock === lidTime) emit(s, 'lid', s.seller, dish.thing, dish.lie ? 1 : 0)
   if (s.clock === payTime) pay(s)
+  if (s.clock === eatTime && eater(s) >= 0) emit(s, 'eat', eater(s), dish.thing, isFish(dish.thing) && !dish.lie ? 1 : 0)
   if (s.clock >= revealTime) nextDish(s)
 }
 
@@ -249,6 +250,12 @@ function pay(s) {
   seller.past.shift()
   seller.past.push(dish.lie ? 0 : 1)
   for (const c of s.cats) emit(s, 'pay', c.id, c.change)
+}
+// Somebody has to eat it: a liar who got caught, or else the first buyer.
+function eater(s) {
+  const { dish } = s, judges = s.cats.filter(c => c.id !== s.seller)
+  if (dish.lie && judges.some(c => c.vote === LIAR)) return s.seller
+  return judges.find(c => c.vote === BUY)?.id ?? -1
 }
 function give(s, c, n) {
   c.coins += n

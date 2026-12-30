@@ -1,4 +1,6 @@
 // Title, playing, the night is over. Empty seats belong to the cats.
+// So many coins make you really rich.
+const purseFor = 80
 function makeGame(controls, hooks) {
   const saved = (key, value) => { try { return +localStorage.getItem('fishy-' + key) || value } catch { return value } }
   const save = (key, value) => { try { localStorage.setItem('fishy-' + key, value) } catch { /* Private window. */ } }
@@ -6,7 +8,7 @@ function makeGame(controls, hooks) {
   const inputs = [controls, null, null]
   const game = {
     phase: 'title', age: 0, s: null, inputs, room: null, unlocked: saved('night', 1), night: 1, ease: saved('ease', 0),
-    menu: false, lesson: false, note: { id: -1, at: -9 }, start, join, update, press, buttons, seen, watch, get seat() { return game.room?.seat ?? 0 }
+    menu: false, lesson: false, note: { id: -1, at: -9 }, start, join, update, press, buttons, seen, watch, medals, won: n => prizes[n] || 0, get seat() { return game.room?.seat ?? 0 }
   }
   // With friends every night is at another place.
   const together = [2, 5, 8, 3, 6, 9]
@@ -15,7 +17,8 @@ function makeGame(controls, hooks) {
   const friends = () => game.room?.connected
 
   // A notebook about every cat: how often he lied, and what his face did.
-  let book = {}
+  let book = {}, prizes = {}
+  try { prizes = JSON.parse(localStorage.getItem('fishy-prizes')) || {} } catch { /* None yet. */ }
   try { book = JSON.parse(localStorage.getItem('fishy-book')) || {} } catch { /* A new one, then. */ }
   function seen(name) { return book[name] ??= { dishes: 0, lies: 0, told: 0, shy: 0 } }
   function watch(name, { lie, tells }) {
@@ -50,6 +53,7 @@ function makeGame(controls, hooks) {
     game.age = spare = 0
     controls.reset()
   }
+  function medals(s) { return [s.winner === game.seat, !s.cats[game.seat].caught, s.cats[game.seat].coins >= purseFor] }
   function press(name, which) {
     if (name === 'menu' || name === 'on') return game.menu = name === 'menu'
     // The four rules come up before the very first night, and whenever asked for.
@@ -85,6 +89,8 @@ function makeGame(controls, hooks) {
       if (won) {
         game.night = game.s.night + 1
         if (game.night > game.unlocked) save('night', game.unlocked = game.night)
+        prizes[game.s.night] = medals(game.s).reduce((n, on, i) => n | (on ? 1 << i : 0), prizes[game.s.night] || 0)
+        save('prizes', JSON.stringify(prizes))
       }
       save('ease', game.ease = clamp(game.ease + (won ? -.25 : .35), 0, 1))
     }

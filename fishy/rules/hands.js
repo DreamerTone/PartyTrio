@@ -30,7 +30,7 @@ function useHand(s, c, n) {
   if (what === hand.face) touchFace(s, c)
   // Alone you may move on as soon as the coins have landed.
   if (what === hand.go && s.people.filter(Boolean).length === 1) {
-    if (s.phase === REVEAL && s.clock > payTime + .8 * second) s.clock = revealTime
+    if (s.phase === REVEAL && s.clock > eatTime + .6 * second) s.clock = revealTime
     if (s.phase === TALLY && s.clock > second) s.clock = tallyTime
   }
 }
