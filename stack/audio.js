@@ -4,10 +4,17 @@ function makeAudio() {
   const base = artFolder.replace('art/', ''), fetched = name => fetch(base + name).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)
   const effectFile = fetched('sounds/effects.wav'), songs = ['day', 'night', 'storm']
   const loudness = .7, lead = .25, length = 64
-  let ctx, master, muffle, effects, buffers, loop = null, creak = 0, squeak = 0, songFiles = null
-  const audio = { hear, update, unlock, play, seat: 0, load: () => { songFiles ??= songs.map(name => fetched('music/' + name + '.mp3')); prepare() } }
+  let paused = false, ctx, master, muffle, effects, buffers, loop = null, creak = 0, squeak = 0, songFiles = null
+  const audio = { hear, update, unlock, play, pause, seat: 0, load: () => { songFiles ??= songs.map(name => fetched('music/' + name + '.mp3')); prepare() } }
 
+  function pause(value) {
+    paused = value
+    if (!ctx) return
+    if (document.hidden || paused) ctx.suspend().catch(() => {})
+    else ctx.resume().catch(() => {})
+  }
   function unlock() {
+    if (paused) return
     if (!ctx) {
       const Context = window.AudioContext || window.webkitAudioContext
       if (!Context) return
@@ -30,11 +37,7 @@ function makeAudio() {
     if (ctx.state !== 'running') ctx.resume().catch(() => {})
   }
   for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, unlock, { passive: true })
-  document.addEventListener('visibilitychange', () => {
-    if (!ctx) return
-    if (document.hidden) ctx.suspend().catch(() => {})
-    else ctx.resume().catch(() => {})
-  })
+  document.addEventListener('visibilitychange', () => pause(paused))
   async function prepare() {
     if (!ctx || !songFiles || buffers) return
     buffers = []

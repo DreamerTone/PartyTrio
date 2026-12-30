@@ -64,7 +64,11 @@ function makeControls() {
       held = true
     }
     if (auto.act) {
+      // Pointer steering can roll a timing jitter. Sampling local input must
+      // never advance the kitchen seed shared with the other devices.
+      const seed = s.seed
       perform(s, c, auto)
+      s.seed = seed
       const b = auto.input
       dir = b.direction
       held = b.held

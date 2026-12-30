@@ -155,13 +155,17 @@ function makeCast(f, place) {
   const flying = [false, false, false], landed = [-9, -9, -9]
   let drawn = 0
 
-  function cooks(s, target) {
+  function cooks(s, nudge) {
     const step = Math.max(0, Math.min(.1, now - drawn))
     drawn = now
     // Take turns so a queue of impatient guests still produces only one drop.
     const hurry = s.guests.some(g => g.at === 'wait' && g.left < g.patience * .25)
     const turn = s.tick / (second * .6), drop = turn % 1
     for (let id = 2; id >= 0; id--) {
+      // Move the whole drawing together, including any burger and the paws.
+      const dx = Math.round(nudge?.[id].x ?? 0), dy = Math.round(nudge?.[id].y ?? 0)
+      f.dx += dx
+      f.dy += dy
       const c = s.cooks[id], floor = below(c.x, c.y), lift = place.lift
       f.shade(c.x, floor + lift, 15 - Math.min(8, (floor - c.y) * .06), 3, .9)
       if (flying[id] && c.grounded) landed[id] = now
@@ -179,6 +183,8 @@ function makeCast(f, place) {
       }
       if (c.gear) f.put(gearNames[c.gear], c.x, c.y - 49 + lift - up)
       if (c.plate >= 0) burger(s.plates[c.plate], 0, false, up)
+      f.dx -= dx
+      f.dy -= dy
     }
   }
   const handBob = c => c.grounded && Math.abs(c.vx) > 14 ? -(Math.floor(c.distance / 8.5) % 4 === 1) : 0

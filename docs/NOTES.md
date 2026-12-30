@@ -10,6 +10,9 @@ The owner wants detailed pixel art, few controls and almost no words. The old co
 - The owner wants the three foxes from that same picture. Match `docs/look/stack-shack/fox/model.png` for their pointed faces, happy closed eyes and orange paws. The six painted sheets use a red scarf. The packer makes the green and blue scarves.
 - Run `python3 tools/art/pack.py` for the art in `stack/art/`, then `node stack/build.mjs` for `stack-shack/index.html`. The painted signs, controls and effects are in `docs/look/stack-shack/ui/`.
 - `stack/rules/` runs the kitchen. `place.js` times dust to footfalls, `air.js` plays short effects behind the food and `cast.js` draws the stove, cooks and guests. Each order bar shows time left and turns yellow below half and red below a quarter.
+- `stack/room.js` shares the room by link, QR and typed code. `stack-pass` remembers the cook across a reload. The host assigns friends and extra controllers to free seats, with helpers in every empty seat.
+- `stack/sync.js` keeps 168 kitchen ticks and accepts late buttons for 96. It packs five directions, replays without repeating effects and eases corrections in `cast.js`. The host confirms the shared ending.
+- `node tools/test/rooms.mjs out` exercises three browser windows using local signaling and real WebRTC. Set `WEBKIT` to a Playwright WebKit executable and `ROOM_ICE` to a JSON RTC configuration if the machine needs a relay.
 
 ## What the next game can share
 

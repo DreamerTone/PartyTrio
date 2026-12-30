@@ -1,18 +1,117 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<title>Stack Shack</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<style>
-html, body { margin: 0; height: 100%; overflow: hidden; background: #140d10; overscroll-behavior: none; touch-action: none; user-select: none; -webkit-user-select: none }
-body { box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
-canvas { position: absolute; image-rendering: pixelated }
-</style>
+  <meta charset="utf-8">
+  <title>Stack Shack</title>
+  <meta name="description" content="Three foxes, one kitchen. Stack burgers with friends on the back of a giant tortoise.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Party Trio">
+  <meta property="og:title" content="Stack Shack">
+  <meta property="og:description" content="Three foxes, one kitchen. Stack burgers with friends on the back of a giant tortoise.">
+  <meta property="og:url" content="https://dreamertone.github.io/PartyTrio/stack-shack/">
+  <meta property="og:image" content="https://dreamertone.github.io/PartyTrio/stack/art/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#140d10">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="../stack/art/icon-180.png">
+  <link rel="icon" href="../stack/art/icon-180.png">
+  <link rel="manifest" href="../stack/manifest.webmanifest">
+  <style>
+    @font-face {
+      font-family: 'Press Start 2P';
+      src: url('../game/vendor/press-start-2p.woff2') format('woff2');
+    }
+    #invite {
+      position: absolute;
+      box-sizing: border-box;
+      appearance: none;
+      border-radius: 0;
+      border: solid #ffbd69;
+      background: #2b1626;
+      text-align: center;
+      color: #fff1c8;
+      font-family: 'Press Start 2P';
+      font-size: 16px;
+      width: 240px;
+      height: 48px;
+      border-width: 2px;
+      transform-origin: top left;
+      padding: 0;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    #invite::placeholder { opacity: 1; color: #fff1c8 }
+    #invite:focus { border-color: #61ffff; outline: none }
+    html, body, canvas {
+      position: fixed;
+      inset: 0;
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      touch-action: none;
+      overscroll-behavior: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      background: #140d10;
+    }
+    body {
+      box-sizing: border-box;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    #turn {
+      position: fixed;
+      pointer-events: none;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      visibility: hidden;
+      transition: visibility .46s, background .3s;
+    }
+    #turn::before {
+      content: "";
+      width: calc(132 * var(--pixel));
+      height: calc(92 * var(--pixel));
+      image-rendering: pixelated;
+      background: url('../game/art/ui/sign-turn.png') 0 0 / 200% 100%;
+      animation: turn 1.2s steps(1) infinite;
+      transform: translateY(-80vh);
+      transition: transform .46s cubic-bezier(.6, -.12, .8, .8);
+    }
+    @keyframes turn { 50% { background-position-x: 100% } }
+    .upright #turn { visibility: visible; background: #140d1099 }
+    .upright #turn::before { transform: none; transition: none }
+    .upright #invite { display: none }
+    canvas { position: absolute; inset: auto; image-rendering: pixelated }
+    #loading {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      margin: auto;
+      width: 144px;
+      height: 192px;
+      image-rendering: pixelated;
+      background: url(data:image/png;base64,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) 0 0 / 900% 100%;
+      transition: transform .35s cubic-bezier(.5, -.4, .9, .5);
+    }
+    #loading.done { transform: translateY(80vh) }
+  </style>
 </head>
 <body>
-<canvas></canvas>
-<script type="module">
+  <canvas></canvas>
+  <div id="loading" role="img" aria-label="Loading"></div>
+  <div id="turn" role="img" aria-label="Turn your device sideways"></div>
+  <input hidden id="invite" type="text" placeholder="ENTER CODE" aria-label="Enter a friend's six-character code"
+    autocomplete="off" autocapitalize="characters" spellcheck="false" autocorrect="off" enterkeyhint="go">
+  <script type="module">
 const artFolder = "../stack/art/"
 
 const atlas = {
@@ -2504,9 +2603,9 @@ void main() {
   result = vec4(c, 1.);
 }`
 
-function makeRenderer(gl, atlas, relief) {
+function makeRenderer(gl, paint, relief) {
   const { program, texture, target, fit, quads, pass } = makeGl(gl)
-  const all = [atlas, relief].map(img => texture(img.width, img.height, img))
+  const all = [paint, relief].map(img => texture(img.width, img.height, img))
   // A fixed field of noise for clouds of dust, stars and the moon's seas.
   let seed = 4207
   const grain = new Uint8Array(128 * 128 * 4)
@@ -2535,7 +2634,14 @@ function makeRenderer(gl, atlas, relief) {
   const screen = { width: 1, height: 1, fbo: null }
   const fill = () => gl.drawArrays(gl.TRIANGLES, 0, 3)
 
-  return (f, quality = 0) => {
+  let printed
+  return (f, quality = 0, board) => {
+    if (board && board !== printed) {
+      const [x, y] = atlas['ui/board']
+      gl.bindTexture(gl.TEXTURE_2D, all[0])
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, board)
+      printed = board
+    }
     const width = screen.width = gl.drawingBufferWidth, height = screen.height = gl.drawingBufferHeight, coarse = quality ? 2 : 1
     fit(painted, width, height)
     fit(scene, width, height)
@@ -2964,13 +3070,17 @@ function makeCast(f, place) {
   const flying = [false, false, false], landed = [-9, -9, -9]
   let drawn = 0
 
-  function cooks(s, target) {
+  function cooks(s, nudge) {
     const step = Math.max(0, Math.min(.1, now - drawn))
     drawn = now
     // Take turns so a queue of impatient guests still produces only one drop.
     const hurry = s.guests.some(g => g.at === 'wait' && g.left < g.patience * .25)
     const turn = s.tick / (second * .6), drop = turn % 1
     for (let id = 2; id >= 0; id--) {
+      // Move the whole drawing together, including any burger and the paws.
+      const dx = Math.round(nudge?.[id].x ?? 0), dy = Math.round(nudge?.[id].y ?? 0)
+      f.dx += dx
+      f.dy += dy
       const c = s.cooks[id], floor = below(c.x, c.y), lift = place.lift
       f.shade(c.x, floor + lift, 15 - Math.min(8, (floor - c.y) * .06), 3, .9)
       if (flying[id] && c.grounded) landed[id] = now
@@ -2988,6 +3098,8 @@ function makeCast(f, place) {
       }
       if (c.gear) f.put(gearNames[c.gear], c.x, c.y - 49 + lift - up)
       if (c.plate >= 0) burger(s.plates[c.plate], 0, false, up)
+      f.dx -= dx
+      f.dy -= dy
     }
   }
   const handBob = c => c.grounded && Math.abs(c.vx) > 14 ? -(Math.floor(c.distance / 8.5) % 4 === 1) : 0
@@ -3321,7 +3433,11 @@ function makeControls() {
       held = true
     }
     if (auto.act) {
+      // Pointer steering can roll a timing jitter. Sampling local input must
+      // never advance the kitchen seed shared with the other devices.
+      const seed = s.seed
       perform(s, c, auto)
+      s.seed = seed
       const b = auto.input
       dir = b.direction
       held = b.held
@@ -3464,6 +3580,893 @@ function makeControls() {
 }
 
 
+// Keep a browser index paired with its cook until it disconnects. Never
+// renumber the remaining players when somebody unplugs a controller.
+function makeGamepads(inputs, game, unlock) {
+  const controls = inputs[0]
+  const slots = [null, null, null]
+  const pressed = b => b?.pressed || b?.value > .5 || b === 1 || b === true
+
+  async function rumble(slot) {
+    try {
+      const motor = slot.pad.vibrationActuator || slot.pad.hapticActuators?.[0]
+      if (motor?.playEffect) {
+        await motor.playEffect('dual-rumble', { duration: 105, startDelay: 0, strongMagnitude: .68, weakMagnitude: .45 })
+      } else await motor?.pulse?.(.65, 105)
+    } catch { /* The pad may have disconnected during the hit. */ }
+  }
+  function leave(id) {
+    slots[id] = null
+    if (id === 0) {
+      controls.pad.direction = 0
+      controls.pad.held = false
+      controls.rumble = null
+    } else {
+      inputs[id] = null
+      game.room.local(id, false)
+    }
+  }
+  window.addEventListener('gamepaddisconnected', e => {
+    const id = slots.findIndex(slot => slot?.index === e.gamepad.index)
+    if (id >= 0) leave(id)
+  })
+
+  return () => {
+    let pads
+    try { pads = navigator.getGamepads?.() } catch { return }
+    if (!pads) return
+    for (let id = 0; id < 3; id++) {
+      const slot = slots[id]
+      if (slot && (!game.room.available(id) ||
+          !pads.some((p, i) => p && p.connected !== false && (p.index ?? i) === slot.index))) leave(id)
+    }
+    for (let i = 0; i < pads.length; i++) {
+      const pad = pads[i]
+      if (!pad || pad.connected === false) continue
+      const index = pad.index ?? i
+      const buttons = pad.buttons
+      let id = slots.findIndex(slot => slot?.index === index)
+      if (id < 0) {
+        id = slots.findIndex((slot, i) => !slot && game.room.available(i))
+        if (id < 0 || (id > 0 && !buttons.some(pressed))) continue
+        const slot = slots[id] = { index, direction: 0, buttons: 0 }
+        if (id > 0) {
+          inputs[id] = { direction: 0, held: false, pressed: false, action: false }
+          game.room.local(id, true)
+        }
+        inputs[id].rumble = () => rumble(slot)
+      }
+      const slot = slots[id]
+      slot.pad = pad
+      const axis = pad.axes?.[0] || 0
+      const dir = +pressed(buttons[15]) - +pressed(buttons[14]) || (Math.abs(axis) > .33 ? Math.sign(axis) * (Math.abs(axis) < .7 ? .5 : 1) : 0)
+      let mask = 0
+      for (let i = 0; i < buttons.length; i++) if (pressed(buttons[i])) mask |= 1 << i
+      const edges = mask & ~slot.buttons
+      const moved = dir && dir !== slot.direction
+      slot.direction = dir
+      slot.buttons = mask
+      const jump = edges & 1, act = edges & ((1 << 2) | (1 << 3) | (1 << 7))
+      if (edges || moved) {
+        unlock()
+        if (id === 0) controls.use('pad', jump ? 'jump' : act ? 'act' : moved ? 'move' : '')
+      }
+      const held = id === 0 ? controls.pad : inputs[id]
+      held.direction = dir
+      held.held = !!(mask & 1)
+      if (!controls.playing) {
+        if (jump || (edges & (1 << 9))) controls.press('go')
+      } else {
+        if (jump) inputs[id].pressed = true
+        if (act) inputs[id].action = true
+      }
+    }
+  }
+}
+
+
+// One kitchen shared by up to three devices. Every device runs all of it, and
+// only buttons travel. When somebody's buttons arrive late, the last moments
+// are replayed with them. The host's kitchen is the truth and sets the clock.
+// room.js owns the connections. The simulation only sees button samples.
+// Leave room for the first round trip before a new cook knows the host's
+// clock, and for a correction to get back across the network after that.
+const syncSpan = 168 // .7 seconds
+const syncLate = 96 // .4 seconds
+const syncButtons = 80 // cover a catch-up frame and a dropped packet
+
+function copyKitchen(from, to) {
+  for (const key in from) {
+    const value = from[key]
+    if (key === 'events') continue
+    if (value && typeof value === 'object') copyKitchen(value, to[key])
+    else to[key] = value
+  }
+  return to
+}
+
+// Browsers round sines differently in the last digits. That's not a difference.
+function sameKitchen(a, b) {
+  for (const key in a) {
+    const x = a[key], y = b[key]
+    if (key === 'events') continue
+    if (x && typeof x === 'object') {
+      if (!sameKitchen(x, y)) return false
+    } else if (typeof x === 'number' ? !(Math.abs(x - y) < 1e-5) : x !== y) return false
+  }
+  return true
+}
+
+function makeSync(seat) {
+  const hosting = seat === 0
+  const state = newKitchen()
+  const saves = Array.from({ length: syncSpan }, () => newKitchen())
+  const lanes = [0, 1, 2].map(() => ({
+    real: new Uint8Array(512).fill(2), used: new Uint8Array(512).fill(2), heard: 0,
+    input: { direction: 0, held: false, pressed: false, action: false }
+  }))
+  const played = Array.from({ length: syncSpan }, () => []), orders = [], offsets = []
+  const samples = [null, null, null], before = new Float64Array(6)
+  const sorted = [], codes = [], quiet = []
+  const ascending = (a, b) => a - b
+  let offset
+  let dirty = Infinity, clock = 0, waited = 0, newest = 0
+  const sync = {
+    state, seat, match: 0, over: false, nudge: [0, 1, 2].map(() => ({ x: 0, y: 0 })),
+    begin, take, due, step, replay, hear, speak
+  }
+
+  // A new match, or the first look at one that's already going.
+  function begin(match, kitchen) {
+    sync.match = match
+    sync.over = false
+    copyKitchen(kitchen, state)
+    for (const lane of lanes) {
+      lane.real.fill(2)
+      lane.used.fill(2)
+      lane.heard = state.tick
+    }
+    for (const n of sync.nudge) n.x = n.y = 0
+    for (const frame of played) frame.length = 0
+    orders.length = 0
+    dirty = Infinity
+    clock = newest = state.tick
+    friends.length = 0
+    waited = 0
+  }
+
+  // The host gives a cook to a person or back to a helper, from the next tick.
+  function take(id, person) {
+    const tick = state.tick + 1
+    if (person) friends[id] = undefined
+    orders.push({ tick, id, person })
+    while (orders[0].tick <= state.tick - syncSpan) orders.shift()
+    const lane = lanes[id]
+    lane.heard = state.tick
+    lane.real[state.tick & 511] = 2
+  }
+
+  // How many ticks this frame owes. Friends lean towards the host's clock, so
+  // when the host's kitchen slows down for a moment, theirs does too.
+  function due(seconds, now) {
+    const fade = Math.exp(-seconds * 13)
+    for (const n of sync.nudge) {
+      n.x *= fade
+      n.y *= fade
+    }
+    if (state.winner >= 0) {
+      waited += seconds
+      if (hosting && (settled() === state.tick || waited > syncLate / second)) sync.over = true
+      clock = state.tick
+      return 0
+    }
+    waited = 0
+    clock += seconds * 240
+    if (!hosting && offsets.length) {
+      const goal = offset + now * .24
+      const error = goal - clock
+      clock += Math.abs(error) > 72 ? error : error * Math.min(1, seconds * 8)
+    }
+    return clamp(Math.floor(clock) - state.tick, 0, 72)
+  }
+
+  // One tick with your own buttons. The host can add friends who play on his
+  // screen with their own controller: `others` holds their buttons by seat.
+  function step(input, others) {
+    press(seat, input)
+    if (hosting && others) for (let id = 1; id < 3; id++) if (others[id]) press(id, others[id])
+    return advance(quiet)
+  }
+
+  function press(id, input) {
+    const lane = lanes[id], tick = state.tick + 1
+    lane.real[tick & 511] = 2 + 2 * input.direction + (input.held ? 8 : 0) + (input.pressed ? 16 : 0) + (input.action ? 32 : 0)
+    lane.heard = tick
+  }
+
+  function advance(news) {
+    copyKitchen(state, saves[state.tick % syncSpan])
+    const tick = state.tick + 1
+    for (const o of orders) if (o.tick === tick) setPerson(state, o.id, o.person)
+    for (let i = 0; i < lanes.length; i++) samples[i] = state.people[i] ? buttons(lanes[i], tick) : null
+    // Each event is already a fresh object. Most ticks have none at all.
+    const frame = played[tick % syncSpan]
+    if (tick > newest) {
+      newest = tick
+      frame.length = 0
+    }
+    let occurrence = 0
+    for (const e of stepKitchen(state, samples)) {
+      // Multiple layers can land at once. Preserve even identical occurrences
+      // within a tick, and only suppress those we already showed on a replay.
+      const key = [e.type, e.id, e.value, Math.round(e.x)].join('|')
+      const seen = frame.indexOf(key, occurrence)
+      if (seen >= 0) {
+        frame[seen] = frame[occurrence]
+        frame[occurrence++] = key
+        continue
+      }
+      frame.splice(occurrence++, 0, key)
+      if (news === quiet) news = []
+      news.push(e)
+    }
+    return news
+  }
+
+  // Until the real ones arrive, somebody keeps doing what he was doing.
+  function buttons(lane, tick) {
+    const code = tick <= lane.heard ? lane.real[tick & 511] : lane.real[lane.heard & 511] & 15
+    lane.used[tick & 511] = code
+    const input = lane.input
+    input.direction = (code & 7) / 2 - 1
+    input.held = !!(code & 8)
+    input.pressed = !!(code & 16)
+    input.action = !!(code & 32)
+    return input
+  }
+
+  function remember() {
+    for (const c of state.cooks) {
+      before[c.id * 2] = c.x
+      before[c.id * 2 + 1] = c.y
+    }
+  }
+  function correct() {
+    for (const p of state.cooks) {
+      const n = sync.nudge[p.id]
+      n.x += before[p.id * 2] - p.x
+      n.y += before[p.id * 2 + 1] - p.y
+    }
+  }
+
+  function replay() {
+    if (dirty > state.tick) return quiet
+    const save = saves[(dirty - 1) % syncSpan], until = state.tick
+    const from = dirty - 1
+    dirty = Infinity
+    if (save.tick !== from) return quiet
+    let news = quiet
+    remember()
+    copyKitchen(save, state)
+    while (state.tick < until && state.winner < 0) news = advance(news)
+    correct()
+    return news
+  }
+
+  function accept(id, last, codes) {
+    const lane = lanes[id]
+    for (let i = 0; i < codes.length; i++) {
+      const tick = last - codes.length + 1 + i, k = tick & 511
+      if (tick <= lane.heard) continue
+      // Buttons that got lost on the way stay what they were taken for.
+      for (let gap = Math.max(lane.heard + 1, tick - 511); gap < tick; gap++) lane.real[gap & 511] = gap <= state.tick ? lane.used[gap & 511] : lane.real[lane.heard & 511] & 15
+      lane.heard = tick
+      const tooLate = hosting && (sync.over || tick <= state.tick - syncLate)
+      lane.real[k] = tooLate ? lane.used[k] : codes.charCodeAt(i) - 48
+      if (tick <= state.tick && lane.real[k] !== lane.used[k]) dirty = Math.min(dirty, tick)
+    }
+  }
+
+  // The last tick nobody's buttons can change any more.
+  function settled() {
+    let tick = state.tick
+    for (let id = 1; id < 3; id++) if (state.people[id]) tick = Math.min(tick, lanes[id].heard)
+    return Math.max(tick, state.tick - syncLate)
+  }
+
+  function settle(truth, final) {
+    const tick = truth.tick
+    if (final || tick >= state.tick || tick <= state.tick - syncSpan) {
+      remember()
+      copyKitchen(truth, state)
+      correct()
+      if (tick > newest) {
+        for (const frame of played) frame.length = 0
+        newest = tick
+      }
+      clock = Math.max(clock, tick)
+      for (const lane of lanes) lane.heard = Math.max(lane.heard, tick)
+      dirty = Infinity
+      return
+    }
+    const mine = saves[tick % syncSpan]
+    if (sameKitchen(truth, mine)) {
+      if (dirty <= tick) dirty = tick + 1
+      return
+    }
+    copyKitchen(truth, mine)
+    dirty = tick + 1
+  }
+
+  // `now` is performance.now(). `from` is the friend's seat when hosting.
+  function hear(packet, now, from) {
+    if (hosting) {
+      const friend = friends[from] ??= {}
+      friend.stamp = packet.c
+      friend.at = now
+      friend.match = packet.n
+      if (packet.n === sync.match) accept(from, packet.t, packet.b)
+      return
+    }
+    if (packet.n !== sync.match) {
+      if (!packet.s) return
+      begin(packet.n, packet.s)
+      offsets.length = 0
+    } else if (packet.s && (packet.c != null || packet.o)) {
+      // Repeat the initial save until a reply arrives, but never let those
+      // duplicates overwrite buttons the new player has already pressed.
+      settle(packet.s, packet.o)
+    }
+    if (packet.c != null) {
+      const trip = Math.max(0, now - packet.c - packet.w)
+      offsets.push(packet.t + trip * .12 - now * .24)
+      if (offsets.length > 9) offsets.shift()
+      sorted.length = offsets.length
+      for (let i = 0; i < offsets.length; i++) sorted[i] = offsets[i]
+      offset = sorted.sort(ascending)[sorted.length >> 1]
+    }
+    for (let id = 0; id < 3; id++) if (id !== seat && packet.b[id]) accept(id, packet.h[id], packet.b[id])
+    if (packet.o) sync.over = true
+  }
+
+  const friends = []
+  function lastButtons(lane) {
+    const last = Math.min(lane.heard, state.tick)
+    codes.length = 0
+    for (let tick = Math.max(1, last - syncButtons + 1); tick <= last; tick++) codes.push(48 + lane.real[tick & 511])
+    return String.fromCharCode(...codes)
+  }
+
+  // What to send, once a frame: the host to every friend, a friend to the host.
+  function speak(now, to, packet = {}) {
+    packet.n = sync.match
+    packet.t = state.tick
+    if (!hosting) {
+      packet.c = now
+      packet.b = lastButtons(lanes[seat])
+      return packet
+    }
+    const friend = friends[to] ??= {}
+    packet.c = friend.stamp
+    packet.w = now - friend.at
+    packet.o = sync.over
+    packet.h ??= []
+    packet.b ??= []
+    for (let i = 0; i < lanes.length; i++) {
+      packet.h[i] = Math.min(lanes[i].heard, state.tick)
+      packet.b[i] = i !== to && state.people[i] ? lastButtons(lanes[i]) : ''
+    }
+    friend.packets = (friend.packets ?? 0) + 1
+    if (friend.match !== sync.match || sync.over || friend.packets % 6 === 0) {
+      // Start a joining device at the present, with control of its own cook.
+      const tick = friend.match === sync.match ? settled() : state.tick
+      packet.s = tick === state.tick || sync.over ? state : saves[tick % syncSpan]
+    } else if (packet.s) packet.s = undefined
+    return packet
+  }
+
+  return sync
+}
+
+
+// Lobby, PeerJS and the boundary between untrusted JSON and the shared kitchen.
+// Neither vendor is loaded until FRIENDS or a six-character invitation.
+function makeRoom(game, inputs, audio, paper) {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+  const prefix = 'partytrio-stack-', version = 1
+  const room = {
+    status: '', seat: 0, people: inputs.map(Boolean), sync: null, qr: null, drop: 0,
+    press, frame, local, available, entry,
+    get canType() { return host() && !guests.some(Boolean) },
+    get connected() { return room.status === 'host' || room.status === 'friend' },
+    get line() {
+      if (!room.connected) return room.status && 'line/' + room.status
+      return performance.now() < copiedUntil ? 'line/copied' : 'line/share'
+    }
+  }
+  let peer, upstream, code, token, url, timer, nextTry, deadline, copiedUntil
+  let round, lastHost, lastPacket, lastSent, showing = false, registered = false
+  const links = new Set(), guests = [null, null, null]
+  const returning = new Map()
+  const initial = newKitchen()
+  const now = () => performance.now()
+  // Skip B/8, G/6, S/5 and Z/2 lookalikes in print as well as I, O, 1 and 0.
+  const printed = alphabet.replace(/[BGSZ]/g, '')
+  const random = n => Array.from(crypto.getRandomValues(new Uint32Array(n)), b => printed[b % printed.length]).join('')
+  const valid = (s, n) => typeof s === 'string' && s.length === n && [...s].every(c => alphabet.includes(c))
+  const host = () => room.status === 'host'
+  const playing = () => game.phase === 'play'
+  const address = () => location.href.split('#')[0]
+
+  // The printed code, a scan, and a pasted share link all use the same id.
+  const field = document.querySelector('#invite')
+  let fieldX, fieldY, fieldUnit
+  function entry(x, y) {
+    if (x == null || inputs[0].paused) {
+      if (!field.hidden) {
+        field.blur()
+        field.hidden = true
+        field.value = ''
+      }
+      return
+    }
+    const { unit, x: left, y: top } = inputs[0]
+    x += left
+    y += top
+    if (field.hidden || x !== fieldX || y !== fieldY || unit !== fieldUnit) {
+      fieldX = x
+      fieldY = y
+      fieldUnit = unit
+      // Leave the native editor at 16 CSS pixels to avoid iOS zoom on focus.
+      Object.assign(field.style, { left: (x - 60) * unit + 'px', top: (y - 12) * unit + 'px',
+        transform: 'scale(' + unit / 2 + ')' })
+      field.hidden = false
+    }
+  }
+  field.addEventListener('input', () => {
+    if (!room.canType || playing()) return
+    const id = field.value.split('#').pop().toUpperCase().replace(/[\s-]/g, '')
+    field.value = [...id].filter(c => alphabet.includes(c)).join('').slice(0, 6)
+    if (field.value.length === 6 && field.value !== code) open(field.value, false)
+  })
+  field.addEventListener('keydown', e => {
+    if (e.key === 'Escape' || e.key === 'Enter') field.blur()
+  })
+
+  function available(id) {
+    return !id || (!room.seat && (!room.status || (host() && !guests[id])))
+  }
+  function local(id, active) {
+    if (!available(id)) return
+    if (host()) take(id, active)
+    else if (playing()) setPerson(game.s, id, active)
+  }
+  function take(id, active) {
+    if (room.people[id] === active) return
+    room.people[id] = active
+    if (playing()) room.sync.take(id, active)
+    if (active) audio.play('ready', game.s.cooks[id].x, -24, 1.3)
+    roster()
+  }
+  function roster() {
+    for (const link of guests) if (link) send(link, 'roster', {
+      id: link.id, people: room.people, ...round
+    })
+  }
+  function start() {
+    if (playing() || (game.phase === 'over' && game.age < 1.6)) return
+    entry()
+    if (host()) {
+      game.start(room.sync, room.people)
+      round = { n: room.sync.match, again: game.again }
+      roster()
+      for (const link of guests) if (link) link.heard = now()
+    } else {
+      room.seat = 0
+      game.start(null, inputs.map(Boolean))
+    }
+  }
+  function press(name) {
+    if (playing()) return
+    if (name === 'x') close()
+    else if (name === 'friends' && !room.status) open(random(6), true)
+    else if (name === 'share' && room.connected) share()
+    else if (name === 'play' || name === 'again') {
+      if (room.status === 'friend') send(upstream, 'play', { n: room.sync.match })
+      else if (!room.status || host()) start()
+    }
+  }
+
+  async function share() {
+    const link = url
+    try {
+      if (navigator.share) return await navigator.share({ text: 'Stack Shack · ' + code, url: link })
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(link)
+      else {
+        const field = document.createElement('textarea')
+        field.style.cssText = 'position:fixed;opacity:0'
+        field.value = link
+        document.body.append(field)
+        try {
+          field.select()
+          if (!document.execCommand('copy')) return
+        } finally { field.remove() }
+      }
+      if (link === url) copiedUntil = now() + 2000
+    } catch { /* Cancelled share or clipboard access denied. */ }
+  }
+  // Print into the paper and the lower plank of the supplied board. The
+  // renderer uploads it once per code, including after context restoration.
+  async function print(link) {
+    const [x, y, w, h] = atlas['ui/board']
+    const sheet = document.createElement('canvas')
+    sheet.width = w
+    sheet.height = h
+    const ctx = sheet.getContext('2d'), font = '16px "Press Start 2P"'
+    ctx.drawImage(paper, x, y, w, h, 0, 0, w, h)
+    const face = document.fonts.load(font).catch(() => [])
+    try {
+      const { default: qrcode } = await import('../game/vendor/qrcode.mjs')
+      const qr = qrcode(0, 'L')
+      qr.addData(link)
+      qr.make()
+      // Keep four clear modules on each edge, even on long preview URLs.
+      const n = qr.getModuleCount(), size = Math.floor(120 / (n + 8))
+      const inset = Math.floor((120 - size * n) / 2)
+      ctx.fillStyle = '#240f13'
+      for (let row = 0; row < n; row++) for (let col = 0; col < n; col++) {
+        if (qr.isDark(row, col)) ctx.fillRect(10 + inset + col * size, 24 + inset + row * size, size, size)
+      }
+    } catch { /* Sharing and typing still work without QR support. */ }
+    await face
+    if (link !== url) return
+    ctx.font = font
+    ctx.textAlign = 'center'
+    ctx.fillStyle = '#2b1626'
+    for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) ctx.fillText(code, 70 + dx, 166 + dy)
+    ctx.fillStyle = '#fff1c8'
+    ctx.fillText(code, 70, 166)
+    room.qr = sheet
+  }
+
+  function close(message = '') {
+    entry()
+    const seat = room.seat
+    room.status = message
+    clearInterval(timer)
+    for (const link of links) drop(link)
+    const old = peer
+    peer = upstream = room.sync = room.qr = code = url = null
+    old?.destroy()
+    guests.fill(null)
+    returning.clear()
+    room.seat = 0
+    room.people = inputs.map(Boolean)
+    if (message) timer = setTimeout(() => close(), message === 'full' ? 3000 : 4000)
+    if (playing() && seat) {
+      // Keep the exact kitchen, including the friend's own color and score.
+      room.seat = seat
+      room.offline = [null, null, null]
+      room.offline[seat] = inputs[0]
+      for (let i = 0; i < 3; i++) setPerson(game.s, i, i === seat)
+    }
+    if (location.hash) history.replaceState(null, '', address())
+  }
+  function open(id, hosting) {
+    close()
+    code = id
+    registered = false
+    token = hosting ? random(16) : pass(id)
+    url = address() + '#' + code
+    history.replaceState(null, '', url)
+    room.status = hosting ? 'host' : 'finding'
+    room.people = hosting ? inputs.map(Boolean) : [true, false, false]
+    room.sync = hosting ? makeSync(0) : null
+    round = { n: 0, again: false }
+    nextTry = copiedUntil = lastSent = 0
+    deadline = now() + 120000
+    if (hosting) print(url)
+    timer = setInterval(check, 250)
+    check()
+  }
+  // Reloading the page brings a friend back to the same cook.
+  function pass(id) {
+    try {
+      const [room, saved] = (sessionStorage.getItem('stack-pass') || '').split(' ')
+      if (room === id && valid(saved, 16)) return saved
+      const fresh = random(16)
+      sessionStorage.setItem('stack-pass', id + ' ' + fresh)
+      return fresh
+    } catch { return random(16) }
+  }
+  function invitation() {
+    const id = location.hash.slice(1)
+    if (valid(id, 6) && !playing() && id !== code) open(id, false)
+    else if (!id && room.status && !playing()) close()
+  }
+  window.addEventListener('hashchange', invitation)
+  window.addEventListener('pageshow', check)
+  window.addEventListener('pagehide', e => {
+    if (!e.persisted && upstream) send(upstream, 'leave')
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) check()
+  })
+
+  async function connect(session) {
+    try {
+      if (!window.Peer) await import('../game/vendor/peerjs.min.js')
+      if (token !== session || !code) return
+      if (!peer || peer.destroyed) {
+        // PeerJS brings its own helpers for finding a way between two homes.
+        // One more, and its relay over TCP, get through stricter routers.
+        const { iceServers, ...rest } = window.peerjs.util.defaultConfig
+        const config = { ...rest, iceServers: [...iceServers, { urls: 'stun:stun.cloudflare.com:3478' }, {
+          urls: ['turn:eu-0.turn.peerjs.com:3478?transport=tcp', 'turn:us-0.turn.peerjs.com:3478?transport=tcp'],
+          username: 'peerjs', credential: 'peerjsp'
+        }] }
+        const p = peer = host() ? new Peer(prefix + code, { config }) : new Peer({ config })
+        p.on('connection', conn => {
+          if (peer === p && host()) attach(conn)
+          else conn.close()
+        })
+        p.on('open', () => {
+          if (p !== peer) return
+          registered = true
+          if (!host() && !upstream) dial()
+        })
+        p.on('error', error => {
+          if (p !== peer) return
+          if (error.type === 'unavailable-id' && host() && !registered && !links.size && !room.sync.match) {
+            open(random(6), true)
+          }
+        })
+      } else if (peer.disconnected) peer.reconnect()
+      else if (peer.open && !host() && !upstream) dial()
+    } catch { /* Try again on the next two-second beat. */ }
+  }
+  function dial() {
+    try {
+      attach(peer.connect(prefix + code, { reliable: true, serialization: 'json' }))
+    } catch { /* Signaling may have gone away during the call. */ }
+  }
+  function attach(conn) {
+    if (!conn) return
+    const link = { conn, heard: now(), id: null, finished: 0 }
+    links.add(link)
+    conn.on('close', () => drop(link))
+    conn.on('error', () => drop(link))
+    conn.on('data', msg => { if (links.has(link) && msg?.v === version) message(link, msg) })
+    conn.on('open', () => {
+      if (!links.has(link)) return
+      try {
+        const channel = link.channel = conn.peerConnection.createDataChannel('stack', {
+          negotiated: true, id: 77, ordered: false, maxRetransmits: 0
+        })
+        channel.onmessage = e => receive(link, e.data)
+        channel.onclose = channel.onerror = () => drop(link)
+        if (!host()) send(link, 'hello', { token })
+      } catch { drop(link) }
+    })
+  }
+  function drop(link) {
+    if (!links.delete(link)) return
+    if (upstream === link) upstream = null
+    if (guests[link.id] === link) {
+      guests[link.id] = null
+      if (host()) {
+        returning.set(link.token, { seat: link.id, until: now() + 3000 })
+        take(link.id, false)
+      }
+    }
+    link.channel?.close()
+    link.conn.close()
+  }
+  function send(link, type, fields) {
+    if (!link?.conn.open) return
+    try { link.conn.send({ v: version, type, ...fields }) }
+    catch { drop(link) }
+  }
+  function message(link, m) {
+    if (!link.channel) return
+    if (host()) {
+      if (m.type === 'hello' && !link.id && valid(m.token, 16)) {
+        // The same friend on a fresh connection takes his own place back.
+        const old = guests.find(g => g?.token === m.token)
+        if (old) drop(old)
+        const was = returning.get(m.token)
+        const seats = was?.seat === 2 ? [2, 1] : [1, 2]
+        // A device that died without a goodbye can't hold its place for long.
+        const quiet = i => guests[i] && now() - guests[i].heard > 2500
+        const id = seats.find(i => !inputs[i] && !guests[i]) ?? seats.find(quiet)
+        if (guests[id]) drop(guests[id])
+        if (!id) {
+          // Somebody may just have dropped out, so look again before saying no.
+          link.asked = (link.asked ?? 0) + 1
+          if (link.asked < 7) setTimeout(() => { if (links.has(link)) message(link, m) }, 500)
+          else {
+            send(link, 'full')
+            setTimeout(() => drop(link), 1000)
+          }
+          return
+        }
+        guests[id] = link
+        returning.delete(m.token)
+        Object.assign(link, { id, token: m.token, heard: now() })
+        take(id, true)
+      }
+      if (!link.id) return
+      if (m.type === 'leave') return drop(link)
+      if (m.type === 'play' && m.n === room.sync.match) start()
+      if (m.type === 'done' && m.n === room.sync.match && room.sync.over) link.finished = m.n
+      if (m.type === 'here' && !playing()) {
+        link.heard = now()
+        take(link.id, true)
+      }
+      return
+    }
+    if (upstream && upstream !== link) return
+    if (m.type === 'full' && !upstream && !playing()) return close('full')
+    if (m.type === 'here' && upstream && !playing()) lastHost = now()
+    if (m.type !== 'roster' || ![1, 2].includes(m.id) || !trio(m.people, boolean) || !m.people[0] ||
+        !count(m.n) || !boolean(m.again)) return
+    if (!upstream) {
+      if (playing() && (m.id !== room.seat || m.n !== room.sync.match)) return drop(link)
+      upstream = link
+      link.id = 0
+      room.status = 'friend'
+      room.seat = m.id
+      if (!playing()) room.sync = makeSync(m.id)
+      lastPacket = -1
+      print(url)
+      for (const other of links) if (other !== link) drop(other)
+    }
+    if (room.seat !== m.id || m.n < room.sync.match) return
+    lastHost = now()
+    round = { n: m.n, again: m.again }
+    for (const id of [1, 2]) {
+      if (m.people[id] && !room.people[id]) audio.play('ready', game.s.cooks[id].x, -24, 1.3)
+    }
+    room.people = m.people
+  }
+
+  function check() {
+    if (!code) return
+    const time = now()
+    for (const [key, seat] of returning) if (time >= seat.until) returning.delete(key)
+    for (const link of links) {
+      if (link.id == null && time - link.heard > 12000) drop(link)
+      else if (host() && link.id && time - link.heard > 1000) take(link.id, false)
+      if (link.id != null && !playing()) send(link, 'here')
+    }
+    if (room.status === 'friend' && time - lastHost > 3000) {
+      if (playing()) return close()
+      if (upstream) drop(upstream)
+      room.status = 'finding'
+      deadline = time + 120000
+    }
+    if (room.status === 'finding' && time >= deadline) return close('lost')
+    if (time >= nextTry && (!peer?.open || peer.disconnected || (!host() && !upstream))) {
+      nextTry = time + 2000
+      connect(token)
+    }
+  }
+
+  function frame(seconds) {
+    const visible = room.qr && room.connected &&
+      (game.phase === 'title' || (game.phase === 'over' && game.age >= 1.6))
+    if (!visible || !showing) room.drop = 0
+    showing = !!visible
+    if (visible && room.drop < .48) {
+      room.drop += seconds
+      if (room.drop >= .48) audio.play('set', 550, -22)
+    }
+    const sync = room.sync
+    if (!room.connected || !sync?.match) return
+    const time = now()
+    if (sync.over && time - lastSent < 250) return
+    lastSent = time
+    if (host()) {
+      for (const link of guests) if (link) transmit(link, sync, time)
+    } else transmit(upstream, sync, time)
+  }
+
+  // JSON is sent immediately. Keep one envelope per channel and leave local
+  // sounds and effects out of the host's correction.
+  const noEvents = []
+  function transmit(link, sync, time) {
+    const ch = link?.channel
+    if (ch?.readyState !== 'open' || ch.bufferedAmount > 20000) return
+    if (sync.over && (!host() || link.finished === sync.match)) return
+    const p = sync.speak(time, link.id, link.packet ??= { v: version })
+    if (p.s) {
+      p.s = Object.assign(link.snapshot ??= {}, p.s)
+      p.s.events = noEvents
+    }
+    try { ch.send(JSON.stringify(p)) }
+    catch { drop(link) }
+  }
+  function receive(link, data) {
+    if (!links.has(link) || link.id == null || typeof data !== 'string' || data.length > 32768) return
+    let p
+    try { p = JSON.parse(data) } catch { return }
+    const sync = room.sync, time = now()
+    if (p?.v !== version || p.n !== round.n || !p.n || !count(p.t)) return
+    if (host()) {
+      if (sync.over || !stamp(p.c) || !buttons(p.b) || p.t > sync.state.tick + 120) return
+      link.heard = time
+      take(link.id, true)
+      sync.hear(p, time, link.id)
+      return
+    }
+    const first = sync.match !== p.n
+    if (link !== upstream || (!first && (sync.over || (p.t < lastPacket && !p.o))) ||
+        !trio(p.h, h => count(h) && h <= p.t) || !trio(p.b, buttons) || !boolean(p.o) ||
+        (p.c != null && (!stamp(p.c) || !stamp(p.w))) ||
+        ((first || p.o || p.t > sync.state.tick + 240) && !p.s) ||
+        (p.s !== undefined && !snapshot(p.s, p.t, p.o))) return
+    lastPacket = p.t
+    lastHost = time
+    sync.hear(p, time)
+    if (first) game.join(sync, round.again)
+    if (sync.over) send(upstream, 'done', { n: p.n })
+  }
+
+  // A remote save must have exactly the fields and array sizes of a kitchen.
+  const boolean = x => typeof x === 'boolean'
+  const count = x => Number.isInteger(x) && x >= 0 && x < 1e7
+  const trio = (x, test) => Array.isArray(x) && x.length === 3 && x.every(test)
+  const stamp = x => Number.isFinite(x) && x >= 0 && x < 1e12
+  function buttons(x) {
+    if (typeof x !== 'string' || x.length > syncButtons) return false
+    for (let i = 0; i < x.length; i++) {
+      const bits = x.charCodeAt(i) - 48
+      if (bits < 0 || bits > 60 || (bits & 7) > 4) return false
+    }
+    return true
+  }
+  function shape(x, model) {
+    if (typeof model === 'number') return Number.isFinite(x) && Math.abs(x) <= 4294967296
+    if (typeof model !== 'object') return typeof x === typeof model
+    if (Array.isArray(model)) {
+      if (!Array.isArray(x) || model.length !== x.length) return false
+      for (let i = 0; i < model.length; i++) if (!shape(x[i], model[i])) return false
+      return true
+    }
+    if (!x || typeof x !== 'object' || Array.isArray(x)) return false
+    for (const key in x) if (!Object.hasOwn(model, key)) return false
+    for (const key in model) if (!Object.hasOwn(x, key) || !shape(x[key], model[key])) return false
+    return true
+  }
+  const index = (i, array) => count(i) && i < array.length
+  const ingredient = n => count(n) && n < foodHeight.length && n !== 17
+  function snapshot(s, tick, over) {
+    if (!shape(s, initial) || !count(s.tick) || s.tick > tick || s.tick < tick - syncLate ||
+        !s.people[0] || !count(s.day) || !s.day || !count(s.clock) || !count(s.seated) || !count(s.coins) || !count(s.angry) ||
+        !Number.isInteger(s.winner) || s.winner < -1 || (over && (s.tick !== tick || s.winner < 0)) ||
+        !count(s.line.last) || !count(s.line.next) || s.line.next < s.line.last || s.line.next - s.line.last > 16 ||
+        s.line.travel < 0 || Math.ceil(s.line.travel / stage.line.gap) !== s.line.next ||
+        !s.line.kinds.every(ingredient) || !s.menu.every(ingredient) || new Set(s.menu.filter(k => k && !recipeOf(k))).size < 2) return false
+    if (s.choosing === 1 && !s.gifts.some(g => g.kind)) return false
+    return s.cooks.every((c, i) => c.id === i && Math.abs(c.facing) === 1 &&
+      c.x >= stage.edge[0] && c.x <= stage.edge[1] && index(c.gear, gearHalf) &&
+      (c.plate === -1 || (index(c.plate, s.plates) && s.plates[c.plate].at === 'hand')) &&
+      (c.food === -1 || (index(c.food, s.foods) && s.foods[c.food].at === 'hand'))) &&
+      s.foods.every(f => ingredient(f.kind) && (f.kind ? ['hand', 'air', 'floor'].includes(f.at) : !f.at)) &&
+      s.plates.every(p => count(p.count) && p.count <= most && p.kinds.every((k, i) => ingredient(k) && (i >= p.count || k))) &&
+      s.guests.every(g => index(g.kind, manners) && count(g.size) && g.size <= most &&
+        g.order.every((k, i) => ingredient(k) && (i >= g.size || k))) &&
+      s.grill.every(g => !g.kind || recipeOf(g.kind)) &&
+      s.gear.every(g => index(g.kind, gearHalf) && (g.load === -1 || index(g.load, s.plates))) && s.gifts.every(g => index(g.kind, gearHalf)) &&
+      s.brains.every((b, i) => b.id === i && (!['lift', 'fix', 'stack', 'pile'].includes(b.act) || index(b.target, s.plates)) &&
+        (!['take', 'cook'].includes(b.act) || index(b.target, s.grill)) &&
+        (b.act !== 'fetch' || count(b.target) || index(-1 - b.target, s.foods)))
+  }
+  invitation()
+  return room
+}
+
+
 // What sits on the glass: the big sign, buttons, hearts, coins. And the small
 // hints inside the kitchen that show what the button would do right now.
 const actIcons = { line: 'grab', food: 'grab', take: 'grab', layer: 'grab', pick: 'grab', gift: 'grab', plate: 'lift', stack: 'stack', grill: 'grill', throw: 'throw', down: 'down', feed: 'feed', set: 'set' }
@@ -3499,9 +4502,12 @@ function makeHud(f, controls, game, place) {
       f.put(foodNames[g.order[p.count]], top.x, top.y - 12 + bob + lift, false, 0, .25, .5)
     }
     if (game.phase !== 'play') return
-    if (c.marker || game.people > 1) {
+    if (c.marker || game.people > 1 || game.room.connected) {
       const hop = Math.abs(Math.sin(time * 4)) * 3
-      f.put('ui/you' + id, c.x, c.y - (busy(c) ? 96 : 76) - hop + lift - (c.plate >= 0 ? stackHeight(s.plates[c.plate]) : 0), false, 1)
+      const n = game.room.sync?.nudge[id]
+      const x = c.x + Math.round(n?.x ?? 0), y = c.y + Math.round(n?.y ?? 0) + lift - hop
+      const above = y - (busy(c) ? 96 : 76) - (c.plate >= 0 ? stackHeight(s.plates[c.plate]) : 0)
+      f.put('ui/you' + id, x, Math.max(controls.view.top + 8 - f.dy, above), false, 1)
     }
     if (c.gear && target.act === 'set') {
       f.put(gearNames[c.gear], target.x, c.y + lift, false, 0, .3 + .2 * Math.sin(time * 8), .5)
@@ -3529,6 +4535,8 @@ function makeHud(f, controls, game, place) {
     if (enabled) controls.sign(name, x, y + 8, wide(picture), high(picture) - 8)
   }
 
+  const boardX = (mid, right) => Math.min(mid + 216, right - 76)
+
   function draw(s, id, target, time, seconds) {
     const { left, right, top, bottom } = controls.view, mid = Math.round((left + right) / 2), { phase, age } = game
     for (const k of ['pop', 'crack', 'dayAge', 'heal']) hud[k] += seconds
@@ -3539,11 +4547,13 @@ function makeHud(f, controls, game, place) {
     if (phase === 'title' || (phase === 'play' && age < .6 && !game.again)) {
       const swing = Math.round(1.6 * Math.sin(time * 1.7)), y = top - 6 - Math.round(lift * 190)
       f.put('ui/title', mid - 112 + swing, y, false, 1)
-      f.put('ui/rule', mid + swing, y + 151, false, 1)
+      if (!game.room.status) f.put('ui/rule', mid + swing, y + 151, false, 1)
       const row = Math.min(bottom - 52, 292 + f.rise) + Math.round(lift * 160), names = game.buttons('play')
       buttons(names, mid, row, phase === 'title' && age > .5)
     }
     if (phase === 'over') over(s, mid, top, bottom, age)
+    if (phase !== 'play' && game.room.status) invitation(mid, top, right, bottom)
+    else game.room.entry()
     if (phase === 'title') return
 
     // Hearts on the left, coins on the right.
@@ -3556,8 +4566,9 @@ function makeHud(f, controls, game, place) {
     hud.coins += clamp(s.coins - hud.coins, -999, Math.max(1, seconds * 26))
     if (hud.coins > s.coins) hud.coins = s.coins
     const turning = hud.coins < s.coins || hud.pop < .5
-    f.put('ui/coin' + (turning ? Math.floor(time * 14) % 6 : 0), right - 14, top + 14 - slide - (hud.pop < .2 ? 2 : 0), false, 1)
-    number(Math.floor(hud.coins), right - 25, top + 9 - slide, true)
+    const edge = phase === 'over' && game.room.connected && age >= 1.6 ? boardX(mid, right) - 74 : right
+    f.put('ui/coin' + (turning ? Math.floor(time * 14) % 6 : 0), edge - 14, top + 14 - slide - (hud.pop < .2 ? 2 : 0), false, 1)
+    number(Math.floor(hud.coins), edge - 25, top + 9 - slide, true)
 
     if (hud.dayAge < 3.2 && phase === 'play') {
       const y = top - 4 - Math.round(62 * (hud.dayAge < .5 ? 1 - bounce(hud.dayAge / .5) : smooth(2.7, 3.2, hud.dayAge)))
@@ -3568,6 +4579,22 @@ function makeHud(f, controls, game, place) {
     if (phase === 'play') hands(s, id, target, time)
   }
 
+  function invitation(mid, top, right, bottom) {
+    const room = game.room
+    const ready = game.phase === 'title' || game.age >= 1.6
+    if (!room.connected || !ready) {
+      if (ready) f.put(room.line, mid, top + 171, false, 1)
+      return room.entry()
+    }
+    // Keep the QR and the field together, clear of the center signs.
+    const x = boardX(mid, right)
+    const y = top - 1 - Math.round(180 * (1 - Math.min(1, room.drop / .48) ** 2))
+    if (room.qr) f.put('ui/board', x - 69, y, false, 1)
+    f.put(room.line, x, top + 179, false, 1)
+    if (room.canType) room.entry(x, Math.min(bottom - 14, top + 209))
+    else room.entry()
+  }
+
   function dayBoard(x, y, day) {
     f.put('ui/day', x, y, false, 1)
     const text = String(day)
@@ -3576,8 +4603,9 @@ function makeHud(f, controls, game, place) {
   function buttons(names, mid, y, enabled) {
     const total = names.reduce((sum, name) => sum + wide('ui/' + name) + 10, -10)
     let x = mid - Math.floor(total / 2)
+    if (game.room.connected) x = Math.min(x, controls.view.right - 154 - total)
     for (const name of names) {
-      button(name, x, y, enabled)
+      button(name, x, y + (name === 'x' ? 11 : 0), enabled)
       x += wide('ui/' + name) + 10
     }
   }
@@ -3635,10 +4663,11 @@ function makeHud(f, controls, game, place) {
 function makeGame(controls, hooks) {
   const saved = key => { try { return +localStorage.getItem('stack-' + key) || 0 } catch { return 0 } }
   const save = (key, value) => { try { localStorage.setItem('stack-' + key, value) } catch { /* Private window. */ } }
-  const inputs = [controls, null, null]
+  const inputs = [controls, null, null], helpers = [null, null, null]
   const game = {
-    phase: 'title', age: 0, s: demo(), seat: 0, again: false, record: false, best: saved('best'), inputs, people: 1, start, press, update,
-    buttons: first => [first, ...(hooks.friends ? ['friends'] : [])]
+    phase: 'title', age: 0, s: demo(), again: false, record: false, best: saved('best'), inputs, people: 1, start, join, press, update,
+    get seat() { return game.room.seat },
+    buttons: first => game.room.connected ? [first, 'share', 'x'] : game.room.status ? ['x'] : [first, 'friends']
   }
   let spare = 0, ease = saved('ease')
 
@@ -3649,9 +4678,14 @@ function makeGame(controls, hooks) {
     s.cooks.forEach(c => c.marker = 0)
     return s
   }
-  function start() {
-    game.again = game.phase === 'over'
-    game.s = newKitchen(Math.floor(Math.random() * 4e9), inputs.map(Boolean), ease)
+  function start(sync, people = inputs.map(Boolean)) {
+    const next = newKitchen(Math.floor(Math.random() * 4e9), people, ease)
+    if (sync) sync.begin(sync.match + 1, next)
+    join(sync, game.phase === 'over', next)
+  }
+  function join(sync, again, local) {
+    game.s = sync ? sync.state : local
+    game.again = again
     change('play')
     controls.used = {}
     hooks.start()
@@ -3663,36 +4697,53 @@ function makeGame(controls, hooks) {
     controls.reset()
   }
   function press(name) {
-    if (name === 'play' || name === 'again') start()
-    else if (name === 'go') {
-      if (game.phase === 'title' && game.age > .5) start()
-      if (game.phase === 'over' && game.age > 1.6) start()
-    } else hooks.press(name)
+    if (name === 'go') {
+      if (game.phase === 'title' && game.age > .5) name = 'play'
+      else if (game.phase === 'over' && game.age > 1.6) name = 'again'
+      else return
+    }
+    game.room.press(name)
   }
   function finish() {
     const { s } = game
     game.record = s.day > game.best
     if (game.record) save('best', game.best = s.day)
     // Closed on the first two days? The helpers get quicker next time.
-    ease = clamp(ease + (s.day < 3 ? .34 : -.2), 0, 1)
-    save('ease', ease)
+    if (!game.room.sync && game.people === 1) {
+      ease = clamp(ease + (s.day < 3 ? .34 : -.2), 0, 1)
+      save('ease', ease)
+    }
     hooks.over()
     change('over')
   }
   function update(seconds, camera, hear) {
     game.age += seconds
-    game.people = game.s.people.filter(Boolean).length
-    spare += seconds
-    while (spare >= dt) {
-      spare -= dt
+    if (game.phase === 'over') return
+    const sync = game.phase === 'play' && game.room.sync
+    let steps
+    if (sync) {
+      for (const e of sync.replay()) hear(game.s, e)
+      steps = sync.due(seconds, performance.now())
+    } else {
+      spare += seconds
+      steps = Math.floor(spare / dt)
+      spare -= steps * dt
+    }
+    for (let i = 0; i < steps; i++) {
       const { s } = game
-      if (game.phase === 'play') controls.sample(s, game.seat, camera)
-      const events = stepKitchen(s, game.phase === 'title' ? [null, null, null] : inputs)
+      if (game.phase === 'title') {
+        for (const e of stepKitchen(s, helpers)) hear(s, e)
+        if (s.winner >= 0) game.s = demo()
+        continue
+      }
+      if (s.winner >= 0) break
+      controls.sample(s, game.seat, camera)
+      const events = sync ? sync.step(controls, inputs) : stepKitchen(s, game.seat ? game.room.offline : inputs)
       for (const input of inputs) if (input) input.pressed = input.action = false
       for (const e of events) hear(s, e)
-      if (game.phase === 'title' && s.winner >= 0) game.s = demo()
-      if (game.phase === 'play' && s.winner >= 0) finish()
     }
+    game.people = game.s.people.filter(Boolean).length
+    if (game.phase === 'play' && game.s.winner >= 0 && (!sync || sync.over)) finish()
   }
   controls.press = press
   return game
@@ -3705,10 +4756,17 @@ function makeAudio() {
   const base = artFolder.replace('art/', ''), fetched = name => fetch(base + name).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)
   const effectFile = fetched('sounds/effects.wav'), songs = ['day', 'night', 'storm']
   const loudness = .7, lead = .25, length = 64
-  let ctx, master, muffle, effects, buffers, loop = null, creak = 0, squeak = 0, songFiles = null
-  const audio = { hear, update, unlock, play, seat: 0, load: () => { songFiles ??= songs.map(name => fetched('music/' + name + '.mp3')); prepare() } }
+  let paused = false, ctx, master, muffle, effects, buffers, loop = null, creak = 0, squeak = 0, songFiles = null
+  const audio = { hear, update, unlock, play, pause, seat: 0, load: () => { songFiles ??= songs.map(name => fetched('music/' + name + '.mp3')); prepare() } }
 
+  function pause(value) {
+    paused = value
+    if (!ctx) return
+    if (document.hidden || paused) ctx.suspend().catch(() => {})
+    else ctx.resume().catch(() => {})
+  }
   function unlock() {
+    if (paused) return
     if (!ctx) {
       const Context = window.AudioContext || window.webkitAudioContext
       if (!Context) return
@@ -3731,11 +4789,7 @@ function makeAudio() {
     if (ctx.state !== 'running') ctx.resume().catch(() => {})
   }
   for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, unlock, { passive: true })
-  document.addEventListener('visibilitychange', () => {
-    if (!ctx) return
-    if (document.hidden) ctx.suspend().catch(() => {})
-    else ctx.resume().catch(() => {})
-  })
+  document.addEventListener('visibilitychange', () => pause(paused))
   async function prepare() {
     if (!ctx || !songFiles || buffers) return
     buffers = []
@@ -3974,12 +5028,15 @@ function makeWeather(f, place, day, audio) {
 
 
 const canvas = document.querySelector('canvas')
+const box = document.querySelector('#loading')
+let landed = 0
 const loadImage = async name => {
   const image = new Image()
   for (let left = 2; ; left--) {
     try {
       image.src = artFolder + name + '.png' + (left < 2 ? '?again=' + left : '')
       await image.decode()
+      box.style.backgroundPositionX = ++landed * 50 + '%'
       return image
     } catch (e) {
       if (!left) throw e
@@ -3992,8 +5049,11 @@ const gl = canvas.getContext('webgl2', { alpha: false, depth: false, stencil: fa
 let render = makeRenderer(gl, ...art)
 const picture = makePicture(), day = makeDay(), place = makePlace(picture), cast = makeCast(picture, place), air = makeAir(picture, place)
 const budget = makeFrameBudget(), controls = makeControls(), stayAwake = matchWakeLock()
-const game = makeGame(controls, { start: enterLandscape, over: () => audio.play('over', 320, -15, 1, .4), press: () => {}, friends: true })
-const hud = makeHud(picture, controls, game, place), audio = makeAudio(), weather = makeWeather(picture, place, day, audio)
+const audio = makeAudio(), weather = makeWeather(picture, place, day, audio)
+const game = makeGame(controls, { start: enterLandscape, over: () => audio.play('over', 320, -15, 1, .4) })
+const room = game.room = makeRoom(game, game.inputs, audio, art[0])
+const pollPads = makeGamepads(game.inputs, game, audio.unlock)
+const hud = makeHud(picture, controls, game, place)
 const camera = { x: 0, y: 0, rows: 427, columns: 640, rest: 0, high: 70, shake: 0 }
 let clock = 0, last = null
 
@@ -4021,6 +5081,10 @@ function resize() {
   controls.y = 0
   controls.view = { left: inset('Left') - Math.floor(x / scale) + 2, top: inset('Top') + 2, right: camera.columns + Math.ceil(x / scale) - inset('Right') - 2, bottom: camera.rows - inset('Bottom') - 2 }
   controls.paused = height > width
+  document.body.classList.toggle('upright', controls.paused)
+  document.querySelector('#turn').style.setProperty('--pixel', css(Math.max(1, Math.floor(width / 200))))
+  if (controls.paused) room.entry()
+  audio.pause(controls.paused)
   controls.reset()
 }
 resize()
@@ -4041,18 +5105,20 @@ function hear(s, e) {
 
 function advance(seconds) {
   clock += seconds
+  pollPads()
   controls.tick(seconds)
+  audio.seat = game.seat
   const goal = game.phase === 'title' ? camera.rest - camera.high : camera.rest
   camera.y += (goal - camera.y) * Math.min(1, 4.5 * seconds)
   if (Math.abs(goal - camera.y) < .4) camera.y = goal
   camera.x = Math.floor((world.width - camera.columns) / 2)
   game.update(seconds, { x: camera.x, y: Math.round(camera.y) }, hear)
+  room.frame(seconds)
   day.update(game.s, seconds)
   picture.sky = day
   place.update(game.s, seconds)
   weather.update(game.s, seconds, budget.level)
   air.update(game.s, seconds, budget.level)
-  audio.seat = game.seat
   audio.update(game.s, seconds, game.phase, day)
   camera.shake = Math.max(0, camera.shake - 2.6 * seconds)
   stayAwake(game.phase === 'play')
@@ -4084,7 +5150,7 @@ function draw(seconds = 0) {
   place.roof(clock)
   air.stainsAndCrumbs()
   cast.foods(s, clock, target)
-  cast.cooks(s, target)
+  cast.cooks(s, room.sync?.nudge)
   cast.gifts(s, clock, target)
   place.before()
   weather.things()
@@ -4094,7 +5160,7 @@ function draw(seconds = 0) {
   weather.draw()
   f.onGlass()
   hud.draw(s, seat, target, clock, seconds)
-  render(f, budget.level)
+  render(f, budget.level, room.qr)
 }
 
 function frame(ms) {
@@ -4104,14 +5170,19 @@ function frame(ms) {
   const seconds = last == null ? 0 : Math.min(.1, (ms - last) / 1000)
   last = ms
   if (!controls.paused) advance(seconds)
+  else if (!picture.sky) advance(0)
   draw(seconds)
+  if (box.isConnected && !box.className) {
+    box.className = 'done'
+    setTimeout(() => box.remove(), 400)
+    audio.load()
+  }
 }
 let handle = requestAnimationFrame(frame)
-audio.load()
 canvas.addEventListener('webglcontextlost', e => e.preventDefault())
 canvas.addEventListener('webglcontextrestored', () => render = makeRenderer(gl, ...art))
 document.addEventListener('visibilitychange', () => last = null)
 
-</script>
+  </script>
 </body>
 </html>

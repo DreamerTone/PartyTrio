@@ -1,0 +1,14 @@
+{
+  "name": "Stack Shack",
+  "short_name": "Stack Shack",
+  "start_url": "/PartyTrio/stack-shack/",
+  "scope": "/PartyTrio/stack-shack/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "theme_color": "#140d10",
+  "background_color": "#140d10",
+  "icons": [
+    { "src": "art/icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "art/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

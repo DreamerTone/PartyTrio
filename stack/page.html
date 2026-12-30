@@ -1,19 +1,118 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<title>Stack Shack</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<style>
-html, body { margin: 0; height: 100%; overflow: hidden; background: #140d10; overscroll-behavior: none; touch-action: none; user-select: none; -webkit-user-select: none }
-body { box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
-canvas { position: absolute; image-rendering: pixelated }
-</style>
+  <meta charset="utf-8">
+  <title>Stack Shack</title>
+  <meta name="description" content="Three foxes, one kitchen. Stack burgers with friends on the back of a giant tortoise.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Party Trio">
+  <meta property="og:title" content="Stack Shack">
+  <meta property="og:description" content="Three foxes, one kitchen. Stack burgers with friends on the back of a giant tortoise.">
+  <meta property="og:url" content="https://dreamertone.github.io/PartyTrio/stack-shack/">
+  <meta property="og:image" content="https://dreamertone.github.io/PartyTrio/stack/art/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#140d10">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="../stack/art/icon-180.png">
+  <link rel="icon" href="../stack/art/icon-180.png">
+  <link rel="manifest" href="../stack/manifest.webmanifest">
+  <style>
+    @font-face {
+      font-family: 'Press Start 2P';
+      src: url('../game/vendor/press-start-2p.woff2') format('woff2');
+    }
+    #invite {
+      position: absolute;
+      box-sizing: border-box;
+      appearance: none;
+      border-radius: 0;
+      border: solid #ffbd69;
+      background: #2b1626;
+      text-align: center;
+      color: #fff1c8;
+      font-family: 'Press Start 2P';
+      font-size: 16px;
+      width: 240px;
+      height: 48px;
+      border-width: 2px;
+      transform-origin: top left;
+      padding: 0;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    #invite::placeholder { opacity: 1; color: #fff1c8 }
+    #invite:focus { border-color: #61ffff; outline: none }
+    html, body, canvas {
+      position: fixed;
+      inset: 0;
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      touch-action: none;
+      overscroll-behavior: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      background: #140d10;
+    }
+    body {
+      box-sizing: border-box;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    #turn {
+      position: fixed;
+      pointer-events: none;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      visibility: hidden;
+      transition: visibility .46s, background .3s;
+    }
+    #turn::before {
+      content: "";
+      width: calc(132 * var(--pixel));
+      height: calc(92 * var(--pixel));
+      image-rendering: pixelated;
+      background: url('../game/art/ui/sign-turn.png') 0 0 / 200% 100%;
+      animation: turn 1.2s steps(1) infinite;
+      transform: translateY(-80vh);
+      transition: transform .46s cubic-bezier(.6, -.12, .8, .8);
+    }
+    @keyframes turn { 50% { background-position-x: 100% } }
+    .upright #turn { visibility: visible; background: #140d1099 }
+    .upright #turn::before { transform: none; transition: none }
+    .upright #invite { display: none }
+    canvas { position: absolute; inset: auto; image-rendering: pixelated }
+    #loading {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      margin: auto;
+      width: 144px;
+      height: 192px;
+      image-rendering: pixelated;
+      background: url(/* loading */) 0 0 / 900% 100%;
+      transition: transform .35s cubic-bezier(.5, -.4, .9, .5);
+    }
+    #loading.done { transform: translateY(80vh) }
+  </style>
 </head>
 <body>
-<canvas></canvas>
-<script type="module">
+  <canvas></canvas>
+  <div id="loading" role="img" aria-label="Loading"></div>
+  <div id="turn" role="img" aria-label="Turn your device sideways"></div>
+  <input hidden id="invite" type="text" placeholder="ENTER CODE" aria-label="Enter a friend's six-character code"
+    autocomplete="off" autocapitalize="characters" spellcheck="false" autocorrect="off" enterkeyhint="go">
+  <script type="module">
 /* scene */
-</script>
+  </script>
 </body>
 </html>
