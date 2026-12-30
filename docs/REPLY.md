@@ -1,3 +1,3 @@
 # Job 29 in progress
 
-Both rainy alleys are in `docs/look/fishy-business/`. The river and catfish paintings are next. Job 28 is saved.
+Both rainy alleys and both river markets are in `docs/look/fishy-business/`. No redos so far. The catfish pair is next.
