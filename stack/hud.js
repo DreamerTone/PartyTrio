@@ -93,7 +93,8 @@ function makeHud(f, controls, game, place, audio) {
   function inKitchen(s, id, target, time) {
     const c = s.cooks[id], lift = place.lift
     if (game.phase !== 'play') return
-    if (c.marker || game.people > 1 || game.room.connected) {
+    const close = s.cooks.some(o => o !== c && Math.abs(o.x - c.x) < 28 && Math.abs(o.y - c.y) < 35)
+    if (c.marker || !c.did || close || game.people > 1 || game.room.connected) {
       const hop = Math.abs(Math.sin(time * 4)) * 3
       const n = game.room.sync?.nudge[id]
       const x = c.x + Math.round(n?.x ?? 0), y = c.y + Math.round(n?.y ?? 0) + lift - hop
@@ -106,6 +107,7 @@ function makeHud(f, controls, game, place, audio) {
     // Keyboards and controllers have no picture on the glass, so the key shows
     // up beside the thing itself until it has been used a few times.
     if (controls.mode === 'touch' || controls.mode === 'point' || !target.act || (controls.used[target.act] ?? 0) > 2) return
+    if (!tutor.ready && (s.choosing || tutor.shown > .05 || (!c.did && s.day === 1))) return
     const at = whereIs(s, c, target)
     if (at) f.put(controls.mode === 'pad' ? 'ui/pad-bite' : 'ui/key-bite', at.x, at.y - 16 - Math.abs(Math.round(3 * Math.sin(time * 5))) + lift, false, 1)
   }

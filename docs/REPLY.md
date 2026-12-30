@@ -1,9 +1,7 @@
-# Job 20 done
+# Job 21 done
 
-- Adjusted the camera, counters and thumb controls across nine sizes. Added iOS launch images.
-- Batched shadows, skipped distant lamps, reduced glow samples and eased all three quality changes.
-- Play and music wait for a touch after interruptions. Friends keep the kitchen running while the host is away.
+- Played ten full days in WebKit with iPad-sized touch, keys, mouse and three linked windows. Again restarted play in under two seconds.
+- Friends get separate tasks. Arrows show the way off the loft, gifts show their uses and the tortoise shows its timer at the target height.
+- Fixed blocked plates and missing ingredients. New fillings arrive through day eight. Median days across 40 runs were idle 2, novice 3, decent 4 and bots 4.
 
-Crowded storm at 1180×820 in software WebKit, three paired runs, median ms/frame 47.38 → 32.38. Isolated passes with readback in ms were lights and particles 18 → 9, sprites 16 → 14, glow 5 → 5 and final blend 6 → 6.
-
-I couldn’t verify 60 fps, native interruptions or a Home Screen install on a physical iPad. The scheduled instructions reserve docs/NEXT.md for Claude, so Job 21 is still in docs/jobs/21.md.
+The three windows reached morning together on the repeat run. A player dropped out under heavy load earlier. I couldn't check a physical iPad.

@@ -115,9 +115,16 @@ function makeControls() {
       Object.assign(auto, { act, goal, high: false, target: -1, kind: 0, ...more })
     }
     const near = (ax, ay, w, h) => Math.abs(x - ax) < w && Math.abs(y - ay) < h, up = y < stage.lofts[0].y + 6 && x > stage.lofts[0].x[0] - 8 && x < stage.lofts[0].x[1] + 8
+    // Clicking the arrow is the same as clicking the thing it points to,
+    // including a moving hook or a precise spot to put a plate down.
+    const hint = tutor.brain
+    if (tutor.shown > .4 && tutor.act === hint.act && near(tutor.x, tutor.y + (tutor.up ? 16 : -16), 18, 21)) {
+      const { act, goal, target, kind, high } = hint
+      return go(act, goal, { target, kind, high })
+    }
     if (c.gear) return go('place', x, { high: up })
     if (s.choosing === 1) {
-      const i = s.gifts.findIndex(g => g.kind && near(g.x, g.y - 20, 34, 60))
+      const i = s.gifts.findIndex(g => g.kind && near(g.x, g.y - 46, 35, 64))
       if (i >= 0) return go('gift', s.gifts[i].x, { target: i })
     }
     const plate = s.plates.findIndex(p => p.at === 'rest' && Math.abs(x - p.x) < 28 && y < p.y + 14 && y > stackTop(p).y - 22)

@@ -23,7 +23,10 @@ function helperButtons(s, c, b) {
   }
   perform(s, c, b)
   // They catch their breath after everything they do, longer while people do well.
-  if (input.action && s.people.some(Boolean)) b.rest = Math.round((50 + 170 * clamp(1 - s.ease, 0, 1)) * (.6 + .8 * random(s)))
+  if (input.action) {
+    const pause = anyone(s) ? 40 + 90 * clamp(1 - s.ease, 0, 1) : 60
+    b.rest = Math.round(pause * (.6 + .8 * random(s)))
+  }
 }
 
 // Eight seconds after the same thing without getting it? Leave it alone for a while.
@@ -39,6 +42,11 @@ function giveUp(s, b) {
 const helping = (s, c) => s.cooks.filter(o => o !== c && !s.people[o.id])
 const anyone = s => s.people.some(Boolean)
 const onFloor = c => c.y > stage.floor - 20
+
+// Two friends following their own arrows should start with different jobs.
+// If a friend hangs back, their job is free for anyone again.
+const turnToHelp = (s, c, b) => b.beginner
+  ? s.cooks.filter(o => o.id < c.id && s.people[o.id] && !busy(o) && o.idle < 3).length : 0
 
 // Which plate belongs to which guest, the most impatient one first.
 function plan(s) {
@@ -104,13 +112,15 @@ function decide(s, c, b) {
   if (bad >= 0 && plans.length < s.guests.filter(g => g.at === 'wait').length && !others.some(o => s.brains[o.id].act === 'fix' || s.brains[o.id].act === 'dump')) return go('fix', s.plates[bad].x, { target: bad })
   // At most one helper stands around with something for later.
   const early = others.some(o => s.brains[o.id].act === 'near')
+  const turn = turnToHelp(s, c, b)
+  if (turn && jobs[turn]) jobs.push(...jobs.splice(0, turn))
   for (const j of jobs) {
     if (j.rank < 0) {
       if (j === urgent) return go('lift', j.p.x, { target: j.i })
       continue
     }
     // The arrow for beginners only sends people off for what's needed next, for the layer after that, or to the stove.
-    if (b.beginner && j.rank > 1 && !recipeOf(j.kind)) continue
+    if (b.beginner && j.rank > Math.max(1, turn) && !recipeOf(j.kind)) continue
     if (j.rank > 0 && early) continue
     if (recipeOf(j.kind)) {
       const slot = s.grill.findIndex(g => g.kind === j.kind || (g.kind === rawOf(j.kind) && g.ticks > grillTime.ready - second))
@@ -120,13 +130,18 @@ function decide(s, c, b) {
   }
   const black = s.grill.findIndex(g => isBurnt(g.kind))
   if (black >= 0) return go('take', s.grill[black].x, { target: black, kind: s.grill[black].kind })
-  go('idle', c.id === 1 ? 240 : quietSpot(s, c), { high: c.id === 1 })
+  waitAside(s, c, go)
 }
 
 // Somewhere to wait without standing inside somebody else.
-function quietSpot(s, c) {
-  for (const x of c.id ? [296, 352, 246] : [352, 296, 246]) if (!s.cooks.some(o => o !== c && onFloor(o) && Math.abs(o.x - x) < 34)) return x
-  return 320
+function waitAside(s, c, go, preferred) {
+  const free = (x, high) => !s.cooks.some(o => o !== c && onFloor(o) === !high && Math.abs(o.x - x) < 44)
+  if (preferred == null && c.id === 1) {
+    for (const x of [240, 184, 276]) if (free(x, true)) return go('idle', x, { high: true })
+  }
+  const spots = c.id ? [282, 366, 228, 420] : [366, 282, 420, 228]
+  if (preferred != null) spots.unshift(preferred)
+  return go('idle', spots.find(x => free(x, false)) ?? 320)
 }
 
 // He already has something in his hands. Where does it go?
@@ -135,13 +150,18 @@ function bring(s, c, b, go, jobs, urgent) {
   if (isRaw(kind)) {
     const slot = s.grill.findIndex(g => g.x && !g.kind)
     if (slot >= 0) return go('cook', s.grill[slot].x, { target: slot })
-    return b.tries++ > 14 ? go('toss', 290) : go('idle', 290)
+    return b.tries++ > 14 ? go('toss', 290) : waitAside(s, c, go, 270)
   }
   const job = jobs.find(j => j.kind === kind)
   if (job?.rank === 0) return go('stack', job.p.x, { target: job.i })
   // Holding on to something for later is fine, unless nobody is left for what's urgent.
   const free = helping(s, c).some(o => !busy(o) && !['fetch', 'take', 'lift'].includes(s.brains[o.id].act))
-  if (job && (!urgent || free)) return go('near', job.p.x + 42 * (c.id === 1 ? -1 : 1), { target: job.i })
+  if (job && (!urgent || free)) {
+    const side = c.id === 1 ? -1 : 1
+    let goal = job.p.x + 52 * side
+    if (s.cooks.some(o => o !== c && onFloor(o) && Math.abs(o.x - goal) < 36)) goal = job.p.x - 52 * side
+    return go('near', goal, { target: job.i })
+  }
   return job ? go('toss', 290) : go('feed', stage.mouth)
 }
 
@@ -178,7 +198,7 @@ function settle(s, c, b, go) {
   if (c.food >= 0) return go('feed', stage.mouth)
   const i = s.gifts.findIndex(g => g.kind)
   if (!anyone(s) && c.id === 0 && s.choosing === 1 && i >= 0 && s.tick - s.since > 5 * second) return go('gift', s.gifts[i].x)
-  go('idle', 250 + 80 * c.id)
+  waitAside(s, c, go, 250 + 80 * c.id)
 }
 
 // Nights: everything goes on the tray, as fast as it comes.
@@ -189,9 +209,10 @@ function pileUp(s, c, b, go) {
     if (tray >= 0) return go('pile', stage.tray + [30, 40, 34][c.id], { target: tray })
     // No plate on the mat yet? Onto the fullest one, so his hands are free to bring it.
     const best = fullest(s)
-    return best >= 0 ? go('pile', s.plates[best].x + 30, { target: best }) : go('near', stage.tray + 60)
+    return best >= 0 ? go('pile', s.plates[best].x + 30, { target: best }) : go('near', stage.tray + 60, { target: -1 })
   }
-  if (tray < 0 && !s.cooks.some(o => o.plate >= 0) && !helping(s, c).some(o => s.brains[o.id].act === 'lift')) {
+  const turn = turnToHelp(s, c, b)
+  if (!turn && tray < 0 && !s.cooks.some(o => o.plate >= 0) && !helping(s, c).some(o => s.brains[o.id].act === 'lift')) {
     const best = fullest(s)
     if (best >= 0) return go('lift', s.plates[best].x, { target: best })
   }
@@ -204,9 +225,14 @@ function pileUp(s, c, b, go) {
   }
   for (let n = s.line.last; n < s.line.next; n++) {
     const kind = s.line.kinds[n % 16], x = lineX(s, n)
-    if (kind && x > 176 && x < 520 && !helping(s, c).some(o => s.brains[o.id].act === 'fetch' && s.brains[o.id].target === n)) offer(Math.abs(x + 40 - c.x) + x * .3, { kind, target: n, goal: x })
+    if (!kind || x <= 176 || x >= 520 || helping(s, c).some(o => s.brains[o.id].act === 'fetch' && s.brains[o.id].target === n)) continue
+    offer(Math.abs(x + 40 - c.x - turn * stage.line.gap) + x * .3, {
+      kind, target: n, goal: x, high: !onFloor(c) && x < stage.lofts[0].x[1] - 10
+    })
   }
-  s.foods.forEach((f, i) => { if (f.at === 'floor' && f.y === stage.floor) offer(Math.abs(f.x - c.x), { kind: f.kind, target: -1 - i, goal: f.x }) })
+  s.foods.forEach((f, i) => {
+    if (f.at === 'floor' && f.y === stage.floor) offer(Math.abs(f.x - c.x), { kind: f.kind, target: -1 - i, goal: f.x, high: false })
+  })
 }
 
 function fullest(s) {
@@ -259,7 +285,7 @@ function perform(s, c, b) {
       b.goal -= 12 * c.facing
       carry(s, c, b)
       b.goal += 12 * c.facing
-      input.action = c.grounded && calm && Math.abs(c.x + 12 * c.facing - b.goal) < 9
+      input.action = c.grounded && calm && Math.abs(c.x + 12 * c.facing - b.goal) < 9 && now().act === 'down'
       return
     case 'cook':
       input.action = reach(c, b, b.goal, s.grill[b.target].y < stage.floor, 12) && now().act === 'grill'
@@ -277,6 +303,10 @@ function perform(s, c, b) {
       const right = b.act === 'pile' || s.guests.some(g => g.at === 'wait' && fitsOrder(p, g) && g.order[p.count] === s.foods[c.food].kind)
       if (!right || !usable(p)) return done()
       const next = now()
+      // Jumping from the loft can never reach a plate under the boards.
+      if (c.grounded && !onFloor(c) && p.y === stage.floor && below(p.x, c.y) < p.y) {
+        return void reach(c, b, p.x, false, 6)
+      }
       if (next.act === 'stack' && next.i !== b.target) return void reach(c, b, p.x, false, 3)
       if (Math.abs(c.x - p.x) > 40) return void reach(c, b, p.x + (Math.sign(c.x - p.x) || 1) * 28, false, 6)
       input.held = true
@@ -286,12 +316,12 @@ function perform(s, c, b) {
     }
     case 'lift': case 'fix':
       if (p.at !== 'rest' || (b.act === 'fix' && (!p.count || useful(s, p)))) return done()
-      input.action = reach(c, b, p.x, p.y < stage.floor, 5) && calm && now().act === 'plate'
+      input.action = reach(c, b, p.x, p.y < stage.floor, 5) && calm && now().act === 'plate' && now().i === b.target
       return
     case 'take': {
       const g = s.grill[b.target]
       if (!g.kind) return done()
-      input.action = reach(c, b, b.goal, g.y < stage.floor, 9) && now().act === 'take'
+      input.action = reach(c, b, b.goal, g.y < stage.floor, 9) && now().act === 'take' && now().i === b.target
       return
     }
     case 'gift':

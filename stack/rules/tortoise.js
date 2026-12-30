@@ -4,6 +4,7 @@
 const night = { stop: 5 * second, wait: 50 * second, breath: 8 * second }
 const newTortoise = () => ({ at: 'walk', need: 0, since: 0, left: 0, breath: 0 })
 const hunger = day => Math.min(174, 118 + 12 * day)
+const supperTime = day => Math.max(30 * second, night.wait - 4 * second * day)
 
 function stepTortoise(s) {
   const g = s.tortoise, age = s.tick - g.since
@@ -15,7 +16,7 @@ function stepTortoise(s) {
     case 'walk':
       if (!s.choosing && s.tick % stride === 0) step(s)
       if (s.choosing || s.clock < dayLength(s.day) || s.guests.some(o => o.at !== 'gone')) return
-      Object.assign(g, { need: hunger(s.day), left: Math.max(30 * second, night.wait - 4 * second * s.day), breath: night.breath })
+      Object.assign(g, { need: hunger(s.day), left: supperTime(s.day), breath: night.breath })
       go('stop')
       return emit(s, 'dusk', stage.tray, stage.floor)
     case 'stop':

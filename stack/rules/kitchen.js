@@ -73,7 +73,20 @@ function stepKitchen(s, inputs) {
 // Its own home when that's free, otherwise somebody else's.
 function homeFor(s, plate) {
   const free = h => h.at !== 'locked' && !s.plates.some(p => p !== plate && p.at === 'rest' && p.y === h.homeY && Math.abs(p.x - h.homeX) < 54)
-  return free(plate) ? plate : s.plates.find(free)
+  const home = free(plate) ? plate : s.plates.find(free)
+  if (home || s.tick - plate.since < 2 * second) return home
+  // A plate put down between the racks can block both indefinitely.
+  // Return the clean one beside it, clear of the stove and the queue.
+  const [left, right] = stage.racks
+  for (const p of s.plates) {
+    if (p.at !== 'rest' || p.y !== stage.floor || p.x < left || p.x > right) continue
+    const x = Math.round(p.x) + (p.x < (left + right) / 2 ? 55 : -55)
+    const beside = { homeX: x, homeY: stage.floor }
+    if (!free(beside)) continue
+    if (s.grill.some(g => g.y === stage.floor && Math.abs(x - g.x) < 50)) continue
+    if (s.gear.some(g => g.y === stage.floor && [SPRING, PICKS].includes(g.kind) && Math.abs(x - g.x) < gearHalf[g.kind] + 26)) continue
+    return beside
+  }
 }
 
 // Every second day it's windy, every third day it storms.
@@ -116,6 +129,14 @@ function nextOnLine(s) {
   for (const f of s.foods) if (f.kind && !isBurnt(f.kind)) have(rawOf(f.kind))
   for (const g of s.grill) if (g.kind && !isBurnt(g.kind)) have(rawOf(g.kind))
   for (let n = Math.max(s.line.last, s.line.next - 7); n < s.line.next; n++) have(s.line.kinds[n % 16])
+  // Orders with no free plate can keep the last bun out of the first
+  // two choices indefinitely. Break a standstill with a usable layer.
+  if (wanted.length && s.cooks.every(c => c.idle > 2)) {
+    for (const { p, g } of plan(s)) {
+      const next = rawOf(g.order[p.count])
+      if (p.count < g.size && wanted.includes(next)) return next
+    }
+  }
   if (wanted.length && random(s) < .74) return wanted[Math.floor(random(s) * Math.min(2, wanted.length))]
   const any = [HEEL, RAW, CROWN, ...s.menu.filter(Boolean).map(rawOf)]
   return any[Math.floor(random(s) * any.length)]

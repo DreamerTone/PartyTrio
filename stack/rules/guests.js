@@ -11,7 +11,8 @@ const newGuest = x => ({ x, kind: 0, at: 'gone', order: Array(most).fill(0), siz
 const arrivals = [CHEESE, LETTUCE, TOMATO, BACON, PICKLE, ONION, EGG, MUSHROOM, RING, AVOCADO, PINEAPPLE, HASH, CHILI]
 // The two newest foods and some old friends, never more than six.
 function writeMenu(s) {
-  const known = arrivals.slice(0, 2 * s.day), menu = known.splice(-2)
+  // After the last new guest, save one new filling for each day through eight.
+  const known = arrivals.slice(0, Math.min(2 * s.day, s.day + 5)), menu = known.splice(-2)
   while (menu.length < 6 && known.length) menu.push(known.splice(Math.floor(random(s) * known.length), 1)[0])
   s.menu.forEach((_, i) => s.menu[i] = menu[i] ?? 0)
 }

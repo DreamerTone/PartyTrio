@@ -88,6 +88,11 @@ function whatNow(s, c) {
     const x = c.grounded ? nearSpot(s, c.gear, c.x + 10 * c.facing, c.y, 36) : null
     return { act: x === null ? '' : 'set', x: x ?? 0 }
   }
+  // At breakfast a leftover or an empty plate shouldn't block a present.
+  if (s.choosing === 1 && (c.grounded || !busy(c))) {
+    const i = s.gifts.findIndex(g => g.kind && Math.hypot(g.x - c.x, (g.y - hands(c).y) * .5) < 40)
+    if (i >= 0) return { act: 'gift', i }
+  }
   const front = s.tortoise.at === 'walk' && c.x < stage.mouth + 14 && c.y > stage.floor - 40
   if (c.plate >= 0) return { act: front && s.plates[c.plate].count ? 'feed' : c.grounded ? 'down' : '' }
   if (c.food >= 0) {
@@ -140,7 +145,6 @@ function nearest(s, c) {
   })
   const slot = nearSlot(s, c, true)
   if (slot >= 0) offer(Math.abs(s.grill[slot].x - c.x) - 6, 'take', slot)
-  if (s.choosing === 1) s.gifts.forEach((g, i) => g.kind && offer(Math.hypot(g.x - c.x, (g.y - h.y) * .5) - 10, 'gift', i))
   s.gear.forEach((g, i) => g.kind === PICKS && !g.wait && Math.abs(g.y - c.y) < 24 && offer(Math.abs(g.x - c.x) + 4, 'pick', i))
   // From the ground he lifts the whole plate, from above only the top layer.
   s.plates.forEach((p, i) => {
@@ -200,6 +204,14 @@ function useHands(s, c) {
       break
     }
     case 'gift':
+      if (f) {
+        clearFood(f)
+        c.food = -1
+      }
+      if (p) {
+        Object.assign(p, { at: 'rest', x: c.x, y: c.y, push: 0 })
+        c.plate = -1
+      }
       c.gear = s.gifts[now.i].kind
       s.gifts[now.i].kind = 0
       s.choosing = 2

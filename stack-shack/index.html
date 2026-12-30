@@ -1369,6 +1369,11 @@ function whatNow(s, c) {
     const x = c.grounded ? nearSpot(s, c.gear, c.x + 10 * c.facing, c.y, 36) : null
     return { act: x === null ? '' : 'set', x: x ?? 0 }
   }
+  // At breakfast a leftover or an empty plate shouldn't block a present.
+  if (s.choosing === 1 && (c.grounded || !busy(c))) {
+    const i = s.gifts.findIndex(g => g.kind && Math.hypot(g.x - c.x, (g.y - hands(c).y) * .5) < 40)
+    if (i >= 0) return { act: 'gift', i }
+  }
   const front = s.tortoise.at === 'walk' && c.x < stage.mouth + 14 && c.y > stage.floor - 40
   if (c.plate >= 0) return { act: front && s.plates[c.plate].count ? 'feed' : c.grounded ? 'down' : '' }
   if (c.food >= 0) {
@@ -1421,7 +1426,6 @@ function nearest(s, c) {
   })
   const slot = nearSlot(s, c, true)
   if (slot >= 0) offer(Math.abs(s.grill[slot].x - c.x) - 6, 'take', slot)
-  if (s.choosing === 1) s.gifts.forEach((g, i) => g.kind && offer(Math.hypot(g.x - c.x, (g.y - h.y) * .5) - 10, 'gift', i))
   s.gear.forEach((g, i) => g.kind === PICKS && !g.wait && Math.abs(g.y - c.y) < 24 && offer(Math.abs(g.x - c.x) + 4, 'pick', i))
   // From the ground he lifts the whole plate, from above only the top layer.
   s.plates.forEach((p, i) => {
@@ -1481,6 +1485,14 @@ function useHands(s, c) {
       break
     }
     case 'gift':
+      if (f) {
+        clearFood(f)
+        c.food = -1
+      }
+      if (p) {
+        Object.assign(p, { at: 'rest', x: c.x, y: c.y, push: 0 })
+        c.plate = -1
+      }
       c.gear = s.gifts[now.i].kind
       s.gifts[now.i].kind = 0
       s.choosing = 2
@@ -1542,7 +1554,8 @@ const newGuest = x => ({ x, kind: 0, at: 'gone', order: Array(most).fill(0), siz
 const arrivals = [CHEESE, LETTUCE, TOMATO, BACON, PICKLE, ONION, EGG, MUSHROOM, RING, AVOCADO, PINEAPPLE, HASH, CHILI]
 // The two newest foods and some old friends, never more than six.
 function writeMenu(s) {
-  const known = arrivals.slice(0, 2 * s.day), menu = known.splice(-2)
+  // After the last new guest, save one new filling for each day through eight.
+  const known = arrivals.slice(0, Math.min(2 * s.day, s.day + 5)), menu = known.splice(-2)
   while (menu.length < 6 && known.length) menu.push(known.splice(Math.floor(random(s) * known.length), 1)[0])
   s.menu.forEach((_, i) => s.menu[i] = menu[i] ?? 0)
 }
@@ -1638,6 +1651,7 @@ function serve(s, g, p, id) {
 const night = { stop: 5 * second, wait: 50 * second, breath: 8 * second }
 const newTortoise = () => ({ at: 'walk', need: 0, since: 0, left: 0, breath: 0 })
 const hunger = day => Math.min(174, 118 + 12 * day)
+const supperTime = day => Math.max(30 * second, night.wait - 4 * second * day)
 
 function stepTortoise(s) {
   const g = s.tortoise, age = s.tick - g.since
@@ -1649,7 +1663,7 @@ function stepTortoise(s) {
     case 'walk':
       if (!s.choosing && s.tick % stride === 0) step(s)
       if (s.choosing || s.clock < dayLength(s.day) || s.guests.some(o => o.at !== 'gone')) return
-      Object.assign(g, { need: hunger(s.day), left: Math.max(30 * second, night.wait - 4 * second * s.day), breath: night.breath })
+      Object.assign(g, { need: hunger(s.day), left: supperTime(s.day), breath: night.breath })
       go('stop')
       return emit(s, 'dusk', stage.tray, stage.floor)
     case 'stop':
@@ -1854,7 +1868,10 @@ function helperButtons(s, c, b) {
   }
   perform(s, c, b)
   // They catch their breath after everything they do, longer while people do well.
-  if (input.action && s.people.some(Boolean)) b.rest = Math.round((50 + 170 * clamp(1 - s.ease, 0, 1)) * (.6 + .8 * random(s)))
+  if (input.action) {
+    const pause = anyone(s) ? 40 + 90 * clamp(1 - s.ease, 0, 1) : 60
+    b.rest = Math.round(pause * (.6 + .8 * random(s)))
+  }
 }
 
 // Eight seconds after the same thing without getting it? Leave it alone for a while.
@@ -1870,6 +1887,11 @@ function giveUp(s, b) {
 const helping = (s, c) => s.cooks.filter(o => o !== c && !s.people[o.id])
 const anyone = s => s.people.some(Boolean)
 const onFloor = c => c.y > stage.floor - 20
+
+// Two friends following their own arrows should start with different jobs.
+// If a friend hangs back, their job is free for anyone again.
+const turnToHelp = (s, c, b) => b.beginner
+  ? s.cooks.filter(o => o.id < c.id && s.people[o.id] && !busy(o) && o.idle < 3).length : 0
 
 // Which plate belongs to which guest, the most impatient one first.
 function plan(s) {
@@ -1935,13 +1957,15 @@ function decide(s, c, b) {
   if (bad >= 0 && plans.length < s.guests.filter(g => g.at === 'wait').length && !others.some(o => s.brains[o.id].act === 'fix' || s.brains[o.id].act === 'dump')) return go('fix', s.plates[bad].x, { target: bad })
   // At most one helper stands around with something for later.
   const early = others.some(o => s.brains[o.id].act === 'near')
+  const turn = turnToHelp(s, c, b)
+  if (turn && jobs[turn]) jobs.push(...jobs.splice(0, turn))
   for (const j of jobs) {
     if (j.rank < 0) {
       if (j === urgent) return go('lift', j.p.x, { target: j.i })
       continue
     }
     // The arrow for beginners only sends people off for what's needed next, for the layer after that, or to the stove.
-    if (b.beginner && j.rank > 1 && !recipeOf(j.kind)) continue
+    if (b.beginner && j.rank > Math.max(1, turn) && !recipeOf(j.kind)) continue
     if (j.rank > 0 && early) continue
     if (recipeOf(j.kind)) {
       const slot = s.grill.findIndex(g => g.kind === j.kind || (g.kind === rawOf(j.kind) && g.ticks > grillTime.ready - second))
@@ -1951,13 +1975,18 @@ function decide(s, c, b) {
   }
   const black = s.grill.findIndex(g => isBurnt(g.kind))
   if (black >= 0) return go('take', s.grill[black].x, { target: black, kind: s.grill[black].kind })
-  go('idle', c.id === 1 ? 240 : quietSpot(s, c), { high: c.id === 1 })
+  waitAside(s, c, go)
 }
 
 // Somewhere to wait without standing inside somebody else.
-function quietSpot(s, c) {
-  for (const x of c.id ? [296, 352, 246] : [352, 296, 246]) if (!s.cooks.some(o => o !== c && onFloor(o) && Math.abs(o.x - x) < 34)) return x
-  return 320
+function waitAside(s, c, go, preferred) {
+  const free = (x, high) => !s.cooks.some(o => o !== c && onFloor(o) === !high && Math.abs(o.x - x) < 44)
+  if (preferred == null && c.id === 1) {
+    for (const x of [240, 184, 276]) if (free(x, true)) return go('idle', x, { high: true })
+  }
+  const spots = c.id ? [282, 366, 228, 420] : [366, 282, 420, 228]
+  if (preferred != null) spots.unshift(preferred)
+  return go('idle', spots.find(x => free(x, false)) ?? 320)
 }
 
 // He already has something in his hands. Where does it go?
@@ -1966,13 +1995,18 @@ function bring(s, c, b, go, jobs, urgent) {
   if (isRaw(kind)) {
     const slot = s.grill.findIndex(g => g.x && !g.kind)
     if (slot >= 0) return go('cook', s.grill[slot].x, { target: slot })
-    return b.tries++ > 14 ? go('toss', 290) : go('idle', 290)
+    return b.tries++ > 14 ? go('toss', 290) : waitAside(s, c, go, 270)
   }
   const job = jobs.find(j => j.kind === kind)
   if (job?.rank === 0) return go('stack', job.p.x, { target: job.i })
   // Holding on to something for later is fine, unless nobody is left for what's urgent.
   const free = helping(s, c).some(o => !busy(o) && !['fetch', 'take', 'lift'].includes(s.brains[o.id].act))
-  if (job && (!urgent || free)) return go('near', job.p.x + 42 * (c.id === 1 ? -1 : 1), { target: job.i })
+  if (job && (!urgent || free)) {
+    const side = c.id === 1 ? -1 : 1
+    let goal = job.p.x + 52 * side
+    if (s.cooks.some(o => o !== c && onFloor(o) && Math.abs(o.x - goal) < 36)) goal = job.p.x - 52 * side
+    return go('near', goal, { target: job.i })
+  }
   return job ? go('toss', 290) : go('feed', stage.mouth)
 }
 
@@ -2009,7 +2043,7 @@ function settle(s, c, b, go) {
   if (c.food >= 0) return go('feed', stage.mouth)
   const i = s.gifts.findIndex(g => g.kind)
   if (!anyone(s) && c.id === 0 && s.choosing === 1 && i >= 0 && s.tick - s.since > 5 * second) return go('gift', s.gifts[i].x)
-  go('idle', 250 + 80 * c.id)
+  waitAside(s, c, go, 250 + 80 * c.id)
 }
 
 // Nights: everything goes on the tray, as fast as it comes.
@@ -2020,9 +2054,10 @@ function pileUp(s, c, b, go) {
     if (tray >= 0) return go('pile', stage.tray + [30, 40, 34][c.id], { target: tray })
     // No plate on the mat yet? Onto the fullest one, so his hands are free to bring it.
     const best = fullest(s)
-    return best >= 0 ? go('pile', s.plates[best].x + 30, { target: best }) : go('near', stage.tray + 60)
+    return best >= 0 ? go('pile', s.plates[best].x + 30, { target: best }) : go('near', stage.tray + 60, { target: -1 })
   }
-  if (tray < 0 && !s.cooks.some(o => o.plate >= 0) && !helping(s, c).some(o => s.brains[o.id].act === 'lift')) {
+  const turn = turnToHelp(s, c, b)
+  if (!turn && tray < 0 && !s.cooks.some(o => o.plate >= 0) && !helping(s, c).some(o => s.brains[o.id].act === 'lift')) {
     const best = fullest(s)
     if (best >= 0) return go('lift', s.plates[best].x, { target: best })
   }
@@ -2035,9 +2070,14 @@ function pileUp(s, c, b, go) {
   }
   for (let n = s.line.last; n < s.line.next; n++) {
     const kind = s.line.kinds[n % 16], x = lineX(s, n)
-    if (kind && x > 176 && x < 520 && !helping(s, c).some(o => s.brains[o.id].act === 'fetch' && s.brains[o.id].target === n)) offer(Math.abs(x + 40 - c.x) + x * .3, { kind, target: n, goal: x })
+    if (!kind || x <= 176 || x >= 520 || helping(s, c).some(o => s.brains[o.id].act === 'fetch' && s.brains[o.id].target === n)) continue
+    offer(Math.abs(x + 40 - c.x - turn * stage.line.gap) + x * .3, {
+      kind, target: n, goal: x, high: !onFloor(c) && x < stage.lofts[0].x[1] - 10
+    })
   }
-  s.foods.forEach((f, i) => { if (f.at === 'floor' && f.y === stage.floor) offer(Math.abs(f.x - c.x), { kind: f.kind, target: -1 - i, goal: f.x }) })
+  s.foods.forEach((f, i) => {
+    if (f.at === 'floor' && f.y === stage.floor) offer(Math.abs(f.x - c.x), { kind: f.kind, target: -1 - i, goal: f.x, high: false })
+  })
 }
 
 function fullest(s) {
@@ -2090,7 +2130,7 @@ function perform(s, c, b) {
       b.goal -= 12 * c.facing
       carry(s, c, b)
       b.goal += 12 * c.facing
-      input.action = c.grounded && calm && Math.abs(c.x + 12 * c.facing - b.goal) < 9
+      input.action = c.grounded && calm && Math.abs(c.x + 12 * c.facing - b.goal) < 9 && now().act === 'down'
       return
     case 'cook':
       input.action = reach(c, b, b.goal, s.grill[b.target].y < stage.floor, 12) && now().act === 'grill'
@@ -2108,6 +2148,10 @@ function perform(s, c, b) {
       const right = b.act === 'pile' || s.guests.some(g => g.at === 'wait' && fitsOrder(p, g) && g.order[p.count] === s.foods[c.food].kind)
       if (!right || !usable(p)) return done()
       const next = now()
+      // Jumping from the loft can never reach a plate under the boards.
+      if (c.grounded && !onFloor(c) && p.y === stage.floor && below(p.x, c.y) < p.y) {
+        return void reach(c, b, p.x, false, 6)
+      }
       if (next.act === 'stack' && next.i !== b.target) return void reach(c, b, p.x, false, 3)
       if (Math.abs(c.x - p.x) > 40) return void reach(c, b, p.x + (Math.sign(c.x - p.x) || 1) * 28, false, 6)
       input.held = true
@@ -2117,12 +2161,12 @@ function perform(s, c, b) {
     }
     case 'lift': case 'fix':
       if (p.at !== 'rest' || (b.act === 'fix' && (!p.count || useful(s, p)))) return done()
-      input.action = reach(c, b, p.x, p.y < stage.floor, 5) && calm && now().act === 'plate'
+      input.action = reach(c, b, p.x, p.y < stage.floor, 5) && calm && now().act === 'plate' && now().i === b.target
       return
     case 'take': {
       const g = s.grill[b.target]
       if (!g.kind) return done()
-      input.action = reach(c, b, b.goal, g.y < stage.floor, 9) && now().act === 'take'
+      input.action = reach(c, b, b.goal, g.y < stage.floor, 9) && now().act === 'take' && now().i === b.target
       return
     }
     case 'gift':
@@ -2241,7 +2285,20 @@ function stepKitchen(s, inputs) {
 // Its own home when that's free, otherwise somebody else's.
 function homeFor(s, plate) {
   const free = h => h.at !== 'locked' && !s.plates.some(p => p !== plate && p.at === 'rest' && p.y === h.homeY && Math.abs(p.x - h.homeX) < 54)
-  return free(plate) ? plate : s.plates.find(free)
+  const home = free(plate) ? plate : s.plates.find(free)
+  if (home || s.tick - plate.since < 2 * second) return home
+  // A plate put down between the racks can block both indefinitely.
+  // Return the clean one beside it, clear of the stove and the queue.
+  const [left, right] = stage.racks
+  for (const p of s.plates) {
+    if (p.at !== 'rest' || p.y !== stage.floor || p.x < left || p.x > right) continue
+    const x = Math.round(p.x) + (p.x < (left + right) / 2 ? 55 : -55)
+    const beside = { homeX: x, homeY: stage.floor }
+    if (!free(beside)) continue
+    if (s.grill.some(g => g.y === stage.floor && Math.abs(x - g.x) < 50)) continue
+    if (s.gear.some(g => g.y === stage.floor && [SPRING, PICKS].includes(g.kind) && Math.abs(x - g.x) < gearHalf[g.kind] + 26)) continue
+    return beside
+  }
 }
 
 // Every second day it's windy, every third day it storms.
@@ -2284,6 +2341,14 @@ function nextOnLine(s) {
   for (const f of s.foods) if (f.kind && !isBurnt(f.kind)) have(rawOf(f.kind))
   for (const g of s.grill) if (g.kind && !isBurnt(g.kind)) have(rawOf(g.kind))
   for (let n = Math.max(s.line.last, s.line.next - 7); n < s.line.next; n++) have(s.line.kinds[n % 16])
+  // Orders with no free plate can keep the last bun out of the first
+  // two choices indefinitely. Break a standstill with a usable layer.
+  if (wanted.length && s.cooks.every(c => c.idle > 2)) {
+    for (const { p, g } of plan(s)) {
+      const next = rawOf(g.order[p.count])
+      if (p.count < g.size && wanted.includes(next)) return next
+    }
+  }
   if (wanted.length && random(s) < .74) return wanted[Math.floor(random(s) * Math.min(2, wanted.length))]
   const any = [HEEL, RAW, CROWN, ...s.menu.filter(Boolean).map(rawOf)]
   return any[Math.floor(random(s) * any.length)]
@@ -2313,7 +2378,7 @@ function stepBird(s) {
 // he hasn't got anything done for a while.
 function makeTutor() {
   const brain = newHelper(0), tutor = { draw, reset, brain, known: {}, act: '', x: 0, y: 0, shown: 0, ready: false }
-  let hands = 0, thought = 0, chosen = 0, last = 0, idle = 0, seat = -1
+  let hands = 0, thought = 0, chosen = 0, last = 0, idle = 0, seat = -1, kitchen
   const carrying = c => c.food >= 0 ? 1 : c.plate >= 0 ? 2 : c.gear ? 3 : 0
 
   try { tutor.known = JSON.parse(localStorage.getItem('stack-known')) ?? {} } catch {}
@@ -2324,26 +2389,29 @@ function makeTutor() {
     brain.act = ''
   }
 
-  function there(s, b) {
-    if (b.act === 'fetch') {
-      if (b.target < 0) return s.foods[-1 - b.target].at === 'floor' && s.foods[-1 - b.target].kind === b.kind
-      return s.line.kinds[b.target % 16] === b.kind && b.target >= s.line.last && lineX(s, b.target) > 180
-    }
-    if (b.act === 'take') return !!s.grill[b.target].kind
-    if (b.act === 'cook') return !s.grill[b.target].kind
-    if (b.act === 'stack' || b.act === 'pile' || b.act === 'near' || b.act === 'lift' || b.act === 'fix') return usable(s.plates[b.target])
-    return true
+  function available(s, b) {
+    if (b.target < 0) return s.foods[-1 - b.target].at === 'floor' && s.foods[-1 - b.target].kind === b.kind
+    return s.line.kinds[b.target % 16] === b.kind && b.target >= s.line.last && lineX(s, b.target) < stage.line.to
   }
 
   // Where the arrow goes: x, y of its tip, and whether it points up.
-  function spot(s, b) {
+  function spot(s, b, c) {
     const p = s.plates[b.target], g = s.grill[b.target]
+    // A stove directly below the loft is only reachable around the edge.
+    const loft = stage.lofts[0]
+    if (c.grounded && c.y === loft.y && b.goal >= loft.x[0] && b.goal <= loft.x[1]) {
+      const below = (b.act === 'take' || b.act === 'cook') ? g.y === stage.floor :
+        ['lift', 'fix', 'stack', 'pile'].includes(b.act) ? p.y === stage.floor :
+        (b.act === 'place' || b.act === 'home' || (b.act === 'fetch' && b.target < 0)) && !b.high
+      if (below) return [b.goal < (loft.x[0] + loft.x[1]) / 2 ? loft.x[0] - 24 : loft.x[1] + 24, loft.y + 36]
+    }
     switch (b.act) {
       case 'fetch':
         if (b.target >= 0) return [lineX(s, b.target), stage.line.y + 34, true]
         return [s.foods[-1 - b.target].x, s.foods[-1 - b.target].y - 18]
       case 'take': case 'cook': return [g.x, g.y - grillHeight - 22]
-      case 'stack': case 'near': case 'pile': case 'lift': case 'fix': return [stackTop(p).x, stackTop(p).y - 30]
+      case 'near': return // The layer underneath isn't on the plate yet.
+      case 'stack': case 'pile': case 'lift': case 'fix': return [stackTop(p).x, stackTop(p).y - 30]
       case 'serve': return [b.goal - 18, stage.floor - 66]
       case 'home': case 'tray': return [b.goal, stage.floor - 12]
       case 'feed': case 'dump': return [stage.mouth, stage.floor - 16]
@@ -2357,7 +2425,7 @@ function makeTutor() {
     switch (b.act) {
       case 'fetch': return b.target >= 0 ? now.act === 'line' && s.line.kinds[now.i % 16] === b.kind : now.act === 'food' && s.foods[now.i].kind === b.kind
       case 'take': return now.act === 'take' && now.i === b.target
-      case 'cook': return now.act === 'grill'
+      case 'cook': return now.act === 'grill' && now.i === b.target
       case 'stack': case 'pile': return now.act === 'stack' && now.i === b.target
       case 'lift': case 'fix': return now.act === 'plate' && now.i === b.target
       case 'home': case 'tray': return now.act === 'down' && near < 16
@@ -2375,21 +2443,24 @@ function makeTutor() {
     // In his paws is something nobody needs any more: the tortoise loves it.
     if (now !== 1 || !['idle', 'near', 'toss'].includes(brain.act)) idle = time
     else if (time - idle > (brain.act === 'near' ? 7 : 1.5) || time < idle) Object.assign(brain, { act: 'feed', goal: stage.mouth, target: -1 })
-    // Stay with one thing for a moment instead of jumping between two.
-    if (old.act && old.act !== 'idle' && old.act !== 'near' && (old.act !== brain.act || old.target !== brain.target) && Math.abs(time - chosen) < 2.2 && there(s, old)) Object.assign(brain, old)
+    // Stick with a moving piece, but never send someone after a job already done.
+    if (old.act === 'fetch' && brain.act === 'fetch' && old.kind === brain.kind && time - chosen < 2.2 && available(s, old)) Object.assign(brain, old)
     else if (old.act !== brain.act || old.target !== brain.target) chosen = time
   }
 
   function draw(s, id, time, seconds = 0) {
-    const c = s.cooks[id], now = carrying(c), presents = s.choosing === 1 && !now
-    if (id !== seat || time < last) {
-      seat = id
-      last = time
+    const c = s.cooks[id], now = carrying(c), presents = s.choosing === 1
+    if (id !== seat || s !== kitchen || time < last) {
+      kitchen = s
+      seat = brain.id = id
+      last = idle = time
+      brain.act = ''
+      thought = tutor.shown = 0
       hands = now
     }
     if (now !== hands) {
       // Something was picked up, put down or handed over: one lesson learned.
-      const lesson = hands || !s.gear || now !== 3 ? brain.act : 'gift'
+      const lesson = now === 3 || (c.did === 'gift' && s.tick === c.since) ? 'gift' : brain.act
       if (lesson && lesson !== 'idle') tutor.known[lesson] = (tutor.known[lesson] ?? 0) + 1
       try { localStorage.setItem('stack-known', JSON.stringify(tutor.known)) } catch {}
       hands = now
@@ -2397,24 +2468,27 @@ function makeTutor() {
       thought = 0
       brain.act = ''
     }
-    if (time > thought || time < thought - 1) {
-      thought = time + .3
+    if (time >= thought || time < thought - 1 || (brain.act === 'fetch' && !available(s, brain))) {
+      thought = time + .18
       think(s, c, time)
     }
     const button = whatNow(s, c)
     tutor.ready = presents ? button.act === 'gift' : fits(s, c, brain, button)
     if (presents) {
-      if ((tutor.known.gift ?? 0) < 3) for (const g of s.gifts) if (g.kind) point(g.x, g.y - 70, false, time + g.x, 1)
+      if ((tutor.known.gift ?? 0) < 3) s.gifts.forEach((g, i) => {
+        const key = (controls.mode === 'key' || controls.mode === 'pad') && button.act === 'gift' && button.i === i
+        if (g.kind && !key) point(g.x, g.y - 70, false, time + g.x, 1)
+      })
       tutor.shown = 0
       return
     }
-    const at = spot(s, brain), needed = (tutor.known[brain.act] ?? 0) < 3 || time - last > 6
+    const at = spot(s, brain, c), needed = (tutor.known[brain.act] ?? 0) < 3 || time - last > 6
     // On a keyboard or controller the key itself shows up once he's there.
-    const arrived = controls.mode !== 'touch' && button.act && at && Math.abs(at[0] - c.x) < 24
+    const arrived = (controls.mode === 'key' || controls.mode === 'pad') && tutor.ready && (controls.used[button.act] ?? 0) < 3
     const show = at && needed && !arrived
     tutor.ready &&= !!needed
     if (show) {
-      if (tutor.shown < .05) [tutor.x, tutor.y] = at
+      if (tutor.shown < .05 || tutor.act !== brain.act || Math.abs(tutor.x - at[0]) > 72) [tutor.x, tutor.y] = at
       const ease = Math.min(1, seconds * 11)
       tutor.x += (at[0] - tutor.x) * ease
       tutor.y += (at[1] - tutor.y) * ease
@@ -3441,9 +3515,28 @@ function makeCast(f, place, guests, controls) {
     s.gifts.forEach((g, i) => {
       if (!g.kind) return
       const x = g.x + 2 * Math.sin(time * 1.3 + i), y = g.y + 2 * Math.sin(time * 2 + i * 2)
-      f.put('balloon', x, y - 12, false, 0, target.act === 'gift' && target.i === i ? pulse() : 0)
-      // The heart is anchored at its centre. All the other gifts stand on a base.
-      f.put(gearNames[g.kind], x, y + (g.kind === HEART ? -5 : 14), false, 0, target.act === 'gift' && target.i === i ? pulse() : 0)
+      const white = target.act === 'gift' && target.i === i ? pulse() : 0
+      f.put('balloon', x, y - 12, false, 0, white)
+      // Let the presents demonstrate themselves while they hang in reach.
+      const t = (time * .8 + i / 3) % 1, hop = 4 * t * (1 - t)
+      if (g.kind === BABY) {
+        f.put('baby' + Math.floor(t * 8) % 4, x, y + 14, false, 0, white)
+        f.put('food/plate', x, y - 6)
+        f.put('food/crown', x, y - 11)
+      } else if (g.kind === SPRING) {
+        const hit = hop < .24
+        f.put(hit ? 'drumDown' : 'drum', x, y + 14, false, 0, white)
+        f.put('food/heel', x, y - 1 - 24 * hop + (hit ? 5 : 0))
+      } else {
+        f.put(gearNames[g.kind], x, y + (g.kind === HEART ? -5 - 3 * hop : 14), false, 0, white)
+        if (g.kind === GRILL) {
+          f.put(t < .5 ? 'food/raw' : 'food/patty', x, y - 12)
+          f.put('ui/steam' + Math.floor(t * 6), x, y - 35)
+        }
+        if (g.kind === NET) f.put('food/tomato', x, y - 32 - 18 * (1 - smooth(0, .4, t)))
+        if (g.kind === PICKS) f.put('food/pick', x + 8, y - 20 - 13 * hop)
+        if (g.kind === PLATES) f.put('food/plate', x, y - 5 - 6 * hop)
+      }
     })
   }
 
@@ -3487,13 +3580,15 @@ function makeCast(f, place, guests, controls) {
   const flying = [false, false, false], landed = [-9, -9, -9]
   let drawn = 0
 
-  function cooks(s, nudge) {
+  function cooks(s, nudge, seat = 0) {
     const step = Math.max(0, Math.min(.1, now - drawn))
     drawn = now
     // Take turns so a queue of impatient guests still produces only one drop.
     const hurry = s.guests.some(g => g.at === 'wait' && g.left < g.patience * .25)
     const turn = s.tick / (second * .6), drop = turn % 1
-    for (let id = 2; id >= 0; id--) {
+    // The local scarf and paws must stay visible when two cooks cross.
+    for (let layer = 2; layer >= 0; layer--) {
+      const id = (seat + layer) % 3
       // Move the whole drawing together, including any burger and the paws.
       const dx = Math.round(nudge?.[id].x ?? 0), dy = Math.round(nudge?.[id].y ?? 0)
       f.dx += dx
@@ -3553,9 +3648,38 @@ function makeCast(f, place, guests, controls) {
   const hungerNow = s => s.tortoise.need || hunger(s.day)
   const tall = s => Math.max(0, ...s.plates.filter(p => p.at === 'rest' && Math.abs(p.x - stage.tray) < 26).map(p => stackHeight(p)))
 
+  function patience(x, y, fraction) {
+    const left = clamp(fraction, 0, 1)
+    const colour = left < .25 ? 'red' : left < .5 ? 'yellow' : 'green'
+    f.put('bubble/track', x, y, false, 1)
+    const fill = f.put('bubble/' + colour, x, y + 1, false, 1)
+    f.sprites[fill + 2] = Math.ceil(42 * left)
+  }
+
+  function bubble(x, base, height, left) {
+    f.put('bubble/foot', x, base, false, 1)
+    const m = f.put('bubble/side', x, base - height, false, 1)
+    f.sprites[m + 3] = height
+    f.bend(m, 7)
+    f.put('bubble/top', x, base - height, false, 1)
+    patience(x, base, left)
+  }
+
+  // The same clock as a guest's, exactly where the top of supper needs
+  // to reach. Any mix works, so cycle the food instead of showing a recipe.
+  function supper(s, time) {
+    const g = s.tortoise
+    if (g.at !== 'hungry' && !(g.at === 'stop' && s.tick - g.since > 2 * second)) return
+    const x = stage.tray + 20, y = stage.floor - plateHeight - g.need + place.lift
+    bubble(x, y, 23, g.left / supperTime(s.day))
+    const kind = [HEEL, TOMATO, RING, CROWN][Math.floor(time * .85) % 4]
+    f.put(foodNames[kind], x, y - 12 + foodHeight[kind] / 2, false, 1)
+  }
+
   // The burger in the bubble fills with colour while it's being built, and the
   // piece that belongs on top next blinks. So one look at the guest is enough.
   function bubbles(s, time) {
+    supper(s, time)
     const plans = plan(s)
     s.guests.forEach((g, id) => {
       if (g.at !== 'wait') return
@@ -3566,16 +3690,7 @@ function makeCast(f, place, guests, controls) {
       const x = g.x, h = tall + 12, shaky = g.no > 1.2 * second ? Math.round(2 * Math.sin(time * 50)) : 0
       const base = Math.max(controls.view.top + h + 12 - f.dy,
         191 + Math.round(2 * Math.sin(time * 2 + x)) + Math.round(6 * (1 - t)))
-      f.put('bubble/foot', x + shaky, base, false, 1)
-      const m = f.put('bubble/side', x + shaky, base - h, false, 1), q = f.sprites
-      q[m + 3] = h
-      f.bend(m, 7)
-      f.put('bubble/top', x + shaky, base - h, false, 1)
-      const left = clamp(g.left / g.patience, 0, 1)
-      const colour = left < .25 ? 'red' : left < .5 ? 'yellow' : 'green'
-      f.put('bubble/track', x + shaky, base, false, 1)
-      const fill = f.put('bubble/' + colour, x + shaky, base + 1, false, 1)
-      q[fill + 2] = Math.ceil(42 * left)
+      bubble(x + shaky, base, h, g.left / g.patience)
       const built = plans.find(o => o.g === g)?.p.count ?? 0
       let y = base - 3
       for (let i = 0; i < g.size; i++) {
@@ -3879,9 +3994,16 @@ function makeControls() {
       Object.assign(auto, { act, goal, high: false, target: -1, kind: 0, ...more })
     }
     const near = (ax, ay, w, h) => Math.abs(x - ax) < w && Math.abs(y - ay) < h, up = y < stage.lofts[0].y + 6 && x > stage.lofts[0].x[0] - 8 && x < stage.lofts[0].x[1] + 8
+    // Clicking the arrow is the same as clicking the thing it points to,
+    // including a moving hook or a precise spot to put a plate down.
+    const hint = tutor.brain
+    if (tutor.shown > .4 && tutor.act === hint.act && near(tutor.x, tutor.y + (tutor.up ? 16 : -16), 18, 21)) {
+      const { act, goal, target, kind, high } = hint
+      return go(act, goal, { target, kind, high })
+    }
     if (c.gear) return go('place', x, { high: up })
     if (s.choosing === 1) {
-      const i = s.gifts.findIndex(g => g.kind && near(g.x, g.y - 20, 34, 60))
+      const i = s.gifts.findIndex(g => g.kind && near(g.x, g.y - 46, 35, 64))
       if (i >= 0) return go('gift', s.gifts[i].x, { target: i })
     }
     const plate = s.plates.findIndex(p => p.at === 'rest' && Math.abs(x - p.x) < 28 && y < p.y + 14 && y > stackTop(p).y - 22)
@@ -5092,7 +5214,8 @@ function makeHud(f, controls, game, place, audio) {
   function inKitchen(s, id, target, time) {
     const c = s.cooks[id], lift = place.lift
     if (game.phase !== 'play') return
-    if (c.marker || game.people > 1 || game.room.connected) {
+    const close = s.cooks.some(o => o !== c && Math.abs(o.x - c.x) < 28 && Math.abs(o.y - c.y) < 35)
+    if (c.marker || !c.did || close || game.people > 1 || game.room.connected) {
       const hop = Math.abs(Math.sin(time * 4)) * 3
       const n = game.room.sync?.nudge[id]
       const x = c.x + Math.round(n?.x ?? 0), y = c.y + Math.round(n?.y ?? 0) + lift - hop
@@ -5105,6 +5228,7 @@ function makeHud(f, controls, game, place, audio) {
     // Keyboards and controllers have no picture on the glass, so the key shows
     // up beside the thing itself until it has been used a few times.
     if (controls.mode === 'touch' || controls.mode === 'point' || !target.act || (controls.used[target.act] ?? 0) > 2) return
+    if (!tutor.ready && (s.choosing || tutor.shown > .05 || (!c.did && s.day === 1))) return
     const at = whereIs(s, c, target)
     if (at) f.put(controls.mode === 'pad' ? 'ui/pad-bite' : 'ui/key-bite', at.x, at.y - 16 - Math.abs(Math.round(3 * Math.sin(time * 5))) + lift, false, 1)
   }
@@ -5803,14 +5927,14 @@ function draw(seconds = 0) {
   place.roof(clock)
   air.stainsAndCrumbs()
   cast.foods(s, clock, target)
-  cast.cooks(s, room.sync?.nudge)
+  cast.cooks(s, room.sync?.nudge, seat)
   cast.gifts(s, clock, target)
   guests.sand(s, clock)
   place.before()
   weather.things()
   cast.bubbles(s, clock)
-  hud.inKitchen(s, seat, target, clock)
   if (game.phase === 'play') tutor.draw(s, seat, clock, seconds)
+  hud.inKitchen(s, seat, target, clock)
   air.draw()
   weather.draw()
   f.onGlass()

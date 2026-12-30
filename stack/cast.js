@@ -109,9 +109,28 @@ function makeCast(f, place, guests, controls) {
     s.gifts.forEach((g, i) => {
       if (!g.kind) return
       const x = g.x + 2 * Math.sin(time * 1.3 + i), y = g.y + 2 * Math.sin(time * 2 + i * 2)
-      f.put('balloon', x, y - 12, false, 0, target.act === 'gift' && target.i === i ? pulse() : 0)
-      // The heart is anchored at its centre. All the other gifts stand on a base.
-      f.put(gearNames[g.kind], x, y + (g.kind === HEART ? -5 : 14), false, 0, target.act === 'gift' && target.i === i ? pulse() : 0)
+      const white = target.act === 'gift' && target.i === i ? pulse() : 0
+      f.put('balloon', x, y - 12, false, 0, white)
+      // Let the presents demonstrate themselves while they hang in reach.
+      const t = (time * .8 + i / 3) % 1, hop = 4 * t * (1 - t)
+      if (g.kind === BABY) {
+        f.put('baby' + Math.floor(t * 8) % 4, x, y + 14, false, 0, white)
+        f.put('food/plate', x, y - 6)
+        f.put('food/crown', x, y - 11)
+      } else if (g.kind === SPRING) {
+        const hit = hop < .24
+        f.put(hit ? 'drumDown' : 'drum', x, y + 14, false, 0, white)
+        f.put('food/heel', x, y - 1 - 24 * hop + (hit ? 5 : 0))
+      } else {
+        f.put(gearNames[g.kind], x, y + (g.kind === HEART ? -5 - 3 * hop : 14), false, 0, white)
+        if (g.kind === GRILL) {
+          f.put(t < .5 ? 'food/raw' : 'food/patty', x, y - 12)
+          f.put('ui/steam' + Math.floor(t * 6), x, y - 35)
+        }
+        if (g.kind === NET) f.put('food/tomato', x, y - 32 - 18 * (1 - smooth(0, .4, t)))
+        if (g.kind === PICKS) f.put('food/pick', x + 8, y - 20 - 13 * hop)
+        if (g.kind === PLATES) f.put('food/plate', x, y - 5 - 6 * hop)
+      }
     })
   }
 
@@ -155,13 +174,15 @@ function makeCast(f, place, guests, controls) {
   const flying = [false, false, false], landed = [-9, -9, -9]
   let drawn = 0
 
-  function cooks(s, nudge) {
+  function cooks(s, nudge, seat = 0) {
     const step = Math.max(0, Math.min(.1, now - drawn))
     drawn = now
     // Take turns so a queue of impatient guests still produces only one drop.
     const hurry = s.guests.some(g => g.at === 'wait' && g.left < g.patience * .25)
     const turn = s.tick / (second * .6), drop = turn % 1
-    for (let id = 2; id >= 0; id--) {
+    // The local scarf and paws must stay visible when two cooks cross.
+    for (let layer = 2; layer >= 0; layer--) {
+      const id = (seat + layer) % 3
       // Move the whole drawing together, including any burger and the paws.
       const dx = Math.round(nudge?.[id].x ?? 0), dy = Math.round(nudge?.[id].y ?? 0)
       f.dx += dx
@@ -221,9 +242,38 @@ function makeCast(f, place, guests, controls) {
   const hungerNow = s => s.tortoise.need || hunger(s.day)
   const tall = s => Math.max(0, ...s.plates.filter(p => p.at === 'rest' && Math.abs(p.x - stage.tray) < 26).map(p => stackHeight(p)))
 
+  function patience(x, y, fraction) {
+    const left = clamp(fraction, 0, 1)
+    const colour = left < .25 ? 'red' : left < .5 ? 'yellow' : 'green'
+    f.put('bubble/track', x, y, false, 1)
+    const fill = f.put('bubble/' + colour, x, y + 1, false, 1)
+    f.sprites[fill + 2] = Math.ceil(42 * left)
+  }
+
+  function bubble(x, base, height, left) {
+    f.put('bubble/foot', x, base, false, 1)
+    const m = f.put('bubble/side', x, base - height, false, 1)
+    f.sprites[m + 3] = height
+    f.bend(m, 7)
+    f.put('bubble/top', x, base - height, false, 1)
+    patience(x, base, left)
+  }
+
+  // The same clock as a guest's, exactly where the top of supper needs
+  // to reach. Any mix works, so cycle the food instead of showing a recipe.
+  function supper(s, time) {
+    const g = s.tortoise
+    if (g.at !== 'hungry' && !(g.at === 'stop' && s.tick - g.since > 2 * second)) return
+    const x = stage.tray + 20, y = stage.floor - plateHeight - g.need + place.lift
+    bubble(x, y, 23, g.left / supperTime(s.day))
+    const kind = [HEEL, TOMATO, RING, CROWN][Math.floor(time * .85) % 4]
+    f.put(foodNames[kind], x, y - 12 + foodHeight[kind] / 2, false, 1)
+  }
+
   // The burger in the bubble fills with colour while it's being built, and the
   // piece that belongs on top next blinks. So one look at the guest is enough.
   function bubbles(s, time) {
+    supper(s, time)
     const plans = plan(s)
     s.guests.forEach((g, id) => {
       if (g.at !== 'wait') return
@@ -234,16 +284,7 @@ function makeCast(f, place, guests, controls) {
       const x = g.x, h = tall + 12, shaky = g.no > 1.2 * second ? Math.round(2 * Math.sin(time * 50)) : 0
       const base = Math.max(controls.view.top + h + 12 - f.dy,
         191 + Math.round(2 * Math.sin(time * 2 + x)) + Math.round(6 * (1 - t)))
-      f.put('bubble/foot', x + shaky, base, false, 1)
-      const m = f.put('bubble/side', x + shaky, base - h, false, 1), q = f.sprites
-      q[m + 3] = h
-      f.bend(m, 7)
-      f.put('bubble/top', x + shaky, base - h, false, 1)
-      const left = clamp(g.left / g.patience, 0, 1)
-      const colour = left < .25 ? 'red' : left < .5 ? 'yellow' : 'green'
-      f.put('bubble/track', x + shaky, base, false, 1)
-      const fill = f.put('bubble/' + colour, x + shaky, base + 1, false, 1)
-      q[fill + 2] = Math.ceil(42 * left)
+      bubble(x + shaky, base, h, g.left / g.patience)
       const built = plans.find(o => o.g === g)?.p.count ?? 0
       let y = base - 3
       for (let i = 0; i < g.size; i++) {

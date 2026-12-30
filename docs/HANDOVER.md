@@ -50,7 +50,7 @@ Three foxes cook on a tortoise that walks through the desert. A guest shows a pi
 - [x] Loading box, turn-your-device picture, icon, share picture (1200 by 630), title and description, wake lock and full screen on Android, everything as in Fry Fight.
 - [x] (Job 20) Sizes: iPad 1180x820 and 1180x746, iPad mini 1133x670, iPad Pro 1366x1024, phones 844x390, 844x340 and 667x331, desktop 1440x900 and 1920x1080. Nothing important may be cut off or covered by thumbs.
 - [x] (Job 20) Speed: `makeFrameBudget` gives 0 to 3. Level 1 halves the glow, 2 thins dust and rain, 3 drops the ground marks and half the plants.
-- [ ] (Job 21) Play it. Ten full days, alone and with helpers, by touch size, by keys, by mouse. Fix whatever feels slow, unfair or unclear.
+- [x] (Job 21) Play it. Ten full days, alone and with helpers, by touch size, by keys, by mouse. Fix whatever feels slow, unfair or unclear.
 - [ ] Live since 30 December, so the owner can already try it on his iPad. After every further finished job: merge `stack-shack` into `main` (fast forward, never rewrite history). It's then at <https://dreamertone.github.io/PartyTrio/stack-shack/>. Fry Fight stays at the top address until the owner says otherwise.
 - [ ] (Job 22) A page with every single piece, numbered, moving and with its sound, like the one for Fry Fight (`tools/overview/`), so the owner can point at what he doesn't like. Put it at `stack-shack/pieces/`.
 
