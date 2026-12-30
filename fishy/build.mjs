@@ -1,0 +1,16 @@
+// Run with node fishy/build.mjs. Builds fishy-business/index.html. Pages serves the art directly.
+import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs'
+const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
+const shaders = Object.fromEntries(readdirSync(new URL('shaders/', import.meta.url)).map(name => [name, read('shaders/' + name)]))
+const art = name => existsSync(new URL('art/' + name + '.json', import.meta.url)) ? read('art/' + name + '.json') : '{"sheets":0,"pieces":{}}'
+const source = [
+  'const artFolder = "../fishy/art/"',
+  'const shaders = ' + JSON.stringify(shaders),
+  'const placeArt = {' + ['alley', 'river', 'catfish'].map(name => name + ': ' + art(name)).join(', ') + '}',
+  'const commonArt = ' + art('common'), 'const letterArt = ' + art('letters'), 'const softArt = ' + art('soft'),
+  ...['stage', 'things', 'cats', 'night', 'hands', 'minds', 'hint'].map(name => read('rules/' + name + '.js')),
+  read('../game/screen.js'),
+  ...['paint', 'pen', 'controls', 'table', 'panels', 'game', 'loop'].map(name => read(name + '.js'))
+].join('\n\n')
+mkdirSync(new URL('../fishy-business/', import.meta.url), { recursive: true })
+writeFileSync(new URL('../fishy-business/index.html', import.meta.url), read('page.html').replace('/* game */', () => source))

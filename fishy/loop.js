@@ -1,0 +1,137 @@
+const canvas = document.querySelector('canvas'), box = document.querySelector('#loading')
+const gl = canvas.getContext('webgl2', { alpha: false, depth: false, stencil: false, antialias: false })
+const pictures = new Map()
+async function picture(name) {
+  if (!pictures.has(name)) pictures.set(name, (async () => {
+    for (let left = 2; ; left--) try {
+      const image = new Image()
+      image.src = artFolder + name + (left < 2 ? '?again=' + left : '')
+      await image.decode()
+      return image
+    } catch (e) {
+      if (!left) throw e
+      await new Promise(done => setTimeout(done, 700))
+    }
+  })())
+  return pictures.get(name)
+}
+let paint = makePaint(gl)
+const pen = makePen(paint), controls = makeControls(canvas), stayAwake = matchWakeLock()
+let clock = 0, last = null, repaint = true, upright = false, waiting = false, safe = { left: 12, right: 12, top: 8, bottom: 8 }, glass = [0, 0, 1536, 1024], loaded = null, loading = null
+const game = makeGame(controls, { start: () => { table.reset(); showPlace() }, over: () => {} })
+const table = makeTable(pen, game), panels = makePanels(pen, controls, game, table)
+
+// Only the place we're at is in memory, the next one is fetched beforehand.
+const filesOf = name => [name + '.webp', name + '-life.png', ...Array.from({ length: placeArt[name].sheets }, (_, i) => name + '-cats-' + i + '.webp')]
+async function bring(name) {
+  const files = filesOf(name), images = await Promise.all(files.map(picture))
+  files.forEach((file, i) => paint.addSheet(file.replace(/\.\w+$/, ''), images[i], { smooth: file.includes('cats') }))
+}
+async function showPlace() {
+  const name = placeNames[game.s.place]
+  if (loaded === name || loading === name) return
+  loading = name
+  await bring(name)
+  if (loading !== name) return
+  if (loaded) for (const file of filesOf(loaded)) paint.dropSheet(file.replace(/\.\w+$/, ''))
+  loaded = name
+  loading = null
+  pen.place = name
+  repaint = true
+}
+async function common() {
+  const files = [['common', commonArt], ['letters', letterArt], ['soft', softArt]].flatMap(([name, { sheets }]) => Array.from({ length: sheets }, (_, i) => name + '-' + i))
+  const images = await Promise.all(files.map(f => picture(f + '.webp')))
+  files.forEach((f, i) => paint.addSheet(f, images[i]))
+}
+for (const name in placeArt) pen.add(name, name + '-cats', placeArt[name])
+pen.add('common', 'common', commonArt)
+pen.add('common', 'letters', letterArt)
+pen.add('common', 'soft', softArt)
+await Promise.all([common(), showPlace()])
+
+function interrupt() {
+  last = null
+  waiting ||= game.phase === 'play'
+  controls.paused = true
+  controls.reset()
+  stayAwake(false)
+}
+function restore() {
+  if (document.hidden || upright || gl.isContextLost()) return
+  last = null
+  controls.paused = false
+  repaint = true
+}
+addEventListener('pagehide', interrupt)
+addEventListener('pageshow', restore)
+document.addEventListener('visibilitychange', () => document.hidden ? interrupt() : restore())
+
+// The painting is 3 to 2. Taller screens lose a bit at the sides, wider ones a
+// bit of the awning, and very wide ones see more of the market left and right.
+function resize() {
+  const { clientWidth: w, clientHeight: h } = document.body, dpr = devicePixelRatio, wide = w / h
+  let height = wide <= 1.5 ? 1024 : Math.max(872, 1536 / wide), width = height * wide
+  const x = Math.round((1536 - width) / 2), y = 1024 - height
+  glass = [x, y, width, height]
+  const k = Math.min(1, w * dpr / width)
+  canvas.width = Math.round(width * k)
+  canvas.height = Math.round(height * k)
+  paint.resize(canvas.width, canvas.height)
+  const style = getComputedStyle(document.body), unit = w / width, inset = side => (parseFloat(style['padding' + side]) || 0) / unit
+  safe = { left: Math.max(12, inset('Left')), right: Math.max(12, inset('Right')), top: Math.max(8, inset('Top')), bottom: Math.max(8, inset('Bottom') * .5) }
+  controls.view = glass
+  controls.rect = { left: 0, top: 0, unit }
+  upright = h > w
+  document.body.classList.toggle('upright', upright)
+  upright || document.hidden ? interrupt() : restore()
+  repaint = true
+}
+resize()
+new ResizeObserver(resize).observe(document.body)
+document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false })
+
+function hear(s, e) {
+  table.hear(s, e)
+}
+function draw(seconds) {
+  const { s } = game, name = loaded, [fx, fy] = table.front(), zoom = table.zoom
+  if (!name) return
+  const w = glass[2] / zoom, h = glass[3] / zoom, world = [lerp(glass[0], fx - w / 2, zoom > 1 ? 1 : 0), lerp(glass[1], clamp(fy - 210 - h / 2, glass[1], glass[1] + glass[3] - h), zoom > 1 ? 1 : 0), w, h]
+  world[0] = clamp(world[0], glass[0], glass[0] + glass[2] - w)
+  const dark = newsNow(s) === DARK && game.phase === 'play' && s.phase !== TALLY ? .55 : 0
+  paint.begin(world)
+  paint.plate({ plate: name, life: name + '-life', other: name + '-other' }, { time: clock, rain: tables[name].rain * table.rainy, shade: dark, wind: Math.max(0, table.rainy - 1) * .5 })
+  table.draw(s)
+  paint.light({ bloom: 1, focus: { x: fx, y: fy - 150, size: 330 * (glass[3] / 1024), dark: table.dark }, flash: [1, .95, .8, table.flash * .5] })
+  paint.onGlass(glass)
+  controls.begin()
+  panels.set(glass, world, safe)
+  panels.draw(s, clock, seconds)
+  paint.flush()
+}
+function frame(ms) {
+  requestAnimationFrame(frame)
+  if (document.hidden || gl.isContextLost()) return
+  if (controls.paused && !repaint) return
+  const seconds = controls.paused || last == null ? 0 : Math.min(.1, (ms - last) / 1000)
+  last = controls.paused ? null : ms
+  clock += seconds
+  controls.tick(seconds)
+  // A night only begins once its place is there.
+  if (!controls.paused && loaded === placeNames[game.s.place]) game.update(seconds, hear)
+  table.update(game.s, seconds)
+  stayAwake(game.phase === 'play' && !controls.paused)
+  repaint = false
+  draw(seconds)
+  if (box.isConnected && !box.className) {
+    box.className = 'done'
+    setTimeout(() => box.remove(), 400)
+  }
+}
+requestAnimationFrame(frame)
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); interrupt() })
+canvas.addEventListener('webglcontextrestored', async () => {
+  paint = makePaint(gl)
+  location.reload()
+})

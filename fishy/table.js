@@ -1,0 +1,239 @@
+// The table with its three cats, the dishes and our own paws. Where everything
+// stands comes from the paintings, so nothing moves away from its place.
+const placeNames = ['alley', 'river', 'catfish']
+const tables = {
+  alley: { edge: 753, cats: ['kitten', 'ginger', 'black'], dishes: [[276, 806], [740, 798], [1262, 806]], rain: 1, front: [768, 1006] },
+  river: { edge: 753, cats: ['tabby', 'white', 'lady'], dishes: [[300, 770], [752, 772], [1262, 770]], rain: 0, front: [752, 1006] },
+  catfish: { edge: 753, cats: ['tiny', 'sailor', 'siamese'], dishes: [[322, 788], [730, 790], [1180, 790]], rain: 0, front: [712, 1016] }
+}
+const sides = ['left', 'middle', 'right']
+// How people look to each other: the cream cat, the grey one, the ginger one.
+const guestsOf = ['cream', 'kitten', 'ginger'], cuffs = ['red', 'green', 'blue']
+
+function makeTable(pen, game) {
+  const cats = Array.from({ length: seats }, () => ({ mood: '', since: 0, pop: 0, blink: 2 * Math.random(), said: 0 }))
+  const looks = Array.from({ length: seats }, () => ({ at: -9, k: 0, sign: 0 }))
+  const puffs = [], coins = [], notes = []
+  let clock = 0, act = null, knocks = 0
+  const table = { update, hear, draw, front, slotOf, headOf, tableNow, reset, get act() { return act }, get clock() { return clock }, coins, notes, zoom: 1, dark: 0, flash: 0, rainy: 1, omen: 0, gulp: 0 }
+  const tableNow = () => tables[placeNames[game.s.place]]
+  // Whoever sits in our own seat's place is seat 0, everybody else stays put.
+  const slotOf = id => id === 3 ? 2 : id === 0 ? game.seat - 1 : id - 1
+  const who = id => id < 3 && (game.s.people[id] || id === 0) ? guestsOf[id] : tableNow().cats[slotOf(id)]
+  const front = () => tableNow().front
+  function reset() {
+    puffs.length = coins.length = notes.length = 0
+    act = null
+    table.zoom = 1
+    table.dark = table.flash = 0
+  }
+
+  function moodOf(s, id) {
+    const c = s.cats[id], sells = s.seller === id, t = s.clock / second, { dish } = s
+    if (s.phase === SERVE) return sells ? 'sell' : 'calm'
+    if (s.phase === JUDGE) return c.shown && newsNow(s) !== DARK ? 'tell' : sells ? (t + id) % 5.5 < 2 ? 'sell' : 'calm' : c.vote ? 'calm' : 'think'
+    if (s.phase === REVEAL) {
+      if (s.clock < lidTime) return sells ? 'calm' : c.vote === LIAR && t > .15 && t < 1.7 ? 'liar' : 'calm'
+      if (sells) return !dish.lie ? 'win' : c.vote || s.cats.filter(o => o.vote === LIAR).length > s.cats.filter(o => o.vote === BUY).length ? 'caught' : 'win'
+      return !c.vote ? 'calm' : (c.vote === BUY) === !dish.lie ? c.vote === BUY ? 'yum' : 'win' : c.vote === BUY ? 'yuck' : 'caught'
+    }
+    if (s.phase === TALLY) return s.cats.every(o => o.coins <= c.coins) ? 'win' : 'calm'
+    return 'calm'
+  }
+
+  function hear(s, e) {
+    if (e.type === 'look') {
+      looks[e.by] = { at: clock, k: e.value, sign: e.id }
+      if (e.by === game.seat) { act = { at: clock, k: e.value, sign: e.id }; knocks = 0 }
+    }
+    if (e.type === 'lid') table.flash = .5
+    if (e.type === 'tell') cats[e.by].pop = clock
+    if (e.type === 'pay' && e.value) {
+      const [x, y] = headOf(e.by)
+      notes.push({ x, y, at: clock, text: (e.value > 0 ? '+' : '') + e.value, good: e.value > 0 })
+      const [fx, fy] = front(), many = Math.min(9, Math.abs(e.value))
+      for (let i = 0; i < many; i++) coins.push({ at: clock + i * .05, from: e.value > 0 ? [fx, fy - 140] : [x, y + 60], to: e.value > 0 ? [x, y + 60] : [fx, fy - 140], spin: Math.random() * 6 })
+    }
+    if (e.type === 'serve' || e.type === 'round') act = null
+    if (e.type === 'swallow') table.gulp = clock
+  }
+
+  function update(s, seconds) {
+    clock += seconds
+    const revealing = s.phase === REVEAL, t = s.clock / second
+    const close = revealing && t > .8 && t < 3.1 ? 1 : 0
+    table.zoom += ((close ? 1.16 : 1) - table.zoom) * Math.min(1, seconds * (close ? 2.2 : 4))
+    table.dark += ((close ? t > 2 ? .5 : .66 : s.phase === JUDGE || s.phase === SERVE ? .2 : 0) - table.dark) * Math.min(1, seconds * 5)
+    table.flash = Math.max(0, table.flash - seconds * 2.4)
+    table.rainy += ((newsNow(s) === RAIN && s.phase !== TALLY ? 2.6 : 1) - table.rainy) * Math.min(1, seconds)
+    table.omen += ((s.phase === JUDGE && s.dish.omen ? 1 : 0) - table.omen) * Math.min(1, seconds * 3)
+    for (const c of cats) {
+      c.blink -= seconds
+      if (c.blink < -.13) c.blink = 1.6 + 3.4 * Math.random()
+    }
+    for (let i = puffs.length; i--;) if ((puffs[i].age += seconds) > puffs[i].life) puffs.splice(i, 1)
+    for (let i = coins.length; i--;) if (clock > coins[i].at + .7) coins.splice(i, 1)
+    for (let i = notes.length; i--;) if (clock > notes[i].at + 2) notes.splice(i, 1)
+    // The boot stinks all by itself, and everything warm steams.
+    if (act && act.k === SMELL && clock - act.at < 1 && Math.random() < seconds * 40) {
+      const [x, y] = front()
+      puff(x - 120 + 240 * Math.random(), y - 100, [[1, .98, .92], [.45, .78, 1], [.62, .92, .3]][act.sign], 1.1, 1.5)
+    }
+    if (s.phase === REVEAL && s.clock > lidTime && things[s.dish.thing].signs[SMELL] === 2 && Math.random() < seconds * 9) {
+      const [x, y] = front()
+      puff(x - 110 + 220 * Math.random(), y - 120, [.62, .92, .3], .8, 1.7)
+    }
+  }
+  const puff = (x, y, tint, scale = 1, life = 1.4) => puffs.push({ x, y, tint, scale, life, age: 0, way: (Math.random() - .5) * 60, turn: Math.random() * 6 })
+
+  const headOf = id => {
+    if (id === game.seat) return [front()[0], front()[1] - 210]
+    const p = pen.find(who(id) + '/calm')
+    return p ? [p.ox + p.w / 2, p.oy] : [0, 0]
+  }
+
+  function drawCat(s, id) {
+    const c = cats[id], mood = game.phase === 'title' && !c.said ? 'cats' : moodOf(s, id), name = who(id)
+    if (mood !== c.mood) {
+      c.mood = mood
+      c.since = clock
+    }
+    const age = clock - c.since, base = pen.find(name + '/calm') || pen.find(name + '/cats')
+    if (!base) return
+    let frame = mood
+    if (mood === 'sell') frame = Math.sin(clock * 15 + id) + Math.sin(clock * 9.7) > -.2 ? 'sell' : 'talk'
+    if (mood === 'calm' && c.blink < 0) frame = 'blink'
+    if (!pen.find(name + '/' + frame)) frame = pen.find(name + '/' + mood) ? mood : pen.find(name + '/calm') ? 'calm' : 'cats'
+    const p = pen.find(name + '/' + frame), foot = base.ox + base.w / 2
+    // A new mood lands with a little squash, then the cat just breathes.
+    const pop = age < .32 ? Math.sin(age / .32 * Math.PI * 2) * (1 - age / .32) : 0
+    let sy = 1 + .007 * Math.sin(clock * 1.9 + id * 2.1) - .06 * pop, lean = 0, x = foot, turn = 0
+    if (mood === 'sell') lean = .018 * Math.sin(clock * 3.1)
+    if (mood === 'think') lean = .012 * Math.sin(clock * 1.3 + id)
+    if (mood === 'win') sy += .018 * Math.abs(Math.sin(clock * 11))
+    if (mood === 'liar') x += 3 * Math.sin(clock * 47) * Math.max(0, 1 - age)
+    if (mood === 'yuck' || mood === 'tell') x += 1.6 * Math.sin(clock * 38)
+    const dark = newsNow(s) === DARK && s.phase !== REVEAL && s.phase !== TALLY ? .2 : 1
+    pen.put(name + '/' + frame, x, p.oy + p.h, { ax: (foot - p.ox) / p.w, ay: 1, sy, sx: 1 + .05 * pop, lean, turn, tint: [dark, dark, dark * 1.15] })
+    if (dark < 1 && Math.sin(clock * .9 + id * 2) > -.96) eyes(name, id)
+  }
+  // Lights out: only the eyes are left.
+  function eyes(name, id) {
+    const p = pen.find(name + '/calm')
+    if (!p) return
+    const x = p.ox + p.w / 2, y = p.oy + p.h * .3
+    for (const side of [-1, 1]) pen.put('soft/spot', x + side * 34, y, { scale: .34, sx: 1.2, tint: [1, .92, .35], add: true })
+  }
+
+  // Where the dish of a cat stands at this moment, and how big it is.
+  function dishAt(s, id) {
+    const mine = id === game.seat, [fx, fy] = front(), t = s.clock / second, big = 1.16
+    if (mine) {
+      if (s.seller !== id) return s.phase === PACK && s.cats[id].pick >= 0 ? [fx, fy, big, 1] : null
+      const up = s.phase === SERVE ? ease((t - .2) / .6) : s.phase === REVEAL ? 1 - ease((t - 5) / .4) : 1
+      return [fx, fy + 420 * (1 - up), big, 1]
+    }
+    const [x, y] = tableNow().dishes[slotOf(id)]
+    if (s.phase === PACK) {
+      const since = (s.tick - s.cats[id].ready) / second
+      return s.cats[id].ready ? [x, y, bounce(since / .3), 1] : null
+    }
+    if (s.phase === TALLY) return null
+    const turn = [0, 1, 2, 3].find(i => sellerAt(s, i) === id)
+    if (turn < s.turn) return null
+    if (turn > s.turn) return [x, y, 1, 1]
+    if (s.phase === SERVE) {
+      const k = smooth((t - .75) / .9)
+      return [lerp(x, fx, k), lerp(y, fy, k) - 30 * Math.sin(k * Math.PI), lerp(1, big, k), 1]
+    }
+    return [fx, fy + (s.phase === REVEAL ? 420 * ease((t - 5) / .4) : 0), big, 1]
+  }
+
+  function drawDish(s, id) {
+    const at = dishAt(s, id)
+    if (!at) return
+    let [x, y, k] = at, turn = 0, lift = 0, tilt = 0, open = false
+    const mine = id === game.seat, kind = mine ? 'mine' : sides[slotOf(id)], active = s.seller === id && s.phase >= SERVE && s.phase <= REVEAL, t = s.clock / second
+    const thing = mine && s.phase === PACK ? s.cats[id].ice[s.cats[id].pick] : s.dish.thing
+    pen.put('soft/spot', x, y - 14 * k, { sx: 3.5 * k, sy: .62 * k, tint: [0, 0, 0], alpha: .62 })
+    if (act && active && s.phase === JUDGE && !mine) {
+      const age = clock - act.at
+      if (act.k === SOUND && age < .9) {
+        x += Math.sin(age * 42) * 22 * (1 - age / .9)
+        turn = Math.sin(age * 42 + 1) * .05 * (1 - age / .9)
+      }
+      if (act.k === SMELL && age < 1.1) tilt = .13 * Math.sin(Math.min(1, age / 1.1) * Math.PI)
+      if (act.k === LIFE && age > .75 && age < 2) {
+        if (act.sign === 1) x += Math.sin(age * 90) * 3
+        if (act.sign === 2) { lift = Math.abs(Math.sin(age * 9)) * 22; tilt = Math.sin(age * 13) * .07 }
+      }
+    }
+    if (active && s.phase === REVEAL && s.clock > .9 * second && s.clock < lidTime) x += Math.sin(clock * 70) * 2.2
+    if (active && s.phase === REVEAL && s.clock >= lidTime) open = true
+    // Our own lid stays up a crack, so only we see what's under it.
+    const peek = mine && !open && (s.phase === SERVE || s.phase === JUDGE || s.phase === REVEAL && s.clock < .7 * second)
+    if (peek) tilt = -.2
+    if (!open && !peek && !tilt && !lift && !(mine && s.phase === PACK && !s.cats[id].ready)) return void pen.put('dish/' + kind, x, y, { ay: 1, scale: k, turn })
+    const plate = pen.find('plate/' + kind), lid = pen.find('lid/' + kind)
+    if (!plate || !lid) return void pen.put('dish/' + kind, x, y, { ay: 1, scale: k, turn })
+    pen.put('plate/' + kind, x, y, { ay: 1, scale: k, turn })
+    const age = (s.clock - lidTime) / second, packing = mine && s.phase === PACK && !s.cats[id].ready
+    if (open || peek || packing) {
+      const jump = open ? bounce(age / .35) : 1, hop = open ? 26 * Math.abs(Math.sin(clock * 5)) * Math.max(0, 1 - age / 1.6) : 0
+      if (open) pen.put('soft/rays', x, y - 130, { scale: 7 * ease(age / .3), turn: clock * .25, tint: s.dish.lie ? [.5, .9, .3] : [1, .8, .4], alpha: .5, add: true })
+      drawThing(thing, x, y - 34 * k - hop, { scale: (peek ? .66 : .98) * jump * k * .92 })
+    }
+    if (packing) return
+    if (open) {
+      if (age < .75) pen.put('lid/' + kind, x + 260 * age, y - 30 * k - 760 * ease(age / .7), { ay: 1, scale: k, turn: age * 2.4, alpha: 1 - smooth((age - .4) / .3) })
+      return
+    }
+    pen.put('lid/' + kind, x + (tilt < 0 ? lid.w * .46 : -lid.w * .46) * k, y - 28 * k - lift, { ax: tilt < 0 ? .96 : .04, ay: 1, scale: k, turn: turn - tilt * (tilt < 0 ? -1 : 1) * (tilt < 0 ? 1 : 1) })
+  }
+  const drawThing = (thing, x, y, o) => pen.put('thing/' + things[thing].name, x, y, { ay: 1, ...o })
+
+  // Our own paws, seen from behind, always at the lower edge.
+  function drawPaws(s) {
+    const [fx, fy] = front(), tag = 'paw/' + cuffs[game.seat] + '/', mine = s.seller === game.seat, t = s.clock / second, c = s.cats[game.seat]
+    const rest = 22 * Math.sin(clock * 1.7) * .2
+    if (game.phase === 'title' || s.phase === TALLY) return
+    if (s.phase === REVEAL && t > .8 || s.phase === PACK) return
+    const age = act ? clock - act.at : 9, slide = s.phase === SERVE ? 1 - ease((t - 1.2) / .5) : 0
+    if (mine) {
+      pen.put(tag + 'left', fx - 232, fy + 30 + rest + 200 * slide, { ay: 1 })
+      pen.put(tag + 'pinch', fx + 150, fy - 20 - rest + 220 * slide, { ay: 1 })
+    } else if (act?.k === SOUND && age < .9) {
+      const x = Math.sin(age * 42) * 22 * (1 - age / .9)
+      pen.put(tag + 'hold-left', fx - 205 + x, fy + 30, { ay: 1 })
+      pen.put(tag + 'hold-right', fx + 205 + x, fy + 30, { ay: 1 })
+    } else if (act?.k === LIFE && age < .75) {
+      pen.put(tag + 'left', fx - 250, fy + 34 + rest, { ay: 1 })
+      pen.put(tag + 'knock', fx + 70, fy - 110 - 46 * Math.abs(Math.cos(age / .75 * Math.PI * 3)), { ay: .5 })
+    } else if (c.vote === LIAR && s.phase <= REVEAL && clock - cats[game.seat].said < 1) {
+      pen.put(tag + 'point', fx + 40, fy + 60 - 240 * ease((clock - cats[game.seat].said) / .2), { ay: 1 })
+    } else {
+      pen.put(tag + 'left', fx - 255, fy + 40 + rest + 220 * slide, { ay: 1 })
+      pen.put(tag + 'right', fx + 255, fy + 40 - rest + 220 * slide, { ay: 1 })
+    }
+  }
+
+  function draw(s) {
+    for (let id = 0; id < seats; id++) if (id !== game.seat) drawCat(s, id)
+    if (game.phase === 'title') return
+    for (let id = 0; id < seats; id++) if (id !== game.seat && id !== s.seller) drawDish(s, id)
+    if (s.seller >= 0 && s.seller !== game.seat) drawDish(s, s.seller)
+    drawDish(s, game.seat)
+    drawPaws(s)
+    for (const p of puffs) {
+      const t = p.age / p.life
+      pen.put('soft/puff', p.x + p.way * t + 14 * Math.sin(p.age * 4 + p.turn), p.y - 190 * ease(t), { scale: p.scale * (.5 + t), turn: p.turn + p.age, tint: p.tint, alpha: .75 * (1 - t) })
+    }
+    if (act && clock - act.at < 1.5 && s.phase === JUDGE) {
+      const age = clock - act.at, [fx, fy] = front(), k = bounce((age - .55) / .25)
+      if (k > 0) pen.put(markName(act.k, act.sign), fx, fy - 330 - 24 * ease(age - .5), { scale: 1.1 * k, alpha: 1 - smooth((age - 1.25) / .25) })
+    }
+  }
+  return table
+}
+const markNames = [['soft', 'hard', 'wet'], ['nothing', 'sea', 'stink'], ['still', 'scratch', 'wobble']]
+const markName = (k, sign) => 'mark/' + markNames[k][sign]
