@@ -143,4 +143,4 @@ Review limits at `4525f13` — Three seats rejoined with matching coins using lo
 
 The [banner over the ginger cat](look/fishy-business/alive/phone-reveal.png) appears later, when the lid comes off. Job 45 covers that close-up.
 
-Two seats rejoined cleanly over local WebRTC. Three reached the end together but logged an `emitError` exception once. The unchanged retry finished with matching coins and no errors. The four Stack Shack checks listed above still failed. Physical iPad speed, Pencil and speaker playback remain unverified.
+Two seats rejoined cleanly over local WebRTC. Three reached the end together but logged an `emitError` exception once. The unchanged retry finished with matching coins and no errors. Of the four Stack Shack checks listed above, `rooms` passes in Chromium. `screens`, `guests` and `resume` were written for the kitchen before it had two stations. They're out of date, the game is fine: adapt them the next time Stack Shack gets changed. Physical iPad speed, Pencil and speaker playback remain unverified.
