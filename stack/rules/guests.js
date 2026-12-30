@@ -75,13 +75,25 @@ function shakeHead(s, g, i) {
 }
 
 function stepGuests(s) {
+  // On the first morning give every occupied seat its own first order.
+  if (s.day === 1 && !s.seated && s.tick >= s.nextGuest && persons(s) > 1) {
+    for (const c of s.cooks) if (s.people[c.id]) {
+      c.seat = c.id
+      seatGuest(s, c.seat)
+    }
+    s.nextGuest = s.tick + 2 * second
+  }
   const waiting = s.guests.filter(g => g.at === 'wait').length
   const seats = Math.max(persons(s), s.day === 1 && s.seated < 3 ? 1 : s.day < 3 ? 2 : 3)
   if (!s.choosing && s.tortoise.at === 'walk' && s.seated < quota(s) && s.tick >= s.nextGuest && waiting < seats) {
     const free = s.guests.map((g, i) => i).filter(i => s.guests[i].at === 'gone')
     if (free.length) {
-      // The first guest of all sits in the middle, right in front of everybody.
-      seatGuest(s, s.served + s.angry + waiting === 0 && s.day === 1 ? 0 : free[Math.floor(random(s) * free.length)])
+      const i = !s.seated && s.day === 1 ? 0 : free[Math.floor(random(s) * free.length)]
+      seatGuest(s, i)
+      // A late arrival can share a guest until another order opens up.
+      const spare = s.cooks.find(c => s.people[c.id] && !c.busy &&
+        s.cooks.some(o => o.id < c.id && s.people[o.id] && c.seat === o.seat))
+      if (spare) spare.seat = i
       s.nextGuest = s.tick + Math.round((waiting ? Math.max(3.5, 7.5 - .4 * s.day) : 1.6) * second)
     }
   }

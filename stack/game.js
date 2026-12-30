@@ -1,5 +1,5 @@
-// Title, playing, shop closed. One person starts, helpers fill the other seats.
-const friendsReady = false
+// Title, playing, shop closed. Empty seats send no taps.
+const friendsReady = true
 function makeGame(controls, hooks) {
   const saved = key => { try { return +localStorage.getItem('stack-' + key) || 0 } catch { return 0 } }
   const save = (key, value) => { try { localStorage.setItem('stack-' + key, value) } catch { /* Private window. */ } }
@@ -7,7 +7,6 @@ function makeGame(controls, hooks) {
   const game = {
     phase: 'title', age: 0, s: null, again: false, record: false, best: saved('best'), inputs, people: 1, start, join, press, update,
     get seat() { return game.room.seat },
-    // Friends come back as soon as the packets carry taps instead of buttons.
     buttons: first => !friendsReady ? [first] : game.room.connected ? [first, 'share', 'x'] : game.room.status ? ['x'] : [first, 'friends']
   }
   let spare = 0, ease = saved('ease')
@@ -47,7 +46,7 @@ function makeGame(controls, hooks) {
     const { s } = game
     game.record = s.day > game.best
     if (game.record) save('best', game.best = s.day)
-    // Closed on the first two days? The helpers get quicker next time.
+    // Closed on the first two days? Give guests more patience next time.
     if (!game.room.sync && game.people === 1) {
       ease = clamp(ease + (s.day < 3 ? .34 : -.2), 0, 1)
       save('ease', ease)

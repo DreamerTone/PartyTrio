@@ -138,7 +138,7 @@ function makeControls() {
         act = [hand.toss, i]
       }
     }
-    if (e.code === 'Space' || e.code === 'ArrowDown') act = [s.bird.at === 'away' ? hand.pat : hand.shoo, s.cooks[seat].seat]
+    if (e.code === 'Space' || e.code === 'ArrowDown') act = s.bird.at === 'away' ? [hand.pat, s.cooks[seat].seat] : [hand.shoo, 0]
     if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
       const way = e.code === 'ArrowLeft' ? -1 : 1
       for (let i = s.cooks[seat].seat + way; i >= 0 && i < 3 && !act; i += way) if (s.guests[i].at === 'wait') act = [hand.pat, i]

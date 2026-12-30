@@ -32,7 +32,7 @@ The owner tried the finished version on his iPad and said: too difficult to get 
 - [x] The new rules in `stack/rules/`, played by simulated people until they're good (`tools/test/people.mjs`: a small child gets to day 4, a beginner to day 8, somebody good to day 12).
 - [x] Everything on the screen: trays, dragging, gauges, plates in front of the guests, medals, foxes that act out what's tapped, the arrow for beginners.
 - [x] Hands: touch with several fingers, mouse, pencil, keys. Live for one player.
-- [ ] Friends and controllers (`docs/jobs/24.md`).
+- [x] Friends and controllers (`docs/jobs/24.md`).
 - [ ] Make it feel great, sounds, sizes, speed (`docs/jobs/25.md`).
 - [ ] Sizes, speed, playing it like a stranger, all tests.
 - [ ] Live, then the page with every piece (`docs/jobs/22.md`).

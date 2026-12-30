@@ -2,7 +2,7 @@
 // Neither vendor is loaded until FRIENDS or a six-character invitation.
 function makeRoom(game, inputs, audio, paper) {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-  const prefix = 'partytrio-stack-', version = 1
+  const prefix = 'partytrio-stack-v2-', version = 2
   const room = {
     status: '', seat: 0, people: inputs.map(Boolean), sync: null, qr: null, drop: 0,
     press, frame, local, available, entry, interrupt,
@@ -530,7 +530,7 @@ function makeRoom(game, inputs, audio, paper) {
     if (p?.v !== version || p.n !== round.n || !p.n || !count(p.t)) return
     if (inputs[0].paused || link.away || (cover && link !== cover.link)) return
     if (host() || cover?.lead === room.seat) {
-      if (sync.over || !stamp(p.c) || !buttons(p.b) || p.t > sync.state.tick + 120) return
+      if (sync.over || !stamp(p.c) || !count(p.h) || p.h > p.t || !hands(p.b, p.h) || p.t > sync.state.tick + 120) return
       link.heard = time
       if (host()) take(link.id, true)
       sync.hear(p, time, link.id)
@@ -538,7 +538,7 @@ function makeRoom(game, inputs, audio, paper) {
     }
     const first = sync.match !== p.n
     if (link !== (cover?.link ?? upstream) || (!first && (sync.over || (p.t < lastPacket && !p.o))) ||
-        !trio(p.h, h => count(h) && h <= p.t) || !trio(p.b, buttons) || !boolean(p.o) ||
+        !trio(p.h, h => count(h) && h <= p.t) || !trio(p.b, (row, i) => hands(row, p.h[i])) || !boolean(p.o) ||
         (p.c != null && (!stamp(p.c) || !stamp(p.w))) ||
         ((first || p.o || p.t > sync.state.tick + 240) && !p.s) ||
         (p.s !== undefined && !snapshot(p.s, p.t, p.o))) return
@@ -559,11 +559,16 @@ function makeRoom(game, inputs, audio, paper) {
   const count = x => Number.isInteger(x) && x >= 0 && x < 1e7
   const trio = (x, test) => Array.isArray(x) && x.length === 3 && x.every(test)
   const stamp = x => Number.isFinite(x) && x >= 0 && x < 1e12
-  function buttons(x) {
-    if (typeof x !== 'string' || x.length > syncButtons) return false
-    for (let i = 0; i < x.length; i++) {
-      const bits = x.charCodeAt(i) - 48
-      if (bits < 0 || bits > 60 || (bits & 7) > 4) return false
+  // A strictly increasing list of tick, packed hand pairs. Nothing is
+  // encoded for an idle tick, including during a long gap between taps.
+  function hands(row, last) {
+    if (!Array.isArray(row) || row.length % 2 || row.length > 2 * syncSpan) return false
+    for (let i = 0; i < row.length; i += 2) {
+      const tick = row[i], n = row[i + 1]
+      if (!count(tick) || tick <= (i ? row[i - 2] : 0) || tick > last ||
+          !Number.isInteger(n) || n <= 0 || n >= 2 ** 27) return false
+      const { what, which } = unpackHand(n)
+      if (!what || what > hand.shoo || which >= [0, 10, 6, 3, 10, 6, 3, 1, 1, 3, 3][what]) return false
     }
     return true
   }
@@ -584,25 +589,32 @@ function makeRoom(game, inputs, audio, paper) {
   const ingredient = n => count(n) && n < foodHeight.length && n !== 17
   function snapshot(s, tick, over) {
     if (!shape(s, initial) || !count(s.tick) || s.tick > tick || s.tick < tick - syncLate ||
-        !s.people[0] || !count(s.day) || !s.day || !count(s.clock) || !count(s.seated) || !count(s.coins) || !count(s.angry) ||
-        !Number.isInteger(s.winner) || s.winner < -1 || (over && (s.tick !== tick || s.winner < 0)) ||
-        !count(s.line.last) || !count(s.line.next) || s.line.next < s.line.last || s.line.next - s.line.last > 16 ||
-        s.line.travel < 0 || Math.ceil(s.line.travel / stage.line.gap) !== s.line.next ||
-        !s.line.kinds.every(ingredient) || !s.menu.every(ingredient) || new Set(s.menu.filter(k => k && !recipeOf(k))).size < 2) return false
-    if (s.choosing === 1 && !s.gifts.some(g => g.kind)) return false
-    return s.cooks.every((c, i) => c.id === i && Math.abs(c.facing) === 1 &&
-      c.x >= stage.edge[0] && c.x <= stage.edge[1] && index(c.gear, gearHalf) &&
-      (c.plate === -1 || (index(c.plate, s.plates) && s.plates[c.plate].at === 'hand')) &&
-      (c.food === -1 || (index(c.food, s.foods) && s.foods[c.food].at === 'hand'))) &&
-      s.foods.every(f => ingredient(f.kind) && (f.kind ? ['hand', 'air', 'floor'].includes(f.at) : !f.at)) &&
-      s.plates.every(p => count(p.count) && p.count <= most && p.kinds.every((k, i) => ingredient(k) && (i >= p.count || k))) &&
-      s.guests.every(g => index(g.kind, manners) && count(g.size) && g.size <= most &&
-        g.order.every((k, i) => ingredient(k) && (i >= g.size || k))) &&
-      s.grill.every(g => !g.kind || recipeOf(g.kind)) &&
-      s.gear.every(g => index(g.kind, gearHalf) && (g.load === -1 || index(g.load, s.plates))) && s.gifts.every(g => index(g.kind, gearHalf)) &&
-      s.brains.every((b, i) => b.id === i && (!['lift', 'fix', 'stack', 'pile'].includes(b.act) || index(b.target, s.plates)) &&
-        (!['take', 'cook'].includes(b.act) || index(b.target, s.grill)) &&
-        (b.act !== 'fetch' || count(b.target) || index(-1 - b.target, s.foods)))
+        !s.people[0] || !count(s.day) || !s.day || s.clock < 0 || s.clock > dayLength(s.day) ||
+        !count(s.seated) || !count(s.served) || !count(s.coins) || !count(s.angry) ||
+        ![-1, 3].includes(s.winner) || (over && (s.tick !== tick || s.winner < 0)) ||
+        ![0, 1, 2].includes(s.choosing) || (s.choosing === 1 && !s.gifts.some(g => g.kind)) ||
+        !s.tray.every(ingredient) || s.tray[0] !== RAW || !s.tray.includes(CROWN) ||
+        !s.fresh.every(k => k === 0 || k === 1)) return false
+    const player = i => i === -1 || index(i, s.cooks)
+    const layers = (a, n) => count(n) && n <= most && a.every((k, i) => ingredient(k) && (i >= n || k))
+    const t = s.tortoise
+    return s.cooks.every((c, i) => c.id === i && index(c.seat, s.guests) && ingredient(c.hold) &&
+      count(c.x) && c.x < 1024 && count(c.y) && c.y < 512) &&
+      s.foods.every(f => ingredient(f.kind) && player(f.by) && player(f.seat) && f.time > 0 &&
+        ['','tray','grill','warm','tower','hand'].includes(f.from) &&
+        index(f.which, f.from === 'tray' ? s.tray : s.plates) &&
+        (f.at === 'fall' || f.at === 'toss' || (!f.kind && !f.at))) &&
+      s.plates.every((p, i) => p.x === stage.seats[i].plate && layers(p.kinds, p.count) &&
+        (p.wrong === -1 || (count(p.wrong) && p.wrong < p.count))) &&
+      s.guests.every(g => index(g.kind, manners) && layers(g.order, g.size) &&
+        ['gone','wait','eat','storm'].includes(g.at) && (g.at !== 'wait' || g.size >= 3)) &&
+      s.grill.every(g => player(g.by) && (!g.kind || isRaw(g.kind) || isBurnt(g.kind)) &&
+        count(g.ticks) && (g.side === 0 || g.side === 1)) &&
+      s.warm.every(w => !w.kind || grilled.some(r => r[1] === w.kind)) &&
+      s.gear.every(n => n === 0 || n === 1) && s.gifts.every(g => index(g.kind, s.gear)) &&
+      index(s.bird.seat, s.plates) && ['away','come','peck'].includes(s.bird.at) &&
+      ['walk','stop','hungry','happy','cross'].includes(t.at) && ingredient(t.wish) &&
+      count(t.need) && count(t.full) && t.full <= t.need
   }
   invitation()
   return room

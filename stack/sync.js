@@ -1,12 +1,7 @@
-// One kitchen shared by up to three devices. Every device runs all of it, and
-// only buttons travel. When somebody's buttons arrive late, the last moments
-// are replayed with them. The host's kitchen is the truth and sets the clock.
-// room.js owns the connections. The simulation only sees button samples.
-// Leave room for the first round trip before a new cook knows the host's
-// clock, and for a correction to get back across the network after that.
-const syncSpan = 168 // .7 seconds
-const syncLate = 96 // .4 seconds
-const syncButtons = 80 // cover a catch-up frame and a dropped packet
+// Each hand belongs to exactly one tick. The host can rewind half a second
+// for late taps. Keep enough extra history for the corrected view to arrive.
+const syncSpan = 192
+const syncLate = 120
 
 function copyKitchen(from, to) {
   for (const key in from) {
@@ -33,18 +28,16 @@ function sameKitchen(a, b) {
 function makeSync(seat, hosting = seat === 0) {
   const state = newKitchen()
   const saves = Array.from({ length: syncSpan }, () => newKitchen())
-  const lanes = [0, 1, 2].map(() => ({
-    real: new Uint8Array(512).fill(2), used: new Uint8Array(512).fill(2), heard: 0,
-    input: { direction: 0, held: false, pressed: false, action: false }
-  }))
+  const lanes = [0, 1, 2].map(() => ({ taps: new Map(), heard: 0, tail: 0 }))
+  const pending = new Map()
   const played = Array.from({ length: syncSpan }, () => []), orders = [], offsets = []
-  const samples = [null, null, null], before = new Float64Array(6)
-  const sorted = [], codes = [], quiet = []
+  const samples = [0, 0, 0]
+  const sorted = [], quiet = []
   const ascending = (a, b) => a - b
-  let offset
+  let offset, confirmed
   let dirty = Infinity, clock = 0, waited = 0, newest = 0
   const sync = {
-    state, seat, match: 0, over: false, nudge: [0, 1, 2].map(() => ({ x: 0, y: 0 })),
+    state, seat, match: 0, over: false,
     begin, take, due, step, replay, hear, speak
   }
 
@@ -54,11 +47,11 @@ function makeSync(seat, hosting = seat === 0) {
     sync.over = false
     copyKitchen(kitchen, state)
     for (const lane of lanes) {
-      lane.real.fill(2)
-      lane.used.fill(2)
-      lane.heard = state.tick
+      lane.taps.clear()
+      lane.tail = lane.heard = state.tick
     }
-    for (const n of sync.nudge) n.x = n.y = 0
+    pending.clear()
+    confirmed = state.tick
     for (const frame of played) frame.length = 0
     orders.length = 0
     dirty = Infinity
@@ -67,25 +60,20 @@ function makeSync(seat, hosting = seat === 0) {
     waited = 0
   }
 
-  // The host gives a cook to a person or back to a helper, from the next tick.
+  // Seat changes are replayable too. Discard future taps from the old owner.
   function take(id, person) {
     const tick = state.tick + 1
     if (person) friends[id] = undefined
     orders.push({ tick, id, person })
     while (orders[0].tick <= state.tick - syncSpan) orders.shift()
     const lane = lanes[id]
-    lane.heard = state.tick
-    lane.real[state.tick & 511] = 2
+    lane.tail = lane.heard = state.tick
+    for (const t of lane.taps.keys()) if (t > state.tick) lane.taps.delete(t)
   }
 
   // How many ticks this frame owes. Friends lean towards the host's clock, so
   // when the host's kitchen slows down for a moment, theirs does too.
   function due(seconds, now) {
-    const fade = Math.exp(-seconds * 13)
-    for (const n of sync.nudge) {
-      n.x *= fade
-      n.y *= fade
-    }
     if (state.winner >= 0) {
       waited += seconds
       if (hosting && (settled() === state.tick || waited > syncLate / second)) sync.over = true
@@ -102,17 +90,19 @@ function makeSync(seat, hosting = seat === 0) {
     return clamp(Math.floor(clock) - state.tick, 0, 72)
   }
 
-  // One tick with your own buttons. The host can add friends who play on his
-  // screen with their own controller: `others` holds their buttons by seat.
   function step(input, others) {
-    press(seat, input)
-    if (hosting && !seat && others) for (let id = 1; id < 3; id++) if (others[id]) press(id, others[id])
+    const tick = state.tick + 1
+    press(seat, tick, input)
+    if (hosting && !seat && others) {
+      for (let id = 1; id < 3; id++) if (others[id]) press(id, tick, others[id].sample())
+    }
+    if (!hosting && input) pending.set(tick, input)
     return advance(quiet)
   }
 
-  function press(id, input) {
-    const lane = lanes[id], tick = state.tick + 1
-    lane.real[tick & 511] = 2 + 2 * input.direction + (input.held ? 8 : 0) + (input.pressed ? 16 : 0) + (input.action ? 32 : 0)
+  function press(id, tick, input) {
+    const lane = lanes[id]
+    if (input) lane.taps.set(tick, input)
     lane.heard = tick
   }
 
@@ -120,7 +110,11 @@ function makeSync(seat, hosting = seat === 0) {
     copyKitchen(state, saves[state.tick % syncSpan])
     const tick = state.tick + 1
     for (const o of orders) if (o.tick === tick) setPerson(state, o.id, o.person)
-    for (let i = 0; i < lanes.length; i++) samples[i] = state.people[i] ? buttons(lanes[i], tick) : null
+    for (let i = 0; i < lanes.length; i++) {
+      const taps = lanes[i].taps
+      taps.delete(tick - syncSpan)
+      samples[i] = state.people[i] ? taps.get(tick) ?? 0 : 0
+    }
     // Each event is already a fresh object. Most ticks have none at all.
     const frame = played[tick % syncSpan]
     if (tick > newest) {
@@ -128,10 +122,10 @@ function makeSync(seat, hosting = seat === 0) {
       frame.length = 0
     }
     let occurrence = 0
-    for (const e of stepWithCues(state, samples)) {
+    for (const e of stepKitchen(state, samples)) {
       // Multiple layers can land at once. Preserve even identical occurrences
       // within a tick, and only suppress those we already showed on a replay.
-      const key = [e.type, e.id, e.value, Math.round(e.x)].join('|')
+      const key = [e.type, e.id, e.by, e.value].join('|')
       const seen = frame.indexOf(key, occurrence)
       if (seen >= 0) {
         frame[seen] = frame[occurrence]
@@ -145,32 +139,6 @@ function makeSync(seat, hosting = seat === 0) {
     return news
   }
 
-  // Until the real ones arrive, somebody keeps doing what he was doing.
-  function buttons(lane, tick) {
-    const code = tick <= lane.heard ? lane.real[tick & 511] : lane.real[lane.heard & 511] & 15
-    lane.used[tick & 511] = code
-    const input = lane.input
-    input.direction = (code & 7) / 2 - 1
-    input.held = !!(code & 8)
-    input.pressed = !!(code & 16)
-    input.action = !!(code & 32)
-    return input
-  }
-
-  function remember() {
-    for (const c of state.cooks) {
-      before[c.id * 2] = c.x
-      before[c.id * 2 + 1] = c.y
-    }
-  }
-  function correct() {
-    for (const p of state.cooks) {
-      const n = sync.nudge[p.id]
-      n.x += before[p.id * 2] - p.x
-      n.y += before[p.id * 2 + 1] - p.y
-    }
-  }
-
   function replay() {
     if (dirty > state.tick) return quiet
     const save = saves[(dirty - 1) % syncSpan], until = state.tick
@@ -178,40 +146,47 @@ function makeSync(seat, hosting = seat === 0) {
     dirty = Infinity
     if (save.tick !== from) return quiet
     let news = quiet
-    remember()
     copyKitchen(save, state)
     while (state.tick < until && state.winner < 0) news = advance(news)
-    correct()
     return news
   }
 
-  function accept(id, last, codes) {
+  // A packet contains ordered tick, hand pairs. Hearing a tick acknowledges
+  // every earlier tick, including empty ones. Older packets are duplicates.
+  function accept(id, last, pairs) {
     const lane = lanes[id]
-    for (let i = 0; i < codes.length; i++) {
-      const tick = last - codes.length + 1 + i, k = tick & 511
-      if (tick <= lane.heard) continue
-      // Buttons that got lost on the way stay what they were taken for.
-      for (let gap = Math.max(lane.heard + 1, tick - 511); gap < tick; gap++) lane.real[gap & 511] = gap <= state.tick ? lane.used[gap & 511] : lane.real[lane.heard & 511] & 15
-      lane.heard = tick
-      const tooLate = hosting && (sync.over || tick <= state.tick - syncLate)
-      lane.real[k] = tooLate ? lane.used[k] : codes.charCodeAt(i) - 48
-      if (tick <= state.tick && lane.real[k] !== lane.used[k]) dirty = Math.min(dirty, tick)
+    if (last <= lane.heard || sync.over) return
+    for (let i = 0; i < pairs.length; i += 2) {
+      let tick = pairs[i]
+      const value = pairs[i + 1]
+      if (tick <= lane.heard || tick <= confirmed) continue
+      if (hosting && tick <= state.tick - syncLate) {
+        // After a long stall only intermediate pointer positions may expire.
+        if ((value & 15) === hand.move) continue
+        tick = state.tick + 1
+      }
+      // A delayed take and its newer drop must stay in that order.
+      tick = Math.max(tick, lane.tail + 1)
+      lane.tail = tick
+      lane.taps.set(tick, value)
+      if (tick <= state.tick) dirty = Math.min(dirty, tick)
     }
+    lane.heard = last
   }
 
-  // The last tick nobody's buttons can change any more.
+  // The last tick no friend can still change.
   function settled() {
     let tick = state.tick
-    for (let id = 1; id < 3; id++) if (id !== seat && state.people[id]) tick = Math.min(tick, lanes[id].heard)
+    for (let id = 0; id < 3; id++) if (id !== seat && state.people[id] && !(seat && id === 0)) tick = Math.min(tick, lanes[id].heard)
     return Math.max(tick, state.tick - syncLate)
   }
 
   function settle(truth, final) {
     const tick = truth.tick
+    if (!final && tick < confirmed) return
+    confirmed = tick
     if (final || tick >= state.tick || tick <= state.tick - syncSpan) {
-      remember()
       copyKitchen(truth, state)
-      correct()
       if (tick > newest) {
         for (const frame of played) frame.length = 0
         newest = tick
@@ -237,7 +212,7 @@ function makeSync(seat, hosting = seat === 0) {
       friend.stamp = packet.c
       friend.at = now
       friend.match = packet.n
-      if (packet.n === sync.match) accept(from, packet.t, packet.b)
+      if (packet.n === sync.match) accept(from, packet.h, packet.b)
       return
     }
     if (packet.n !== sync.match) {
@@ -246,7 +221,7 @@ function makeSync(seat, hosting = seat === 0) {
       offsets.length = 0
     } else if (packet.s && (packet.c != null || packet.o)) {
       // Repeat the initial save until a reply arrives, but never let those
-      // duplicates overwrite buttons the new player has already pressed.
+      // duplicates overwrite taps the new player has already made.
       settle(packet.s, packet.o)
     }
     if (packet.c != null) {
@@ -257,16 +232,16 @@ function makeSync(seat, hosting = seat === 0) {
       for (let i = 0; i < offsets.length; i++) sorted[i] = offsets[i]
       offset = sorted.sort(ascending)[sorted.length >> 1]
     }
-    for (let id = 0; id < 3; id++) if (id !== seat && packet.b[id]) accept(id, packet.h[id], packet.b[id])
+    for (const t of pending.keys()) if (t <= packet.h[seat]) pending.delete(t)
+    for (let id = 0; id < 3; id++) if (id !== seat) accept(id, packet.h[id], packet.b[id])
     if (packet.o) sync.over = true
   }
 
   const friends = []
-  function lastButtons(lane) {
-    const last = Math.min(lane.heard, state.tick)
-    codes.length = 0
-    for (let tick = Math.max(1, last - syncButtons + 1); tick <= last; tick++) codes.push(48 + lane.real[tick & 511])
-    return String.fromCharCode(...codes)
+  function recent(lane, last) {
+    const pairs = []
+    for (const [tick, value] of lane.taps) if (tick <= last && tick > last - syncSpan) pairs.push(tick, value)
+    return pairs
   }
 
   // What to send, once a frame: the host to every friend, a friend to the host.
@@ -275,7 +250,15 @@ function makeSync(seat, hosting = seat === 0) {
     packet.t = state.tick
     if (!hosting) {
       packet.c = now
-      packet.b = lastButtons(lanes[seat])
+      // Repeat unacknowledged actions across packet loss. Bound a single
+      // packet without acknowledging the unsent tail of a long drag.
+      packet.b = []
+      packet.h = state.tick
+      for (const [tick, value] of pending) {
+        if (tick > state.tick) break
+        if (packet.b.length === 2 * syncSpan) { packet.h = tick - 1; break }
+        packet.b.push(tick, value)
+      }
       return packet
     }
     const friend = friends[to] ??= {}
@@ -286,7 +269,7 @@ function makeSync(seat, hosting = seat === 0) {
     packet.b ??= []
     for (let i = 0; i < lanes.length; i++) {
       packet.h[i] = Math.min(lanes[i].heard, state.tick)
-      packet.b[i] = i !== to && state.people[i] ? lastButtons(lanes[i]) : ''
+      packet.b[i] = i !== to && state.people[i] ? recent(lanes[i], packet.h[i]) : []
     }
     friend.packets = (friend.packets ?? 0) + 1
     if (friend.match !== sync.match || sync.over || friend.packets % 6 === 0) {

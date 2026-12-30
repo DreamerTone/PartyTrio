@@ -30,6 +30,11 @@ function setPerson(s, id, active) {
   s.people[id] = active
   s.cooks[id] = newCook(id)
   s.cooks[id].marker = active ? 960 : 0
+  if (active) {
+    const free = s.guests.findIndex((g, i) => g.at === 'wait' &&
+      !s.cooks.some(c => c.id !== id && s.people[c.id] && c.seat === i))
+    if (free >= 0) s.cooks[id].seat = free
+  }
 }
 
 function stepKitchen(s, hands) {

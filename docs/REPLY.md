@@ -1,7 +1,7 @@
-# Job 23 done
+# Job 24 done
 
-- Painted all eight fox poses. The packer produced all three scarf colours.
-- All 20 serving pieces fit your revised 3× guide. Tray joins match pixel for pixel from one to ten slots.
-- Packed and inspected both sheets in a separate copy. Run `python3 tools/art/pack.py` to bring them into `stack/`, which I left untouched.
+- Friends opens a v2 room. Each cook starts with a separate guest. Taps survive loss and play once.
+- Tested two and three windows with 150 ms delay each way and 5% packet loss through supper, presents, reload and restart.
+- Controllers move coloured paws between targets. A taps and the shoulders switch guests.
 
-I couldn't check the live kitchen. The page build still requests the removed `stack/rules/plate.js`.
+I used emulated controllers and a local WebRTC relay. Physical pads and a home network remain untested.

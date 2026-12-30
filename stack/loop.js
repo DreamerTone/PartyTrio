@@ -22,8 +22,9 @@ const picture = makePicture(), day = makeDay(), place = makePlace(picture), air 
 const budget = makeFrameBudget(), controls = makeControls(), tray = makeTray(picture, controls), stayAwake = matchWakeLock()
 const guests = makeGuests(picture, place, controls), cast = makeCast(picture, place, guests, controls), tutor = makeTutor()
 const audio = makeAudio(interrupt), weather = makeWeather(picture, place, day, audio)
-const game = makeGame(controls, { start: () => { guests.reset(); hud.reset(); tutor.reset(); enterLandscape() }, over: () => audio.play('over', 320, -15, 1, .4) })
+const game = makeGame(controls, { start: () => { guests.reset(); hud.reset(); tutor.reset(); pads.reset(); enterLandscape() }, over: () => audio.play('over', 320, -15, 1, .4) })
 const room = game.room = makeRoom(game, game.inputs, audio, art[0])
+const pads = makeGamepads(game.inputs, game, () => audio.unlock())
 controls.did = tutor.did
 const hud = makeHud(picture, controls, game, place, audio)
 const camera = { x: 0, y: 0, rows: 427, columns: 640, rest: 0, high: 70, shake: 0 }
@@ -117,6 +118,7 @@ function advance(seconds) {
   if ((controls.paused && picture.sky) || room.waiting) return
   clock += seconds
   controls.tick(seconds)
+  pads.poll(seconds)
   audio.seat = game.seat
   const goal = game.phase === 'title' ? camera.rest - camera.high : camera.rest
   camera.y += (goal - camera.y) * Math.min(1, 4.5 * seconds)
@@ -174,6 +176,7 @@ function draw(seconds = 0) {
   cast.held(s, seat)
   f.onGlass()
   if (game.phase === 'play') tutor.draw(s, seat, clock, seconds)
+  if (game.phase === 'play') pads.draw(f, s)
   hud.draw(s, clock, seconds)
   render(f, quality, room.qr)
 }
