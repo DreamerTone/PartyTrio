@@ -116,8 +116,10 @@ The owner went to sleep on 30 December at 01:47 with these words: all three plac
 - [x] The alley, all moods, packing, judging, selling, lids off, eating, the end of a night
 - [x] Rules in four pictures, golden arrow, menu, notebook, medals, controllers, lobby for friends
 - [x] Sounds, voices, three songs in two layers
-- [ ] The river: all moods in, water and willow move
-- [ ] The catfish: all moods in, he blinks, frowns at liars, swallows the worst one
-- [ ] Balance: a beginner wins about 7 of 10 first nights and 3 of 10 late ones
+- [x] The river: all moods in, water and willow move
+- [x] The catfish: all moods in, he blinks, frowns at liars, swallows the worst one
+- [x] Balance: a beginner wins about 7 of 10 first nights and 3 of 10 late ones
 - [x] Job 31: tests, launch pictures, page and spreadsheet of every piece
-- [ ] Live on `main`, and looked at there
+- [x] Presents, a sheet for what's new tonight, a sound switch
+- [x] Live on `main`
+- [ ] Job 32: fresh eyes, WebKit once more, the loudest moment
