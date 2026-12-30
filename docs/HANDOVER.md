@@ -28,7 +28,7 @@ The owner tried the finished version on his iPad and said: too difficult to get 
 11. **Friends.** Everybody taps in the same kitchen. Each has his own colour, his own fox and his own guest, and they share the grill. Alone, the three foxes do whatever you tap: one at the grill, one at the plates, one in between.
 12. The foxes only act out what's tapped. They're never in the way and nothing ever waits for them.
 
-- [ ] Paint `fox/painted-work.png` and `ui/painted-serve.png` (Job 23).
+- [x] Paint `fox/painted-work.png` and `ui/painted-serve.png` (Job 23).
 - [ ] The new rules in `stack/rules/`, played by simulated people until they're good (Claude).
 - [ ] Everything on the screen: trays, dragging, gauges, plates in front of the guests, medals, foxes that act out what's tapped, the arrow for beginners.
 - [ ] Hands: touch with several fingers, mouse, pencil, keys, controllers. The packets for friends.
