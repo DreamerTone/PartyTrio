@@ -261,7 +261,8 @@ function makePanels(pen, controls, game, table, paint) {
       if (s.seller === game.seat) return banner(dish.lie ? "Don't let it show!" : "It's true. Make them doubt it!", time)
       if (s.phase === SERVE) return banner("It's " + nameOf(dish.claim) + '!')
       if (c.vote) return banner('Waiting for the others')
-      if (caughtOut(s, c)) return banner("That's not how " + nameOf(dish.claim) + ' is!', { ...time, tint: [1, .7, .5] })
+      const busy = table.act && table.clock - table.act.at < .95
+      if (caughtOut(s, c) && !busy) return banner("That's not how " + nameOf(dish.claim) + ' is!', { ...time, tint: [1, .7, .5] })
       if (s.night === 1 && !c.looks) return banner('Shake, sniff or knock!', time)
       return banner('Is it really ' + nameOf(dish.claim) + '?', time)
     }
