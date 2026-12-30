@@ -27,6 +27,7 @@ const game = makeGame(controls, { start: () => { table.reset(); showPlace() }, o
 const table = makeTable(pen, game), panels = makePanels(pen, controls, game, table, paint), audio = makeAudio(game, table)
 const room = game.room = makeRoom(game, game.inputs, audio)
 const air = table.air = makeAir(pen, table), world = makeWorld(pen, paint, game, table), light = table.light = makeLight(table, air, world)
+table.seat = world.seat
 light.rumble = wait => audio.play('thunder', -34, .8, .5, wait)
 const pads = makeGamepads(controls, game, () => audio.unlock())
 controls.did = t => { if (typeof t.what !== 'number' && t.what !== 'none') audio.play('tap', -22) }

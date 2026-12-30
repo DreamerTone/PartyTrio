@@ -148,6 +148,12 @@ function makeTable(pen, game) {
     if (mood === 'win') sy += .018 * Math.abs(Math.sin(clock * 11))
     if (mood === 'liar') x += 3 * Math.sin(clock * 47) * Math.max(0, 1 - age)
     if (mood === 'yuck' || mood === 'tell') x += 1.6 * Math.sin(clock * 38)
+    // On the river they sit in boats, and boat and cat rock together.
+    if (pen.place === 'river') {
+      const slot = slotOf(id), swell = Math.sin(clock * .8 + slot * 2.1)
+      lean += .011 * swell
+      table.seat?.(slot, { lean: .011 * swell, sy: 1 + .012 * Math.sin(clock * 1.1 + slot * 1.3) })
+    }
     // Where the body meets the table it's a little darker.
     pen.put('soft/spot', x, tableNow().edge + 12, { sx: p.w * k / 104, sy: .42, tint: [0, 0, 0], alpha: .4 })
     pen.put(name + '/' + frame, x, floor + (p.oy + p.h - base.oy - base.h) * k, { ax: (middle - p.ox) / p.w, ay: 1, scale: k, sy, sx: 1 + .05 * pop, lean, turn })

@@ -1,7 +1,7 @@
 // The three places he picked, brought to life. `still` is the picture without
 // anything that moves. Everything else lies on top of it, each thing in its own
 // spot: lanterns swing on their strings, the cook stirs, squid sway in the
-// wind, cats look around, people walk by below their umbrellas.
+// wind, cats look around, people walk by, boats rock, and the big fish breathes.
 const scenes = {
   alley: {
     before: [1, .98, 1.02], behind: [1, 1, 1], dark: [.2, .22, .34], night: [.3, .33, .5], rain: 1,
@@ -13,36 +13,82 @@ const scenes = {
       [1392, 868, 24, 190, .5, 1, .62, .26], [1052, 757, 34, 190, .16, 1, .5, .24], [470, 757, 34, 170, .14, 1, .5, .24]],
     // Where the strings are tied to the houses.
     strings: [[470, 96], [1400, 150]],
-    paths: [[[430, 690], [728, 384]], [[1070, 690], [826, 384]], [[560, 560], [752, 384]], [[960, 560], [800, 384]]]
+    paths: [[[430, 690], [728, 384]], [[1070, 690], [826, 384]], [[560, 560], [752, 384]], [[960, 560], [800, 384]]],
+    near: /fish$/, smoke: [[330, 392, 313, .5, .95, .86, .8]], ground: [400, 1130, 430, 742], soft: 3.2, dim: .5, fog: .2
   },
-  river: { before: [1, .98, 1.02], behind: [1, 1, 1], dark: [.24, .2, .32], night: [.34, .32, .46], rain: 0, lamps: [] },
-  catfish: { before: [.96, 1, 1.02], behind: [1, 1, 1], dark: [.18, .24, .32], night: [.28, .36, .46], rain: 0, lamps: [] }
+  river: {
+    before: [1, .98, 1.02], behind: [1, 1, 1], dark: [.24, .2, .32], night: [.34, .32, .46], rain: 0,
+    lamps: [[1020, 147, 420, .5], [1335, 872, 300, .7, 1]], poles: [[1020, 268, 54, 300, .5, 1, .5, .36]],
+    arch: [[985, 215], [1040, 180], [1130, 140], [1210, 122], [1290, 122], [1370, 145], [1440, 180]],
+    near: /willow/, smoke: [], ground: [30, 1500, 420, 742], glints: [1, .74, .68], mist: [.96, .78, .84], soft: 3, dim: .42, fog: .12
+  },
+  catfish: {
+    before: [.96, 1, 1.02], behind: [1, 1, 1], dark: [.18, .24, .32], night: [.28, .36, .46], rain: 0,
+    lamps: [[840, 82, 420, .45], [1455, 850, 300, .7, 1], [160, 960, 200, .5, 1]], poles: [[840, 480, 70, 270, .3, .95, .9, .6]],
+    arch: [[770, 100], [840, 128], [910, 132], [980, 104]],
+    near: /willow|reed/, smoke: [[482, 498, 50, .5, .5, .56, .68], [978, 992, 30, .5, .5, .56, .68]], ground: [30, 1500, 500, 756], glints: [.6, .8, .78], mist: [.5, .6, .74], soft: 3, dim: .4, fog: .16
+  }
 }
 
 function makeWorld(pen, paint, game, table) {
-  const world = { update, back, front, lamps: [], place: '', out: 0, rock: 0, under: 0, gust: 0, before: [1, 1, 1], behind: [1, 1, 1], lift: 0 }, poles = new Float32Array(96), hues = new Float32Array(96)
-  let streaks = 0, clock = 0, scene = scenes.alley, L = 0, R = 1536, T = 0, B = 1024, hung = [], stage = [], folk = [], drops = [], rings = [], steam = [], blow = 3, way = 1, nextFolk = 0, puff = 0
-  const any = (a, b) => a + (b - a) * Math.random(), art = name => pen.has(name)
+  const world = { update, back, front, seat, lamps: [], place: '', out: 0, rock: 0, under: 0, gust: 0, before: [1, 1, 1], behind: [1, 1, 1], lift: 0 }, poles = new Float32Array(96), hues = new Float32Array(96)
+  let streaks = 0, clock = 0, scene = scenes.alley, L = 0, R = 1536, T = 0, B = 1024, blow = 3, way = 1, nextFolk = 0, up = 0, look = '', lookNext = 2, wink = 3
+  let hung = [], strands = [], stage = [], folk = [], floats = [], boats = [], koi = [], drops = [], rings = [], steam = [], glints = [], mist = []
+  const any = (a, b) => a + (b - a) * Math.random(), art = name => pen.has(name), here = name => world.place + '/' + name
   const list = head => Object.keys(worldArt.pieces).filter(k => k.startsWith(head))
+  const heads = (kind, deep) => [...new Set(list(here(kind + '/')).map(k => k.split('/').slice(0, deep).join('/')))]
 
   function enter(place) {
     world.place = place
-    const of = kind => list(place + '/' + kind + '/')
     // What hangs: each on its own hook, longer things swing slower.
-    hung = of('hang').filter(n => !/ours|dots/.test(n)).map((name, i) => {
+    hung = list(here('hang/')).filter(n => !/ours|dots|willow/.test(n)).map((name, i) => {
       const p = art(name)
       return { name, x: p.ox + p.w / 2, y: p.oy, w: p.w, h: p.h, a: 0, v: 0, slow: 5.2 / Math.sqrt(p.h / 60 + .6), lamp: name.includes('/lamp/'), seed: i * 1.7 }
     })
+    // Willow strands are cut into short pieces. Each one follows the one above.
+    strands = heads('hang/willow', 4).map((name, i) => {
+      const parts = list(name + '/').sort((a, b) => a.split('/')[4] - b.split('/')[4]).map(n => ({ name: n, p: art(n) }))
+      return { parts, x: parts[0].p.ox, seed: i * 1.3 }
+    })
     // Who stands: always in the same spot, in one of several poses.
-    stage = [...new Set(of('cast').map(k => k.split('/').slice(0, 3).join('/')))].map((name, i) => ({ name, n: list(name + '/').length, pose: 0, next: any(0, 3), seed: i }))
+    stage = heads('cast', 3).map((name, i) => ({ name, n: list(name + '/').length, pose: 0, next: any(0, 3), seed: i }))
+    // What floats, from far to near.
+    floats = list(here('float/')).map((name, i) => {
+      const p = art(name)
+      return { name, x: p.ox + p.w / 2, y: p.oy + p.h, w: p.w, h: p.h, lamp: name.includes('/lamp/'), reed: name.includes('/reed/'), seed: i * 2.3 }
+    })
+    boats = heads('boat', 3).map((name, i) => {
+      const p = art(name + '/0')
+      return { name, n: list(name + '/').length, x: p.ox + p.w / 2, y: p.oy + p.h, w: p.w, h: p.h, seed: i * 1.9, far: p.w < 130, row: any(0, 4) }
+    })
+    koi = []
+    const fish = heads('koi', 3)
+    for (let i = 0; fish.length && i < 6; i++) koi.push(swimmer(fish[i % fish.length], true))
     folk = []
+    steam = []
+    glints = []
+    mist = scene.mist ? Array.from({ length: 9 }, (_, i) => ({ x: any(-100, 1640), y: any(-26, 26), k: any(1.5, 2.6), v: any(5, 12) * (i % 2 ? 1 : -1), seed: i })) : []
     for (let i = 0; i < 4; i++) stroll(Math.random())
   }
+  function swimmer(name, first) {
+    const right = Math.random() < .5, y = any(400, 700)
+    return { name, right, x: first ? any(60, 1480) : right ? -90 : 1626, y, home: y, v: any(16, 30), t: any(0, 9) }
+  }
   function stroll(t) {
-    const kinds = [...new Set(list(world.place + '/walk/').map(k => k.split('/')[2]))]
-    if (!kinds.length || !scene.paths) return
-    const who = kinds[Math.floor(Math.random() * kinds.length)], away = who.startsWith('back')
+    const kinds = [...new Set(list(here('walk/')).map(k => k.split('/')[2]))]
+    if (!kinds.length) return
+    const who = kinds[Math.floor(Math.random() * kinds.length)]
+    if (scene.arch) {
+      const right = Math.random() < .5
+      return folk.push({ who, right, t: t ?? (right ? 0 : 1), v: (right ? 1 : -1) * any(.018, .03), step: any(0, 4), stay: 0 })
+    }
+    const away = who.startsWith('back')
     folk.push({ who, path: Math.floor(Math.random() * scene.paths.length), t: t ?? (away ? 0 : 1), v: (away ? 1 : -1) * any(.022, .036), side: any(-34, 34), step: any(0, 4), stay: 0 })
+  }
+  // Every few seconds a gust runs through, in the storm it never stops.
+  function wind(x, late = 0) {
+    const t = clock - late - blow - (way > 0 ? x : 1536 - x) / 1300, storm = Math.max(0, table.rainy - 1) * .6
+    return way * ((t > 0 && t < 2.4 ? Math.sin(t / 2.4 * Math.PI) ** 2 : 0) + storm * (.5 + .5 * Math.sin(clock * 2.1 + x * .004)))
   }
 
   function update(seconds, glass, place, s, playing) {
@@ -57,23 +103,21 @@ function makeWorld(pen, paint, game, table) {
     // While there's a sign up there, the wooden fish is pulled up behind the awning.
     world.lift += ((playing ? 1 : 0) - world.lift) * Math.min(1, seconds * 2.4)
     world.out = clamp(world.out + seconds * (dark ? .75 : -1.2), 0, 1)
-    // Every few seconds a gust runs through the street, in the storm it never stops.
     if (clock > blow + 9) {
       blow = clock + any(0, 5)
       way = Math.random() < .7 ? 1 : -1
     }
-    const storm = Math.max(0, table.rainy - 1) * .6, wind = x => {
-      const t = clock - blow - (way > 0 ? x : 1536 - x) / 1300
-      return way * ((t > 0 && t < 2.4 ? Math.sin(t / 2.4 * Math.PI) ** 2 : 0) + storm * (.5 + .5 * Math.sin(clock * 2.1 + x * .004)))
-    }
     world.gust = Math.abs(wind(768))
+    // The big fish breathes, slowly. When he has the hiccups, he jumps.
+    up = grid * Math.round(.9 * Math.sin(clock * .8) + .9) + (world.rock > .1 ? grid * Math.round(3 * world.rock * Math.max(0, Math.sin(clock * 2.6)) ** 6) : 0)
+    faces(seconds, s, playing)
     for (const h of hung) {
       const push = wind(h.x) * (h.lamp ? .42 : .24) + .035 * Math.sin(clock * .9 + h.seed)
       h.v += ((push - h.a) * h.slow * h.slow - h.v * .9) * seconds
       h.a += h.v * seconds
     }
     for (const c of stage) if ((c.next -= seconds) < 0) {
-      const busy = /cook|trade/.test(c.name)
+      const busy = /cook|trade|sell/.test(c.name)
       c.pose = busy ? (c.pose + 1) % c.n : Math.floor(Math.random() * c.n)
       c.next = c.name.includes('cook') ? .42 : c.name.includes('sleep') ? 1.3 : c.name.includes('wave') ? any(.25, .5) : any(1.4, 4)
       if (c.name.includes('sleep')) c.pose = (c.pose + 1) % c.n
@@ -92,13 +136,34 @@ function makeWorld(pen, paint, game, table) {
       stroll()
       nextFolk = clock + any(2, 6)
     }
+    for (const b of boats) b.row += seconds * (b.far ? .5 : 1.15)
+    koi.forEach((k, i) => {
+      k.t += seconds
+      k.x += k.v * seconds * (k.right ? 1 : -1) * (1 + .5 * Math.sin(k.t * .7))
+      k.y = k.home + 16 * Math.sin(k.t * .33)
+      if (k.x < -110 || k.x > 1646) koi[i] = swimmer(k.name)
+    })
     weather(seconds)
-    shine(wind)
+    shine()
+  }
+  // He blinks, watches whoever is talking, frowns at a lie, and in the end his
+  // mouth opens.
+  function faces(seconds, s, playing) {
+    if (!art(here('fish'))) return look = ''
+    const eaten = table.clock - table.gulp
+    wink -= seconds
+    if (wink < -.16) wink = any(2.5, 6)
+    if ((lookNext -= seconds) < 0) {
+      lookNext = any(1.5, 4)
+      const slot = playing && s.seller >= 0 && s.seller !== game.seat ? table.slotOf(s.seller) : Math.floor(Math.random() * 3)
+      look = ['left', '', 'right'][slot]
+    }
+    world.face = table.gulp && eaten < 2.6 && eaten > .1 ? 'open' : table.omen > .5 ? 'angry' : wink < 0 ? 'blink' : look
   }
   // Rain is made of drops, and where one lands there's a ring.
   function weather(seconds) {
-    const want = Math.round(46 * scene.rain * table.rainy)
-    const land = () => Math.random() < .3 ? { x: any(120, 1420), y: any(775, 1012), near: true } : { x: any(400, 1130), y: any(430, 742) }
+    const want = Math.round(46 * (scene.rain ? table.rainy : Math.max(0, table.rainy - 1.05))), [x0, x1, y0, y1] = scene.ground
+    const land = () => Math.random() < .3 ? { x: any(120, 1420), y: any(775, 1012), near: true } : { x: any(x0, x1), y: any(y0, y1) }
     while (drops.length < want) drops.push({ y: any(T - 300, 700), ...from(land()) })
     while (drops.length > want) drops.pop()
     const slant = .06 + .16 * world.gust * way
@@ -111,41 +176,65 @@ function makeWorld(pen, paint, game, table) {
       Object.assign(d, from(land()), { y: T - any(20, 260) })
     }
     for (let i = rings.length; i--;) if ((rings[i].age += seconds) > .5) rings.splice(i, 1)
-    if ((puff -= seconds) < 0 && scene.rain) {
-      puff = .3
-      steam.push({ x: any(330, 392), y: any(300, 326), age: 0, seed: Math.random() * 9 })
-    }
+    for (const [a, b, y, k, ...tint] of scene.smoke) if (Math.random() < seconds * 3.3) steam.push({ x: any(a, b), y: any(y - 13, y + 13), k, tint, age: 0, seed: Math.random() * 9 })
     for (let i = steam.length; i--;) if ((steam[i].age += seconds) > 2.6) steam.splice(i, 1)
+    // Slow gleams on the water, wider the nearer they are.
+    if (scene.glints && glints.length < 26 && Math.random() < seconds * 9) {
+      const t = Math.random() ** 1.4
+      glints.push({ x: any(L, R), y: lerp(y0 - 130, y1, t), w: lerp(14, 60, t) * any(.7, 1.4), v: any(-7, 7), age: 0, life: any(2.4, 5) })
+    }
+    for (let i = glints.length; i--;) if ((glints[i].age += seconds) > glints[i].life) glints.splice(i, 1)
+    for (const m of mist) {
+      m.x += m.v * (1 + 2 * world.gust) * seconds
+      if (m.x < -260) m.x = 1790
+      if (m.x > 1800) m.x = -250
+    }
   }
   const from = o => ({ x: o.x + 40 * way * world.gust, end: o.y, near: !!o.near })
+  // On the water everything goes up and down a little, but never together.
+  const bob = (seed, high = 1) => grid * Math.round(high * (.8 * Math.sin(clock * 1.05 + seed) + (world.rock > .1 ? 2.4 * world.rock * Math.sin(clock * 2.6 + seed * .4) : 0)))
+  const drift = (seed, wide) => wide * Math.sin(clock * .13 + seed * 1.7)
 
-  // Every lamp in the street. When they go out, the farthest goes first.
-  function shine(wind) {
-    const { lamps } = world, lit = hung.filter(h => h.lamp).sort((a, b) => a.w - b.w)
-    lamps.length = 0
+  // Every lamp there is. When they go out, the farthest goes first.
+  function shine() {
+    const { lamps } = world, lit = hung.filter(h => h.lamp).sort((a, b) => a.w - b.w), afloat = floats.filter(f => f.lamp)
+    lamps.length = streaks = 0
     const flicker = i => 1 + .07 * Math.sin(clock * 2.7 + i * 2.4) + .05 * Math.sin(clock * 7.1 + i * 5)
-    lit.forEach((h, i) => {
-      const gone = clamp((world.out * 1.35 - i / lit.length) / .3, 0, 1)
-      h.burn = gone >= 1 ? 0 : gone > 0 ? (Math.sin(clock * 47 + h.seed) > -.2 ? 1 - gone * .6 : .25) : flicker(h.seed) * (1 - .3 * Math.abs(wind(h.x)))
-      lamps.push([h.x - Math.sin(h.a) * h.h * .55, h.y + Math.cos(h.a) * h.h * .55, 60 + h.w * 3.2, Math.min(1, h.w / 66) * h.burn, 1, .58, .3, Math.min(1, h.w / 66)])
-    })
-    for (const [x, y, reach, strong, ours] of scene.lamps) lamps.push([x, y, reach, strong * flicker(x) * (ours ? 1 - .45 * world.out : 1 - world.out), 1, .7, .38, strong])
     // Every streak burns and sways like the lantern above it.
-    streaks = 0
     const streak = (x, y, wide, long, strong, r, g, b) => {
       if (streaks === 24 || strong < .02) return
       poles.set([x, y, wide, long], streaks * 4)
       hues.set([r, g, b, strong], streaks++ * 4)
     }
-    for (const [x, y, wide, long, strong, ...hue] of scene.poles || []) {
-      const h = lit.reduce((a, b) => !a || Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a, null), ours = y > 800
-      streak(x - (h && !ours ? 26 * Math.sin(h.a) : 0), y, wide, long, strong * (ours ? flicker(3) * (1 - .4 * world.out) : h ? h.burn : 1), ...hue)
+    const burning = (seed, i, n) => {
+      const gone = clamp((world.out * 1.35 - i / n) / .3, 0, 1)
+      return gone >= 1 ? 0 : gone > 0 ? (Math.sin(clock * 47 + seed) > -.2 ? 1 - gone * .6 : .25) : flicker(seed)
     }
-    for (const h of lit) streak(h.x - 26 * Math.sin(h.a), 338 + 1.7 * h.w, h.w * .24, 3.6 * h.w, .4 * h.burn, 1, .48, .12)
+    lit.forEach((h, i) => {
+      h.burn = burning(h.seed, i, lit.length) * (1 - .3 * Math.abs(wind(h.x)))
+      const k = Math.min(1, h.w / 66)
+      lamps.push([h.x - Math.sin(h.a) * h.h * .55, h.y + riding(h) + Math.cos(h.a) * h.h * .55, 60 + h.w * 3.2, k * h.burn, 1, .58, .3, k])
+    })
+    afloat.forEach((f, i) => {
+      f.burn = burning(f.seed, i, afloat.length)
+      const k = Math.min(1, f.w / 60), x = f.x + drift(f.seed, 12)
+      lamps.push([x, f.y - f.h * .5, 50 + f.w * 2.4, .7 * k * f.burn, 1, .66, .34, .7 * k])
+      streak(x, f.y - 4, f.w * .3, 60 + f.w * 1.9, .8 * f.burn, 1, .58, .2)
+    })
+    for (const [x, y, wide, long, strong, ...hue] of scene.poles) {
+      const h = lit.reduce((a, b) => !a || Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a, null), ours = y > 800, sky = !!scene.arch
+      streak(x - (h && !ours && !sky ? 26 * Math.sin(h.a) : 0), y, wide, long, strong * (ours ? flicker(3) * (1 - .4 * world.out) : sky ? 1 - .6 * world.out : h ? h.burn : 1), ...hue)
+    }
+    // Lanterns that hang above the ground, or above the water.
+    for (const h of lit) if (!scene.arch) streak(h.x - 26 * Math.sin(h.a), 338 + 1.7 * h.w, h.w * .24, 3.6 * h.w, .4 * h.burn, 1, .48, .12)
+    else if (h.w > 34) streak(h.x - 26 * Math.sin(h.a), world.place === 'river' ? 300 + 1.2 * h.w : 500, h.w * .3, 60 + 2.4 * h.w, .6 * h.burn, 1, .44, .14)
+    for (const [x, y, reach, strong, ours] of scene.lamps) lamps.push([x, y, reach, strong * flicker(x) * (ours ? 1 - .45 * world.out : 1 - world.out), 1, .7, .38, strong])
     const g = smooth(world.out), tone = (a, b) => a.map((v, i) => lerp(v, b[i], g))
     world.before = tone(scene.before, scene.dark)
     world.behind = tone(scene.behind, scene.night)
   }
+  // What hangs from the big fish goes up and down with him.
+  const riding = () => world.place === 'catfish' ? -up : 0
 
   const spot = (name, o) => {
     const p = art(name)
@@ -153,45 +242,104 @@ function makeWorld(pen, paint, game, table) {
   }
   function back() {
     paint.back(() => {
-      const still = world.place + '/still'
+      const still = here('still')
       if (art(still)) {
         pen.put(still, 768, 512, {})
         // Beyond the edges it goes on as in a mirror.
         for (const x of [-768, 2304]) if (x < 0 ? L < 0 : R > 1536) pen.put(still, x, 512, { flip: true, tint: [.7, .7, .78] })
       }
+      if (scene.arch) behindWater()
       strings()
       for (const h of hung) if (h.lamp) swing(h)
       const far = 1 - clamp(world.out * 4, 0, 1)
-      spot(world.place + '/hang/dots', { lamp: true, tint: [far, far, far] })
+      spot(here('hang/dots'), { lamp: true, tint: [far, far, far] })
     })
     paint.wet({ time: clock, rough: world.gust, mask: world.place + '-wet', count: streaks, poles, hues })
     paint.back(() => {
-      const near = [...folk].sort((a, b) => place(a)[1] - place(b)[1])
-      for (const f of near) walker(f)
-      for (const c of stage) spot(c.name + '/' + c.pose, { dull: true })
-      for (const m of steam) {
-        const t = m.age / 2.6
-        pen.put('soft/puff', m.x + 26 * Math.sin(m.age * 1.3 + m.seed) + 90 * t * world.gust * way, m.y - 170 * t, { scale: .5 + 1.1 * t, turn: m.seed + m.age * .4, tint: [.95, .86, .8], alpha: .3 * Math.min(1, t * 5, (1 - t) * 3) })
-      }
-      for (const h of hung) if (!h.lamp && !/fish$/.test(h.name)) swing(h)
+      if (scene.arch) onWater()
+      else for (const f of [...folk].sort((a, b) => place(a)[1] - place(b)[1])) walker(f)
+      for (const c of stage) spot(c.name + '/' + c.pose, { dull: true, dy: riding() })
+      vapour()
+      for (const h of hung) if (!h.lamp && !scene.near.test(h.name)) swing(h)
       wetness(false)
     })
-    paint.far({ mask: world.place + '-wet', soft: 3.2, dim: .5, fog: .2 })
+    // When he frowns we look at him.
+    const eye = world.place === 'catfish' ? .7 * Math.max(table.omen, world.face === 'open' ? 1 : 0) : 0
+    paint.far({ mask: world.place + '-wet', soft: scene.soft * (1 - eye), dim: scene.dim * (1 - .6 * eye), fog: scene.fog })
     // And this is close to us.
     paint.back(() => {
       const burn = 1 + .06 * Math.sin(clock * 7.3) - .4 * world.out
-      for (const h of hung) if (/fish$/.test(h.name) && world.lift < .98) swing(h, -230 * smooth(world.lift))
-      spot(world.place + '/hang/ours', { lamp: true, tint: [burn, burn, burn] })
+      for (const h of hung) if (!h.lamp && scene.near.test(h.name) && world.lift < .98) swing(h, -230 * smooth(world.lift))
+      for (const f of floats) if (f.reed) pen.put(f.name, f.x, f.y, { ay: 1, dull: true, lean: .05 * Math.sin(clock * .9 + f.seed) + .16 * wind(f.x), tint: [.8, .8, .86] })
+      for (const s of strands) strand(s)
+      for (const name of list(here('hang/ours'))) spot(name, { lamp: true, tint: [burn, burn, burn] })
       wetness(true)
     })
     paint.front()
+  }
+  // The far bank, the bridge, and what's below the surface.
+  function behindWater() {
+    for (const f of folk) crosser(f)
+    spot(here('over/bridge'), { dull: true })
+    const body = here('under/body')
+    if (art(body)) {
+      spot(body, { dull: true, alpha: .5 })
+      const paddle = Math.sin(clock * .7)
+      for (const [i, side] of [[0, 1], [1, -1]]) {
+        const name = here('under/fin/' + i), p = art(name)
+        if (p) pen.put(name, side > 0 ? p.ox + p.w : p.ox, p.oy, { ax: side > 0 ? 1 : 0, ay: 0, dull: true, alpha: .55, turn: side * .07 * paddle, sy: 1 + .05 * paddle })
+      }
+    }
+    if (art(here('fish'))) {
+      spot(here('fish'), { dy: -up })
+      if (world.face) spot(here('face/' + world.face), { dy: -up })
+      for (const f of folk) crosser(f)
+    }
+    for (const k of koi) {
+      const size = lerp(.55, 1, clamp((k.y - 400) / 300, 0, 1)), name = k.name + '/' + [0, 1, 2, 3, 2, 1][Math.floor(k.t * 5) % 6]
+      pen.put(name, k.x, k.y, { scale: size, flip: k.right, dull: true, alpha: .85, tint: [.82, .92, .95] })
+    }
+  }
+  function onWater() {
+    for (const g of glints) {
+      const t = g.age / g.life
+      pen.put('soft/dot', g.x + g.v * g.age, g.y, { sx: g.w * (.5 + .5 * Math.sin(t * Math.PI)) / 8, sy: 2.5 / 8, tint: scene.glints, alpha: .26 * Math.sin(t * Math.PI), dull: true })
+    }
+    for (const m of mist) pen.put('soft/spot', m.x, scene.ground[2] - 170 + m.y, { sx: 3.4 * m.k, sy: .5 * m.k, tint: scene.mist, alpha: .16 })
+    const all = [...floats.filter(f => !f.reed), ...boats].sort((a, b) => a.y - b.y)
+    for (const f of all) {
+      if (f.row !== undefined) {
+        const pose = f.far ? 0 : [0, 1, 2, 1][Math.floor(f.row) % 4]
+        pen.put(f.name + '/' + Math.min(pose, f.n - 1), f.x + drift(f.seed, f.far ? 60 : 22), f.y + bob(f.seed), { ay: 1, dull: true })
+      } else pen.put(f.name, f.x + drift(f.seed, f.lamp ? 12 : 5), f.y + bob(f.seed), { ay: 1, ...(f.lamp ? glowing(f.burn) : { dull: true }) })
+    }
+  }
+  function vapour() {
+    for (const m of steam) {
+      const t = m.age / 2.6
+      pen.put('soft/puff', m.x + 26 * Math.sin(m.age * 1.3 + m.seed) + 90 * t * world.gust * way, m.y + riding() - 170 * t, { scale: m.k + 1.1 * t, turn: m.seed + m.age * .4, tint: m.tint, alpha: .3 * Math.min(1, t * 5, (1 - t) * 3) })
+    }
+  }
+  // Each of the three cats on the river sits in a boat, and it rocks with them.
+  function seat(slot, sway) {
+    const name = here('seat/' + slot), p = art(name)
+    if (p) pen.put(name, p.ox + p.w / 2, p.oy + p.h, { ay: 1, ...sway })
   }
   function wetness(near) {
     for (const r of rings) if (!r.near === !near) pen.put('soft/ring', r.x, r.y, { scale: (.25 + .8 * r.age / .5) * (near ? .9 : .3 + .5 * (r.y - 430) / 312), alpha: .5 * (1 - r.age / .5) })
     for (const d of drops) if (!d.near === !near && d.y > T - 40) pen.put('soft/dot', d.x, d.y, { sx: 2.5 / 8, sy: (near ? 34 : 14 + 14 * (d.end - 430) / 312) / 8, tint: near ? [.66, .78, .95] : [.5, .6, .82], alpha: near ? .6 : .5 })
   }
-  function swing(h, up = 0) {
-    pen.put(h.name, h.x, h.y + up, { ay: 0, turn: -h.a, ...(h.lamp ? h.burn > .3 ? { lamp: true, tint: [h.burn, h.burn, h.burn].map(v => Math.min(1.08, .72 + .3 * v)) } : { tint: [.42, .38, .5] } : { dull: true }) })
+  const glowing = burn => burn > .3 ? { lamp: true, tint: [burn, burn, burn].map(v => Math.min(1.08, .72 + .3 * v)) } : { tint: [.42, .38, .5] }
+  function swing(h, higher = 0) {
+    pen.put(h.name, h.x, h.y + higher + riding(), { ay: 0, turn: -h.a, ...(h.lamp ? glowing(h.burn) : { dull: true }) })
+  }
+  function strand(s) {
+    let x = s.x
+    s.parts.forEach(({ name, p }, j) => {
+      const push = (3 + 2.4 * j) * Math.sin(clock * .8 + s.seed - j * .5) + (16 + 9 * j) * wind(s.x, .1 * j)
+      pen.put(name, x + p.ox - s.x, p.oy, { ax: 0, ay: 0, lean: -push / p.h, tint: [.82, .82, .86], dull: true })
+      x += push
+    })
   }
   // The strings go from lantern to lantern and give a little when they swing.
   function strings() {
@@ -212,11 +360,18 @@ function makeWorld(pen, paint, game, table) {
     return [lerp(a[0], b[0], k) + f.side * (1 - k), lerp(a[1], b[1], k), lerp(.86, .26, k)]
   }
   function walker(f) {
-    const [x, y, k] = place(f), name = world.place + '/walk/' + f.who + '/' + (f.stay > 0 ? 1 : Math.floor(f.step) % 4)
+    const [x, y, k] = place(f), name = here('walk/' + f.who + '/' + (f.stay > 0 ? 1 : Math.floor(f.step) % 4))
     if (!art(name)) return
     const fade = Math.min(1, f.t * 12, (1 - f.t) * 12)
     pen.put(name, x, y - 2, { ay: 1, scale: k, sy: -1, mirror: true, alpha: .3 * fade })
     pen.put(name, x, y, { ay: 1, scale: k, alpha: fade, dull: true, tint: [.78, .78, .92].map(v => lerp(v, v * .62, f.t)) })
+  }
+  // Over the bridge they walk from one side to the other.
+  function crosser(f) {
+    const name = here('walk/' + f.who + '/' + (f.stay > 0 ? 1 : Math.floor(f.step) % 4)), n = scene.arch.length - 1, at = clamp(f.t, 0, .9999) * n, i = Math.floor(at)
+    if (!art(name)) return
+    const [ax, ay] = scene.arch[i], [bx, by] = scene.arch[i + 1]
+    pen.put(name, lerp(ax, bx, at - i), lerp(ay, by, at - i) + riding(), { ay: 1, flip: !f.right, alpha: Math.min(1, f.t * 14, (1 - f.t) * 14), dull: true })
   }
   // What hangs in front of everything: the awnings above us.
   function front() {}
