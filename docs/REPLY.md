@@ -1,5 +1,5 @@
 # Job 36 in progress
 
-The first seven sheets are ready. [Lake](look/fishy-business/new/parts/lake.png) has 20 pieces.
-Read each animation left to right. The petals and leaves are separate so the flowers can bob. Keep each splash with its drops and each group of pads together.
-The three repeating backgrounds are next.
+Eight sheets are ready. [Far](look/fishy-business/new/parts/far.png) goes town, hills, reeds from top to bottom.
+All three strips repeat at 1536 px. Each uses exactly two blues.
+The wooden bridge is next.
