@@ -39,7 +39,7 @@ Three foxes cook on a tortoise that walks through the desert. A guest shows a pi
 ## What's left, in this order
 
 - [x] Paint `ui/painted-signs.png` and `ui/painted-bits.png` (Job 16), pack, look.
-- [ ] The six fox sheets again, so they look like `docs/look/stack-shack/fox/model.png` (Job 17, text in `docs/jobs/17.md`).
+- [x] The six fox sheets again, so they look like `docs/look/stack-shack/fox/model.png` (Job 17).
 - [x] Use the painted small things: `ui/dust*` at the tortoise's feet and under landings, `ui/steam*` over the stove, `ui/flame*` in front of the grill, `ui/poof*` when a present is placed or a clean plate returns, `ui/burst*` for a perfectly placed layer, `ui/love` when the tortoise is fed, `ui/cross` over an angry guest, `ui/sweat` over the cooks when somebody is about to leave. They replace the plain puffs in `air.js` one for one.
 - [ ] The hint for the next layer over every plate (`hud.inKitchen`) must be clear at one glance and never cover the burger.
 - [x] How long a guest still waits: a small bar at the bottom of his bubble, green, then yellow, then red. Under a quarter he gets cross.

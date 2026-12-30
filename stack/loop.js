@@ -93,6 +93,7 @@ function draw(seconds = 0) {
   const target = game.phase === 'play' ? whatNow(s, s.cooks[seat]) : { act: '', i: -1 }
   place.behind(clock)
   place.below(s, clock, () => cast.head(s, clock))
+  cast.frame(clock)
   place.shack(s, clock)
   air.behindFood()
   cast.line(s, target.act === 'line' ? target.i : -1)

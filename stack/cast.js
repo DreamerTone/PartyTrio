@@ -8,6 +8,7 @@ function makeCast(f, place) {
   const spins = new Map(), mood = [0, 1, 2].map(() => ({ act: '', until: 0 }))
   const cast = { hear, stove, line, plates, gear, gifts, foods, cooks, guests, bird, head, bubbles, mood, fright: 0, chew: 0, yuck: false, open: 0, mine: 0 }
   let now = 0
+  cast.frame = time => { now = time }
   const feel = (id, act, seconds) => { if (id >= 0 && id < 3) Object.assign(mood[id], { act, since: now, until: now + seconds }) }
 
   function hear(s, e, time) {
@@ -68,8 +69,8 @@ function makeCast(f, place) {
   }
   const pulse = () => .22 + .2 * Math.sin(now * 9)
 
-  function burger(p, white, topOnly) {
-    const total = stackHeight(p), lift = place.lift, age = now - (p.seen ?? 0)
+  function burger(p, white, topOnly, up = 0) {
+    const total = stackHeight(p), lift = place.lift - up, age = now - (p.seen ?? 0)
     f.put('food/plate', p.x, p.y + lift, false, 0, topOnly ? 0 : white)
     let h = 0
     for (let i = 0; i < p.count; i++) {
@@ -143,29 +144,41 @@ function makeCast(f, place) {
       const at = c.vy < -190 ? 'rise' : c.vy < 150 ? 'float' : 'fall'
       return hold ? 'hold' + at[0].toUpperCase() + at.slice(1) : at
     }
-    if (c.landed > now - .07 && fast < 60) return hold ? 'holdCrouch' : 'crouch'
+    if (landed[c.id] > now - .07 && fast < 60) return hold ? 'holdCrouch' : 'crouch'
     if (p && Math.abs(p.lean) > 15 && fast < 150) return 'tip' + Math.floor(now * 9) % 2
     if (fast > 14) return (hold ? 'carry' : 'run') + Math.floor(c.distance / 8.5) % 8
     return (hold ? 'hold' : 'stand') + Math.floor(now * 3.4 + c.id * 1.3) % 4
   }
 
+  // In a jump the arms stretch, and what they carry goes up with the paws.
+  const paws = { holdCrouch: -5, holdRise: 11, holdFloat: 11, holdFall: 9 }, raised = [0, 0, 0]
+  const flying = [false, false, false], landed = [-9, -9, -9]
+  let drawn = 0
+
   function cooks(s, target) {
+    const step = Math.max(0, Math.min(.1, now - drawn))
+    drawn = now
     // Take turns so a queue of impatient guests still produces only one drop.
     const hurry = s.guests.some(g => g.at === 'wait' && g.left < g.patience * .25)
     const turn = s.tick / (second * .6), drop = turn % 1
     for (let id = 2; id >= 0; id--) {
       const c = s.cooks[id], floor = below(c.x, c.y), lift = place.lift
       f.shade(c.x, floor + lift, 15 - Math.min(8, (floor - c.y) * .06), 3, .9)
-      f.put('fox' + id + '/' + pose(s, c, mood[id]), c.x, c.y + lift, c.facing < 0)
+      if (flying[id] && c.grounded) landed[id] = now
+      flying[id] = !c.grounded
+      const at = pose(s, c, mood[id])
+      raised[id] += ((paws[at] ?? 0) - raised[id]) * Math.min(1, step * 30)
+      const up = Math.round(raised[id])
+      f.put('fox' + id + '/' + at, c.x, c.y + lift, c.facing < 0)
       if (hurry && Math.floor(turn) % 3 === id && drop < .8) {
         f.put('ui/sweat', c.x - c.facing * (15 + 23 * drop), c.y + lift - 38 - 30 * drop + 46 * drop * drop, false, 0, 0, smooth(.55, .8, drop))
       }
       if (c.food >= 0) {
         const o = s.foods[c.food]
-        f.put(foodNames[o.kind], c.x + 2 * c.facing, c.y - 49 + lift + handBob(c))
+        f.put(foodNames[o.kind], c.x + 2 * c.facing, c.y - 49 + lift - up + handBob(c))
       }
-      if (c.gear) f.put(gearNames[c.gear], c.x, c.y - 49 + lift)
-      if (c.plate >= 0) burger(s.plates[c.plate], 0)
+      if (c.gear) f.put(gearNames[c.gear], c.x, c.y - 49 + lift - up)
+      if (c.plate >= 0) burger(s.plates[c.plate], 0, false, up)
     }
   }
   const handBob = c => c.grounded && Math.abs(c.vx) > 14 ? -(Math.floor(c.distance / 8.5) % 4 === 1) : 0
