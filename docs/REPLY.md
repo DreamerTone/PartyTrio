@@ -3,3 +3,6 @@
 - Storm, ten-minute soak, light and hands passed. Updated sheet, gust and lamp checks for the new art.
 - Lightning washed out pale fur. I reduced foreground spill in fishy/light.js and tested a separate build. Run `node fishy/build.mjs` before publishing.
 - Mean / p95 / slowest 5% mean in ms, stack-shack 139.0 / 284 / 443.4 vs main 178.6 / 338 / 420.6. Linux software rendering, 1180×820 at 2×, 120 frames per view, canvases 2356×1640 vs 1474×1024. Night 7 had the longest stalls.
+
+# Job 40 in progress
+- 1/6 — [Alley dishes](look/fishy-business/calm/things/dishes-alley.png) have broad highlights, simple emblems and a few drops. The grid and silhouettes match the guide.
