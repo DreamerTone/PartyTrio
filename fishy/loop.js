@@ -32,8 +32,8 @@ const pads = makeGamepads(controls, game, () => audio.unlock())
 controls.did = t => { if (typeof t.what !== 'number' && t.what !== 'none') audio.play('tap', -22) }
 
 // Only the place we're at is in memory, the next one is fetched beforehand.
-const filesOf = name => Array.from({ length: placeArt[name].sheets }, (_, i) => 'pix/' + name + '-' + i + '.webp')
-const sheetOf = file => file.replace(/\.\w+$/, '').replace(/^art\//, '')
+const filesOf = name => [...(name === 'alley' ? ['pix/alley-wet.png'] : []), ...Array.from({ length: placeArt[name].sheets }, (_, i) => 'pix/' + name + '-' + i + '.webp')]
+const sheetOf = file => file.replace(/\.\w+$/, '').replace(/^art\//, '').replace(/^pix\/(\w+-wet)$/, '$1')
 
 // Which way every pixel faces comes later. Until then the light falls on it as
 // on something flat, and nobody waits.
@@ -49,7 +49,7 @@ async function bringRelief(sheets) {
 }
 // Friends bring their own cats along: the grey one and the ginger one live in
 // the alley, so their pictures stay when we go somewhere else together.
-const friendsCats = filesOf('alley').filter(f => f.startsWith('pix')).map(sheetOf)
+const friendsCats = filesOf('alley').filter(f => f.startsWith('pix') && !f.includes('wet')).map(sheetOf)
 async function bringFriends() {
   if (!game.room?.status || friendsCats.every(paint.has)) return
   for (const f of friendsCats) if (!paint.has(f)) {
@@ -88,7 +88,7 @@ async function goThere() {
   loaded = name
   loading = null
   pen.place = name
-  bringRelief(files.filter(f => f.startsWith('pix')).map(sheetOf))
+  bringRelief(files.filter(f => f.startsWith('pix') && !f.includes('wet')).map(sheetOf))
   repaint = true
 }
 async function common() {
@@ -207,7 +207,7 @@ function draw(seconds) {
   world.back(light.flash)
   table.draw(s)
   world.front()
-  paint.light({ bloom: 1, lens, focus: { x: fx, y: fy - 150, size: 330 * (glass[3] / 1024), dark: table.dark }, flash: [1, .95, .8, table.flash * .5] })
+  paint.light({ bloom: .55, lens, focus: { x: fx, y: fy - 150, size: 330 * (glass[3] / 1024), dark: table.dark }, flash: [1, .95, .8, table.flash * .5] })
   paint.onGlass(glass)
   controls.begin()
   panels.set(glass, lens, safe)

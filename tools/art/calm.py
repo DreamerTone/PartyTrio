@@ -164,24 +164,35 @@ def regrid(q, at=(0, 0), k=30, z=3, line=False):
     small, (x, y) = clean(q, z, k, 14, False, at, calm=1.5); big = twice(twice(small)); f = G * 4 / z
     p, (u, v) = clean(big, f, k, 6, line, (x * 4, y * 4), calm=1.5)
     return p, u * G, v * G
-def named(path, places, join=4, least=40):
-    """Cuts a sheet apart. places: name -> somewhere inside the thing it belongs to."""
-    found = [t for r in things(path, join, least) for t in r]; out = {}
-    for key, (x, y) in places.items():
-        t = min(found, key=lambda t: max(t[1] - x, 0, x - t[1] - t[0].shape[1]) + max(t[2] - y, 0, y - t[2] - t[0].shape[0])); out[key] = t
+# What moves, and where it is in his pictures: name -> box around it. Looked up by hand on the sheets.
+HANG = {'alley': {**{f'lamp/{i}': box for i, box in enumerate([(530, 95, 615, 225), (636, 128, 704, 232), (728, 158, 782, 242), (803, 168, 843, 235), (857, 174, 898, 236), (953, 183, 988, 232), (998, 177, 1040, 238), (1048, 165, 1096, 244), (1105, 140, 1172, 238), (1270, 228, 1350, 350)])},
+                  'fish': (710, 0, 1125, 172), 'net': (1430, 302, 1536, 465), **{f'squid/{i}': box for i, box in enumerate([(24, 135, 73, 295), (76, 150, 117, 308), (117, 150, 157, 312), (157, 150, 197, 316), (197, 150, 245, 325)])}, 'dots': (900, 212, 1012, 276), 'ours': (1395, 768, 1536, 1012)}}
+CAST = {'alley': {'cook': (315, 262, 500, 425), 'look-left': (420, 60, 480, 132), 'look-right': (480, 86, 535, 146), 'wave': (1300, 70, 1384, 190), 'sleep': (1384, 90, 1480, 190), 'trade': (995, 300, 1230, 475)}}
+def boxed(path, places):
+    q = keyed(path); out = {}
+    for key, (x0, y0, x1, y1) in places.items():
+        p = q[y0:y1, x0:x1]; m = p[..., 3] > 0
+        lab, n = nd.label(nd.binary_dilation(m, iterations=2)); size = nd.sum(m, lab, range(1, n + 1)) if n else [0]
+        if key != 'dots': m &= np.isin(lab, 1 + np.flatnonzero(np.asarray(size) > max(size) * .22)); p = np.dstack([p[..., :3], m * 255]).astype(np.uint8)
+        if not m.any(): print('  nothing at', key); continue
+        ys, xs = np.flatnonzero(m.any(1)), np.flatnonzero(m.any(0)); out[key] = (p[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1].copy(), x0 + int(xs[0]), y0 + int(ys[0]))
     return out
-# What moves, and where it is in his pictures. Looked up by hand on the sheets.
-HANG = {'alley': {}}
-CAST = {'alley': {}}
+def wet(place, a):
+    """Where the ground mirrors the light: the street in red, the table in green."""
+    r, g, b = (a[..., i].astype(int) for i in range(3)); Y, X = np.mgrid[:a.shape[0], :a.shape[1]]; lum = (r + g + b) / 3
+    if place != 'alley': return
+    street = (b > r + 10) & (lum < 74) & (Y > 330) & (Y < 752); lab, n = nd.label(nd.binary_opening(street, iterations=2)); street = lab == lab[600, 768]; street = nd.binary_closing(street, iterations=5) & (Y < 752)
+    table = (r > b + 8) & (lum < 78) & (Y > 756); table = nd.binary_opening(nd.binary_closing(table, iterations=3), iterations=4); m = np.dstack([street, table, np.zeros_like(table)]).astype(np.uint8) * 255
+    Image.fromarray(m).resize((614, 410), Image.NEAREST).save(f'{OUT}{place}-wet.png', optimize=True); print(place, 'wet', round(float(street.mean()) * 100), '%', round(float(table.mean()) * 100), '%')
 def scene(place, out):
-    folder = CALM + place + '/'
+    folder = CALM + place + '/'; one = lambda p, x, y: [(p, 1, x, y, p.shape[1] * G, p.shape[0] * G)]
     if os.path.exists(folder + 'still.png'):
-        a = np.asarray(Image.open(folder + 'still.png').convert('RGB')); q = np.dstack([a, np.full(a.shape[:2], 255, np.uint8)]); p, x, y = regrid(q, k=72); out[place + '/still'] = [(p, 1, x, y, p.shape[1] * G, p.shape[0] * G)]
+        a = np.asarray(Image.open(folder + 'still.png').convert('RGB')); wet(place, a); q = np.dstack([a, np.full(a.shape[:2], 255, np.uint8)]); out[place + '/still'] = one(*regrid(q, k=72))
     if os.path.exists(folder + 'hanging.png'):
-        for key, (q, x, y) in named(folder + 'hanging.png', HANG[place]).items(): p, x, y = regrid(q, (x, y), 18); out[f'{place}/hang/{key}'] = [(p, 1, x, y, p.shape[1] * G, p.shape[0] * G)]
+        for key, (q, x, y) in boxed(folder + 'hanging.png', HANG[place]).items(): out[f'{place}/hang/{key}'] = one(*regrid(q, (x, y), 18))
     for i in range(3):
-        if not os.path.exists(folder + f'cats-{i + 1}.png'): continue
-        for key, (q, x, y) in named(folder + f'cats-{i + 1}.png', CAST[place]).items(): p, x, y = regrid(q, (x, y), 20); out[f'{place}/cast/{key}/{i}'] = [(p, 1, x, y, p.shape[1] * G, p.shape[0] * G)]
+        if os.path.exists(folder + f'cats-{i + 1}.png'):
+            for key, (q, x, y) in boxed(folder + f'cats-{i + 1}.png', CAST[place]).items(): out[f'{place}/cast/{key}/{i}'] = one(*regrid(q, (x, y), 20))
     if os.path.exists(folder + 'walkers.png'):
         for who, row in zip(('back0', 'back1', 'back2', 'front0', 'front1', 'front2'), things(folder + 'walkers.png')):
             high = max(p.shape[0] for p, *_ in row); wide = max(p.shape[1] for p, *_ in row)

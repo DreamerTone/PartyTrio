@@ -14,12 +14,13 @@ function makeLight(table, air, world) {
     for (const g of table.golds) list.push(g)
     if (table.candle) list.push([table.candle[0], table.candle[1] - 160, 430, light.gone * (1.1 + .1 * Math.sin(clock * 9.1) + .08 * Math.sin(clock * 23.7)), 1, .66, .32])
     for (const b of air.bits) if (b.shine > .05) list.push([b.px, b.py, 92, 1.1 * b.shine, .62, 1, .3])
-    list.sort((a, b) => b[3] * b[2] - a[3] * a[2])
+    list.sort((a, b) => Math.max(b[3], b[7] || 0) * b[2] - Math.max(a[3], a[7] || 0) * a[2])
     light.count = Math.min(most, list.length)
     for (let i = 0; i < light.count; i++) {
-      const [x, y, reach, strong, r, g, b] = list[i]
+      // The last number: how bright it is in the painting. Zero for lights that aren't in it.
+      const [x, y, reach, strong, r, g, b, painted = 0] = list[i]
       light.lamps.set([x, y, reach * reach, strong], i * 4)
-      light.glow.set([r, g, b, 1], i * 4)
+      light.glow.set([r, g, b, painted], i * 4)
     }
     // Far away there's a thunderstorm over the town, and in the rain it's here.
     const town = world.place === 'alley'

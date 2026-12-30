@@ -25,10 +25,10 @@ void main() {
   float push = floor((sin(row * .9 + time * 2.1) * .6 + sin(row * .37 - time * 1.3) * .5) * (.6 + 1.7 * t) * (1. + rough) + .5) * 2.5;
   vec3 c = vec3(0.);
   for (float i = -2.; i < 3.; i++) c = max(c, above(vec2(p.x + push, up + i * 27.)) * (1. - .16 * abs(i)));
-  for (float i = -1.; i < 2.; i += 2.) c = max(c, .55 * above(vec2(p.x + push + i * 5., up)));
   // Paving and planks cut them into dashes that never stand still.
   float cut = step(hash(vec2(floor(row * .5), floor(time * 2.2 + row * .23))), .80 - .18 * t);
-  c *= cut * max(wet.r, wet.g) * (street > .5 ? .62 : .5);
+  float high = max(c.r, max(c.g, c.b));
+  c *= cut * max(wet.r, wet.g) * smoothstep(.12, .6, high) * (street > .5 ? .95 : .5);
   color = vec4(c, .0);
   gleam = vec4(c * .35, 0.);
 }

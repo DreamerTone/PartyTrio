@@ -29,15 +29,18 @@ void main() {
   if (vLit > 0. && c.a > 0. && !lamp) {
     vec2 q = gl_FragCoord.xy / size;
     vec3 l = textureLod(times, q, 0.).rgb;
-    vec2 d = textureLod(way, q, 0.).rg * 2. - 1.;
+    vec3 w = textureLod(way, q, 0.).rgb;
+    vec2 d = w.rg * 2. - 1.;
     l *= l * 4.;
-    vec3 k;
-    if (back) k = mix(behind + l * .6, vec3(1.), dull ? 0. : .8 * shining(c.rgb));
+    // Compared with the painting: when every lamp burns quietly nothing changes.
+    float calm = w.b * w.b * 4., lum = dot(l, vec3(.3, .55, .15));
+    vec3 k, rest = .8 + l * (lum > .001 ? calm / lum : 1.);
+    if (back) k = mix(behind * (.8 + l) / rest, vec3(1.), dull ? 0. : .7 * shining(c.rgb));
     else {
       vec2 n = textureLod(relief, uv, 0.).rg * 2. - 1.;
       n = n.x * vAxes.xy + n.y * vAxes.zw;
       float strong = length(d), slope = length(n), facing = dot(n, d) / max(.001, strong);
-      k = before + l * (1. + .95 * facing);
+      k = before * (.8 + l * (1. + .75 * facing)) / rest;
       // Five or six steps of light, like shading done by hand.
       float m = max(k.r, max(k.g, k.b));
       k *= (floor(m * 7. + mix(.5, grain, .1 + .7 * step(.1, slope))) + .15) / 7. / max(m, .001);

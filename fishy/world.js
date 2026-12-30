@@ -4,15 +4,15 @@
 // wind, cats look around, people walk by below their umbrellas.
 const scenes = {
   alley: {
-    before: [.86, .82, .9], behind: [.92, .92, 1], dark: [.2, .22, .34], night: [.3, .33, .5], rain: 1,
+    before: [1, .98, 1.02], behind: [1, 1, 1], dark: [.2, .22, .34], night: [.3, .33, .5], rain: 1,
     // Lamps that don't hang: windows, the fire below the pot, the lantern on our table.
     lamps: [[536, 269, 150, .4], [1225, 133, 170, .4], [1237, 303, 160, .4], [374, 390, 150, .5], [404, 40, 110, .25], [1473, 926, 330, .8, 1]],
     // Where the strings are tied to the houses.
     strings: [[470, 96], [1400, 150]],
     paths: [[[640, 740], [742, 392]], [[900, 740], [812, 392]], [[780, 740], [776, 392]]]
   },
-  river: { before: [.9, .84, .92], behind: [1, 1, 1], dark: [.24, .2, .32], night: [.34, .32, .46], rain: 0, lamps: [] },
-  catfish: { before: [.8, .84, .92], behind: [1, 1, 1], dark: [.18, .24, .32], night: [.28, .36, .46], rain: 0, lamps: [] }
+  river: { before: [1, .98, 1.02], behind: [1, 1, 1], dark: [.24, .2, .32], night: [.34, .32, .46], rain: 0, lamps: [] },
+  catfish: { before: [.96, 1, 1.02], behind: [1, 1, 1], dark: [.18, .24, .32], night: [.28, .36, .46], rain: 0, lamps: [] }
 }
 
 function makeWorld(pen, paint, game, table) {
@@ -25,7 +25,7 @@ function makeWorld(pen, paint, game, table) {
     world.place = place
     const of = kind => list(place + '/' + kind + '/')
     // What hangs: each on its own hook, longer things swing slower.
-    hung = of('hang').map((name, i) => {
+    hung = of('hang').filter(n => !/ours|dots/.test(n)).map((name, i) => {
       const p = art(name)
       return { name, x: p.ox + p.w / 2, y: p.oy, w: p.w, h: p.h, a: 0, v: 0, slow: 5.2 / Math.sqrt(p.h / 60 + .6), lamp: name.includes('/lamp/'), seed: i * 1.7 }
     })
@@ -121,9 +121,9 @@ function makeWorld(pen, paint, game, table) {
     lit.forEach((h, i) => {
       const gone = clamp((world.out * 1.35 - i / lit.length) / .3, 0, 1)
       h.burn = gone >= 1 ? 0 : gone > 0 ? (Math.sin(clock * 47 + h.seed) > -.2 ? 1 - gone * .6 : .25) : flicker(h.seed) * (1 - .3 * Math.abs(wind(h.x)))
-      lamps.push([h.x - Math.sin(h.a) * h.h * .55, h.y + Math.cos(h.a) * h.h * .55, 60 + h.w * 3.4, Math.min(1.1, h.w / 62) * h.burn, 1, .58, .3])
+      lamps.push([h.x - Math.sin(h.a) * h.h * .55, h.y + Math.cos(h.a) * h.h * .55, 60 + h.w * 3.2, Math.min(1, h.w / 66) * h.burn, 1, .58, .3, Math.min(1, h.w / 66)])
     })
-    for (const [x, y, reach, strong, ours] of scene.lamps) lamps.push([x, y, reach, strong * flicker(x) * (ours ? 1 - .45 * world.out : 1 - world.out), 1, .7, .38])
+    for (const [x, y, reach, strong, ours] of scene.lamps) lamps.push([x, y, reach, strong * flicker(x) * (ours ? 1 - .45 * world.out : 1 - world.out), 1, .7, .38, strong])
     const g = smooth(world.out), tone = (a, b) => a.map((v, i) => lerp(v, b[i], g))
     world.before = tone(scene.before, scene.dark)
     world.behind = tone(scene.behind, scene.night)
@@ -143,6 +143,9 @@ function makeWorld(pen, paint, game, table) {
       }
       strings()
       for (const h of hung) if (h.lamp) swing(h)
+      const far = 1 - clamp(world.out * 4, 0, 1), near = 1 + .06 * Math.sin(clock * 7.3) - .4 * world.out
+      spot(world.place + '/hang/dots', { lamp: true, tint: [far, far, far] })
+      spot(world.place + '/hang/ours', { lamp: true, tint: [near, near, near] })
     })
     paint.wet({ time: clock, rough: world.gust, mask: world.place + '-wet' })
     paint.back(() => {
