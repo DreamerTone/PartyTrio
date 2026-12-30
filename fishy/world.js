@@ -89,6 +89,7 @@ function makeWorld(pen, paint, game, table) {
     [L, T] = glass
     R = L + glass[2]
     B = T + glass[3]
+    scene = scenes[place]
     // On a wide screen the banner hangs lower, so the bank moves down too.
     shore = Math.max(scene.shore, T + scene.shore - 66)
     if (place !== world.place) enter(place)

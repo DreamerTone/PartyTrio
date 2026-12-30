@@ -201,8 +201,9 @@ function makeAudio(game, table) {
     const tense = game.phase === 'play' && (s.phase === JUDGE || s.phase === REVEAL && s.clock < lidTime), level = game.phase === 'play' ? .5 : .34
     playing.layers.forEach((layer, i) => layer?.volume.setTargetAtTime(level * (tense ? i ? .06 : .72 : 1), now, tense ? .5 : .25))
     muffle.frequency.setTargetAtTime(game.phase === 'title' ? 2600 : tense ? 5200 : 19000, now, .4)
-    rain?.setTargetAtTime(s.place ? 0 : .10 * table.rainy, now, .5)
-    night?.river.setTargetAtTime(s.place === 1 ? .16 : 0, now, .5)
+    // Below the bridge the rain is far away and the water close.
+    rain?.setTargetAtTime(s.place ? 0 : .10 * table.rainy * (1 - .85 * table.under), now, .3)
+    night?.river.setTargetAtTime([.07, .16, .06][s.place] + .16 * table.under + .1 * table.rock, now, .4)
     night?.catfish.setTargetAtTime(s.place === 2 ? .22 : 0, now, .5)
     // Whoever tells us a story says it out loud, one little sound after the other.
     if (game.phase === 'play') for (let id = 0; id < seats; id++) if (id !== game.seat && table.talks(id) && clock > said) {

@@ -200,6 +200,8 @@ function draw(seconds) {
   world.update(seconds, glass, name, s, game.phase === 'play')
   light.update(seconds)
   table.shade = light.gone
+  table.rock = world.rock
+  table.under = world.under
   paint.begin(glass)
   paint.shed(light, clock)
   world.back(light.flash)

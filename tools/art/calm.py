@@ -195,8 +195,11 @@ def lake(out):
     r = things(NEW + 'parts/lake.png', 5, 30); names = [['moon', 'reed/0', 'reed/1', 'reed/2'], ['lotus/0', 'lotus/1', 'lotus/2'], ['float', 'post'], ['pads/0', 'pads/1', 'pads/2'], ['hop/0', 'hop/1', 'hop/2', 'duck/0', 'duck/1'], ['splash/0', 'splash/1', 'splash/2']]
     for row, keys in zip(r, names):
         for key, (q, *_) in zip(keys, row): put(out, key, q, 3, 10)
+def far(out):
+    for name, r in zip(('town', 'hills', 'reeds'), things(NEW + 'parts/far.png', 3)):
+        q = max(r, key=lambda t: t[0].shape[1])[0]; put(out, 'far/' + name, q, 3, 5)
 def world():
-    out = {}; boat(out); folk(out); panes = houses(out); stalls(out); tunnel(out); boats(out); giant(out); lake(out); pack(out, 'world')
+    out = {}; boat(out); folk(out); panes = houses(out); stalls(out); tunnel(out); boats(out); giant(out); lake(out); far(out); pack(out, 'world')
     j = json.load(open(OUT + 'world.json')); j['panes'] = panes; json.dump(j, open(OUT + 'world.json', 'w'), separators=(',', ':'))
 def reliefs():
     """Which way every pixel faces, for the live light. Cats and paws go on where the table or the screen cuts them off."""

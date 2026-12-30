@@ -15,7 +15,7 @@ function makeTable(pen, game) {
   const looks = Array.from({ length: seats }, () => ({ at: -9, k: 0, sign: 0 }))
   const puffs = [], coins = [], notes = []
   let clock = 0, act = null, bite = null
-  const table = { light: null, candle: null, golds: [], leaning: 0, force: (id, mood) => { cats[id].forced = mood }, looks, update, hear, draw, front, slotOf, headOf, tableNow, reset, who: id => who(id), talks: id => cats[id].mood === 'sell', get act() { return act }, get clock() { return clock }, coins, notes, zoom: 1, dark: 0, flash: 0, shade: 0, shake: 0, rainy: 1, omen: 0, gulp: 0 }
+  const table = { light: null, rock: 0, under: 0, candle: null, golds: [], leaning: 0, force: (id, mood) => { cats[id].forced = mood }, looks, update, hear, draw, front, slotOf, headOf, tableNow, reset, who: id => who(id), talks: id => cats[id].mood === 'sell', get act() { return act }, get clock() { return clock }, coins, notes, zoom: 1, dark: 0, flash: 0, shade: 0, shake: 0, rainy: 1, omen: 0, gulp: 0 }
   // The place whose pictures are here, also while the next one is on its way.
   function tableNow() { return tables[pen.place] }
   // Whoever sits in our own seat's place is seat 0, everybody else stays put.
@@ -143,6 +143,8 @@ function makeTable(pen, game) {
     let sy = 1 + .007 * Math.sin(clock * 1.9 + id * 2.1) - .06 * pop, lean = 0, x = foot, turn = 0
     if (mood === 'sell') lean = .018 * Math.sin(clock * 3.1)
     if (mood === 'think') lean = .012 * Math.sin(clock * 1.3 + id)
+    // On choppy water everybody sways with the boat.
+    if (table.rock) lean += .045 * table.rock * Math.sin(clock * 2.6 + id * .4)
     if (mood === 'win') sy += .018 * Math.abs(Math.sin(clock * 11))
     if (mood === 'liar') x += 3 * Math.sin(clock * 47) * Math.max(0, 1 - age)
     if (mood === 'yuck' || mood === 'tell') x += 1.6 * Math.sin(clock * 38)
