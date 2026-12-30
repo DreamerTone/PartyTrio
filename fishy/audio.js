@@ -1,7 +1,7 @@
 // One song per place in two layers, the band and the tune, and one file with
 // every sound. Nothing plays before the first touch, because browsers want it so.
 function makeAudio(game, table) {
-  const base = artFolder.replace('art/', ''), fetched = name => fetch(base + name).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)
+  const base = artFolder, fetched = name => fetch(base + name).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)
   const loudness = .75, lead = .25, length = 64, voices = { kitten: 1.36, ginger: .7, black: .8, tabby: .94, white: 1.06, lady: 1.15, tiny: 1.6, sailor: .64, siamese: .97, cream: 1.02 }
   const effectFile = fetched('sounds/effects.wav'), songs = {}
   let ctx, master, muffle, effects, playing = null, paused = false, said = 0, rain = null, night = null

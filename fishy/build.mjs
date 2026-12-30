@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs'
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 const shaders = Object.fromEntries(readdirSync(new URL('shaders/', import.meta.url)).map(name => [name, read('shaders/' + name)]))
-const art = name => existsSync(new URL('art/' + name + '.json', import.meta.url)) ? read('art/' + name + '.json') : '{"sheets":0,"pieces":{}}'
+const art = (name, folder = 'pix/') => read(folder + name + '.json')
 // Match the physical launch images to iOS screen dimensions in CSS pixels.
 const launch = readdirSync(new URL('art/launch/', import.meta.url)).filter(name => name.endsWith('.png')).sort().map(name => {
   const [w, h, dpr] = name.match(/\d+/g).map(Number)
@@ -11,10 +11,10 @@ const launch = readdirSync(new URL('art/launch/', import.meta.url)).filter(name 
   return '<link rel="apple-touch-startup-image" href="../fishy/art/launch/' + name + '" media="' + media + '">'
 }).join('\n  ')
 const source = [
-  'const artFolder = "../fishy/art/"',
+  'const artFolder = "../fishy/"',
   'const shaders = ' + JSON.stringify(shaders),
   'const placeArt = {' + ['alley', 'river', 'catfish'].map(name => name + ': ' + art(name)).join(', ') + '}',
-  'const commonArt = ' + art('common'), 'const letterArt = ' + art('letters'), 'const softArt = ' + art('soft'), 'const lampArt = ' + read('art/lamps.json'), 'const sounds = ' + read('sounds/effects.json'),
+  'const commonArt = ' + art('common'), 'const letterArt = ' + art('letters'), 'const softArt = ' + art('soft', 'art/'), 'const lampArt = ' + read('art/lamps.json'), 'const sounds = ' + read('sounds/effects.json'),
   ...['stage', 'things', 'cats', 'charms', 'night', 'hands', 'minds', 'hint'].map(name => read('rules/' + name + '.js')),
   read('../game/screen.js'),
   ...['paint', 'pen', 'controls', 'table', 'air', 'light', 'panels', 'audio', 'sync', 'room', 'gamepads', 'game', 'loop'].map(name => read(name + '.js')),

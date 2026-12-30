@@ -32,7 +32,8 @@ const pads = makeGamepads(controls, game, () => audio.unlock())
 controls.did = t => { if (typeof t.what !== 'number' && t.what !== 'none') audio.play('tap', -22) }
 
 // Only the place we're at is in memory, the next one is fetched beforehand.
-const filesOf = name => [name + '.webp', name + '-life.png', name + '-depth.webp', ...Array.from({ length: placeArt[name].sheets }, (_, i) => name + '-cats-' + i + '.webp')]
+const filesOf = name => ['art/' + name + '.webp', 'art/' + name + '-life.png', 'art/' + name + '-depth.webp', ...Array.from({ length: placeArt[name].sheets }, (_, i) => 'pix/' + name + '-' + i + '.webp')]
+const sheetOf = file => file.replace(/\.\w+$/, '').replace(/^art\//, '')
 
 // Which way every pixel faces comes later. Until then the light falls on it as
 // on something flat, and nobody waits.
@@ -42,18 +43,18 @@ async function bringRelief(sheets) {
     if (!paint.has(sheet) || paint.has(file)) continue
     try {
       const image = await picture(file + '.webp')
-      if (paint.has(sheet) && !paint.has(file)) paint.addSheet(file, image, { smooth: false })
+      if (paint.has(sheet) && !paint.has(file)) paint.addSheet(file, image, { pixels: true })
     } catch {}
   }
 }
 // Friends bring their own cats along: the grey one and the ginger one live in
 // the alley, so their pictures stay when we go somewhere else together.
-const friendsCats = filesOf('alley').filter(f => f.includes('cats')).map(f => f.replace(/\.\w+$/, ''))
+const friendsCats = filesOf('alley').filter(f => f.startsWith('pix')).map(sheetOf)
 async function bringFriends() {
   if (!game.room?.status || friendsCats.every(paint.has)) return
   for (const f of friendsCats) if (!paint.has(f)) {
     const image = await picture(f + '.webp')
-    if (game.room.status && !paint.has(f)) paint.addSheet(f, image)
+    if (game.room.status && !paint.has(f)) paint.addSheet(f, image, { pixels: true })
   }
   bringRelief(friendsCats)
 }
@@ -80,26 +81,26 @@ async function goThere() {
   for (let i = 0; i < 40 && veil < 1 && loaded && !document.hidden; i++) await new Promise(done => setTimeout(done, 16))
   if (loading !== name) return
   if (loaded) for (const file of filesOf(loaded)) {
-    const sheet = file.replace(/\.\w+$/, '')
+    const sheet = sheetOf(file)
     if (!game.room?.status || !friendsCats.includes(sheet)) for (const old of [sheet, sheet + '-relief']) paint.dropSheet(old)
   }
-  files.forEach((file, i) => paint.addSheet(file.replace(/\.\w+$/, ''), images[i], { smooth: file.includes('cats') }))
+  files.forEach((file, i) => paint.addSheet(sheetOf(file), images[i], { pixels: file.startsWith('pix'), smooth: false }))
   loaded = name
   loading = null
   pen.place = name
-  bringRelief(files.filter(f => f.includes('cats')).map(f => f.replace(/\.\w+$/, '')))
+  bringRelief(files.filter(f => f.startsWith('pix')).map(sheetOf))
   repaint = true
 }
 async function common() {
-  const files = [['common', commonArt], ['letters', letterArt], ['soft', softArt]].flatMap(([name, { sheets }]) => Array.from({ length: sheets }, (_, i) => name + '-' + i))
-  const images = await Promise.all(files.map(f => picture(f + '.webp')))
-  files.forEach((f, i) => paint.addSheet(f, images[i]))
-  bringRelief(files.filter(f => f.startsWith('common')))
+  const files = [['pix/common', commonArt], ['pix/letters', letterArt], ['art/soft', softArt]].flatMap(([name, { sheets }]) => Array.from({ length: sheets }, (_, i) => name + '-' + i + '.webp'))
+  const images = await Promise.all(files.map(picture))
+  files.forEach((f, i) => paint.addSheet(sheetOf(f), images[i], { pixels: f.startsWith('pix') }))
+  bringRelief(files.filter(f => f.includes('common')).map(sheetOf))
 }
-for (const name in placeArt) pen.add(name, name + '-cats', placeArt[name])
-pen.add('common', 'common', commonArt)
+for (const name in placeArt) pen.add(name, 'pix/' + name, placeArt[name])
+pen.add('common', 'pix/common', commonArt)
 pen.also = 'alley'
-pen.add('common', 'letters', letterArt)
+pen.add('common', 'pix/letters', letterArt)
 pen.add('common', 'soft', softArt)
 await Promise.all([common(), showPlace()])
 
@@ -132,10 +133,10 @@ document.addEventListener('visibilitychange', () => document.hidden ? interrupt(
 // bit of the awning, and very wide ones see more of the market left and right.
 function size() {
   // A device that can't keep up gets a few pixels less, and nobody waits.
-  const k = Math.min(1, document.body.clientWidth * devicePixelRatio / glass[2]) * [1, .82, .68, .56][level]
-  canvas.width = Math.round(glass[2] * k)
-  canvas.height = Math.round(glass[3] * k)
-  paint.resize(canvas.width, canvas.height)
+  const w = Math.round(glass[2] / grid), h = Math.round(glass[3] / grid), k = Math.min(4, document.body.clientWidth * devicePixelRatio / w) * [1, .75, .5, .35][level]
+  canvas.width = Math.round(w * k)
+  canvas.height = Math.round(h * k)
+  paint.resize(w, h, canvas.width, canvas.height)
 }
 // To save its battery a tablet may show thirty pictures a second whatever we
 // do. When far fewer pixels don't make it any faster, it gets them all back.
@@ -162,7 +163,10 @@ function keepUp(ms) {
 function resize() {
   const { clientWidth: w, clientHeight: h } = document.body, wide = w / h
   let height = wide <= 1.5 ? 1024 : Math.max(872, 1536 / wide), width = height * wide
-  const x = Math.round((1536 - width) / 2), y = 1024 - height
+  // Whole pixels, so nothing gets stretched.
+  width = Math.round(width / grid) * grid
+  height = Math.round(height / grid) * grid
+  const x = Math.round((1536 - width) / 2 / grid) * grid, y = 1024 - height
   glass = [x, y, width, height]
   size()
   const style = getComputedStyle(document.body), unit = w / width, inset = side => (parseFloat(style['padding' + side]) || 0) / unit
@@ -190,16 +194,16 @@ function draw(seconds) {
   const { s } = game, name = loaded, [fx, fy] = table.front(), zoom = table.zoom
   if (!name) return
   const w = glass[2] / zoom, h = glass[3] / zoom, world = [lerp(glass[0], fx - w / 2, zoom > 1 ? 1 : 0), lerp(glass[1], clamp(fy - 210 - h / 2, glass[1], glass[1] + glass[3] - h), zoom > 1 ? 1 : 0), w, h]
-  world[0] = clamp(world[0], glass[0], glass[0] + glass[2] - w) + Math.round(7 * table.shake * Math.sin(clock * 71))
-  world[1] += Math.round(5 * table.shake * Math.sin(clock * 93))
+  world[0] = clamp(world[0], glass[0], glass[0] + glass[2] - w) + grid * Math.round(3 * table.shake * Math.sin(clock * 71))
+  world[1] += grid * Math.round(2 * table.shake * Math.sin(clock * 93))
   const dark = newsNow(s) === DARK && game.phase === 'play' && s.phase !== TALLY && s.phase !== REVEAL
   light.update(seconds, name, dark)
   table.shade = light.gone
-  paint.begin(world)
+  paint.begin(glass)
   paint.shed(light, clock)
   paint.plate({ plate: name, life: name + '-life', other: name + '-other' }, { time: clock, rain: tables[name].rain * table.rainy, breath: name === 'catfish' ? 1 : 0, wind: light.wind, mist: light.mist, haze: light.haze, cam: light.cam })
   table.draw(s)
-  paint.light({ bloom: 1, focus: { x: fx, y: fy - 150, size: 330 * (glass[3] / 1024), dark: table.dark }, flash: [1, .95, .8, Math.max(table.flash * .5, air.flash * .2)] })
+  paint.light({ bloom: 1, lens: world, focus: { x: fx, y: fy - 150, size: 330 * (glass[3] / 1024), dark: table.dark }, flash: [1, .95, .8, Math.max(table.flash * .5, air.flash * .2)] })
   paint.onGlass(glass)
   controls.begin()
   panels.set(glass, world, safe)
@@ -208,7 +212,7 @@ function draw(seconds) {
   // It gets dark for a moment while we walk to the next place.
   veil = clamp(veil + seconds * (loading ? 5 : -3), 0, 1)
   if (veil) pen.put('soft/dot', glass[0] + glass[2] / 2, glass[1] + glass[3] / 2, { sx: glass[2] / 8, sy: glass[3] / 8, tint: [.06, .04, .05], alpha: veil })
-  paint.flush()
+  paint.finish()
 }
 function frame(ms) {
   requestAnimationFrame(frame)

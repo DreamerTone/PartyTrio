@@ -1,7 +1,7 @@
 """Fishy Business in big quiet pixels. Takes the cut out pieces in fishy/art, throws the
 painted grain away, keeps every face, and puts them on the same pixel grid as Stack Shack:
 one pixel is 2.5 units wide, so an iPad shows 590 x 410 of them.
-python3 tools/art/calm.py [cats common letters]   (no name: everything)
+python3 tools/art/calm.py [cats common letters reliefs]   (no name: everything)
 Every piece comes in the sizes the game really shows (fishy-sizes.json), never stretched."""
 import json, os, sys
 import numpy as np, cv2
@@ -112,5 +112,20 @@ def letters():
             out.setdefault('letter/' + ch, []).append((q, cap, 0, 0, q.shape[1] * G, q.shape[0] * G)); widths[cap][ch] = int(m.any(0).sum() + 1)
         widths[cap][' '] = round(cap * .42)
     pack(out, 'letters', 512); j = json.load(open(OUT + 'letters.json')); j['widths'] = widths; json.dump(j, open(OUT + 'letters.json', 'w'), separators=(',', ':'))
+def reliefs():
+    """Which way every pixel faces, for the live light. Cats and paws go on where the table or the screen cuts them off."""
+    for name in ('alley', 'river', 'catfish', 'common'):
+        info = json.load(open(OUT + name + '.json'))
+        for n in range(info['sheets']):
+            sheet = np.asarray(Image.open(f'{OUT}{name}-{n}.webp').convert('RGBA')).astype(np.float32); out = np.zeros((*sheet.shape[:2], 2), np.float32)
+            for key, sizes in info['pieces'].items():
+                if key.startswith(('ui/', 'fish/')) and key != 'ui/candle': continue
+                for s, x, y, w, h, *_ in sizes:
+                    if s != n: continue
+                    q = sheet[y:y + h, x:x + w]; cut = key.split('/')[0] in ('paw', 'cream', 'kitten', 'ginger', 'black', 'tabby', 'white', 'lady', 'tiny', 'sailor', 'siamese'); q = np.pad(q, ((0, 30), (0, 0), (0, 0)), mode='edge') if cut else q
+                    a = np.pad(q[..., 3], 3) > 127; lum = np.pad(q[..., :3] @ np.array([.3, .55, .15]), 3) / 255; far = max(2.5, min(24., min(h, w) * .24)); d = np.minimum(nd.distance_transform_edt(a), far) / far
+                    up = nd.gaussian_filter(far * np.sqrt(np.maximum(0, 1 - (1 - d) ** 2)), .9); inside = nd.gaussian_filter(a.astype(float), 2) + 1e-3; up = up + 9 * nd.gaussian_filter(lum * a, 2) / inside
+                    dy, dx = np.gradient(up); v = np.dstack([-dx, -dy, np.full(dx.shape, .8)]); v /= np.linalg.norm(v, axis=2, keepdims=True); out[y:y + h, x:x + w] = v[3:3 + h, 3:3 + w, :2]
+            rgb = np.dstack([out * .5 + .5, np.full((*out.shape[:2], 1), .5)]); Image.fromarray((rgb * 255).round().clip(0, 255).astype(np.uint8)).save(f'{OUT}{name}-{n}-relief.webp', quality=88, method=6); print(name, n, 'relief', os.path.getsize(f'{OUT}{name}-{n}-relief.webp') // 1024, 'KB')
 if __name__ == '__main__':
-    for t in sys.argv[1:] or ['cats', 'common', 'letters']: {'cats': cats, 'common': common, 'letters': letters}[t]()
+    for t in sys.argv[1:] or ['cats', 'common', 'letters', 'reliefs']: {'cats': cats, 'common': common, 'letters': letters, 'reliefs': reliefs}[t]()

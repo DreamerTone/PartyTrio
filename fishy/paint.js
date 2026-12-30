@@ -3,7 +3,7 @@
 function makePaint(gl) {
   const programs = {}, sheets = {}, most = 600, stride = 20, data = new Float32Array(most * stride)
   const corners = gl.createBuffer(), instances = gl.createBuffer(), arrays = gl.createVertexArray(), plain = gl.createVertexArray()
-  let count = 0, sheet = null, view = [0, 0, 1536, 1024], width = 0, height = 0, scene, glows, small, lit = 0
+  let count = 0, sheet = null, view = [0, 0, 1536, 1024], width = 0, height = 0, scene, pane, glows, small, lit = 0, eye = null, outer = [2, 2]
   function program(name, vert, frag) {
     const p = gl.createProgram()
     for (const [type, source] of [[gl.VERTEX_SHADER, vert], [gl.FRAGMENT_SHADER, frag]]) {
@@ -67,29 +67,33 @@ function makePaint(gl) {
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 128, 255]))
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-  function resize(w, h) {
+  // The world and the signs are painted small, in true pixels. Only the very
+  // last step goes to the size of the screen.
+  function resize(w, h, outW, outH) {
+    outer = [outW, outH]
     if (w === width && h === height) return
-    if (scene) for (const t of [scene, small, ...glows]) t.free()
+    if (scene) for (const t of [scene, pane, small, ...glows]) t.free()
     width = w
     height = h
     scene = target(w, h)
+    pane = target(w, h)
     const part = n => [Math.max(2, Math.ceil(w / n)), Math.max(2, Math.ceil(h / n))]
     glows = [target(...part(4)), target(...part(4)), target(...part(12)), target(...part(12))]
     small = lights(...part(8))
   }
-  function addSheet(name, image, { smooth = true } = {}) {
+  function addSheet(name, image, { smooth = true, pixels = false } = {}) {
     sheets[name] && gl.deleteTexture(sheets[name].texture)
     const texture = gl.createTexture()
     gl.bindTexture(gl.TEXTURE_2D, texture)
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
-    if (smooth) gl.generateMipmap(gl.TEXTURE_2D)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, smooth ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    if (smooth && !pixels) gl.generateMipmap(gl.TEXTURE_2D)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, pixels ? gl.NEAREST : smooth ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, pixels ? gl.NEAREST : gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-    sheets[name] = { texture, w: image.width, h: image.height }
+    sheets[name] = { texture, w: image.width, h: image.height, pixels }
   }
   const dropSheet = name => { if (sheets[name]) gl.deleteTexture(sheets[name].texture); delete sheets[name] }
 
@@ -129,6 +133,15 @@ function makePaint(gl) {
     if (!from) return
     if (name !== sheet || count === most) flush()
     sheet = name
+    // Whatever stands straight stands exactly on the pixels.
+    if (!b && !c) {
+      x = view[0] + Math.round((x - view[0]) / grid) * grid
+      y = view[1] + Math.round((y - view[1]) / grid) * grid
+      if (from.pixels) {
+        if (Math.abs(Math.abs(a) - grid) < .14) a = Math.sign(a) * grid
+        if (Math.abs(Math.abs(d) - grid) < .14) d = Math.sign(d) * grid
+      }
+    }
     const i = count++ * stride, tint = o?.tint, wash = o?.wash
     data[i] = a * sw; data[i + 1] = b * sw; data[i + 2] = c * sh; data[i + 3] = d * sh
     data[i + 4] = x; data[i + 5] = y; data[i + 6] = o?.alpha ?? 1; data[i + 7] = o?.add ? 1 : 0
@@ -201,26 +214,40 @@ function makePaint(gl) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, scene.frame)
     gl.viewport(0, 0, width, height)
   }
-  // Last of all the eye goes to one spot.
+  // What the last step needs to know about the world.
   function light(o) {
     flush()
-    gl.disable(gl.BLEND)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    gl.viewport(0, 0, width, height)
-    const at = use('last'), { focus, flash } = o
-    bind(0, scene.texture, at.scene)
-    bind(1, glows[0].texture, at.near)
-    bind(2, glows[2].texture, at.far)
-    gl.uniform2f(at.size, width, height)
-    gl.uniform4f(at.focus, (focus.x - view[0]) / view[2], (focus.y - view[1]) / view[3], focus.size / view[3], focus.dark)
-    gl.uniform4f(at.flash, ...flash)
-    gl.uniform1f(at.bloom, o.bloom || 0)
-    whole()
+    eye = { ...o, view }
   }
+  // From here on it's signs and letters. They lie on top and get no light.
   function onGlass(rect) {
     flush()
     lit = 0
     view = rect
+    gl.bindFramebuffer(gl.FRAMEBUFFER, pane.frame)
+    gl.viewport(0, 0, width, height)
+    gl.clearColor(0, 0, 0, 0)
+    gl.clear(gl.COLOR_BUFFER_BIT)
   }
-  return { shed, plain(work) { flush(); const was = lit; lit = 0; work(); lit = was }, resize, addSheet, dropSheet, begin, plate, quad, light, onGlass, flush, has: name => !!sheets[name] }
+  // Last of all the eye goes to one spot, and everything gets as big as the screen.
+  function finish() {
+    flush()
+    gl.disable(gl.BLEND)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.viewport(0, 0, ...outer)
+    const at = use('last'), { focus, flash, lens, view: v } = eye
+    bind(0, scene.texture, at.scene)
+    bind(1, glows[0].texture, at.near)
+    bind(2, glows[2].texture, at.far)
+    bind(3, pane.texture, at.pane)
+    gl.uniform2f(at.art, width, height)
+    gl.uniform2f(at.size, ...outer)
+    const z = lens || v
+    gl.uniform4f(at.lens, (z[0] - v[0]) / v[2], (z[1] - v[1]) / v[3], z[2] / v[2], z[3] / v[3])
+    gl.uniform4f(at.focus, (focus.x - z[0]) / z[2], (focus.y - z[1]) / z[3], focus.size / z[3], focus.dark)
+    gl.uniform4f(at.flash, ...flash)
+    gl.uniform1f(at.bloom, eye.bloom || 0)
+    whole()
+  }
+  return { shed, plain(work) { flush(); const was = lit; lit = 0; work(); lit = was }, resize, addSheet, dropSheet, begin, plate, quad, light, onGlass, finish, flush, has: name => !!sheets[name] }
 }
