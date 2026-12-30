@@ -1,7 +1,7 @@
-# Job 12 done
+# Job 13 in progress
 
-- Painted the 16 burger layers in `painted-1.png`.
-- Painted the plate, pick, extras, four splats and 36 crumbs in `painted-2.png`.
-- Kept the third pass of each for the charred textures and distinct highlights.
+- Ready in `docs/look/stack-shack/place/` — `painted-shack.png`.
+- The second pass kept the floor and loft level, darkened the brass lamp and restored the left mat.
+- Ranges, desert objects, clouds and ground are still to come.
 
-All three attempts returned 1677 × 938 against the 1680 × 940 guides. The outlines shift by a few pixels and the magenta varies slightly from #FF00FF. I left both PNGs untouched. Use the guides for exact masks and stacking positions.
+The sheet is 1536 × 1024. Sample the magenta with a tolerance as the image tool varies it slightly around #FF00FF.
