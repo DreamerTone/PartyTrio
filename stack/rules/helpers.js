@@ -109,6 +109,8 @@ function decide(s, c, b) {
       if (j === urgent) return go('lift', j.p.x, { target: j.i })
       continue
     }
+    // The arrow for beginners only sends people off for what's needed next, for the layer after that, or to the stove.
+    if (b.beginner && j.rank > 1 && !recipeOf(j.kind)) continue
     if (j.rank > 0 && early) continue
     if (recipeOf(j.kind)) {
       const slot = s.grill.findIndex(g => g.kind === j.kind || (g.kind === rawOf(j.kind) && g.ticks > grillTime.ready - second))
@@ -118,7 +120,13 @@ function decide(s, c, b) {
   }
   const black = s.grill.findIndex(g => isBurnt(g.kind))
   if (black >= 0) return go('take', s.grill[black].x, { target: black, kind: s.grill[black].kind })
-  go('idle', c.id === 1 ? 240 : 352, { high: c.id === 1 })
+  go('idle', c.id === 1 ? 240 : quietSpot(s, c), { high: c.id === 1 })
+}
+
+// Somewhere to wait without standing inside somebody else.
+function quietSpot(s, c) {
+  for (const x of c.id ? [296, 352, 246] : [352, 296, 246]) if (!s.cooks.some(o => o !== c && onFloor(o) && Math.abs(o.x - x) < 34)) return x
+  return 320
 }
 
 // He already has something in his hands. Where does it go?

@@ -255,7 +255,10 @@ function makeCast(f, place) {
   const hungerNow = s => s.tortoise.need || hunger(s.day)
   const tall = s => Math.max(0, ...s.plates.filter(p => p.at === 'rest' && Math.abs(p.x - stage.tray) < 26).map(p => stackHeight(p)))
 
+  // The burger in the bubble fills with colour while it's being built, and the
+  // piece that belongs on top next blinks. So one look at the guest is enough.
   function bubbles(s, time) {
+    const plans = plan(s)
     s.guests.forEach(g => {
       if (g.at !== 'wait') return
       const t = clamp(((g.patience - g.left) / second - .8) / .25, 0, 1)
@@ -273,9 +276,11 @@ function makeCast(f, place) {
       f.put('bubble/track', x + shaky, base, false, 1)
       const fill = f.put('bubble/' + colour, x + shaky, base + 1, false, 1)
       q[fill + 2] = Math.ceil(42 * left)
+      const built = plans.find(o => o.g === g)?.p.count ?? 0
       let y = base - 3
       for (let i = 0; i < g.size; i++) {
-        f.put(foodNames[g.order[i]], x + shaky, y, false, 1)
+        const pale = i < built ? 0 : i === built ? .3 + .28 * Math.sin(time * 6) : .58
+        f.put(foodNames[g.order[i]], x + shaky, y, false, 1, pale)
         y -= foodHeight[g.order[i]]
       }
     })

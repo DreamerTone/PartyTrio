@@ -26,12 +26,6 @@ function makeHud(f, controls, game, place) {
   // ---------- inside the kitchen
   function inKitchen(s, id, target, time) {
     const c = s.cooks[id], lift = place.lift
-    // Every burger that's begun shows what belongs on top next.
-    for (const { g, p } of plan(s)) {
-      if (p.count >= g.size || s.tortoise.at !== 'walk') continue
-      const top = stackTop(p), bob = Math.round(2 * Math.sin(time * 4 + p.x))
-      f.put(foodNames[g.order[p.count]], top.x, top.y - 12 + bob + lift, false, 0, .25, .5)
-    }
     if (game.phase !== 'play') return
     if (c.marker || game.people > 1) {
       const hop = Math.abs(Math.sin(time * 4)) * 3
@@ -132,7 +126,9 @@ function makeHud(f, controls, game, place) {
       f.put('ui/button/thumb' + (touch.move == null ? '' : 'Down'), ring.x + (touch.move == null ? 0 : clamp(touch.thumb - touch.center, -24, 24)), ring.y + drop, false, 1)
       f.put('ui/button/small' + (touch.jump == null ? '' : 'Down'), jump.x, jump.y + drop, false, 1)
       f.put('ui/icon/jump', jump.x, jump.y + drop + (touch.jump == null ? -1 : 1), false, 1)
-      f.put('ui/button/big' + (touch.act == null ? '' : 'Down'), act.x, act.y + drop, false, 1)
+      // It glows when pressing it is exactly what the golden arrow is about.
+      const glow = tutor.ready && touch.act == null ? .16 + .14 * Math.sin(time * 9) : 0
+      f.put('ui/button/big' + (touch.act == null ? '' : 'Down'), act.x, act.y + drop, false, 1, glow)
       action(s, id, target, act.x, act.y + drop + (touch.act == null ? -1 : 1), time)
       return
     }

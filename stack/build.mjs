@@ -9,6 +9,7 @@ const source = [
   'const sounds = ' + read('sounds/effects.json'),
   'const shaders = ' + JSON.stringify(shaders),
   ...['stage', 'food', 'plate', 'cook', 'guests', 'tortoise', 'gear', 'helpers', 'kitchen'].map(name => read('rules/' + name + '.js')),
+  read('tutor.js'),
   read('../game/screen.js'),
   ...['picture', 'gl', 'render', 'day', 'place', 'cast', 'air', 'controls', 'hud', 'game', 'audio', 'weather', 'loop'].map(name => read(name + '.js'))
 ].join('\n\n')

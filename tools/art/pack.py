@@ -70,6 +70,14 @@ def cast():
     P=['stove','drum','drumDown','picks','net','plates','balloon','baby0','baby1','baby2','baby3','bird']
     for i,part,im,ax,ay in frames('things','props',4,3,84,75,42,66,keep=True)[0]:
         if P[i]!='bird': add(P[i],im,ax,ay)
+def arrows():               # the golden arrow that shows beginners where to go next
+    A=["......KKKKKKK......","......KhggggK......","......KhggggK......","......KhggggK......","......KhggggK......","......KhggggK......","..KKKKKhggggKKKKK..","..KhhhhhggggggddK..","...KhhgggggggddK...","....KhgggggggdK....",".....KhgggggdK.....","......KhgggdK......",".......KhgdK.......","........KdK........",".........K........."]
+    C=dict(K=(38,20,28),h=(255,240,160),g=(255,204,66),d=(222,142,40)); im=np.zeros((15,19,4),np.uint8)
+    for y,r in enumerate(A):
+        for x,k in enumerate(r):
+            if k!='.': im[y,x]=(*C[k],255)
+    up=im[::-1].copy(); h=(up[...,:3]==C['h']).all(-1)&(up[...,3]>0); d=(up[...,:3]==C['d']).all(-1)&(up[...,3]>0)
+    add('ui/arrowDown',Image.fromarray(im),9.5,15); add('ui/arrowUp',Image.fromarray(up),9.5,0)
 def food():
     import pickle, gzip; F,pal=pickle.load(gzip.open(HERE+'food.pkl.gz')); N=[f['name'] for f in F]
     for f in F:
@@ -196,7 +204,7 @@ def moon():
         for i in range(2*r): c=np.bincount(b[j,i],minlength=5); o[j,i]=C[c[1:].argmax()+1] if c[0]<32 else C[0]
     pieces['moon']=(Image.fromarray(o),r,r,dict(flat=True))
 def build():
-    cast(); food(); place(); tortoise(); land(); signs(); moon(); ui(); small()
+    cast(); food(); place(); tortoise(); land(); signs(); moon(); ui(); small(); arrows()
     # tall ones first, onto shelves
     W=2048; order=sorted(pieces,key=lambda n:(-pieces[n][0].height,-pieces[n][0].width)); shelves=[]; at={}
     for n in order:

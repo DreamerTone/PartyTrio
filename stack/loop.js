@@ -115,6 +115,7 @@ function draw(seconds = 0) {
   weather.things()
   cast.bubbles(s, clock)
   hud.inKitchen(s, seat, target, clock)
+  if (game.phase === 'play') tutor.draw(s, seat, clock, seconds)
   air.draw()
   weather.draw()
   f.onGlass()
