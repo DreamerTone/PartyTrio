@@ -113,23 +113,34 @@ def letters():
         widths[cap][' '] = round(cap * .42)
     pack(out, 'letters', 512); j = json.load(open(OUT + 'letters.json')); j['widths'] = widths; json.dump(j, open(OUT + 'letters.json', 'w'), separators=(',', ':'))
 NEW = ROOT + '/docs/look/fishy-business/new/'
-def draft():
-    """Stand-ins cut out of the first painting, only until the real pieces are there."""
-    a = np.asarray(Image.open(NEW + '1-boat-rain.png').convert('RGB')); out = {}
-    box = {'stall/noodles': (212, 144, 408, 262), 'stall/fish': (440, 140, 628, 262), 'stall/tea': (662, 144, 842, 262), 'bridge': (836, 126, 1492, 288), 'boat/lamp/0': (926, 280, 1180, 368), 'boat/lantern': (68, 62, 180, 246), 'house/0': (280, 66, 482, 150), 'house/1': (545, 60, 700, 150), 'boat/awning': (0, 0, 1536, 48), 'boat/post-left': (0, 0, 46, 800), 'boat/post-right': (1484, 0, 1536, 800)}
-    for key, (x0, y0, x1, y1) in box.items():
-        q = np.dstack([a[y0:y1, x0:x1], np.full((y1 - y0, x1 - x0), 255, np.uint8)])
-        if key == 'boat/lantern': Y, X = np.mgrid[:q.shape[0], :q.shape[1]]; q[..., 3] = np.where((np.abs(X - 56) < 52) & (Y > 4), 255, 0)
-        p, _ = clean(q, 3, 24, 20, False); out[key] = [(p, 1, 0, 0, p.shape[1] * G, p.shape[0] * G)]
-    p = np.zeros((110, 640, 4), np.uint8); p[..., 3] = 255; p[...] = (24, 24, 52, 255); p[0:4] = (74, 48, 72, 255); p[4:5] = (40, 30, 56, 255); out['boat/rail'] = [(p, 1, 0, 0, 640 * G, 110 * G)]
-    p = np.zeros((112, 640, 4), np.uint8); p[...] = (124, 66, 56, 255); p[0:2] = (168, 96, 72, 255); p[22:24] = (84, 44, 48, 255); p[24:62] = (112, 58, 52, 255); p[62:64] = (76, 40, 46, 255); p[64:] = (98, 50, 50, 255); out['boat/table'] = [(p, 1, 0, 0, 640 * G, 112 * G)]
-    rng = np.random.default_rng(4)
-    for key, w in (('tunnel/left', 40), ('tunnel/middle', 128), ('tunnel/right', 40)):
-        p = np.zeros((190, w, 4), np.uint8); p[...] = (30, 34, 66, 255)
-        for r in range(0, 190, 24): p[r:r + 1] = (18, 20, 44, 255); p[r + 1:r + 2] = (40, 46, 84, 255); [p.__setitem__((slice(r, r + 24), slice(c, c + 1)), (18, 20, 44, 255)) for c in range((r // 24 % 2) * 21, w, 42)]
-        if w == 40: p[:, slice(0, 8) if key.endswith('left') else slice(-8, None)] = (52, 60, 104, 255)
-        out[key] = [(p, 1, 0, 0, w * G, 190 * G)]
-    pack(out, 'world')
+def keyed(path):
+    """Takes the magenta away. True pixels have hard edges, so there's nothing in between."""
+    a = np.asarray(Image.open(path).convert('RGB')).astype(np.float32); m = np.minimum(a[..., 0], a[..., 2]) - a[..., 1]
+    return np.dstack([a, np.where(m > 95, 0, 255)]).astype(np.uint8)
+def things(path, join=9, least=60):
+    """Every thing on a sheet by itself, row by row and from left to right: (picture, x, y)."""
+    q = keyed(path); lab, n = nd.label(nd.binary_dilation(q[..., 3] > 0, iterations=join)); out = []
+    for i, box in enumerate(nd.find_objects(lab)):
+        m = (lab[box] == i + 1) & (q[box][..., 3] > 0)
+        if m.sum() < least: continue
+        ys, xs = np.flatnonzero(m.any(1)), np.flatnonzero(m.any(0)); p = np.dstack([q[box][..., :3], m * 255]).astype(np.uint8)[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1]
+        out.append((p, box[1].start + int(xs[0]), box[0].start + int(ys[0])))
+    rows = []
+    for t in sorted(out, key=lambda t: t[2] + t[0].shape[0] / 2):
+        mid = t[2] + t[0].shape[0] / 2
+        if rows and abs(mid - rows[-1][0]) < rows[-1][1] * .5: rows[-1][2].append(t)
+        else: rows.append((mid, t[0].shape[0], [t]))
+    return [sorted(r[2], key=lambda t: t[1]) for r in rows]
+def put(out, key, q, f, k=20, line=False, sr=16): p, _ = clean(q, f, k, sr, line, calm=2.5); out[key] = [(p, 1, 0, 0, p.shape[1] * G, p.shape[0] * G)]
+def folk(out):
+    for sheet, names in (('folk-a', ('red', 'old', 'child', 'monger')), ('folk-b', ('lady', 'friends', 'thief', 'guard'))):
+        rows = things(NEW + f'parts/{sheet}.png')
+        for who, row in zip(names, rows):
+            # All four steps on one floor and around one middle, so nobody jitters.
+            high = max(p.shape[0] for p, *_ in row); wide = max(p.shape[1] for p, *_ in row)
+            for i, (p, x, y) in enumerate(row[:4]): c = np.zeros((high, wide, 4), np.uint8); c[high - p.shape[0]:, :p.shape[1]] = p; put(out, f'folk/{who}/{i}', c, 8, 16)
+def world():
+    out = {}; folk(out); pack(out, 'world')
 def reliefs():
     """Which way every pixel faces, for the live light. Cats and paws go on where the table or the screen cuts them off."""
     for name in ('alley', 'river', 'catfish', 'common'):
@@ -146,4 +157,4 @@ def reliefs():
                     dy, dx = np.gradient(up); v = np.dstack([-dx, -dy, np.full(dx.shape, .8)]); v /= np.linalg.norm(v, axis=2, keepdims=True); out[y:y + h, x:x + w] = v[3:3 + h, 3:3 + w, :2]
             rgb = np.dstack([out * .5 + .5, np.full((*out.shape[:2], 1), .5)]); Image.fromarray((rgb * 255).round().clip(0, 255).astype(np.uint8)).save(f'{OUT}{name}-{n}-relief.webp', quality=88, method=6); print(name, n, 'relief', os.path.getsize(f'{OUT}{name}-{n}-relief.webp') // 1024, 'KB')
 if __name__ == '__main__':
-    for t in sys.argv[1:] or ['cats', 'common', 'letters', 'reliefs']: {'cats': cats, 'common': common, 'letters': letters, 'reliefs': reliefs, 'draft': draft}[t]()
+    for t in sys.argv[1:] or ['cats', 'common', 'letters', 'reliefs']: {'cats': cats, 'common': common, 'letters': letters, 'reliefs': reliefs, 'world': world}[t]()
