@@ -194,6 +194,7 @@ def rows_of(path, rows, cols):
     return out
 # The bridge on the river: where the cats walk. Its railing goes in front of them.
 ARCH = [(985, 212), (1040, 186), (1080, 170), (1120, 156), (1160, 147), (1200, 141), (1240, 139), (1280, 141), (1320, 148), (1360, 162), (1400, 180)]
+SKY = {'river': (980, 116, 1060, 170, 212), 'catfish': (740, 0, 940, 180, 120)}
 def wet(place, a):
     """Where the ground mirrors the light: street or water in red, the table in green. Blue: how far away it is."""
     r, g, b = (a[..., i].astype(int) for i in range(3)); Y, X = np.mgrid[:a.shape[0], :a.shape[1]]; lum = (r + g + b) / 3; edge = {'alley': 752, 'river': 754, 'catfish': 766}[place]
@@ -215,6 +216,10 @@ def scene(place, out):
     def name(kind): number[kind] = number.get(kind, -1) + 1; return f'{place}/{kind}/{number[kind]}'
     if there('still'):
         a = np.asarray(Image.open(folder + 'still.png').convert('RGB')); wet(place, a); q = np.dstack([a, np.full(a.shape[:2], 255, np.uint8)]); out[place + '/still'] = one(*regrid(q, k=72))
+        # Sun and moon shine by themselves.
+        if place in SKY:
+            x0, y0, x1, y1, least = SKY[place]; q = a[y0:y1, x0:x1]; m = q.astype(int).sum(2) > least * 3; lab, n = nd.label(m); m = lab == 1 + int(np.argmax(nd.sum(m, lab, range(1, n + 1)))); ys, xs = np.flatnonzero(m.any(1)), np.flatnonzero(m.any(0))
+            out[place + '/over/sky'] = one(*regrid(np.dstack([q, m * 255]).astype(np.uint8)[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1], (x0 + int(xs[0]), y0 + int(ys[0])), 12))
         if place == 'river':
             Y, X = np.mgrid[:a.shape[0], :a.shape[1]]; deck = np.interp(X, *zip(*ARCH)); lum = a.mean(2); r, b = a[..., 0].astype(int), a[..., 2].astype(int)
             m = (Y > deck - 34) & (Y < deck + 12) & (X > 978) & (X < 1404) & ((lum < 118) | (r > b + 74) & (lum < 150)); rail = np.dstack([a, m * 255]).astype(np.uint8); ys, xs = np.flatnonzero(m.any(1)), np.flatnonzero(m.any(0)); out[place + '/over/bridge'] = one(*regrid(rail[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1], (int(xs[0]), int(ys[0])), 14))
@@ -224,7 +229,7 @@ def scene(place, out):
         for q, x, y in apart(folder + 'hanging.png', 3):
             r, g, b = (q[q[..., 3] > 0][:, i].mean() for i in range(3)); p, u, v = regrid(q, (x, y), 18)
             if y > 700: out[name('hang/ours')] = one(p, u, v)
-            elif g > r + 4 and q.shape[0] > 60:
+            elif g > r + 4 and y < 30:
                 # A strand gets cut into short pieces, so that it can bend.
                 strand = name('hang/willow'); n = max(1, round(p.shape[0] / 17)); cut = [round(i * p.shape[0] / n) for i in range(n + 1)]
                 for i in range(n): out[f'{strand}/{i}'] = one(p[cut[i]:cut[i + 1]], u, v + cut[i] * G)
@@ -252,7 +257,7 @@ def scene(place, out):
     elif there('walkers'):
         cells = rows_of(folder + 'walkers.png', 6 if place == 'river' else 3, 4); usual = np.median([c[0].shape[0] for c in cells])
         for r, cell in enumerate(cells):
-            for i, c in enumerate(cell): high, wide = c.shape[:2]; tall = round(48 * high / usual / G) * G; p = clean(c.copy(), high / (tall / G), 14, 14, False, calm=2)[0]; out[f'{place}/walk/{r}/{i}'] = one(p, 0, 0)
+            for i, c in enumerate(cell): high, wide = c.shape[:2]; tall = round(62 * high / usual / G) * G; p = clean(c.copy(), high / (tall / G), 14, 14, False, calm=2)[0]; out[f'{place}/walk/{r}/{i}'] = one(p, 0, 0)
     if there('koi'):
         for r, cell in enumerate(rows_of(folder + 'koi.png', 3, 4)):
             for i, c in enumerate(cell): high, wide = c.shape[:2]; long = 100.; out[f'{place}/koi/{r}/{i}'] = [(clean(c.copy(), wide / (long * z / G), 12, 14, False, calm=2)[0], z, 0, 0, long, high * long / wide) for z in (.55, .7, .85, 1)]

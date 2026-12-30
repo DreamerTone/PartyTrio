@@ -4,7 +4,7 @@ precision highp float;
 // so whoever sits at the table stands out.
 uniform sampler2D scene, shine, mask;
 uniform vec4 view;
-uniform vec3 behind;
+uniform vec3 behind, haze;
 uniform float dim, fog;
 in vec2 at;
 layout(location=0) out vec4 color;
@@ -16,7 +16,7 @@ void main() {
   vec3 c = textureLod(scene, q, 0.).rgb, g = textureLod(shine, q, 0.).rgb;
   float dark = 1. - dim * pow(d, .6), lamp = smoothstep(.1, .6, max(g.r, g.g));
   c *= mix(dark, min(1., dark + .22), lamp);
-  c = mix(c, vec3(.075, .085, .17) * behind, fog * d);
+  c = mix(c, haze * behind, fog * d);
   color = vec4(c * k, k);
   gleam = vec4(g * k * .8, k);
 }

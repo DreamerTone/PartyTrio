@@ -237,6 +237,7 @@ function makePaint(gl) {
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.uniform3f(at.behind, ...night.behind)
+    gl.uniform3f(at.haze, ...o.haze)
     gl.uniform1f(at.dim, o.dim)
     gl.uniform1f(at.fog, o.fog)
     whole()

@@ -14,19 +14,19 @@ const scenes = {
     // Where the strings are tied to the houses.
     strings: [[470, 96], [1400, 150]],
     paths: [[[430, 690], [728, 384]], [[1070, 690], [826, 384]], [[560, 560], [752, 384]], [[960, 560], [800, 384]]],
-    near: /fish$/, smoke: [[330, 392, 313, .5, .95, .86, .8]], ground: [400, 1130, 430, 742], soft: 3.2, dim: .5, fog: .2
+    near: /fish$/, smoke: [[330, 392, 313, .5, .95, .86, .8]], ground: [400, 1130, 430, 742], soft: 3.2, dim: .5, fog: .2, haze: [.075, .085, .17]
   },
   river: {
     before: [1, .98, 1.02], behind: [1, 1, 1], dark: [.24, .2, .32], night: [.34, .32, .46], rain: 0,
     lamps: [[1020, 147, 420, .5], [1335, 872, 300, .7, 1]], poles: [[1020, 268, 54, 300, .5, 1, .5, .36]],
-    arch: [[985, 215], [1040, 189], [1080, 173], [1120, 159], [1160, 150], [1200, 144], [1240, 142], [1280, 144], [1320, 151], [1360, 165], [1420, 190]],
-    near: /willow/, smoke: [], ground: [30, 1500, 420, 742], glints: [1, .74, .68], mist: [.96, .78, .84], soft: 3, dim: .42, fog: .12
+    arch: [[985, 212], [1040, 186], [1080, 170], [1120, 156], [1160, 147], [1200, 141], [1240, 139], [1280, 141], [1320, 148], [1360, 162], [1420, 188]],
+    near: /willow/, smoke: [], ground: [30, 1500, 420, 742], glints: [1, .74, .68], mist: [.96, .78, .84], soft: 2.2, dim: .27, fog: .1, haze: [.42, .26, .36]
   },
   catfish: {
     before: [.96, 1, 1.02], behind: [1, 1, 1], dark: [.18, .24, .32], night: [.28, .36, .46], rain: 0,
     lamps: [[840, 82, 420, .45], [1455, 850, 300, .7, 1], [160, 960, 200, .5, 1]], poles: [[840, 480, 70, 270, .3, .95, .9, .6]],
     arch: [[770, 100], [840, 128], [910, 132], [980, 104]],
-    near: /willow|reed/, smoke: [[482, 498, 50, .5, .5, .56, .68], [978, 992, 30, .5, .5, .56, .68]], ground: [30, 1500, 500, 756], glints: [.6, .8, .78], mist: [.5, .6, .74], soft: 3, dim: .4, fog: .16
+    near: /willow|reed/, smoke: [[482, 498, 50, .5, .5, .56, .68], [978, 992, 30, .5, .5, .56, .68]], ground: [30, 1500, 500, 756], glints: [.6, .8, .78], mist: [.5, .6, .74], soft: 2.2, dim: .4, fog: .16, haze: [.06, .1, .17]
   }
 }
 
@@ -71,7 +71,7 @@ function makeWorld(pen, paint, game, table) {
     for (let i = 0; i < 4; i++) stroll(Math.random())
   }
   function swimmer(name, first) {
-    const right = Math.random() < .5, y = any(400, 700)
+    const right = Math.random() < .5, y = any(372, 540)
     return { name, right, x: first ? any(60, 1480) : right ? -90 : 1626, y, home: y, v: any(16, 30), t: any(0, 9) }
   }
   function stroll(t) {
@@ -248,7 +248,11 @@ function makeWorld(pen, paint, game, table) {
         // Beyond the edges it goes on as in a mirror.
         for (const x of [-768, 2304]) if (x < 0 ? L < 0 : R > 1536) pen.put(still, x, 512, { flip: true, tint: [.7, .7, .78] })
       }
-      if (scene.arch) behindWater()
+      if (scene.arch) {
+        const shine = 1 - .55 * world.out
+        spot(here('over/sky'), { lamp: true, tint: [shine, shine, shine] })
+        behindWater()
+      }
       strings()
       for (const h of hung) if (h.lamp) swing(h)
       const far = 1 - clamp(world.out * 4, 0, 1)
@@ -265,7 +269,7 @@ function makeWorld(pen, paint, game, table) {
     })
     // When he frowns we look at him.
     const eye = world.place === 'catfish' ? .7 * Math.max(table.omen, world.face === 'open' ? 1 : 0) : 0
-    paint.far({ mask: world.place + '-wet', soft: scene.soft * (1 - eye), dim: scene.dim * (1 - .6 * eye), fog: scene.fog })
+    paint.far({ mask: world.place + '-wet', soft: scene.soft * (1 - eye), dim: scene.dim * (1 - .6 * eye), fog: scene.fog, haze: scene.haze })
     // And this is close to us.
     paint.back(() => {
       const burn = 1 + .06 * Math.sin(clock * 7.3) - .4 * world.out
@@ -296,7 +300,7 @@ function makeWorld(pen, paint, game, table) {
       for (const f of folk) crosser(f)
     }
     for (const k of koi) {
-      const size = lerp(.55, 1, clamp((k.y - 400) / 300, 0, 1)), name = k.name + '/' + [0, 1, 2, 3, 2, 1][Math.floor(k.t * 5) % 6]
+      const size = lerp(.62, 1, clamp((k.y - 372) / 170, 0, 1)), name = k.name + '/' + [0, 1, 2, 3, 2, 1][Math.floor(k.t * 5) % 6]
       pen.put(name, k.x, k.y, { scale: size, flip: k.right, dull: true, alpha: .85, tint: [.82, .92, .95] })
     }
   }
