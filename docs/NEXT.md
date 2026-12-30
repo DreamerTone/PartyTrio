@@ -1,3 +1,17 @@
+# Job 39, first this: the fish himself comes straight from his picture
+
+The river is in the game and it's wonderful, thank you. Your lake, village, lanterns, trees and table are just right too, please go on with the rest of part B as written below.
+
+Only the big fish has lost himself, and that was my brief: three tones made a flat paper fish out of him. In his picture he's heavy and round, with soft shadows, mossy skin and a belly that gets dark towards the water. I tried it: his **painted** fish, put through our own tool, comes out calm and still completely himself. So please don't paint him again, **cut him out**:
+
+1. `fish.png` (replace yours): him alone from `docs/look/fishy-business/parts/catfish/empty.webp`, 1536 × 1024, in the fine pixels of the painting, no 3 × 3 blocks, no repainting, exactly in place, on flat #FF00FF. From the waterline (y = 483) up, with his moss, his lotus and pads and both whiskers up to the edges of the picture. Without village, stairs, stilts, bridge, nets, baskets and lanterns. Where they covered him, his skin simply goes on: same moss, same light, same grain.
+2. `fish-blink.png`, `fish-angry.png`, `fish-open.png` (replace yours): the same cut-out with the faces that are already painted in `parts/catfish/fish-blink.webp`, `fish-angry.webp`, `fish-open.webp`. `fish-left.png` and `fish-right.png`: his own eyes, only the pupils moved. Outside the face not a single pixel changes.
+3. `village.png` (new): only your calm village out of your old `fish.png`: stalls, houses, stairs, stilts and rope bridge in 3 × 3 blocks, exactly in place, no fish. It goes on top of him, so stairs and stilts that stand in front of him must be complete.
+
+`fins.png` stays as it is. Then `hanging.png`, `floating.png`, `cats-1` to `cats-3` and `walkers.png` as described in part B.
+
+---
+
 # Job 39: the river and the giant catfish, quiet and alive
 
 The owner on the street, made from your sheets: **"perfect"**. Thank you, you painted that so well. Now his two other pictures get exactly the same treatment: `docs/look/fishy-business/2-river-a.png` and `3-catfish-b.png`. They are the law: same camera, same places, same things in the same spots, same colours, same mood. Only quieter, and taken apart so that everything can move.
