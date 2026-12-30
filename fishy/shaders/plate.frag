@@ -4,7 +4,7 @@ precision highp float;
 // red sways, green is the rhythm, blue is water and wet stone, alpha is light.
 uniform sampler2D plate, other, life;
 uniform vec4 view;
-uniform float time, rain, change, shade, wind;
+uniform float time, rain, change, shade, wind, breath;
 in vec2 at;
 out vec4 color;
 const vec2 size = vec2(1536., 1024.);
@@ -18,7 +18,9 @@ void main() {
   float beat = l.g * 25.13;
   vec2 d = vec2(l.r * (9. + 8. * wind) * sin(time * 1.25 + beat), l.r * 2. * sin(time * 2.1 + beat));
   float row = floor(p.y / 3.);
-  d.x += l.b * 3.4 * (sin(row * .83 + time * 2.3) + .8 * sin(row * .31 - time * 1.6));
+  // Water shimmers in rows. Above it, whatever is on the big fish's back goes up and down with him.
+  if (breath > 0. && p.y < 492.) d.y += l.b * 4. * sin(time * .9);
+  else d.x += l.b * 3.4 * (sin(row * .83 + time * 2.3) + .8 * sin(row * .31 - time * 1.6));
   vec2 q = (p + floor(d + .5)) / size;
   vec3 c = texture(plate, q).rgb;
   if (change > 0.) c = mix(c, texture(other, q).rgb, change);

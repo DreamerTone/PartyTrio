@@ -4,7 +4,7 @@ const placeNames = ['alley', 'river', 'catfish']
 const tables = {
   alley: { edge: 753, cats: ['kitten', 'ginger', 'black'], dishes: [[276, 806], [740, 798], [1262, 806]], rain: 1, front: [768, 1006] },
   river: { edge: 755, cats: ['tabby', 'white', 'lady'], dishes: [[291, 780], [758, 782], [1231, 782]], rain: 0, front: [752, 1006] },
-  catfish: { edge: 753, cats: ['tiny', 'sailor', 'siamese'], dishes: [[322, 788], [730, 790], [1180, 790]], rain: 0, front: [712, 1016] }
+  catfish: { edge: 767, cats: ['tiny', 'sailor', 'siamese'], dishes: [[326, 797], [722, 799], [1180, 799]], rain: 0, front: [722, 1014] }
 }
 const sides = ['left', 'middle', 'right']
 // How people look to each other: the cream cat, the grey one, the ginger one.
@@ -15,7 +15,7 @@ function makeTable(pen, game) {
   const looks = Array.from({ length: seats }, () => ({ at: -9, k: 0, sign: 0 }))
   const puffs = [], coins = [], notes = []
   let clock = 0, act = null, bite = null
-  const table = { looks, update, hear, draw, front, slotOf, headOf, tableNow, reset, who: id => who(id), talks: id => cats[id].mood === 'sell', get act() { return act }, get clock() { return clock }, coins, notes, zoom: 1, dark: 0, flash: 0, shake: 0, rainy: 1, omen: 0, gulp: 0 }
+  const table = { force: (id, mood) => { cats[id].forced = mood }, looks, update, hear, draw, front, slotOf, headOf, tableNow, reset, who: id => who(id), talks: id => cats[id].mood === 'sell', get act() { return act }, get clock() { return clock }, coins, notes, zoom: 1, dark: 0, flash: 0, shake: 0, rainy: 1, omen: 0, gulp: 0 }
   function tableNow() { return tables[placeNames[game.s.place]] }
   // Whoever sits in our own seat's place is seat 0, everybody else stays put.
   function slotOf(id) { return id === 3 ? 2 : id === 0 ? game.seat - 1 : id - 1 }
@@ -111,7 +111,7 @@ function makeTable(pen, game) {
       c.dream = c.dream || Math.random() < .35 ? '' : ['sell', 'think', 'tell', 'win', 'calm', 'yum'][Math.floor(Math.random() * 6)]
       c.next = clock + (c.dream ? 1.6 + 1.2 * Math.random() : 2.5 + 5 * Math.random())
     }
-    const mood = game.phase === 'title' ? c.dream || 'cats' : moodOf(s, id)
+    const mood = c.forced || (game.phase === 'title' ? c.dream || 'cats' : moodOf(s, id))
     if (mood !== c.mood) {
       c.mood = mood
       c.since = clock
@@ -254,7 +254,7 @@ function makeTable(pen, game) {
   function drawFish(s) {
     const lay = (name, alpha) => {
       const p = alpha > .01 && pen.find('fish/' + name)
-      if (p) pen.put('fish/' + name, p.ox, p.oy, { ax: 0, ay: 0, alpha })
+      if (p) pen.put('fish/' + name, p.ox, p.oy - Math.floor(3.6 * Math.sin(clock * .9) + .5), { ax: 0, ay: 0, alpha })
     }
     const eaten = clock - table.gulp, wide = table.gulp && eaten < 3 ? Math.min(1, eaten * 5, (3 - eaten) * 4) : 0
     lay('angry', table.omen * (1 - wide))

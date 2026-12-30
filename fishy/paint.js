@@ -128,7 +128,7 @@ function makePaint(gl) {
     const at = use('plate')
     gl.disable(gl.BLEND)
     gl.uniform4f(at.view, ...view)
-    for (const key of ['time', 'rain', 'change', 'shade', 'wind']) gl.uniform1f(at[key], o[key] || 0)
+    for (const key of ['time', 'rain', 'change', 'shade', 'wind', 'breath']) gl.uniform1f(at[key], o[key] || 0)
     bind(0, sheets[names.plate].texture, at.plate)
     bind(1, (sheets[names.other] || sheets[names.plate]).texture, at.other)
     bind(2, sheets[names.life].texture, at.life)

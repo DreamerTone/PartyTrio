@@ -118,7 +118,7 @@ function draw(seconds) {
   const dark = newsNow(s) === DARK && game.phase === 'play' && s.phase !== TALLY && s.phase !== REVEAL ? .68 : 0
   shade += (dark - shade) * Math.min(1, seconds * 4)
   paint.begin(world)
-  paint.plate({ plate: name, life: name + '-life', other: name + '-other' }, { time: clock, rain: tables[name].rain * table.rainy, shade, wind: Math.max(0, table.rainy - 1) * .5 })
+  paint.plate({ plate: name, life: name + '-life', other: name + '-other' }, { time: clock, rain: tables[name].rain * table.rainy, breath: name === 'catfish' ? 1 : 0, shade, wind: Math.max(0, table.rainy - 1) * .5 })
   table.draw(s)
   paint.light({ bloom: 1, focus: { x: fx, y: fy - 150, size: 330 * (glass[3] / 1024), dark: table.dark }, flash: [1, .95, .8, table.flash * .5] })
   paint.onGlass(glass)
