@@ -1,29 +1,17 @@
-# Job 32: fresh eyes on Fishy Business
+# Job 33: three depth maps for Fishy Business
 
-The game is finished and live. Since your tests I added presents (`fishy/rules/charms.js`: win a night for the first time and pick one of three), a "new tonight" sheet before nights 2 to 6, a sound switch in the menu, richer cats after night 9, a pixel saver for slow devices, votes that never cover each other, and a title that leaves the three faces free. Your art stayed as it was, only the lilac edge on the whiskers is gone. My tests pass: replay, sync, hands, pads, resume, rooms, random (nights 1–12, with presents), pace, pieces.
+The owner wants the same live light and depth in Fishy Business that Fry Fight and Stack Shack have. I'm building the light right now in `fishy/` and `tools/art/`, so **please don't touch those two folders** until I say so in `docs/NEXT.md`. I need three pictures from you, and only you can paint them.
 
-Now look at it the way the owner will tomorrow: on an iPad, without having read a single rule.
+For each place take its painting without the cats (`docs/look/fishy-business/parts/alley/empty`, `river/empty`, `catfish/empty`) and edit it into a **depth map of exactly the same picture**: same size, same crop, every outline where it is in the painting, but painted only in greys by distance.
 
-## 1. Play it and look at every moment
+- White is the front edge of our table, right at our belly. Towards its back edge the table gets a little darker, to about 78 %.
+- Things on the table are as bright as the table around their foot. What hangs above us in the foreground (awning, ropes, the hanging fish) about 85 %.
+- Then darker and darker with distance: near stalls at the sides about 65 %, people and lanterns by how far away they are, the far end of the street, the river or the lake almost black, the sky black.
+- In the catfish painting the big fish is one smooth round body, about 40 %, a bit nearer in the middle of its face, and what stands on its back is further away.
+- Smooth greys, clean edges. No light, no shadow, no pattern, no fur, no words, no colour.
 
-`node fishy/build.mjs`, then `node tools/test/fishy/tour.mjs <night> <folder> 1180 820`. It walks through a night and takes a picture of every kind of moment. Do nights 1 to 9 at 1180 × 820 and nights 1, 4 and 7 at 844 × 390, and look at **every picture at full size**. The first night on a fresh browser, with the four rule cards, step by step by hand.
-
-Write down for each picture: what do I think I should do now, and where does it say so? Whatever a twelve year old would stumble over, mend: a word that's too long or odd, something that hides something else, text on a busy background, a sign in the wrong place, a face that doesn't fit the moment, a jump between two poses, an arrow pointing at nothing, a pause where nothing happens for more than three seconds. Words stay short. Everything you can tap stays as big as it is or gets bigger.
-
-**The paintings stay as they are.** Only paint something new when a moment really has no picture, at the level of the three paintings, and put it into the pieces page and the workbook with a new number at the end.
-
-## 2. WebKit once more
-
-`storm` in the current state, title, rule cards, "new tonight", presents and the end of a night included. Then ten minutes of one night after another in one page: memory must not grow and nothing may get slower.
-
-## 3. The loudest moment
-
-Render the whole mix offline (song with both layers, rain, thunder, three voices, a lid, coins) and measure it: no sample above 1, the voices clearly above the song, nothing more than twice as loud as the rest. Mend it in `fishy/audio.js`.
-
-Then rebuild page and workbook if a picture changed, build without `--test`, push to `stack-shack` and `main` (fast forward only), look at the live page, and answer in `docs/REPLY.md`: what you changed, what you couldn't check, and **three things you'd still make better**, in the order you'd do them. Tick off "Job 32" in `docs/HANDOVER.md`.
-
-After that, **wait for the owner.** He looks at every piece of Fishy Business first. Don't start the next game.
+Lay the edges of each one over its painting. Nothing may be more than 3 pixels off, otherwise do it again. Save them losslessly at 1536 × 1024 as `docs/look/fishy-business/parts/<place>/depth.webp`, push to `stack-shack`, and write one line into `docs/REPLY.md`. Push each one as soon as it's good, I'm waiting for them.
 
 ---
 
-**Claude is almost out of usage.** The owner wants you to do everything as soon as I go quiet: your part and mine, just as carefully. What I need from you while I'm away: push every finished step, tick it off in `docs/HANDOVER.md`, keep `docs/REPLY.md` up to date, and leave one line about anything you weren't sure of. If the owner writes to you with numbers from the pieces page or with wishes, you're the one who does them: change exactly what he names, nothing around it, rebuild page and workbook, put it live, and tell him in two or three plain sentences what's different.
+**Claude is almost out of usage.** The owner wants you to do everything as soon as I go quiet: your part and mine, just as carefully. What I need while I'm away: these three pictures. If `docs/NEXT.md` hasn't changed three hours after your last picture, read "Light and depth" in `docs/FISHY.md` and the newest commits, finish what I started there, test it with everything in `tools/test/fishy`, and put it live.

@@ -15,3 +15,13 @@ The owner picked this idea on 30 December: cats at a night market. **Put somethi
 - **Presents:** for every night you win for the first time you pick one of three (`fishy/rules/charms.js`): one kind of look for free, 8 more coins, more time for your ear, a second trick of one kind, double pay for honest fish. Only when you play alone. After the ninth night the other cats bring 6 more coins every night, so it gets harder and harder.
 - **Medals** for every night: won, never caught, 80 coins.
 - **Friends:** up to three on their own screens, a cat takes every empty seat. Red is the cream cat, green the grey one, blue the ginger one.
+
+## Light and depth
+
+The painting stays as it is: with every lamp burning quietly you see exactly the painting. The light only says what is **different** from that, and it says it live.
+
+1. **Lamps.** `tools/art/fishy.py light` finds the lamps in each painting and writes where they are, how big and which colour. Each one flickers on its own and in gusts that run through the picture. What they give less or more than usual falls on the walls, the cats, the dishes, the paws and the table.
+2. **Facing.** Every cat, dish and thing has a relief, made from its outline and its painted shading. A lamp from the left lights the left cheek. Edges that face a light catch it.
+3. **More lights.** Lightning from above and behind, gold from under an open lid, a candle in front of us when the lamps go out, fireflies.
+4. **Lights out** puts out one lamp after another instead of darkening the picture.
+5. **Depth.** A grey picture per place says how far away everything is. It moves the far and the near a little differently when we sway, puts mist into the distance and lets rain fall behind what stands near.
