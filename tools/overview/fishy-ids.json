@@ -476,5 +476,20 @@
   "soft/soft/petal",
   "ambience/alley",
   "ambience/river",
-  "ambience/catfish"
+  "ambience/catfish",
+  "depth/alley",
+  "depth/river",
+  "depth/catfish",
+  "relief/alley-0",
+  "relief/alley-1",
+  "relief/alley-2",
+  "relief/river-0",
+  "relief/river-1",
+  "relief/catfish-0",
+  "relief/catfish-1",
+  "relief/catfish-2",
+  "relief/common-0",
+  "relief/common-1",
+  "relief/common-2",
+  "relief/common-3"
 ]

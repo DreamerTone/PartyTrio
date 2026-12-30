@@ -14,10 +14,10 @@ const source = [
   'const artFolder = "../fishy/art/"',
   'const shaders = ' + JSON.stringify(shaders),
   'const placeArt = {' + ['alley', 'river', 'catfish'].map(name => name + ': ' + art(name)).join(', ') + '}',
-  'const commonArt = ' + art('common'), 'const letterArt = ' + art('letters'), 'const softArt = ' + art('soft'), 'const sounds = ' + read('sounds/effects.json'),
+  'const commonArt = ' + art('common'), 'const letterArt = ' + art('letters'), 'const softArt = ' + art('soft'), 'const lampArt = ' + read('art/lamps.json'), 'const sounds = ' + read('sounds/effects.json'),
   ...['stage', 'things', 'cats', 'charms', 'night', 'hands', 'minds', 'hint'].map(name => read('rules/' + name + '.js')),
   read('../game/screen.js'),
-  ...['paint', 'pen', 'controls', 'table', 'air', 'panels', 'audio', 'sync', 'room', 'gamepads', 'game', 'loop'].map(name => read(name + '.js')),
+  ...['paint', 'pen', 'controls', 'table', 'air', 'light', 'panels', 'audio', 'sync', 'room', 'gamepads', 'game', 'loop'].map(name => read(name + '.js')),
   process.argv.includes('--test') ? 'window.T = { game, table, panels, controls, pen, paint, hand, packHand, step: n => { for (let i = 0; i < n; i++) for (const e of stepNight(game.s, [controls.sample(), 0, 0])) hear(game.s, e) } }' : ''
 ].join('\n\n')
 mkdirSync(new URL('../fishy-business/', import.meta.url), { recursive: true })

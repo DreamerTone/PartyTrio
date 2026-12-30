@@ -1,6 +1,7 @@
 """Cuts Fishy Business straight out of the paintings in docs/look/fishy-business.
 Nothing gets redrawn: the pixels in fishy/art are the pixels of the paintings.
-python3 tools/art/fishy.py [alley river catfish common]   (no name: everything)"""
+python3 tools/art/fishy.py [alley river catfish common letters soft light extras]   (no name: everything)
+After cutting anything anew, run `light` too: it works out which way every pixel faces."""
 import json, os, sys
 import numpy as np
 from PIL import Image
@@ -172,6 +173,63 @@ def life(name, q):
 
 FONT = ROOT + '/tools/art/fonts/alfa-slab-one.ttf'
 SIGNS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?.,:'+-&"
+# The lamps in the paintings: x, y, how big, which colour. Mirror images don't count.
+RED, GOLD, PAPER, SUN, MOON = (1, .5, .24), (1, .72, .36), (1, .82, .52), (1, .7, .5), (.7, .84, 1)
+LAMPS = {
+    'alley': [(570, 146, 34, RED), (665, 164, 28, RED), (754, 186, 22, RED), (824, 196, 17, RED), (879, 200, 15, RED), (970, 204, 15, RED), (1015, 204, 16, RED), (1071, 198, 20, RED), (1136, 178, 27, RED),
+              (1311, 269, 38, RED), (536, 269, 28, GOLD), (1225, 133, 30, GOLD), (1237, 303, 27, GOLD), (1500, 306, 26, RED), (374, 380, 24, RED), (404, 40, 20, GOLD), (1473, 926, 62, GOLD, 1)],
+    'river': [(1035, 141, 95, SUN, 2), (521, 374, 24, PAPER), (568, 461, 26, PAPER), (507, 536, 28, PAPER), (91, 443, 26, PAPER), (317, 376, 22, PAPER), (829, 370, 22, PAPER), (907, 299, 18, PAPER), (982, 560, 28, PAPER),
+              (1168, 434, 30, PAPER), (1302, 293, 18, PAPER), (1441, 477, 30, PAPER), (1504, 437, 26, PAPER), (744, 321, 18, PAPER), (50, 238, 28, GOLD), (333, 212, 24, GOLD), (1506, 129, 28, GOLD), (1370, 849, 62, PAPER, 1)],
+    'catfish': [(839, 69, 90, MOON, 2), (57, 325, 44, RED), (115, 346, 22, RED), (180, 386, 48, RED), (247, 380, 22, RED), (1285, 374, 22, RED), (1370, 374, 44, RED), (1419, 346, 22, RED), (1473, 323, 44, RED),
+                (354, 135, 18, GOLD), (439, 129, 18, GOLD), (289, 146, 18, RED), (697, 77, 22, GOLD), (1148, 111, 24, GOLD), (1215, 152, 18, GOLD), (1267, 152, 16, RED), (1453, 859, 56, GOLD, 1), (158, 966, 40, GOLD, 1)],
+}
+# Bodies the picture has to move in one piece, because other pictures get laid over them.
+WHOLE = {'catfish': 'fish/open'}
+def depth(name):
+    """How far away everything is, white is near. Painted by hand, or a simple guess as long as there's no painting."""
+    a = part(name + '/depth')
+    if a is None:
+        Y, X = np.mgrid[:H, :W].astype(np.float32); far = np.clip((Y - 200) / 560, 0, 1); side = np.abs(X / W - .5) * 2
+        d = np.where(Y > 756, .8 + .2 * (Y - 756) / 268, .08 + .4 * far + .34 * side ** 2)
+    else: d = a.mean(2) / 255; d = d / max(.5, np.percentile(d[1000:], 50)); d = nd.median_filter(d, 5)
+    if name in WHOLE:
+        info = json.load(open(f'{OUT}{name}.json'))['pieces'][WHOLE[name]]; n, x, y, w, h, ox, oy = info
+        m = np.zeros((H, W)); sheet = np.asarray(Image.open(f'{OUT}{name}-cats-{n}.webp').convert('RGBA'))[y:y + h, x:x + w, 3]; m[oy:oy + h, ox:ox + w] = (sheet > 20)[:H - oy, :W - ox]
+        m = nd.binary_dilation(m > 0, iterations=10); k = np.clip(nd.gaussian_filter(m.astype(np.float32), 8) * 1.7, 0, 1); d = d * (1 - k) + .46 * k
+    d = nd.gaussian_filter(np.clip(d, 0, 1), 1.4)
+    Image.fromarray((d * 255).round().astype(np.uint8)).resize((W // 2, H // 2), Image.BOX).save(f'{OUT}{name}-depth.webp', quality=90, method=6); print(name, 'depth', 'guessed' if a is None else 'painted', os.path.getsize(f'{OUT}{name}-depth.webp') // 1024, 'KB')
+
+def relief(piece, cut_off=False):
+    """Which way every pixel of a cut out piece faces: round like a pillow, with the painted shading as bumps."""
+    h, w = piece.shape[:2]; pad = 6
+    # Cats end behind the table and paws at the edge of the screen. There they go on instead of curving away.
+    if cut_off: piece = np.pad(piece, ((0, 70), (0, 0), (0, 0)), mode='edge')
+    a = np.pad(piece[..., 3], pad) / 255.; lum = np.pad(piece[..., :3] @ np.array([.3, .55, .15]), pad) / 255.
+    far = max(6., min(64., min(h, w) * .24)); d = np.minimum(nd.distance_transform_edt(a > .5), far) / far
+    up = far * np.sqrt(np.maximum(0, 1 - (1 - d) ** 2)); up = nd.gaussian_filter(up, 2.2)
+    inside = nd.gaussian_filter((a > .5).astype(float), 5) + 1e-3; lum = nd.gaussian_filter(lum * (a > .5), 5) / inside
+    up = up + 26 * lum; dy, dx = np.gradient(up); n = np.dstack([-dx, -dy, np.full(dx.shape, .8)]); n /= np.linalg.norm(n, axis=2, keepdims=True)
+    return n[pad:pad + h, pad:pad + w, :2]
+
+def reliefs():
+    """The same sheets again, half as big, with directions instead of colours."""
+    for book in ('common', *(p + '-cats' for p in PLACES)):
+        info = json.load(open(f"{OUT}{book.replace('-cats', '')}.json"))
+        for n in range(info['sheets']):
+            sheet = np.asarray(Image.open(f'{OUT}{book}-{n}.webp').convert('RGBA')).astype(np.float32); H_, W_ = sheet.shape[:2]
+            out = np.zeros((H_, W_, 2), np.float32)
+            for key, (s, x, y, w, h, *_) in info['pieces'].items():
+                if s == n and not key.startswith(('ui/', 'fish/', 'letter/')): out[y:y + h, x:x + w] = relief(sheet[y:y + h, x:x + w], key.startswith('paw/') or key.split('/')[0] in sum((c for _, c in PLACES.values()), ()))
+            # What faces nowhere takes over from its neighbour, so nothing dark creeps in at the edges.
+            on = sheet[..., 3] > 127; idx = nd.distance_transform_edt(~on, return_distances=False, return_indices=True); out = out[tuple(idx)]
+            rgb = np.dstack([out * .5 + .5, np.full((H_, W_, 1), .5)]); im = Image.fromarray((rgb * 255).round().clip(0, 255).astype(np.uint8)).resize((W_ // 2, H_ // 2), Image.BOX)
+            im.save(f'{OUT}{book}-{n}-relief.webp', quality=88, method=6); print(book, n, im.size, os.path.getsize(f'{OUT}{book}-{n}-relief.webp') // 1024, 'KB')
+
+def light():
+    json.dump({name: [[x, y, size, *colour, *(kind or [0])] for x, y, size, colour, *kind in LAMPS[name]] for name in LAMPS}, open(OUT + 'lamps.json', 'w'), separators=(',', ':'))
+    for name in PLACES: depth(name)
+    reliefs()
+
 def letters():
     """Letters like the ones on the signs: drawn small, then three times as big, with a dark rim."""
     from PIL import ImageFont, ImageDraw
@@ -271,5 +329,5 @@ def extras():
     print('extras', {f: os.path.getsize(OUT + f) // 1024 for f in ('icon-180.png', 'icon-512.png', 'share.jpg', 'loading.webp')})
 
 if __name__ == '__main__':
-    todo = sys.argv[1:] or [*PLACES, 'common', 'letters', 'soft', 'extras']
-    for t in todo: {'common': common, 'letters': letters, 'soft': soft, 'extras': extras}.get(t, lambda: place(t))()
+    todo = sys.argv[1:] or [*PLACES, 'common', 'letters', 'soft', 'light', 'extras']
+    for t in todo: {'common': common, 'letters': letters, 'soft': soft, 'light': light, 'extras': extras}.get(t, lambda: place(t))()

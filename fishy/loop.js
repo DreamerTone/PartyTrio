@@ -22,17 +22,30 @@ async function picture(name) {
 let paint = makePaint(gl)
 const pen = makePen(paint), controls = makeControls(canvas), stayAwake = matchWakeLock()
 let budget = makeFrameBudget(), level = 0, pace = 16, before = 16, since = 0, capped = false
-let shade = 0, veil = 0, clock = 0, last = null, repaint = true, upright = false, waiting = false, safe = { left: 12, right: 12, top: 8, bottom: 8 }, glass = [0, 0, 1536, 1024], loaded = null, loading = null
+let veil = 0, clock = 0, last = null, repaint = true, upright = false, waiting = false, safe = { left: 12, right: 12, top: 8, bottom: 8 }, glass = [0, 0, 1536, 1024], loaded = null, loading = null
 const game = makeGame(controls, { start: () => { table.reset(); showPlace() }, over: won => audio.over(won), quiet: () => audio.quiet(), clock: () => clock })
 const table = makeTable(pen, game), panels = makePanels(pen, controls, game, table, paint), audio = makeAudio(game, table)
 const room = game.room = makeRoom(game, game.inputs, audio)
-const air = table.air = makeAir(pen, table)
+const air = table.air = makeAir(pen, table), light = table.light = makeLight(table, air)
+light.rumble = wait => audio.play('thunder', -34, .8, .5, wait)
 const pads = makeGamepads(controls, game, () => audio.unlock())
 controls.did = t => { if (typeof t.what !== 'number' && t.what !== 'none') audio.play('tap', -22) }
 
 // Only the place we're at is in memory, the next one is fetched beforehand.
-const filesOf = name => [name + '.webp', name + '-life.png', ...Array.from({ length: placeArt[name].sheets }, (_, i) => name + '-cats-' + i + '.webp')]
+const filesOf = name => [name + '.webp', name + '-life.png', name + '-depth.webp', ...Array.from({ length: placeArt[name].sheets }, (_, i) => name + '-cats-' + i + '.webp')]
 
+// Which way every pixel faces comes later. Until then the light falls on it as
+// on something flat, and nobody waits.
+async function bringRelief(sheets) {
+  for (const sheet of sheets) {
+    const file = sheet + '-relief'
+    if (!paint.has(sheet) || paint.has(file)) continue
+    try {
+      const image = await picture(file + '.webp')
+      if (paint.has(sheet) && !paint.has(file)) paint.addSheet(file, image, { smooth: false })
+    } catch {}
+  }
+}
 // Friends bring their own cats along: the grey one and the ginger one live in
 // the alley, so their pictures stay when we go somewhere else together.
 const friendsCats = filesOf('alley').filter(f => f.includes('cats')).map(f => f.replace(/\.\w+$/, ''))
@@ -42,6 +55,7 @@ async function bringFriends() {
     const image = await picture(f + '.webp')
     if (game.room.status && !paint.has(f)) paint.addSheet(f, image)
   }
+  bringRelief(friendsCats)
 }
 async function showPlace() {
   try { await goThere() } catch {
@@ -67,18 +81,20 @@ async function goThere() {
   if (loading !== name) return
   if (loaded) for (const file of filesOf(loaded)) {
     const sheet = file.replace(/\.\w+$/, '')
-    if (!game.room?.status || !friendsCats.includes(sheet)) paint.dropSheet(sheet)
+    if (!game.room?.status || !friendsCats.includes(sheet)) for (const old of [sheet, sheet + '-relief']) paint.dropSheet(old)
   }
   files.forEach((file, i) => paint.addSheet(file.replace(/\.\w+$/, ''), images[i], { smooth: file.includes('cats') }))
   loaded = name
   loading = null
   pen.place = name
+  bringRelief(files.filter(f => f.includes('cats')).map(f => f.replace(/\.\w+$/, '')))
   repaint = true
 }
 async function common() {
   const files = [['common', commonArt], ['letters', letterArt], ['soft', softArt]].flatMap(([name, { sheets }]) => Array.from({ length: sheets }, (_, i) => name + '-' + i))
   const images = await Promise.all(files.map(f => picture(f + '.webp')))
   files.forEach((f, i) => paint.addSheet(f, images[i]))
+  bringRelief(files.filter(f => f.startsWith('common')))
 }
 for (const name in placeArt) pen.add(name, name + '-cats', placeArt[name])
 pen.add('common', 'common', commonArt)
@@ -176,12 +192,14 @@ function draw(seconds) {
   const w = glass[2] / zoom, h = glass[3] / zoom, world = [lerp(glass[0], fx - w / 2, zoom > 1 ? 1 : 0), lerp(glass[1], clamp(fy - 210 - h / 2, glass[1], glass[1] + glass[3] - h), zoom > 1 ? 1 : 0), w, h]
   world[0] = clamp(world[0], glass[0], glass[0] + glass[2] - w) + Math.round(7 * table.shake * Math.sin(clock * 71))
   world[1] += Math.round(5 * table.shake * Math.sin(clock * 93))
-  const dark = newsNow(s) === DARK && game.phase === 'play' && s.phase !== TALLY && s.phase !== REVEAL ? .68 : 0
-  table.shade = shade += (dark - shade) * Math.min(1, seconds * 4)
+  const dark = newsNow(s) === DARK && game.phase === 'play' && s.phase !== TALLY && s.phase !== REVEAL
+  light.update(seconds, name, dark)
+  table.shade = light.gone
   paint.begin(world)
-  paint.plate({ plate: name, life: name + '-life', other: name + '-other' }, { time: clock, rain: tables[name].rain * table.rainy, breath: name === 'catfish' ? 1 : 0, shade, wind: Math.max(0, table.rainy - 1) * .5 })
+  paint.shed(light)
+  paint.plate({ plate: name, life: name + '-life', other: name + '-other' }, { time: clock, rain: tables[name].rain * table.rainy, breath: name === 'catfish' ? 1 : 0, wind: light.wind, mist: light.mist, haze: light.haze, cam: light.cam })
   table.draw(s)
-  paint.light({ bloom: 1, focus: { x: fx, y: fy - 150, size: 330 * (glass[3] / 1024), dark: table.dark }, flash: [1, .95, .8, Math.max(table.flash * .5, air.flash * .55)] })
+  paint.light({ bloom: 1, focus: { x: fx, y: fy - 150, size: 330 * (glass[3] / 1024), dark: table.dark }, flash: [1, .95, .8, Math.max(table.flash * .5, air.flash * .2)] })
   paint.onGlass(glass)
   controls.begin()
   panels.set(glass, world, safe)

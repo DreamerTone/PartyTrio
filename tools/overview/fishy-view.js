@@ -98,8 +98,11 @@ function paintPlace(view,t) {
   view.last = t
   table.update(state,dt)
   table.air.update(dt)
+  const light = table.light
+  light.update(dt,scene,false)
   paint.begin([0,0,1536,1024])
-  paint.plate({plate:scene,life:scene+'-life'},{time:t,rain:tables[scene].rain,breath:scene==='catfish'?1:0})
+  paint.shed(light)
+  paint.plate({plate:scene,life:scene+'-life'},{time:t,rain:tables[scene].rain,breath:scene==='catfish'?1:0,wind:light.wind,mist:light.mist,haze:light.haze,cam:light.cam})
   table.draw(state)
   paint.light({bloom:1,focus:{x:768,y:512,size:330,dark:0},flash:[1,1,1,0]})
   ctx.drawImage(target,0,0)
@@ -108,7 +111,7 @@ async function preparePlace(view) {
   const {scene,ctx} = view
   const book = await (await fetch('../../fishy/art/'+scene+'.json')).json()
   const soft = await (await fetch('../../fishy/art/soft.json')).json()
-  const keys = [scene,scene+'-life','soft-0',...Array.from({length:book.sheets},(_,i)=>scene+'-cats-'+i)]
+  const keys = [scene,scene+'-life',scene+'-depth','soft-0',...Array.from({length:book.sheets},(_,i)=>[scene+'-cats-'+i,scene+'-cats-'+i+'-relief']).flat()]
   const files = new Map(await Promise.all(keys.map(async k=>[k,await picture('fishy/art/'+k+(k.endsWith('-life')?'.png':'.webp'))])))
   ctx.drawImage(files.get(scene),0,0)
   if (!renderer) paintPlaceInit()
@@ -119,6 +122,7 @@ async function preparePlace(view) {
   pen.place = scene
   const state = newNight(41,[true,false,false],1+3*placeNames.indexOf(scene)), table = makeTable(pen,{s:state,seat:0,phase:'title'})
   table.air = makeAir(pen,table)
+  table.light = makeLight(table,table.air)
   Object.assign(view,{files,state,table})
 }
 const byKey = new Map(rows.map(r=>[r.key,r]))

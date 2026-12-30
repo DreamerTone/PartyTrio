@@ -40,14 +40,17 @@ function makeAir(pen, table) {
   function one(b) {
     const t = b.age / b.life, fade = Math.min(1, t * 5, (1 - t) * 4), dim = 1 - table.shade * .7
     switch (b.kind) {
-      case 'ring': return pen.put('soft/ring', b.x, b.y, { scale: (b.small ? .35 : .6) + t * (b.small ? .5 : .8), alpha: .55 * (1 - t) * dim })
-      case 'drop': return pen.put('soft/drop', b.x, b.y + 1700 * t * t, { alpha: .8 * fade * dim })
-      case 'steam': return pen.put('soft/puff', b.x + 26 * Math.sin(b.age * 1.3 + b.seed) + 18 * t, b.y - (b.small ? 90 : 170) * t, { scale: (b.small ? .25 : .5) + t * (b.small ? .5 : 1.1), turn: b.seed + b.age * .4, tint: b.tint, alpha: (b.small ? .3 : .26) * fade * dim })
-      case 'mist': return pen.put('soft/spot', b.x + 60 * b.age * .5, b.y + 8 * Math.sin(b.age * .5 + b.seed), { sx: 5.2, sy: .9, tint: b.tint, alpha: .2 * fade * dim })
-      case 'petal': return pen.put('soft/petal', b.x + b.age * 46 + 30 * Math.sin(b.age * 1.4 + b.seed), b.y + b.age * 84, { sx: Math.cos(b.age * 2.7 + b.seed), turn: b.age * .9 + b.seed, scale: b.front ? 1.25 : .8, alpha: fade * dim })
+      case 'ring': return pen.put('soft/ring', b.x, b.y, { scale: (b.small ? .35 : .6) + t * (b.small ? .5 : .8), alpha: .55 * (1 - t) })
+      case 'drop': return pen.put('soft/drop', b.x, b.y + 1700 * t * t, { alpha: .8 * fade })
+      case 'steam': return pen.put('soft/puff', b.x + 26 * Math.sin(b.age * 1.3 + b.seed) + 18 * t, b.y - (b.small ? 90 : 170) * t, { scale: (b.small ? .25 : .5) + t * (b.small ? .5 : 1.1), turn: b.seed + b.age * .4, tint: b.tint, alpha: (b.small ? .3 : .26) * fade })
+      case 'mist': return pen.put('soft/spot', b.x + 60 * b.age * .5, b.y + 8 * Math.sin(b.age * .5 + b.seed), { sx: 5.2, sy: .9, tint: b.tint, alpha: .2 * fade })
+      case 'petal': return pen.put('soft/petal', b.x + b.age * 46 + 30 * Math.sin(b.age * 1.4 + b.seed), b.y + b.age * 84, { sx: Math.cos(b.age * 2.7 + b.seed), turn: b.age * .9 + b.seed, scale: b.front ? 1.25 : .8, alpha: fade })
       case 'glint': return pen.put('soft/spot', b.x, b.y, { sx: .24, sy: .05, tint: [1, .9, .6], alpha: .9 * Math.sin(t * Math.PI) * dim, add: true })
       case 'fly': {
         const x = b.x + 70 * Math.sin(b.age * .7 + b.seed) + 26 * Math.sin(b.age * 1.9 + b.seed * 3), y = b.y + 34 * Math.cos(b.age * .9 + b.seed * 2), glow = fade * (.45 + .55 * Math.max(0, Math.sin(b.age * 2.6 + b.seed)))
+        b.px = x
+        b.py = y
+        b.shine = glow
         pen.put('soft/spot', x, y, { scale: .34, tint: [.75, 1, .3], alpha: .55 * glow, add: true })
         return pen.put('soft/dot', x, y, { scale: .6, tint: [.95, 1, .55], alpha: glow })
       }

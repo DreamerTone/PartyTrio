@@ -3,7 +3,7 @@
 function makePaint(gl) {
   const programs = {}, sheets = {}, most = 600, stride = 20, data = new Float32Array(most * stride)
   const corners = gl.createBuffer(), instances = gl.createBuffer(), arrays = gl.createVertexArray(), plain = gl.createVertexArray()
-  let count = 0, sheet = null, view = [0, 0, 1536, 1024], width = 0, height = 0, scene, glows
+  let count = 0, sheet = null, view = [0, 0, 1536, 1024], width = 0, height = 0, scene, glows, small, lit = 0
   function program(name, vert, frag) {
     const p = gl.createProgram()
     for (const [type, source] of [[gl.VERTEX_SHADER, vert], [gl.FRAGMENT_SHADER, frag]]) {
@@ -23,6 +23,7 @@ function makePaint(gl) {
   }
   program('sprite', 'sprite.vert', 'sprite.frag')
   program('plate', 'full.vert', 'plate.frag')
+  program('light', 'full.vert', 'light.frag')
   program('bright', 'full.vert', 'bright.frag')
   program('blur', 'full.vert', 'blur.frag')
   program('last', 'full.vert', 'last.frag')
@@ -52,14 +53,29 @@ function makePaint(gl) {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
     return { texture, frame, w, h, free() { gl.deleteTexture(texture); gl.deleteFramebuffer(frame) } }
   }
+  // Three small pictures in one go: how much light, from where, and its colour.
+  function lights(w, h) {
+    const parts = [target(w, h), target(w, h), target(w, h)], frame = gl.createFramebuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
+    parts.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t.texture, 0))
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2])
+    return { parts, frame, w, h, free() { for (const t of parts) t.free(); gl.deleteFramebuffer(frame) } }
+  }
+  // Until a sheet's relief is there, everything on it is flat.
+  const flat = gl.createTexture()
+  gl.bindTexture(gl.TEXTURE_2D, flat)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 128, 255]))
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
   function resize(w, h) {
     if (w === width && h === height) return
-    if (scene) for (const t of [scene, ...glows]) t.free()
+    if (scene) for (const t of [scene, small, ...glows]) t.free()
     width = w
     height = h
     scene = target(w, h)
-    const small = n => [Math.max(2, Math.ceil(w / n)), Math.max(2, Math.ceil(h / n))]
-    glows = [target(...small(4)), target(...small(4)), target(...small(12)), target(...small(12))]
+    const part = n => [Math.max(2, Math.ceil(w / n)), Math.max(2, Math.ceil(h / n))]
+    glows = [target(...part(4)), target(...part(4)), target(...part(12)), target(...part(12))]
+    small = lights(...part(8))
   }
   function addSheet(name, image, { smooth = true } = {}) {
     sheets[name] && gl.deleteTexture(sheets[name].texture)
@@ -96,6 +112,9 @@ function makePaint(gl) {
     const at = use('sprite')
     gl.uniform4f(at.view, ...view)
     bind(0, sheets[sheet].texture, at.sheet)
+    bind(1, sheets[sheet + '-relief']?.texture || flat, at.relief)
+    shone(at)
+    gl.uniform2f(at.size, width, height)
     gl.bindVertexArray(arrays)
     gl.bindBuffer(gl.ARRAY_BUFFER, instances)
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, data.subarray(0, count * stride))
@@ -114,7 +133,7 @@ function makePaint(gl) {
     data[i] = a * sw; data[i + 1] = b * sw; data[i + 2] = c * sh; data[i + 3] = d * sh
     data[i + 4] = x; data[i + 5] = y; data[i + 6] = o?.alpha ?? 1; data[i + 7] = o?.add ? 1 : 0
     data[i + 8] = sx / from.w; data[i + 9] = sy / from.h; data[i + 10] = sw / from.w; data[i + 11] = sh / from.h
-    data[i + 12] = tint ? tint[0] : 1; data[i + 13] = tint ? tint[1] : 1; data[i + 14] = tint ? tint[2] : 1; data[i + 15] = 0
+    data[i + 12] = tint ? tint[0] : 1; data[i + 13] = tint ? tint[1] : 1; data[i + 14] = tint ? tint[2] : 1; data[i + 15] = lit && !o?.add && !o?.plain ? 1 + (o?.gloss || 0) : 0
     data[i + 16] = wash ? wash[0] : 0; data[i + 17] = wash ? wash[1] : 0; data[i + 18] = wash ? wash[2] : 0; data[i + 19] = wash ? wash[3] : 0
   }
 
@@ -123,15 +142,41 @@ function makePaint(gl) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, scene.frame)
     gl.viewport(0, 0, width, height)
   }
+  const shone = at => ['times', 'way', 'shine'].forEach((key, i) => { if (at[key]) bind(3 + i, small.parts[i].texture, at[key]) })
+  // From here on everything stands in this light, until the glass.
+  function shed(light) {
+    flush()
+    const at = use('light')
+    gl.disable(gl.BLEND)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, small.frame)
+    gl.viewport(0, 0, small.w, small.h)
+    gl.uniform4f(at.view, ...view)
+    gl.uniform1i(at.count, light.count)
+    gl.uniform1i(at.also, light.also)
+    gl.uniform4fv(at['lamps[0]'], light.lamps)
+    gl.uniform4fv(at['glow[0]'], light.glow)
+    gl.uniform4fv(at['more[0]'], light.more)
+    gl.uniform4fv(at['tone[0]'], light.tone)
+    gl.uniform3f(at.ambient, ...light.ambient)
+    gl.uniform4f(at.bolt, ...light.bolt)
+    whole()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, scene.frame)
+    gl.viewport(0, 0, width, height)
+    lit = 1
+  }
   function plate(names, o) {
     flush()
     const at = use('plate')
     gl.disable(gl.BLEND)
     gl.uniform4f(at.view, ...view)
-    for (const key of ['time', 'rain', 'change', 'shade', 'wind', 'breath']) gl.uniform1f(at[key], o[key] || 0)
+    for (const key of ['time', 'rain', 'change', 'wind', 'breath', 'mist']) gl.uniform1f(at[key], o[key] || 0)
+    gl.uniform2f(at.cam, ...(o.cam || [0, 0]))
+    gl.uniform3f(at.haze, ...(o.haze || [0, 0, 0]))
     bind(0, sheets[names.plate].texture, at.plate)
     bind(1, (sheets[names.other] || sheets[names.plate]).texture, at.other)
     bind(2, sheets[names.life].texture, at.life)
+    bind(1 + 5, (sheets[names.plate + '-depth'] || { texture: flat }).texture, at.depth)
+    shone(at)
     whole()
     glow()
   }
@@ -173,7 +218,8 @@ function makePaint(gl) {
   }
   function onGlass(rect) {
     flush()
+    lit = 0
     view = rect
   }
-  return { resize, addSheet, dropSheet, begin, plate, quad, light, onGlass, flush, has: name => !!sheets[name] }
+  return { shed, plain(work) { flush(); const was = lit; lit = 0; work(); lit = was }, resize, addSheet, dropSheet, begin, plate, quad, light, onGlass, flush, has: name => !!sheets[name] }
 }
