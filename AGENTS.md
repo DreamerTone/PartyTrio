@@ -1,6 +1,6 @@
 # Party Trio
 
-A pack of 2D pixel art party games for two or three friends, each on their own device. It's being built one game at a time and one small piece at a time. The owner plays each game when it's finished and points out what to fix.
+A pack of 2D pixel art party games for two or three friends, each on their own device. It's a remake: the old pack was shallow and rushed, so there will be 15 again in the end, but each one deep and well made, a small full game of its own. It's being built one game at a time and one small piece at a time. The owner plays each game when it's finished and points out what to fix.
 
 - **Fry Fight** is finished and live. Gulls fight over one giant glowing fry on a pier. Leave it alone unless a job says otherwise.
 - **Stack Shack** is the one we're making now. Three cooks run one tiny kitchen together. They stack the burger a guest wants, layer by layer, and carry it over before the guest storms out. The taller it gets, the more it wobbles. The owner chose the place: the shack stands on the back of a giant old tortoise that walks through a desert canyon, and the cooks are three desert foxes. The picture the owner picked is `docs/look/stack-shack/3-tortoise-b.png`.

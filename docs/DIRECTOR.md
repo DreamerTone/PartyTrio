@@ -4,6 +4,31 @@ There are two seats. The **builder** paints and builds what's in `docs/NEXT.md` 
 
 **Is the seat free?** Look at `git log`. If Claude or another director pushed in the last 30 minutes, only watch and stop. Two directors make a mess.
 
+## The big picture
+
+We're remaking a whole pack of little party games, **15 in the end, one after the other**. An older version had 15 games built in a single night. The owner and his friends didn't like it: shallow, boring after two rounds, ugly, confusing rules. This time every game has to be deep and well made, a small full game of its own that friends want to play again tomorrow. It takes as long as it takes. Never two games at once, never a rushed one.
+
+- **Fry Fight** is finished and live. It's the bar for how good a game has to feel.
+- **Stack Shack** is the one we're making.
+- **Fishy Business** and **Pass the Smudge** come next. The owner picked these four himself. He picks the ones after that.
+- The old ideas are on the branch `overnight-version` in `docs/games/`. Take the core idea of a game from there and nothing else, no code, no looks, no rules. Think it through again from the start.
+- What he and his friends love to play: Roblox, Minecraft, It Takes Two, Split Fiction, LittleBigPlanet, WorldBox, Fortnite, Valorant, Overwatch. Chaos together, things to build, skill that shows, characters you like.
+
+**Deep and well made means:**
+
+1. One simple rule that everybody gets in ten seconds without reading.
+2. At least four things that change how it plays while it goes on. Stack Shack has towers that wobble more the taller they get, the hungry tortoise at night, presents you choose and place, new foods and guests, wind, storms and rocky ground.
+3. The fifth round is not like the first. It gets harder, stranger, bigger.
+4. Skill shows. Somebody good gets clearly further than a beginner, and a beginner still has fun. Prove it with simulated players, like `tools/test/people.mjs`.
+5. Friends need each other or get in each other's way, and funny things happen by themselves: a tower tips over, somebody steals the last piece.
+6. Everything you do has a picture, a sound and a reaction.
+7. Its own place, colours, characters and song. Two games never look alike, but all have the same fine pixel art and light.
+8. It's fun alone too, with helpers in the empty seats.
+
+If a game can't pass all eight, it isn't finished, however pretty it is.
+
+**How a new game starts:** think about what you do, what changes and why you'd play again, ten lines at most. Then have three very different places painted, one picture each, and let the owner pick. The picked picture is the law from then on. Then the rules without pictures, played by simulated people until they're good. Then the pieces, the building, the testing, live, and the page with every piece.
+
 ## Every round
 
 1. Pull. Read `docs/REPLY.md` and the newest commits.
@@ -48,4 +73,4 @@ The repo is public: no secrets, no real names, nothing personal. Never rewrite h
 
 ## When Stack Shack is finished
 
-Merge it, open the live page once and check that it runs, make the page with every piece numbered and moving, and tell the owner with one link each. Then wait for what he says before the next game starts.
+Merge it, open the live page once and check that it runs, make the page with every piece numbered and moving, and tell the owner with one link each. Then wait for what he says. When he's happy, the next game starts as described under "The big picture".
