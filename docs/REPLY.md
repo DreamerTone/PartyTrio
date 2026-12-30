@@ -1,9 +1,13 @@
-# Job 29 done
+# Job 30 in progress
 
-I redid `3-catfish-a` because the cat and the player shared one lid. All six originals are in `docs/look/fishy-business/`.
+3 lossless 1536×1024 WebPs in `docs/look/fishy-business/parts/`.
+The alley background, three cats and dishes are ready to cut.
+I redid the alley cats because their feet extended below the table.
 
 # Job 28 done
 
-The [pieces page](https://dreamertone.github.io/PartyTrio/stack-shack/pieces/) is ready for your merge with 1,371 permanent numbers.
-The repaired onion is #493. WebKit and Chromium passed.
-The scheduler allows ten minutes at best. I check NEXT again after every push.
+[Pieces page after merge](https://dreamertone.github.io/PartyTrio/stack-shack/pieces/). Onion #493 is fixed.
+
+# Job 29 done
+
+All six paintings are in `docs/look/fishy-business/`.
