@@ -30,8 +30,16 @@ async function bring(name) {
   const files = filesOf(name), images = await Promise.all(files.map(picture))
   files.forEach((file, i) => paint.addSheet(file.replace(/\.\w+$/, ''), images[i], { smooth: file.includes('cats') }))
 }
+// Friends bring their own cats along: the grey one and the ginger one live in
+// the alley, so their pictures stay when we go somewhere else together.
+const friendsCats = filesOf('alley').filter(f => f.includes('cats')).map(f => f.replace(/\.\w+$/, ''))
+async function bringFriends() {
+  if (!game.room?.status || friendsCats.every(paint.has)) return
+  for (const f of friendsCats) paint.addSheet(f, await picture(f + '.webp'))
+}
 async function showPlace() {
   const name = placeNames[game.s.place]
+  bringFriends()
   if (loaded === name || loading === name) return
   loading = name
   await bring(name)
@@ -39,7 +47,10 @@ async function showPlace() {
   // Not before it's dark, so nobody sees the pictures change.
   for (let i = 0; i < 40 && veil < 1 && loaded && !document.hidden; i++) await new Promise(done => setTimeout(done, 16))
   if (loading !== name) return
-  if (loaded) for (const file of filesOf(loaded)) paint.dropSheet(file.replace(/\.\w+$/, ''))
+  if (loaded) for (const file of filesOf(loaded)) {
+    const sheet = file.replace(/\.\w+$/, '')
+    if (!game.room?.status || !friendsCats.includes(sheet)) paint.dropSheet(sheet)
+  }
   loaded = name
   loading = null
   pen.place = name
@@ -52,6 +63,7 @@ async function common() {
 }
 for (const name in placeArt) pen.add(name, name + '-cats', placeArt[name])
 pen.add('common', 'common', commonArt)
+pen.also = 'alley'
 pen.add('common', 'letters', letterArt)
 pen.add('common', 'soft', softArt)
 await Promise.all([common(), showPlace()])

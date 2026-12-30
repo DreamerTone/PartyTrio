@@ -211,6 +211,13 @@ def common():
     pieces.update({'ui/' + k: v for k, v in cells('ui/board', 2, 2, ('crate', 'menu', 'candle', 'notebook')).items()})
     pieces.update({'ui/' + k: v for k, v in cells('ui/more', 3, 3, ('bubble', 'card', 'banner', 'tag', 'tick', 'cross', 'arrow', 'crown', 'badge'), 2).items()})
     pieces.update({'ui/' + k: v for k, v in cells('ui/title', 1, 1, ('title',)).items()})
+    if 'cream/calm' in pieces and 'cream/blink' in pieces:
+        (p, x, y), (q, u, v) = pieces['cream/calm'], pieces['cream/blink']; H_, W_ = max(p.shape[0], q.shape[0]) + 40, max(p.shape[1], q.shape[1]) + 40
+        lay = lambda r, a, b: (lambda c: (c.__setitem__((slice(b - y + 20, b - y + 20 + r.shape[0]), slice(a - x + 20, a - x + 20 + r.shape[1])), r), c)[1])(np.zeros((H_, W_, 4), np.float32)); a, b = lay(p, x, y), lay(q, u, v)
+        new = (np.abs(nd.gaussian_filter(a[..., :3], (2, 2, 0)) - nd.gaussian_filter(b[..., :3], (2, 2, 0))).max(2) > 34) & (a[..., 3] > 200); new[:int(p.shape[0] * .12)] = False; new[int(p.shape[0] * .5):] = False
+        m = nd.binary_closing(nd.binary_opening(new, iterations=1), iterations=5); lab, n = nd.label(m); size = nd.sum(m, lab, range(1, n + 1)); m = np.isin(lab, 1 + np.argsort(-size)[:2])
+        t = trim(np.dstack([a[..., :3], 255. * (nd.binary_erosion(m, iterations=1) & (a[..., :3].max(2) > 60))]), x - 20, y - 20)
+        if t: pieces['cream/eyes'] = t
     # The face in the mirror: a round cut-out of the head.
     here = lambda mood, name: (lambda a: None if a is None else a)(pieces.get('cream/' + mood) if name == 'cream' else heads.get(name + '/' + mood))
     heads = {}

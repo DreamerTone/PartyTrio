@@ -53,8 +53,8 @@ function makeTable(pen, game) {
     if (e.type === 'lid') table.flash = .5
     if (e.type === 'tell') cats[e.by].pop = clock
     if (e.type === 'pay' && e.value) {
-      const [x, y] = headOf(e.by), body = pen.find(who(e.by) + '/calm')
-      notes.push({ x, y: y + (e.by === game.seat || !body ? 0 : body.h * .66), at: clock, text: (e.value > 0 ? '+' : '') + e.value, good: e.value > 0 })
+      const [x, y] = headOf(e.by), at = e.by === game.seat ? null : home(e.by)
+      notes.push({ x, y: y + (at ? at.base.h * at.k * .66 : 0), at: clock, text: (e.value > 0 ? '+' : '') + e.value, good: e.value > 0 })
       const [fx, fy] = front(), many = Math.min(9, Math.abs(e.value))
       for (let i = 0; i < many; i++) coins.push({ at: clock + i * .05, from: e.value > 0 ? [fx, fy - 140] : [x, y + 60], to: e.value > 0 ? [x, y + 60] : [fx, fy - 140], spin: Math.random() * 6 })
     }
@@ -99,10 +99,19 @@ function makeTable(pen, game) {
   }
   const puff = (x, y, tint, scale = 1, life = 1.4) => puffs.push({ x, y, tint, scale, life, age: 0, way: (Math.random() - .5) * 60, turn: Math.random() * 6 })
 
+  // Where a cat sits. The cats who live here sit where they were painted, and
+  // friends take over the place of whoever sat there before.
+  function home(id) {
+    const name = who(id), base = pen.find(name + '/calm') || pen.find(name + '/cats'), { cats: locals, edge } = tableNow()
+    if (!base) return null
+    if (name !== 'cream') return { name, base, foot: base.ox + base.w / 2, floor: locals.includes(name) ? base.oy + base.h : edge, k: 1 }
+    const slot = slotOf(id), local = pen.find(locals[slot] + '/calm') || pen.find(locals[slot] + '/cats')
+    return { name, base, foot: local ? local.ox + local.w / 2 : 768, floor: edge, k: slot === 1 ? 1 : .74 }
+  }
   function headOf(id) {
     if (id === game.seat) return [front()[0], front()[1] - 210]
-    const p = pen.find(who(id) + '/calm') || pen.find(who(id) + '/cats')
-    return p ? [p.ox + p.w / 2, p.oy] : [0, 0]
+    const h = home(id)
+    return h ? [h.foot, h.floor - h.base.h * h.k] : [768, 300]
   }
 
   function drawCat(s, id) {
@@ -117,14 +126,15 @@ function makeTable(pen, game) {
       c.mood = mood
       c.since = clock
     }
-    const age = clock - c.since, base = pen.find(name + '/calm') || pen.find(name + '/cats')
-    if (!base) return
+    const age = clock - c.since, here = home(id)
+    if (!here) return
+    const { base, foot, floor, k } = here
     let frame = mood
     if (mood === 'sell') frame = Math.sin(clock * 15 + id) + Math.sin(clock * 9.7) > -.2 ? 'sell' : 'talk'
     if (mood === 'calm' && c.blink < 0) frame = 'blink'
     if (!pen.find(name + '/' + frame)) frame = pen.find(name + '/' + mood) ? mood : pen.find(name + '/calm') ? 'calm' : 'cats'
     if (isDark(s) && game.phase === 'play' && pen.find(name + '/calm')) frame = 'calm'
-    const p = pen.find(name + '/' + frame), foot = base.ox + base.w / 2
+    const p = pen.find(name + '/' + frame), middle = base.ox + base.w / 2
     // A new mood lands with a little squash, then the cat just breathes.
     const pop = age < .32 ? Math.sin(age / .32 * Math.PI * 2) * (1 - age / .32) : 0
     let sy = 1 + .007 * Math.sin(clock * 1.9 + id * 2.1) - .06 * pop, lean = 0, x = foot, turn = 0
@@ -134,16 +144,16 @@ function makeTable(pen, game) {
     if (mood === 'liar') x += 3 * Math.sin(clock * 47) * Math.max(0, 1 - age)
     if (mood === 'yuck' || mood === 'tell') x += 1.6 * Math.sin(clock * 38)
     const dark = isDark(s) ? .13 : 1
-    pen.put(name + '/' + frame, x, p.oy + p.h, { ax: (foot - p.ox) / p.w, ay: 1, sy, sx: 1 + .05 * pop, lean, turn, tint: [dark, dark, dark * 1.15] })
-    if (dark < 1 && c.blink > 0) eyes(name, foot, sy)
+    pen.put(name + '/' + frame, x, floor + (p.oy + p.h - base.oy - base.h) * k, { ax: (middle - p.ox) / p.w, ay: 1, scale: k, sy, sx: 1 + .05 * pop, lean, turn, tint: [dark, dark, dark * 1.15] })
+    if (dark < 1 && c.blink > 0) eyes(here, sy)
   }
   // Lights out: only the eyes are left.
-  function eyes(name, foot, sy) {
-    const p = pen.find(name + '/eyes'), base = pen.find(name + '/calm')
+  function eyes({ name, base, foot, floor, k }, sy) {
+    const p = pen.find(name + '/eyes')
     if (!p) return
-    const floor = base.oy + base.h, y = floor + (p.oy + p.h / 2 - floor) * sy
-    pen.put('soft/spot', p.ox + p.w / 2, y, { sx: p.w / 60, sy: p.h / 44, tint: [1, .85, .3], alpha: .32, add: true })
-    pen.put(name + '/eyes', p.ox + p.w / 2, y, { sy })
+    const x = foot + (p.ox + p.w / 2 - base.ox - base.w / 2) * k, y = floor + (p.oy + p.h / 2 - base.oy - base.h) * sy * k
+    pen.put('soft/spot', x, y, { sx: p.w / 60 * k, sy: p.h / 44 * k, tint: [1, .85, .3], alpha: .32, add: true })
+    pen.put(name + '/eyes', x, y, { scale: k, sy })
   }
   const isDark = s => newsNow(s) === DARK && game.phase === 'play' && (s.phase === SERVE || s.phase === JUDGE || s.phase === PACK)
 
@@ -218,8 +228,8 @@ function makeTable(pen, game) {
   // Down the hatch! Into a cat's mouth, or right into our own.
   function throwIt(thing, x, y, t) {
     if (t >= 1) return
-    const mine = bite.by === game.seat, p = pen.find(who(bite.by) + '/calm'), [hx, hy] = headOf(bite.by), k = smooth(t)
-    const tx = mine ? x : hx, ty = mine ? 1240 : hy + (p ? p.h * .42 : 150)
+    const mine = bite.by === game.seat, at = mine ? null : home(bite.by), [hx, hy] = headOf(bite.by), k = smooth(t)
+    const tx = mine ? x : hx, ty = at ? hy + at.base.h * at.k * .42 : 1240
     drawThing(thing, lerp(x, tx, k), lerp(y, ty, k) - (mine ? 160 : 240) * Math.sin(t * Math.PI), { scale: mine ? .9 + 1.1 * k : .9 - .66 * k, turn: t * (mine ? 1 : 7) })
   }
   const drawThing = (thing, x, y, o) => pen.put('thing/' + things[thing].name, x, y, { ay: 1, ...o })
