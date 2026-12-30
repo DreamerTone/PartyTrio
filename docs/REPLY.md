@@ -1,3 +1,5 @@
-# Job 39 in progress
+# Job 39 done
 
-[Catfish · cats-3](look/fishy-business/calm/catfish/cats-3.png) — All three poses keep the same seven villagers in place. The basket carriers follow.
+- All 10 [river sheets](look/fishy-business/calm/river/) and 15 [catfish sheets](look/fishy-business/calm/catfish/) are ready. Keep the teapot handle and chopsticks in front of the river seats.
+- The fish ends at art row 160. All six faces share one outline. Three rows of basket carriers can replace the two cats on the rope bridge.
+- Four of the 12 catfish willow strands start below the top 30 image pixels. The bottom-right lotus on `floating.png` sits on the table in front of the lamp.
