@@ -1,3 +1,3 @@
 # Job 41 in progress
 
-The resting fish and blink are in. The blink changes only the two eye areas.
+The blink and frown now use the painted faces. The body, lotus and whiskers stay fixed.
