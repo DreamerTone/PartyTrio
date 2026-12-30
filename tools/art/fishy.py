@@ -117,6 +117,15 @@ def place(name):
         for i, cat in enumerate(cats):
             t = trim(np.dstack([q[..., :3], np.where(who == i, q[..., 3], 0)]))
             if t: pieces[cat + '/' + mood] = t
+    # When the lanterns go out only the eyes are left: that's where an open and a closed face differ.
+    a, b = part(name + '/calm'), part(name + '/blink')
+    if a is not None and b is not None:
+        q = cut(a); new = np.abs(nd.gaussian_filter(a, (2, 2, 0)) - nd.gaussian_filter(b, (2, 2, 0))).max(2) > 34; new &= q[..., 3] > 200
+        for i, cat in enumerate(cats):
+            p, x, y = pieces[cat + '/calm']; m = np.zeros(new.shape, bool); m[y + int(p.shape[0] * .12):y + int(p.shape[0] * .5), x:x + p.shape[1]] = True; m &= new
+            m = nd.binary_closing(nd.binary_opening(m, iterations=1), iterations=5); lab, n = nd.label(m); size = nd.sum(m, lab, range(1, n + 1)); m = np.isin(lab, 1 + np.argsort(-size)[:2])
+            light = q[..., :3].max(2); t = trim(np.dstack([q[..., :3], 255. * (nd.binary_erosion(m, iterations=1) & (light > 60))]))
+            if t: pieces[cat + '/eyes'] = t
     d = cells(name + '/dishes', 4, 3, [f'{k}/{w}' for k in ('dish', 'plate', 'lid') for w in ('left', 'middle', 'right', 'mine')])
     pieces.update(d)
     # The giant catfish has three more faces. Only what changed is laid over the painting.

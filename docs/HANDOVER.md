@@ -103,3 +103,21 @@ Three foxes cook on a tortoise that walks through the desert. A guest shows a pi
 ## The owner
 
 He tests on an iPad, wants everything hands off and is only told when there's something to see: one or two short sentences and a link or a picture. He loves detailed pixel art, light, glow, sunsets and thunderstorms, and called Fry Fight perfect. He hated the old version because it was ugly, shallow, confusing and full of words. Never ask him to test half finished things. No scores, no reviews, no reports.
+
+## Fishy Business
+
+The owner went to sleep on 30 December at 01:47 with these words: all three places, keep the art exactly as it is and only paint new what the game needs, don't stop until it's done, and make a page and a spreadsheet of every asset.
+
+**How it's made:** `docs/look/fishy-business/` holds the three paintings he picked (`1-rain-a`, `2-river-a`, `3-catfish-b`), `parts/` the parts. `python3 tools/art/fishy.py [alley river catfish common letters soft extras]` cuts everything into `fishy/art/`: the background is the painting itself, only where something was taken away comes the new part. `node fishy/build.mjs` builds `fishy-business/index.html`. Rules in `fishy/rules/`, the same for everybody, 60 steps a second. `table.js` draws the picture, `panels.js` what lies on top, `paint.js` talks to the graphics card. Sounds and songs: `tools/music/fishy/`.
+
+**What's left** (tick it off, newest state):
+
+- [x] Rules, played by simulated cats
+- [x] The alley, all moods, packing, judging, selling, lids off, eating, the end of a night
+- [x] Rules in four pictures, golden arrow, menu, notebook, medals, controllers, lobby for friends
+- [x] Sounds, voices, three songs in two layers
+- [ ] The river: all moods in, water and willow move
+- [ ] The catfish: all moods in, he blinks, frowns at liars, swallows the worst one
+- [ ] Balance: a beginner wins about 7 of 10 first nights and 3 of 10 late ones
+- [ ] Job 31: tests, launch pictures, page and spreadsheet of every piece
+- [ ] Live on `main`, and looked at there

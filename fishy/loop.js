@@ -17,7 +17,7 @@ async function picture(name) {
 }
 let paint = makePaint(gl)
 const pen = makePen(paint), controls = makeControls(canvas), stayAwake = matchWakeLock()
-let clock = 0, last = null, repaint = true, upright = false, waiting = false, safe = { left: 12, right: 12, top: 8, bottom: 8 }, glass = [0, 0, 1536, 1024], loaded = null, loading = null
+let shade = 0, clock = 0, last = null, repaint = true, upright = false, waiting = false, safe = { left: 12, right: 12, top: 8, bottom: 8 }, glass = [0, 0, 1536, 1024], loaded = null, loading = null
 const game = makeGame(controls, { start: () => { table.reset(); showPlace() }, over: won => audio.over(won), clock: () => clock })
 const table = makeTable(pen, game), panels = makePanels(pen, controls, game, table, paint), audio = makeAudio(game, table)
 const room = game.room = makeRoom(game, game.inputs, audio)
@@ -115,9 +115,10 @@ function draw(seconds) {
   const w = glass[2] / zoom, h = glass[3] / zoom, world = [lerp(glass[0], fx - w / 2, zoom > 1 ? 1 : 0), lerp(glass[1], clamp(fy - 210 - h / 2, glass[1], glass[1] + glass[3] - h), zoom > 1 ? 1 : 0), w, h]
   world[0] = clamp(world[0], glass[0], glass[0] + glass[2] - w) + Math.round(7 * table.shake * Math.sin(clock * 71))
   world[1] += Math.round(5 * table.shake * Math.sin(clock * 93))
-  const dark = newsNow(s) === DARK && game.phase === 'play' && s.phase !== TALLY ? .55 : 0
+  const dark = newsNow(s) === DARK && game.phase === 'play' && s.phase !== TALLY && s.phase !== REVEAL ? .68 : 0
+  shade += (dark - shade) * Math.min(1, seconds * 4)
   paint.begin(world)
-  paint.plate({ plate: name, life: name + '-life', other: name + '-other' }, { time: clock, rain: tables[name].rain * table.rainy, shade: dark, wind: Math.max(0, table.rainy - 1) * .5 })
+  paint.plate({ plate: name, life: name + '-life', other: name + '-other' }, { time: clock, rain: tables[name].rain * table.rainy, shade, wind: Math.max(0, table.rainy - 1) * .5 })
   table.draw(s)
   paint.light({ bloom: 1, focus: { x: fx, y: fy - 150, size: 330 * (glass[3] / 1024), dark: table.dark }, flash: [1, .95, .8, table.flash * .5] })
   paint.onGlass(glass)

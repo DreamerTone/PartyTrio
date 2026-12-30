@@ -122,6 +122,7 @@ function makeTable(pen, game) {
     if (mood === 'sell') frame = Math.sin(clock * 15 + id) + Math.sin(clock * 9.7) > -.2 ? 'sell' : 'talk'
     if (mood === 'calm' && c.blink < 0) frame = 'blink'
     if (!pen.find(name + '/' + frame)) frame = pen.find(name + '/' + mood) ? mood : pen.find(name + '/calm') ? 'calm' : 'cats'
+    if (isDark(s) && game.phase === 'play' && pen.find(name + '/calm')) frame = 'calm'
     const p = pen.find(name + '/' + frame), foot = base.ox + base.w / 2
     // A new mood lands with a little squash, then the cat just breathes.
     const pop = age < .32 ? Math.sin(age / .32 * Math.PI * 2) * (1 - age / .32) : 0
@@ -131,17 +132,19 @@ function makeTable(pen, game) {
     if (mood === 'win') sy += .018 * Math.abs(Math.sin(clock * 11))
     if (mood === 'liar') x += 3 * Math.sin(clock * 47) * Math.max(0, 1 - age)
     if (mood === 'yuck' || mood === 'tell') x += 1.6 * Math.sin(clock * 38)
-    const dark = newsNow(s) === DARK && s.phase !== REVEAL && s.phase !== TALLY ? .2 : 1
+    const dark = isDark(s) ? .13 : 1
     pen.put(name + '/' + frame, x, p.oy + p.h, { ax: (foot - p.ox) / p.w, ay: 1, sy, sx: 1 + .05 * pop, lean, turn, tint: [dark, dark, dark * 1.15] })
-    if (dark < 1 && Math.sin(clock * .9 + id * 2) > -.96) eyes(name, id)
+    if (dark < 1 && c.blink > 0) eyes(name, foot, sy)
   }
   // Lights out: only the eyes are left.
-  function eyes(name, id) {
-    const p = pen.find(name + '/calm')
+  function eyes(name, foot, sy) {
+    const p = pen.find(name + '/eyes'), base = pen.find(name + '/calm')
     if (!p) return
-    const x = p.ox + p.w / 2, y = p.oy + p.h * .3
-    for (const side of [-1, 1]) pen.put('soft/spot', x + side * 34, y, { scale: .34, sx: 1.2, tint: [1, .92, .35], add: true })
+    const floor = base.oy + base.h, y = floor + (p.oy + p.h / 2 - floor) * sy
+    pen.put('soft/spot', p.ox + p.w / 2, y, { sx: p.w / 60, sy: p.h / 44, tint: [1, .85, .3], alpha: .32, add: true })
+    pen.put(name + '/eyes', p.ox + p.w / 2, y, { sy })
   }
+  const isDark = s => newsNow(s) === DARK && game.phase === 'play' && (s.phase === SERVE || s.phase === JUDGE || s.phase === PACK)
 
   // Where the dish of a cat stands at this moment, and how big it is.
   function dishAt(s, id) {
@@ -171,7 +174,7 @@ function makeTable(pen, game) {
     const at = dishAt(s, id)
     if (!at) return
     let [x, y, k] = at, turn = 0, lift = 0, tilt = 0, open = false
-    const mine = id === game.seat, kind = mine ? 'mine' : sides[slotOf(id)], active = s.seller === id && s.phase >= SERVE && s.phase <= REVEAL, t = s.clock / second
+    const mine = id === game.seat, kind = mine ? 'mine' : sides[slotOf(id)], dim = isDark(s) && s.seller !== id && !mine ? [.3, .28, .36] : null, active = s.seller === id && s.phase >= SERVE && s.phase <= REVEAL, t = s.clock / second
     const thing = mine && s.phase === PACK ? s.cats[id].ice[s.cats[id].pick] : s.dish.thing
     pen.put('soft/spot', x, y - 14 * k, { sx: 3.5 * k, sy: .62 * k, tint: [0, 0, 0], alpha: .62 })
     if (act && active && s.phase === JUDGE && !mine) {
@@ -191,7 +194,7 @@ function makeTable(pen, game) {
     // Our own lid stays up a crack, so only we see what's under it.
     const peek = mine && !open && (s.phase === SERVE || s.phase === JUDGE || s.phase === REVEAL && s.clock < .7 * second)
     if (peek) tilt = -.4 - .02 * Math.sin(clock * 2)
-    if (!open && !peek && !tilt && !lift && !(mine && s.phase === PACK && !s.cats[id].ready)) return void pen.put('dish/' + kind, x, y, { ay: 1, scale: k, turn })
+    if (!open && !peek && !tilt && !lift && !(mine && s.phase === PACK && !s.cats[id].ready)) return void pen.put('dish/' + kind, x, y, { ay: 1, scale: k, turn, tint: dim })
     const plate = pen.find('plate/' + kind), lid = pen.find('lid/' + kind)
     if (!plate || !lid) return void pen.put('dish/' + kind, x, y, { ay: 1, scale: k, turn })
     pen.put('plate/' + kind, x, y, { ay: 1, scale: k, turn })
