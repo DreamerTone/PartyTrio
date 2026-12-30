@@ -1,3 +1,3 @@
 # Job 39 in progress
 
-[River · floating](look/fishy-business/calm/river/floating.png) — 10 floating lanterns and 12 lily groups. The game supplies all the reflections.
+[River · boats-1](look/fishy-business/calm/river/boats-1.png) — Nine whole boats including the jars at right. The left stall keeper has a complete hull.
