@@ -1,3 +1,3 @@
 # Job 39 in progress
 
-[Catfish · cats-2](look/fishy-business/calm/catfish/cats-2.png) — The second pose raises the goods and waving paw. Feet stay put.
+[Catfish · cats-3](look/fishy-business/calm/catfish/cats-3.png) — All three poses keep the same seven villagers in place. The basket carriers follow.
