@@ -1,2 +1,4 @@
-# Job 40 in progress
-- 5/6 — [Boards](look/fishy-business/calm/things/boards.png) are ready alongside the signs and dishes. All four recesses, the clips, pencil and bookmark stay in place. The paper and wood are plain.
+# Job 40 done
+- All six [sheets](look/fishy-business/calm/things/) are ready. Each dish, lid and plate shares its finish.
+- The wood and paper are plain, the ice is chunkier and the title keeps its lettering. I checked all twelve badges at 24 px.
+- Every silhouette matches its guide pixel for pixel. All sheets are 1536 × 1024 with solid 2 × 2 blocks and an exact #FF00FF key.
