@@ -53,8 +53,20 @@ def clean(rgba, f, k=26, sr=24, line=True, at=(0, 0), calm=3.5):
         out[edge, :3] = (out[edge, :3] * .2 + INK * .8).astype(np.uint8)
     return out, (int(x0), int(y0))
 
+def calmer(pieces, name):
+    """Lids, signs and boards that were painted over with quieter surfaces, exactly in place on their guides."""
+    places = json.load(open(ROOT + '/docs/look/fishy-business/new/calm/places.json'))
+    for sheet, (z, bookname, keys) in SHEETS_TO_CALM.items():
+        path = f'{CALM}things/{sheet}.png'
+        if bookname != name or not os.path.exists(path): continue
+        q = keyed(path); print(' ', sheet, 'painted over')
+        for key in keys:
+            if key not in pieces: continue
+            x, y, w, h, s = places[sheet][key]; p = q[y:y + h * z, x:x + w * z]
+            pieces[key] = [(p[::z, ::z].copy() if abs(t - s) < .006 else clean(p.copy(), z * s / t, 18, 14, False, calm=2)[0], t, *rest) for _, t, *rest in pieces[key]]
 def pack(pieces, name, width=1024):
     """pieces: name -> list of (picture, size it is made for, x, y, painted width, painted height)."""
+    if name in ('alley', 'river', 'catfish', 'common'): calmer(pieces, name)
     todo = sorted(((key, i, p[0]) for key, list_ in pieces.items() for i, p in enumerate(list_)), key=lambda t: (-t[2].shape[0], -t[2].shape[1])); sheets, info = [], {}
     x = y = row = 0; sheet = np.zeros((width, width, 4), np.uint8); used = 0
     for key, i, im in todo:
@@ -79,8 +91,8 @@ def cats():
         for key in book(place)['pieces']:
             if key.endswith('/eyes'): continue
             q, ox, oy = piece(place, key); h, w = q.shape[:2]; who = key.split('/')[0]
-            if who == 'fish': p, (x, y) = clean(q, G, 30, 26, False, (ox, oy)); out[key] = [(p, 1, x * G, y * G, p.shape[1] * G, p.shape[0] * G)]
-            elif who in ('dish', 'plate', 'lid'): out[key] = [(clean(q, G / s, 16, 26)[0], s, ox, oy, w, h) for s in sorted({1., 1.16, *([.72] if who != 'dish' else [])})]
+            if who == 'fish': continue    # his face comes with the lake now
+            if who in ('dish', 'plate', 'lid'): out[key] = [(clean(q, G / s, 16, 26)[0], s, ox, oy, w, h) for s in sorted({1., 1.16, *([.72] if who != 'dish' else [])})]
             else: p, (x, y) = clean(q, G, 26, 24, 'cut', (ox, oy)); out[key] = [(p, 1, x * G, y * G, p.shape[1] * G, p.shape[0] * G)]
         # The eyes that glow in the dark are the eyes of the straight face, to the pixel.
         for key in book(place)['pieces']:
