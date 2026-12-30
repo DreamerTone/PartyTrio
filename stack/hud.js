@@ -26,10 +26,12 @@ function makeHud(f, controls, game, place, audio) {
   function pay(e, time) {
     const n = Math.min(12, e.value)
     const name = guestNames[game.s.guests[e.id].kind]
-    const y = e.y - atlas[name + '/happy'][5] - 7
+    const near = closeup.on && closeup.purse()
+    const x = near ? near.x - f.margin : e.x, y = near ? near.y - f.rise : e.y - atlas[name + '/happy'][5] - 7
+    if (closeup.on && e.id !== game.s.cooks[game.seat].seat) return
     for (let i = 0; i < n; i++) {
       const value = Math.floor((i + 1) * e.value / n) - Math.floor(i * e.value / n)
-      flights.push({ x: e.x, y, start: time + .7 + i * gap, i, value })
+      flights.push({ x, y, start: time + .7 + i * gap, i, value })
     }
     flights.sort((a, b) => a.start - b.start)
   }

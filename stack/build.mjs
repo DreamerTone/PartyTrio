@@ -11,7 +11,7 @@ const source = [
   ...['stage', 'food', 'tower', 'grill', 'guests', 'tortoise', 'gifts', 'stations', 'hands', 'hint', 'kitchen'].map(name => read('rules/' + name + '.js')),
   read('tutor.js'),
   read('../game/screen.js'),
-  ...['picture', 'gl', 'render', 'day', 'place', 'guests', 'cast', 'air', 'controls', 'tray', 'gamepads', 'sync', 'room', 'hud', 'game', 'audio', 'weather', 'loop'].map(name => read(name + '.js'))
+  ...['picture', 'gl', 'render', 'day', 'place', 'guests', 'cast', 'closeup', 'air', 'controls', 'tray', 'gamepads', 'sync', 'room', 'hud', 'game', 'audio', 'weather', 'loop'].map(name => read(name + '.js'))
 ].join('\n\n')
 // Match the physical launch images to iOS screen dimensions in CSS pixels.
 const launch = readdirSync(new URL('art/launch/', import.meta.url)).filter(name => name.endsWith('.png')).sort().map(name => {

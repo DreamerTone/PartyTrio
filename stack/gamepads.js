@@ -26,6 +26,7 @@ function makeGamepads(inputs, game, unlock) {
   // Rows run from the tray up to the shelf. The plate and its guest
   // share a tap. A visiting bird can be reached above its burger.
   function targets(s) {
+    if (closeup.on) return closeup.targets(s)
     const rows = [[], [], []]
     const put = (row, what, which, x, y) => rows[row].push({ what, which, x, y })
     const world = (row, what, i, x, y) => put(row, what, i, x + picture.margin, y + picture.rise)
@@ -38,7 +39,6 @@ function makeGamepads(inputs, game, unlock) {
         put(0, hand.toss, i, p.x, p.y)
       })
       s.grill.forEach((g, i) => { if (g.open) world(1, hand.turn, i, g.x, g.y - 24) })
-      s.warm.forEach((w, i) => { if (w.kind) world(2, hand.turn, 3 + i, w.x, w.y - 9) })
       s.guests.forEach((g, i) => { if (g.at === 'wait') world(1, hand.pat, i, s.plates[i].x, stage.floor - 26) })
       if (s.bird.at !== 'away') world(2, hand.shoo, 0, cast.birdAt.x, cast.birdAt.y - 15)
     }
@@ -73,7 +73,9 @@ function makeGamepads(inputs, game, unlock) {
         break
       }
       if (target.what !== hand.pat || target.which === seat) return
-    } else if (!(edges & 1)) return
+    } else if (edges & 12 && closeup.on) return void (closeup.panel = closeup.panel === 1 ? 6 : 1)
+    else if (!(edges & 1)) return
+    if (!target.what) return void (closeup.panel = target.which)
     if (target.what === hand.toss) tray.hop(target.which)
     if (!id) controls.send(target.what, target.which)
     else slot.queue.push(packHand(target.what, target.which))

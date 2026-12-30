@@ -8,7 +8,7 @@ function makeCast(f, place, guests, controls) {
   // The foxes only act out what has been tapped. Nothing ever waits for them.
   const foxes = [0, 1, 2].map(id => ({ id, x: 300 + 20 * id, goal: 300, facing: 1, face: 1, act: '', since: 0, until: 0, path: 0 }))
   const flips = [0, 1, 2].map(() => -9), served = [0, 1, 2].map(() => ({ since: -9, value: 0 }))
-  const cast = { hear, frame, foxes, cooks, stoves, warm, towers, gear, gifts, foods, bird, head, bubbles, birdAt: { x: 0, y: 0 }, fright: 0, chew: 0, yuck: false }
+  const cast = { hear, frame, foxes, cooks, stoves, towers, gear, gifts, foods, bird, head, bubbles, birdAt: { x: 0, y: 0 }, fright: 0, chew: 0, yuck: false }
   let now = 0, drawn = 0
   function frame(time) { now = time }
   const pulse = () => .22 + .2 * Math.sin(now * 9)
@@ -93,11 +93,11 @@ function makeCast(f, place, guests, controls) {
     }
   }
 
-  // ---------- the grill and the warm shelf
+  // ---------- the grill
   function stoves(s, time) {
     s.grill.forEach((g, i) => {
       if (!g.open) return
-      const t = doneness(s, g), black = isBurnt(g.kind), green = g.kind && !black && t >= gauge.green, lift = place.lift
+      const t = doneness(s, g), black = isBurnt(g.kind), green = g.kind && !black && !g.kept && t >= gauge.green, lift = place.lift
       f.shade(g.x, g.y - 1, 30, 4, .9)
       f.put('stove', g.x, g.y + lift)
       f.lamp(g.x, g.y - 16, 96, .5 + .5 * f.sky.lamps + .06 * Math.sin(time * 17 + i), 1, .5, .16)
@@ -112,23 +112,13 @@ function makeCast(f, place, guests, controls) {
       }
       const wisp = Math.floor(s.tick * 12 / second + i * 4) % 10
       if (wisp < 6) f.put('ui/steam' + wisp, g.x + 7 * Math.sin(time * 3 + g.x) + place.wind * wisp, y - 27 - air)
-      if (black) return
+      if (black || g.kept) return
       // The needle runs through pink, green and black, right on the edge of the deck.
       f.put('ui/gauge', g.x, g.y + 13 + lift, false, 1, green ? .12 + .1 * Math.sin(time * 9) : 0)
       f.put('ui/needle', g.x - 21 + 42 * Math.min(1, t), g.y + 9 + lift, false, 1)
       if (green && g.kind === RAW && !g.side) f.put('ui/icon/flip', g.x, y - 25 - Math.abs(Math.round(3 * Math.sin(time * 6))), false, 1)
     })
   }
-  function warm(s, time) {
-    s.warm.forEach((w, i) => {
-      if (!w.kind) return
-      f.shade(w.x, w.y + place.lift, 22, 3, .7)
-      f.put(foodNames[w.kind], w.x, w.y + place.lift, false, 0, wanted(s, s.cooks[game.seat].seat) === w.kind ? pulse() : 0)
-      const wisp = Math.floor(time * 7 + i * 3) % 12
-      if (wisp < 6) f.put('ui/steam' + wisp, w.x + 5 * Math.sin(time * 2 + i), w.y - 22 + place.lift, false, 0, 0, .3)
-    })
-  }
-
   // ---------- the burgers
   function towers(s, time) {
     s.plates.forEach((p, i) => {
@@ -166,7 +156,6 @@ function makeCast(f, place, guests, controls) {
   function from(s, o) {
     if (o.from === 'tray') { const p = tray.spot(o.which); return { x: p.x - f.margin, y: p.y - f.rise } }
     if (o.from === 'grill') return { x: s.grill[o.which].x, y: stage.floor - 26 }
-    if (o.from === 'warm') return { x: s.warm[o.which].x, y: stage.shelf }
     if (o.from === 'tower') return towerTop(s.plates[o.which])
     return { x: o.x, y: o.y }
   }

@@ -2,7 +2,7 @@
 // Neither vendor is loaded until FRIENDS or a six-character invitation.
 function makeRoom(game, inputs, audio, paper) {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-  const prefix = 'partytrio-stack-v2-', version = 2
+  const prefix = 'partytrio-stack-v3-', version = 3
   const room = {
     status: '', seat: 0, people: inputs.map(Boolean), sync: null, qr: null, drop: 0,
     press, frame, local, available, entry, interrupt,
@@ -601,16 +601,15 @@ function makeRoom(game, inputs, audio, paper) {
     return s.cooks.every((c, i) => c.id === i && index(c.seat, s.guests) && ingredient(c.hold) &&
       count(c.x) && c.x < 1024 && count(c.y) && c.y < 512) &&
       s.foods.every(f => ingredient(f.kind) && player(f.by) && player(f.seat) && f.time > 0 &&
-        ['','tray','grill','warm','tower','hand'].includes(f.from) &&
+        ['','tray','grill','tower','hand'].includes(f.from) &&
         index(f.which, f.from === 'tray' ? s.tray : s.plates) &&
         (f.at === 'fall' || f.at === 'toss' || (!f.kind && !f.at))) &&
       s.plates.every((p, i) => p.x === stage.seats[i].plate && layers(p.kinds, p.count) &&
         (p.wrong === -1 || (count(p.wrong) && p.wrong < p.count))) &&
       s.guests.every(g => index(g.kind, manners) && layers(g.order, g.size) &&
         ['gone','wait','eat','storm'].includes(g.at) && (g.at !== 'wait' || g.size >= 3)) &&
-      s.grill.every(g => player(g.by) && (!g.kind || isRaw(g.kind) || isBurnt(g.kind)) &&
-        count(g.ticks) && (g.side === 0 || g.side === 1)) &&
-      s.warm.every(w => !w.kind || grilled.some(r => r[1] === w.kind)) &&
+      s.grill.every(g => player(g.by) && (!g.kind || (g.kept ? grilled.some(r => r[1] === g.kind) : isRaw(g.kind) || isBurnt(g.kind))) &&
+        g.kept >= 0 && g.kept <= 1 && count(g.ticks) && (g.side === 0 || g.side === 1)) &&
       s.gear.every(n => n === 0 || n === 1) && s.gifts.every(g => index(g.kind, s.gear)) &&
       index(s.bird.seat, s.plates) && ['away','come','peck'].includes(s.bird.at) &&
       ['walk','stop','hungry','happy','cross'].includes(t.at) && ingredient(t.wish) &&

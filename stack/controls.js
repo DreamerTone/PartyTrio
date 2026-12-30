@@ -43,8 +43,6 @@ function makeControls() {
     if (s.bird.at !== 'away' && near(cast.birdAt.x, cast.birdAt.y - 18, 30, 30)) return [hand.shoo, 0]
     let i = s.grill.findIndex(g => g.open && near(g.x, g.y - 16, 28, 42))
     if (i >= 0) return [hand.turn, i]
-    i = s.warm.findIndex(w => w.kind && near(w.x, w.y - 6, 23, 22))
-    if (i >= 0) return [hand.turn, 3 + i]
     i = stage.seats.findIndex((seat, k) => s.guests[k].at === 'wait' && x > seat.plate - 36 && x < seat.guest + 32 && y > 60 && y < stage.floor + 16)
     return i >= 0 ? [hand.pat, i] : null
   }
@@ -63,34 +61,56 @@ function makeControls() {
       return
     }
     if (!state.playing) return
-    const { s } = game, i = tray.at(p.x, p.y)
-    if (i >= 0) {
-      fingers.set(e.pointerId, { which: i, from: p, lift: e.pointerType === 'touch' ? 30 : 6, drag: false })
-      state.pressed = i
+    const { s } = game, lift = e.pointerType === 'touch' ? 34 : 6
+    const hold = more => {
+      fingers.set(e.pointerId, { ...more, from: p, lift, moving: false })
+      state.pressed = more.id
+    }
+    if (closeup.on) {
+      const hit = closeup.at(s, p.x, p.y)
+      if (hit?.panel) flip(hit.panel)
+      else if (hit?.now) send(...hit.now)
+      else if (hit) hold({ tap: hit.tap, pull: hit.drag, id: hit.id })
       return
     }
+    const i = tray.at(p.x, p.y)
+    if (i >= 0) return hold({ tap: [hand.toss, i], pull: [hand.take, i, s.tray[i]], id: i })
     const w = inWorld(p), hit = target(s, w.x, w.y)
     if (hit) send(...hit)
   })
+  // Alone, the grill and the bowls share the screen.
+  function flip(panel = closeup.panel === 1 ? 6 : 1) {
+    if (stationsOf(game.s, game.seat) !== 7 || closeup.panel === panel) return
+    closeup.panel = panel
+    audio.play('grab', 480, -27, panel === 1 ? 1 : 1.25)
+    state.idle = 0
+  }
+  state.flip = flip
+  function carry(finger, p) {
+    const d = state.drag
+    d.gx = p.x
+    d.gy = p.y - finger.lift
+    const w = closeup.on ? closeup.toKitchen(d.gx, d.gy) : inWorld({ x: d.gx, y: d.gy })
+    d.x = w.x
+    d.y = Math.max(0, w.y)
+  }
   addEventListener('pointermove', e => {
     const p = here(e), finger = fingers.get(e.pointerId)
     state.idle = 0
     if (e.pointerId === signId) state.down = onSign(e) === state.down || !state.down ? onSign(e) ?? '' : ''
     if (!finger) return
-    if (!finger.drag) {
+    if (!finger.moving) {
       if (state.drag || Math.hypot(p.x - finger.from.x, p.y - finger.from.y) < 8) return
-      finger.drag = true
+      finger.moving = true
       state.pressed = -1
-      state.drag = { which: finger.which, kind: game.s.tray[finger.which], x: 0, y: 0 }
-      const w = inWorld(p)
-      send(hand.take, finger.which, w.x, w.y - finger.lift)
+      state.drag = { id: finger.id, which: finger.id, kind: finger.pull[2], x: 0, y: 0, gx: 0, gy: 0 }
+      carry(finger, p)
+      send(finger.pull[0], finger.pull[1], state.drag.x, state.drag.y)
     }
-    const w = inWorld(p)
-    state.drag.x = w.x
-    state.drag.y = w.y - finger.lift
+    carry(finger, p)
     if (e.timeStamp - moved < 60) return
     moved = e.timeStamp
-    send(hand.move, 0, state.drag.x, Math.max(0, state.drag.y))
+    send(hand.move, 0, state.drag.x, state.drag.y)
   })
   function release(e) {
     if (e.pointerId === signId) {
@@ -103,15 +123,15 @@ function makeControls() {
     const finger = fingers.get(e.pointerId)
     if (!finger) return
     fingers.delete(e.pointerId)
-    if (state.pressed === finger.which) state.pressed = -1
-    if (finger.drag) {
-      if (state.drag) send(hand.drop, 0, state.drag.x, Math.max(0, state.drag.y))
+    if (state.pressed === finger.id) state.pressed = -1
+    if (finger.moving) {
+      if (state.drag) send(hand.drop, 0, state.drag.x, state.drag.y)
       state.drag = null
       return
     }
     if (e.type !== 'pointerup') return
-    tray.hop(finger.which)
-    send(hand.toss, finger.which)
+    if (typeof finger.id === 'number') tray.hop(finger.id)
+    send(...finger.tap)
   }
   for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) addEventListener(name, release)
   function tick(seconds) {
@@ -119,9 +139,9 @@ function makeControls() {
     canvas.style.cursor = state.mode === 'key' && state.playing ? 'none' : state.drag ? 'grabbing' : ''
   }
 
-  // Numbers for the tray, Q W E for the grill, Y X C (or Z X C) for the warm
-  // shelf, A S D or the arrows for the guests.
-  const keys = { KeyQ: [hand.turn, 0], KeyW: [hand.turn, 1], KeyE: [hand.turn, 2], KeyZ: [hand.turn, 3], KeyX: [hand.turn, 4], KeyC: [hand.turn, 5], KeyA: [hand.pat, 0], KeyS: [hand.pat, 1], KeyD: [hand.pat, 2] }
+  // Numbers for the foods, Q W E for the grill, A S D or the arrows for the
+  // guests, Tab to switch between grill and bowls.
+  const keys = { KeyQ: [hand.turn, 0], KeyW: [hand.turn, 1], KeyE: [hand.turn, 2], KeyA: [hand.pat, 0], KeyS: [hand.pat, 1], KeyD: [hand.pat, 2] }
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.repeat || state.paused) return
     if (!state.playing) {
@@ -130,18 +150,25 @@ function makeControls() {
     }
     const { s, seat } = game, digit = /^(Digit|Numpad)(\d)$/.exec(e.code)
     let act = keys[e.code]
+    if (act?.[0] === hand.turn) flip(1)
     if (digit) {
       const i = (+digit[2] + 9) % 10
       if (s.choosing && i < 3) act = [hand.choose, i]
       else if (s.tray[i]) {
         tray.hop(i)
         act = [hand.toss, i]
+        flip(isRaw(s.tray[i]) ? 1 : 6)
       }
     }
     if (e.code === 'Space' || e.code === 'ArrowDown') act = s.bird.at === 'away' ? [hand.pat, s.cooks[seat].seat] : [hand.shoo, 0]
     if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
       const way = e.code === 'ArrowLeft' ? -1 : 1
       for (let i = s.cooks[seat].seat + way; i >= 0 && i < 3 && !act; i += way) if (s.guests[i].at === 'wait') act = [hand.pat, i]
+    }
+    if (e.code === 'Tab' || e.code === 'ArrowUp') {
+      e.preventDefault()
+      state.mode = 'key'
+      return closeup.on && flip()
     }
     if (!act) return
     e.preventDefault()

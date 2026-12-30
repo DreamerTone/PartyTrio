@@ -198,8 +198,46 @@ def moon():
     for j in range(2*r):
         for i in range(2*r): c=np.bincount(b[j,i],minlength=5); o[j,i]=C[c[1:].argmax()+1] if c[0]<32 else C[0]
     pieces['moon']=(Image.fromarray(o),r,r,dict(flat=True))
+def close():                # everything the close-up needs, two or three times as big. Until a sheet is painted, the small piece is enlarged
+    from big import twice, thrice; import bigguides as G
+    have=lambda n: os.path.exists(LOOK+f'big/painted-{n}.png')
+    def grow(n,k,to): im,ax,ay,o=pieces[n]; add(to,(thrice if k==3 else twice)(im),ax*k+k//2,ay*k)
+    for sheet,names,cols,ch,oy in (('foods-1',G.FOODS1,3,66,58),('foods-2',G.FOODS2,2,82,72)):
+        if have(sheet):
+            for i,part,im,ax,ay in frames('big',sheet,cols,-(-len(names)//cols),190,ch,95,oy,k=80)[0]: add('big/'+names[i],im,ax,ay)
+        else:
+            for n in names: grow('food/'+n,3,'big/'+n)
+        for n in names: grow('food/'+n,2,'mid/'+n)
+    for g in G.GUESTS:
+        if have('guest-'+g):
+            for i,part,im,ax,ay in frames('big','guest-'+g,3,3,160,152,80,144,k=64)[0]: add(f'mid/{g}/{G.MOODS[i]}',im,ax,ay)
+        else:
+            for m in G.MOODS: grow(f'{g}/{m}',2,f'mid/{g}/{m}')
+    for sheet,names in G.FOXES.items():
+        done={i:(im,ax,ay) for i,part,im,ax,ay in frames('big','fox-'+sheet,3,3,160,160,80,146,k=64)[0]} if have('fox-'+sheet) else {}
+        for i,n in enumerate(names):
+            for k,c in enumerate((None,(92,182,78),(66,132,226))):
+                if i not in done: grow(f'fox{k}/{n}',2,f'mid/fox{k}/{n}'); continue
+                im,ax,ay=done[i]
+                if k:       # red cloth where the small fox has his scarf
+                    A_,B_=[np.asarray(twice(pieces[f'fox{q}/{n}'][0])).astype(int) for q in (0,1)]; sx,sy=pieces[f'fox0/{n}'][1]*2+1,pieces[f'fox0/{n}'][2]*2; near=nd.distance_transform_edt(~(np.abs(A_-B_).sum(2)>0)); a=np.asarray(im).astype(float).copy(); m=a[...,3]>0; h=np.zeros(m.shape); q=h.copy(); v=h.copy(); h[m],q[m],v[m]=hsv(a[m,:3]); red=m&((h<.035)|(h>.95))&(q>.5)&(v>40)
+                    y,x=np.indices(m.shape); yy=(y-round(ay)+round(sy)).clip(0,near.shape[0]-1); xx=(x-round(ax)+round(sx)).clip(0,near.shape[1]-1); red&=near[yy,xx]<=4; a[red,:3]=(np.array(c)[None]*(v[red]/232.)[:,None]).clip(0,255); im=Image.fromarray(a.round().astype(np.uint8))
+                add(f'mid/fox{k}/{n}',im,ax,ay)
+    for n,to in (('ui/gauge','gauge'),('ui/needle','needle'),('ui/icon/flip','icon/flip'),('ui/cross','cross'),('ui/bang','bang'),('food/pick','pick'),*[(f'ui/medal/{a}-{b}',f'medal/{a}-{b}') for a in ('time','fire','tower') for b in ('gold','silver','bronze')],*[(f'bird/{b}',f'bird/{b}') for b in ('stand','look','run0','run1','run2','run3','peck')]): grow(n,2,'mid/'+to)
+    K=json.load(open(HERE+'big-kitchen.json')); im,done=layer('big','kitchen',k=72); a=np.asarray(im)
+    for n,(x,y,w,h) in K.items():
+        q=Image.fromarray(a[y:y+h,x:x+w])
+        if n=='ticket':
+            q=np.asarray(q); m=q[:,w//2,3]>0; t0=int(np.argmax(m)); q=q[t0:]; H_=q.shape[0]
+            for part,r in (('top',q[:24]),('row',q[H_//2:H_//2+1]),('end',q[-10:])): pieces['big/ticket-'+part]=(Image.fromarray(r),0,0,dict(flat=True))
+            continue
+        add('big/'+n,q,*((w//2,h//2) if n.startswith('sign') else (w//2,h) if n=='stove' else (0,0)),**({} if n in ('stove','bowl') else dict(flat=True)))
 def dot():                  # the dotted line under food that hangs at a finger
     im=np.zeros((4,4,4),np.uint8); im[:]=(38,20,28,255); im[1:3,1:3]=(255,240,200,255); im[0,0]=im[0,3]=im[3,0]=im[3,3]=0; add('ui/drop',Image.fromarray(im),2,2,flat=True)
+    t=np.zeros((9,7,4),np.uint8)
+    for y in range(9):
+        w=min(y,8-y)+1; t[y,:min(7,w+2)]=(38,20,28,255); t[y,1:min(6,w+1)]=(226,66,52,255) if 0<y<8 else (38,20,28,255)
+    add('ui/tick',Image.fromarray(t),0,4,flat=True)
 def loading():              # a burger that grows while the pictures arrive, nine steps side by side
     order=[('plate',5),('heel',9),('patty',10),('cheese',3),('lettuce',5),('tomato',6),('onion',5),('pickle',4),('crown',0)]; W,H=72,70; o=Image.new('RGBA',(9*W,H))
     for k in range(9):
@@ -207,7 +245,7 @@ def loading():              # a burger that grows while the pictures arrive, nin
         for n,h in order[:k+1]: im,ax,ay=pieces['food/'+n][:3]; o.alpha_composite(im,(int(k*W+W//2-ax),int(y-ay))); y-=h
     o.save(OUT+'loading.png',optimize=True)
 def build():
-    cast(); food(); place(); tortoise(); land(); signs(); moon(); ui(); small(); arrows(); dot(); loading()
+    cast(); food(); place(); tortoise(); land(); signs(); moon(); ui(); small(); arrows(); dot(); loading(); close()
     # tall ones first, onto shelves
     W=2048; order=sorted(pieces,key=lambda n:(-pieces[n][0].height,-pieces[n][0].width)); shelves=[]; at={}
     for n in order:

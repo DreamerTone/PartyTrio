@@ -8,7 +8,7 @@ function makeTutor() {
   try { tutor.known = JSON.parse(localStorage.getItem('stack-taps')) ?? {} } catch {}
 
   const lesson = (s, h) => h.what === hand.toss ? s.tortoise.at === 'hungry' ? 'feed' : isRaw(s.tray[h.which]) ? 'raw' : s.tray[h.which] === CROWN ? 'crown' : 'toss' :
-    h.what === hand.turn ? h.which > 2 ? 'warm' : !s.grill[h.which].kind || isBurnt(s.grill[h.which].kind) || lastSide(s.grill[h.which]) ? 'off' : 'flip' : h.what === hand.pat ? s.plates[h.which].wrong >= 0 ? 'wrong' : 'pat' : h.what === hand.choose ? 'choose' : 'shoo'
+    h.what === hand.turn ? s.grill[h.which].kept ? 'off' : !s.grill[h.which].kind || isBurnt(s.grill[h.which].kind) || lastSide(s.grill[h.which]) ? 'off' : 'flip' : h.what === hand.pat ? s.plates[h.which].wrong >= 0 ? 'wrong' : 'pat' : h.what === hand.choose ? 'choose' : 'shoo'
   function reset() {
     tutor.shown = thought = idle = 0
     tutor.now = null
@@ -27,9 +27,10 @@ function makeTutor() {
 
   // Where the tip of the arrow goes, on the glass.
   function spot(s, { what, which }) {
+    if (closeup.on) return closeup.spot(s, { what, which })
     const at = (x, y) => [x + picture.margin, y + picture.rise + place.lift]
     if (what === hand.toss) { const p = tray.spot(which); return [p.x, p.y - 17] }
-    if (what === hand.turn) return which < 3 ? at(s.grill[which].x, stage.floor - 46) : at(s.warm[which - 3].x, stage.shelf - 16)
+    if (what === hand.turn) return at(s.grill[which].x, stage.floor - 46)
     if (what === hand.pat) { const p = s.plates[which], top = towerTop(p); return at(top.x, top.y - 18) }
     if (what === hand.choose) { const g = s.gifts[which]; return at(g.x, g.y - 72) }
     return at(cast.birdAt.x, cast.birdAt.y - 44)
@@ -42,13 +43,16 @@ function makeTutor() {
       const h = hint(s, id)
       tutor.now = h && { ...h }
     }
-    const h = tutor.now, needed = h && !controls.drag && ((tutor.known[lesson(s, h)] ?? 0) < 3 || idle > 5)
+    const h = tutor.now
+    let needed = h && !controls.drag && ((tutor.known[lesson(s, h)] ?? 0) < 3 || idle > 5)
     if (h?.what === hand.choose && needed) {
       for (const g of s.gifts) if (g.kind) point(g.x + picture.margin, g.y - 72 + picture.rise, time + g.x, 1)
       return
     }
+    const goal = needed && spot(s, h)
+    needed = !!goal
     if (needed) {
-      const [x, y] = spot(s, h), far = Math.hypot(x - tutor.x, y - tutor.y) > 200
+      const [x, y] = goal, far = Math.hypot(x - tutor.x, y - tutor.y) > 200
       if (tutor.shown < .05 || far) [tutor.x, tutor.y] = [x, y]
       const ease = Math.min(1, seconds * 16)
       tutor.x += (x - tutor.x) * ease

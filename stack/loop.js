@@ -20,9 +20,9 @@ const gl = canvas.getContext('webgl2', { alpha: false, depth: false, stencil: fa
 let render = makeRenderer(gl, ...art)
 const picture = makePicture(), day = makeDay(), place = makePlace(picture), air = makeAir(picture, place)
 const budget = makeFrameBudget(), controls = makeControls(), tray = makeTray(picture, controls), stayAwake = matchWakeLock()
-const guests = makeGuests(picture, place, controls), cast = makeCast(picture, place, guests, controls), tutor = makeTutor()
+const guests = makeGuests(picture, place, controls), cast = makeCast(picture, place, guests, controls), tutor = makeTutor(), closeup = makeCloseup(picture, place, controls, cast)
 const audio = makeAudio(interrupt), weather = makeWeather(picture, place, day, audio)
-const game = makeGame(controls, { start: () => { guests.reset(); hud.reset(); tutor.reset(); pads.reset(); enterLandscape() }, over: () => audio.play('over', 320, -15, 1, .4) })
+const game = makeGame(controls, { start: () => { guests.reset(); hud.reset(); tutor.reset(); pads.reset(); closeup.reset(); enterLandscape() }, over: () => audio.play('over', 320, -15, 1, .4) })
 const room = game.room = makeRoom(game, game.inputs, audio, art[0])
 const pads = makeGamepads(game.inputs, game, () => audio.unlock())
 controls.did = tutor.did
@@ -105,7 +105,10 @@ document.addEventListener('gesturestart', e => e.preventDefault(), { passive: fa
 
 function hear(s, e) {
   cast.hear(s, e, clock)
-  air.hear(s, e)
+  closeup.hear(s, e)
+  // From close up, only what happens on this screen throws sparks.
+  const at = closeup.on ? closeup.place(s, e) : e
+  if (at) air.hear(s, { ...e, x: at.x, y: at.y })
   if (game.phase === 'title') return
   audio.hear(s, e, e.type === 'stack' || e.type === 'perfect' ? s.plates[e.id].count : 0)
   hud.hear(e, clock)
@@ -132,6 +135,7 @@ function advance(seconds) {
   quality += clamp(budget.level - quality, -2 * seconds, 2 * seconds)
   place.update(game.s, seconds, quality)
   guests.update(game.s, clock, game.phase === 'over' ? game.age : 0)
+  closeup.update(game.s, clock, seconds)
   hud.update(clock)
   weather.update(game.s, seconds, quality)
   air.update(game.s, seconds, quality)
@@ -140,19 +144,13 @@ function advance(seconds) {
   stayAwake(game.phase === 'play')
 }
 
-function draw(seconds = 0) {
-  const f = picture, { s, seat } = game
-  f.begin(canvas.width, canvas.height, Math.round(camera.y))
-  f.time = clock
-  f.shakeX = Math.round(3 * camera.shake * Math.sin(clock * 71))
-  f.shakeY = Math.round(2 * camera.shake * Math.sin(clock * 93))
-  f.red = s.angry && hud.crack < .6 && game.phase !== 'title' ? 1 - hud.crack / .6 : 0
+// The whole tortoise with everything on its back.
+function wide(s, seat) {
+  const f = picture
   place.behind(clock)
   place.below(s, clock, () => cast.head(s, clock))
-  cast.frame(clock)
   place.shack(s, clock)
   air.behindFood()
-  cast.warm(s, clock)
   cast.cooks(s)
   cast.gear(s, clock)
   cast.stoves(s, clock)
@@ -175,6 +173,24 @@ function draw(seconds = 0) {
   f.inWorld()
   cast.held(s, seat)
   f.onGlass()
+}
+
+function draw(seconds = 0) {
+  const f = picture, { s, seat } = game
+  f.begin(canvas.width, canvas.height, Math.round(camera.y))
+  f.time = clock
+  f.shakeX = Math.round(3 * camera.shake * Math.sin(clock * 71))
+  f.shakeY = Math.round(2 * camera.shake * Math.sin(clock * 93))
+  f.red = s.angry && hud.crack < .6 && game.phase !== 'title' ? 1 - hud.crack / .6 : 0
+  cast.frame(clock)
+  if (closeup.on) {
+    place.behind(clock)
+    weather.things()
+    weather.draw()
+    closeup.draw(s, clock)
+  } else wide(s, seat)
+  f.onGlass()
+  closeup.cover()
   if (game.phase === 'play') tutor.draw(s, seat, clock, seconds)
   if (game.phase === 'play') pads.draw(f, s)
   hud.draw(s, clock, seconds)

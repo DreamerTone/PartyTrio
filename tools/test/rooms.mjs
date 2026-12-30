@@ -88,7 +88,7 @@ try {
   await shot(out + '/room.png')
   const invite = host.url(), code = new URL(invite).hash.slice(1)
   assert.match(code, /^[A-Z2-9]{6}$/)
-  assert(peers.has('partytrio-stack-v2-' + code))
+  assert(peers.has('partytrio-stack-v3-' + code))
   await tap(host, 'share')
   assert.equal(await host.evaluate(() => shared), invite)
   const green = await open(invite)

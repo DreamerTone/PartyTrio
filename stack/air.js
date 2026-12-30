@@ -52,7 +52,7 @@ function makeAir(f, place) {
         for (let i = 0; i < 8; i++) {
           const angle = i * Math.PI / 4 + .18 * age
           const k = Math.floor((age - (i % 2) * .085) * 10)
-          if (k >= 0 && k < 4) f.put('ui/burst' + k, p.x + radius * Math.cos(angle), p.y + place.lift + radius * Math.sin(angle))
+          if (k >= 0 && k < 4) f.put('ui/burst' + k, p.x + radius * Math.cos(angle), p.y + (closeup.on ? 0 : place.lift) + radius * Math.sin(angle))
         }
       } else if (p.name === 'love') {
         const start = Math.max(50 - f.dy, p.y)
@@ -130,7 +130,7 @@ function makeAir(f, place) {
       c.vy += 620 * seconds
       c.x += (c.vx + wind * .3) * seconds
       c.y += c.vy * seconds
-      const floor = c.x > stage.edge[0] - 8 && c.x < stage.edge[1] + 8 && c.y < stage.floor + 12 ? stage.floor : feet
+      const floor = closeup.on ? closeup.base + 6 : c.x > stage.edge[0] - 8 && c.x < stage.edge[1] + 8 && c.y < stage.floor + 12 ? stage.floor : feet
       if (c.y >= floor && c.vy > 0) {
         c.y = floor
         c.vy *= -.35
@@ -139,8 +139,8 @@ function makeAir(f, place) {
       }
     }
     // Steam is painted at the stove. Dark smoke still drifts with the wind.
-    for (const g of s.grill) if (g.kind && g.ticks > 7.5 * second && Math.random() < seconds * (isBurnt(g.kind) ? 16 : 9)) steam(g.x, g.y - 34 + place.lift, isBurnt(g.kind) ? 1 : clamp((g.ticks / second - 7.5) / 3, 0, .8))
-    for (const g of s.grill) if (g.x && Math.random() < seconds * 3.4) add(g.x + roll(-14, 14), g.y - 24, roll(-6, 6), -roll(16, 42), roll(.7, 1.6), { r: 1, g: roll(.45, .75), b: .15, glow: .9, drag: .3, lit: false, wind: 1 })
+    if (!closeup.on) for (const g of s.grill) if (g.kind && g.ticks > 7.5 * second && Math.random() < seconds * (isBurnt(g.kind) ? 16 : 9)) steam(g.x, g.y - 34 + place.lift, isBurnt(g.kind) ? 1 : clamp((g.ticks / second - 7.5) / 3, 0, .8))
+    if (!closeup.on) for (const g of s.grill) if (g.x && Math.random() < seconds * 3.4) add(g.x + roll(-14, 14), g.y - 24, roll(-6, 6), -roll(16, 42), roll(.7, 1.6), { r: 1, g: roll(.45, .75), b: .15, glow: .9, drag: .3, lit: false, wind: 1 })
     // Sand in the wind, fireflies at night.
     const blow = Math.abs(place.wind)
     if (blow > .1) for (let n = blow * 150 * thin * seconds; n > Math.random(); n--) add(wind > 0 ? -f.margin - 10 : f.width - f.margin + 10, roll(120, 420), Math.sign(wind) * roll(280, 520), roll(-14, 14), 2.6, { w: Math.round(roll(2, 7)), r: 1, g: .86, b: .64, a: .75 })
@@ -163,5 +163,9 @@ function makeAir(f, place) {
       else f.speck(0, p.x, p.y, w, p.h, p.r * r, p.g * g, p.b * b, a, p.glow)
     }
   }
-  return { hear, update, behindFood, stainsAndCrumbs, draw, sparks, dust, steam, ring }
+  function clear() {
+    for (const p of specks) p.life = 0
+    crumbs.length = stains.length = effects.length = 0
+  }
+  return { hear, clear, update, behindFood, stainsAndCrumbs, draw, sparks, dust, steam, ring }
 }
