@@ -7,6 +7,7 @@ The owner wants detailed pixel art, few controls and almost no words. The old co
 ## Stack Shack
 
 - The owner picked `docs/look/stack-shack/3-tortoise-b.png`. Keep the tortoise from that picture. `tools/art/turtle_.py` cuts out its face, legs, shell and straps.
+- The owner wants the three foxes from that same picture. Match `docs/look/stack-shack/fox/model.png` for their pointed faces, happy closed eyes and orange paws. The six painted sheets use a red scarf. The packer makes the green and blue scarves.
 - Run `python3 tools/art/pack.py` for the art in `stack/art/`, then `node stack/build.mjs` for `stack-shack/index.html`. The painted signs, controls and effects are in `docs/look/stack-shack/ui/`.
 - `stack/rules/` runs the kitchen. `place.js` times dust to footfalls, `air.js` plays short effects behind the food and `cast.js` draws the stove, cooks and guests. Each order bar shows time left and turns yellow below half and red below a quarter.
 
