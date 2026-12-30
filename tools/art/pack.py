@@ -57,7 +57,7 @@ def cast():
     for sheet,names in FOX.items():
         R,done=frames('fox',sheet,4,2,84,94,42,84)
         for i,part,im,ax,ay in R:
-            add('fox0/'+names[i],im,ax,ay); green=recolour(kerchief(im,(92,182,78)),fur(lambda c,s,v:np.stack([v*.74,v*.52,v*.40],1)+c*.10)); blue=recolour(kerchief(im,(66,132,226)),fur(lambda c,s,v:np.stack([v*.98,v*.90,v*.74],1)*.92+c*.06)); add('fox1/'+names[i],green,ax,ay); add('fox2/'+names[i],blue,ax,ay)
+            for k,c in enumerate(((0,0,0),(92,182,78),(66,132,226))): add(f'fox{k}/'+names[i],kerchief(im,c) if k else im,ax,ay)     # same fur, only the scarf changes
     G=['lizard','armadillo','vulture','rabbit','snake','owl']; M=['wait','blink','cross','storm','happy','open','chew','hop']
     for s in range(3):
         for i,part,im,ax,ay in frames('guests','guests-%d'%(s+1),4,4,84,75,44,69)[0]: add(f'{G[2*s+i//8]}/{M[i%8]}',im,ax,ay)

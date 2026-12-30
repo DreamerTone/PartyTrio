@@ -23,7 +23,7 @@ From then on the lines in `AGENTS.md` about stopping after a job, leaving `main`
 - Check each painting: right number of poses, nothing touching, no shadow or ground, outlines closed, same size as the guide. Paint again up to three times.
 - Everything is painted once, in plain daylight. Sunset, night and lamps are done by `stack/shaders/light.frag`, never in the picture.
 - The tortoise is not a repaint. `tools/art/turtle_.py` cuts it out of `3-tortoise-b.png`, the picture the owner picked, pixel for pixel, because a repaint had lost its face, its legs and its straps and the owner noticed at once. That picture is exactly 2.4 of its pixels per game pixel. Whenever something from it is needed, cut it out like that instead of drawing it again. The files `tortoise/painted-*.png` are no longer used.
-- The other two foxes, the turned foods, the turned windmill and the swinging lanterns are made by `pack.py` from one painting.
+- The other two scarves, the turned foods, the turned windmill and the swinging lanterns are made by `pack.py` from one painting.
 
 ## Where things are
 
@@ -39,13 +39,14 @@ Three foxes cook on a tortoise that walks through the desert. A guest shows a pi
 ## What's left, in this order
 
 - [ ] Paint `ui/painted-signs.png` and `ui/painted-bits.png` (Job 16), pack, look.
+- [ ] The six fox sheets again, so they look like `docs/look/stack-shack/fox/model.png` (Job 17, text in `docs/jobs/17.md`).
 - [ ] Use the painted small things: `ui/dust*` at the tortoise's feet and under landings, `ui/steam*` over the stove, `ui/flame*` in front of the grill, `ui/poof*` when something is placed or a guest leaves, `ui/burst*` for a perfectly placed layer, `ui/love` when the tortoise is fed, `ui/cross` over an angry guest, `ui/sweat` over the cooks when somebody is about to leave. They replace the plain puffs in `air.js` one for one.
 - [ ] The hint for the next layer over every plate (`hud.inKitchen`) must be clear at one glance and never cover the burger.
 - [ ] How long a guest still waits: a small bar at the bottom of his bubble, green, then yellow, then red. Under a quarter he gets cross.
 - [ ] Coins jump from the happy guest to the counter. Guests who got off stay behind on the sand, wave and drift out of the picture with the ground.
 - [x] Weather (`stack/weather.js`): thunderstorm with lightning on every third day, tumbleweeds on windy days. `node tools/test/storm.mjs out/` takes pictures of it.
 - [x] Sound and music (`stack/audio.js`): 32 sounds from `tools/music/shack/fx.py`, the song in a day, a night and a storm version from `shack.py`. The song keeps in step with the tortoise.
-- [ ] Friends. Bring `game/room.js`, `sync.js` and `gamepads.js` over to `stack/`, same behaviour, same reliability. Differences: peer prefix `partytrio-stack-`, session key `stack-pass`, state from `newKitchen()`, steps from `stepKitchen`, five directions (-1, -.5, 0, .5, 1) need one more bit, events are told apart by type, id and value, corrections slide the three cooks. The signs are already in `hud.js`, the board for the square code is `ui/board`.
+- [ ] Friends (Job 18, complete text in `docs/jobs/18.md`). Bring `game/room.js`, `sync.js` and `gamepads.js` over to `stack/`, same behaviour, same reliability. Differences: peer prefix `partytrio-stack-`, session key `stack-pass`, state from `newKitchen()`, steps from `stepKitchen`, five directions (-1, -.5, 0, .5, 1) need one more bit, events are told apart by type, id and value, corrections slide the three cooks. The signs are already in `hud.js`, the board for the square code is `ui/board`.
 - [ ] Loading box, turn-your-device picture, icon, share picture (1200 by 630), title and description, wake lock and full screen on Android, everything as in Fry Fight.
 - [ ] Sizes: iPad 1180x820 and 1180x746, iPad mini 1133x670, iPad Pro 1366x1024, phones 844x390, 844x340 and 667x331, desktop 1440x900 and 1920x1080. Nothing important may be cut off or covered by thumbs.
 - [ ] Speed: `makeFrameBudget` gives 0 to 3. Level 1 halves the glow, 2 thins dust and rain, 3 drops the ground marks and half the plants.
