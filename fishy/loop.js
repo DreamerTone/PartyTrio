@@ -74,7 +74,7 @@ function interrupt() {
   last = null
   waiting ||= game.phase === 'play'
   controls.paused = true
-  controls.reset()
+  controls.reset(true)
   audio.pause(true)
   stayAwake(false)
   room.entry()
@@ -140,6 +140,7 @@ function draw(seconds) {
   controls.begin()
   panels.set(glass, world, safe)
   panels.draw(s, clock, seconds)
+  controls.focusPad()
   // It gets dark for a moment while we walk to the next place.
   veil = clamp(veil + seconds * (loading ? 5 : -3), 0, 1)
   if (veil) pen.put('soft/dot', glass[0] + glass[2] / 2, glass[1] + glass[3] / 2, { sx: glass[2] / 8, sy: glass[3] / 8, tint: [.06, .04, .05], alpha: veil })

@@ -4,7 +4,7 @@ function makeControls(canvas) {
   const row = [], fingers = new Map()
   const state = {
     targets: [], last: [], mode: matchMedia('(pointer: coarse)').matches ? 'touch' : 'point', paused: false, idle: 0, focus: null, held: null, over: null,
-    view: [0, 0, 1536, 1024], rect: { left: 0, top: 0, unit: 1 }, pressed: {}, begin, button, find, press, send, sample, reset, tick, steer, enter, did: () => {}, act: () => {}
+    view: [0, 0, 1536, 1024], rect: { left: 0, top: 0, unit: 1 }, pressed: {}, begin, button, find, focusPad, press, send, sample, reset, tick, steer, enter, did: () => {}, act: () => {}
   }
   function begin() {
     state.last = state.targets
@@ -28,16 +28,21 @@ function makeControls(canvas) {
   }
   function send(what, which = 0) { row.push(packHand(what, which)) }
   function sample() { return row.shift() ?? 0 }
-  function reset() {
-    row.length = 0
+  function reset(keepTaps = false) {
+    if (!keepTaps) row.length = 0
     fingers.clear()
     state.held = null
   }
   function tick(seconds) {
     state.idle += seconds
     for (const name in state.pressed) if ((state.pressed[name] += seconds) > 1) delete state.pressed[name]
-    // When the buttons change, the pad starts at the one that matters most.
-    if (state.mode === 'pad' && !state.last.some(t => t.name === state.focus)) state.focus = (['pick0', 'claim0', 'look0', 'face', 'go', 'play', 'next', 'on'].map(n => state.last.find(t => t.name === n)).find(Boolean) || state.last[0])?.name
+  }
+  function focusPad() {
+    if (state.mode !== 'pad') return
+    const names = ['pick0', 'claim0', 'look0', 'buy', 'face', 'go', 'play', 'next', 'on', 'got']
+    const fresh = state.targets.some(t => names.includes(t.name) && !state.last.some(b => b.name === t.name))
+    if (state.targets.some(t => t.name === state.focus) && !(fresh && (state.focus === 'menu' || state.focus.startsWith('cat')))) return
+    state.focus = (names.map(n => state.targets.find(t => t.name === n)).find(Boolean) || state.targets[0])?.name
   }
   const here = e => {
     const { left, top, unit } = state.rect
@@ -66,6 +71,7 @@ function makeControls(canvas) {
   function steer(dx, dy) {
     state.mode = 'pad'
     state.idle = 0
+    focusPad()
     const from = find(state.focus)
     if (!from || (!dx && !dy)) return
     let found = null, least = Infinity
@@ -77,7 +83,7 @@ function makeControls(canvas) {
     }
     if (found) state.focus = found.name
   }
-  function enter() { return press(find(state.focus)) }
+  function enter() { focusPad(); return press(state.targets.find(t => t.name === state.focus)) }
   addEventListener('keydown', e => {
     if (state.paused || e.target.tagName === 'INPUT') return
     const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]

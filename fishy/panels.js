@@ -118,7 +118,7 @@ function makePanels(pen, controls, game, table, paint) {
 
   // My own face, so I see my ear before the others do.
   function mirror(s, c) {
-    const x = R - 176, y = B - 214, hop = bounce(age('mirror') / .4), press = controls.button('face', x, y + 30, 330, 400, hand.face), alarm = c.twitch > 0
+    const x = R - 176, y = B - 214, hop = bounce(age('mirror') / .4), press = controls.button('face', x, y + 10, 330, 400, hand.face), alarm = c.twitch > 0
     const jump = alarm ? 5 * Math.sin(clock * 55) : 0, face = c.shown ? 'tell' : alarm ? 'twitch' : clock % 4 < .13 ? 'blink' : 'calm'
     if (alarm) pen.put('soft/spot', x, y, { scale: 4.4 + .3 * Math.sin(clock * 20), tint: [1, .3, .15], alpha: .8, add: true })
     // The glass sits in the upper part of the frame, our face goes right into it.
@@ -147,7 +147,7 @@ function makePanels(pen, controls, game, table, paint) {
       if (p) pen.put('ui/crate', middle, B + 20 + 480 * (1 - up), { ay: 1, scale: w / p.w })
       else box(middle, y, w, 330, [.45, .28, .16], .95)
       for (let i = 0; i < 4; i++) {
-        const x = middle + (i - 1.5) * w * .206, thing = c.ice[i], name = 'thing/' + things[thing].name, k = controls.button('pick' + i, x, y + 20, w * .2, 360, hand.pick, i)
+        const x = middle + (i - 1.5) * w * .206, thing = c.ice[i], name = 'thing/' + things[thing].name, k = controls.button('pick' + i, x, Math.min(B - 165, y + 20), w * .2, 330, hand.pick, i)
         const hop = bounce((age('crate') - .2 - .07 * i) / .3)
         pen.put('soft/spot', x, y + 26, { sx: 1.9, sy: .5, tint: [.05, .1, .2], alpha: .6 })
         pen.put(name, x, y + 36, { ay: 1, scale: k * hop * fit(name, w * .19, 220) })
@@ -224,7 +224,7 @@ function makePanels(pen, controls, game, table, paint) {
     const mine = s.cats[game.seat]
     purse(R - 120, T + 58, mine.coins, { size: 'l', crown: false })
     if (alone && mine.coins === top) pen.put('ui/crown', R - 120, T + 112, { scale: fit('ui/crown', 100), ay: 0 })
-    const press = controls.button('menu', L + 118, T + 46, 230, 100, 'menu')
+    const press = game.phase === 'over' ? 1 : controls.button('menu', L + 118, T + 60, 230, 120, 'menu')
     box(L + 118, T + 46, 210 * press, 78 * press)
     pen.say('Night ' + s.night, L + 118, T + 34, 's')
     pen.say(lastRound(s) ? 'last round' : 'round ' + (s.round + 1), L + 118, T + 64, 's', { scale: .78, tint: [1, .8, .5] })
@@ -351,13 +351,13 @@ function makePanels(pen, controls, game, table, paint) {
     })
     if (choose) {
       // Every night you've reached can be played again.
-      const x = middle - (n - 1) / 2 * 372 - 14
+      const x = middle - (n - 1) / 2 * 372 - 33
       box(x, y, 282, 100)
       pen.say('Night ' + game.night, x, y - 10, 'm')
       const got = game.won(game.night)
       for (let i = 0; i < 3; i++) pen.put(['ui/crown', 'ui/mirror', 'ui/coin'][i], x + (i - 1) * 46, y + 28, { scale: fit(['ui/crown', 'ui/mirror', 'ui/coin'][i], 34), tint: got >> i & 1 ? null : [.24, .22, .26] })
       for (const [name, way, on] of [['earlier', -1, game.night > 1], ['later', 1, game.night < game.unlocked]]) {
-        const k = on ? controls.button(name, x + way * 166, y, 96, 120, name) : 1
+        const k = on ? controls.button(name, x + way * 166, y, 120, 120, name) : 1
         pen.put('ui/badge', x + way * 166, y, { scale: k * fit('ui/badge', 84), tint: on ? null : [.4, .37, .42] })
         pen.say(way < 0 ? '-' : '+', x + way * 166, y + 4, 'm', { scale: k * 1.15, tint: on ? null : [.5, .47, .52] })
       }
@@ -388,12 +388,22 @@ function makePanels(pen, controls, game, table, paint) {
 
   // What we've seen of a cat so far. Tap him to look it up.
   function known(s) {
+    // The notebook is only reachable on the visible part of a face.
+    // Never steal taps through the ice box, cards or the skip gesture.
+    if (s.phase === REVEAL || s.phase === TALLY) return
+    const min = 44 / controls.unit
     s.cats.forEach((c, id) => {
       if (id === game.seat || personAt(s, id)) return
       const p = pen.find(table.who(id) + '/calm')
       if (!p) return
       const [x, y] = over(p.ox + p.w / 2, p.oy + p.h * .33)
-      controls.button('cat' + id, x, y, p.w * .62, p.h * .5, 'note', id)
+      const w = Math.max(min, p.w * .62), cx = clamp(x, L + w / 2, R - w / 2)
+      const top = Math.max(T, y - p.h * .25)
+      let bottom = Math.min(B, y + p.h * .25)
+      for (const b of controls.targets) {
+        if (Math.abs(cx - b.x) < (w + b.w) / 2 && b.y + b.h / 2 > top) bottom = Math.min(bottom, b.y - b.h / 2 - 4)
+      }
+      if (bottom - top >= min) controls.button('cat' + id, cx, (top + bottom) / 2, w, bottom - top, 'note', id)
     })
     const { id, at } = game.note, t = clock - at, card = pen.find('ui/card')
     if (id < 0 || t > 6 || s.phase === REVEAL) return
@@ -418,7 +428,7 @@ function makePanels(pen, controls, game, table, paint) {
     seconds = delta
     if (game.lesson) return lesson()
     if (game.phase === 'title') return title(s)
-    const c = s.cats[game.seat], judging = s.phase === JUDGE || s.phase === SERVE && s.clock > 1.4 * second
+    const c = s.cats[game.seat], judging = s.phase === JUDGE
     purses(s)
     if (game.phase === 'over') return finish(s)
     if (s.phase === SERVE || s.phase === JUDGE) bubble(s)
@@ -435,7 +445,7 @@ function makePanels(pen, controls, game, table, paint) {
     known(s)
     flying()
     headline(s)
-    if ((s.phase === REVEAL && s.clock > eatTime + .6 * second || s.phase === TALLY) && s.people.filter(Boolean).length === 1) controls.button('go', (L + R) / 2, (T + B) / 2 + 120, R - L, B - T - 240, hand.go)
+    if ((s.phase === REVEAL && s.clock > eatTime + .6 * second || s.phase === TALLY && s.clock > second) && s.people.filter(Boolean).length === 1) controls.button('go', (L + R) / 2, (T + B) / 2 + 120, R - L, B - T - 240, hand.go)
     arrow(s)
     if (game.menu) {
       controls.targets.length = 0

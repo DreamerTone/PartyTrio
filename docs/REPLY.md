@@ -4,6 +4,6 @@ All 58 lossless paintings are in `docs/look/fishy-business/parts/`. Redos are li
 
 # Job 31 in progress
 
-Replays of nights 1–12 match tick by tick. The sync test also passed all twelve nights at 150 ms and 5% packet loss.
-Ten launch images centre the ginger cat in both orientations. Build without --test to keep the debug hooks out of the public page.
-The giant's open mouth reaches y=710. Please raise the fish-open mask cutoff in tools/art/fishy.py from 620 to 755 to include the lower lip.
+Replays and sync pass 1–12. All ten launch images are linked. Controls pass nine layouts, a pad plays a night and audio resumes in ten interruption checks.
+I separated card, ice and notebook taps, enlarged small controls, kept the mirror inside the screen and removed early or inactive actions.
+Focus now follows actionable controls. Taps queued just before sleep survive. The giant's open mouth reaches y=710. Please raise the fish-open mask cutoff in tools/art/fishy.py from 620 to 755 to include the lower lip.
