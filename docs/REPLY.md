@@ -1,3 +1,3 @@
 # Job 39 in progress
 
-[Catfish · fish-left](look/fishy-business/calm/catfish/fish-left.png) — Both pupils look left on the unchanged fish.
+[Catfish · fish-right](look/fishy-business/calm/catfish/fish-right.png) — All six faces now share one outline, one village and the same whiskers.
