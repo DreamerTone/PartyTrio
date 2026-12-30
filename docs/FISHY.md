@@ -12,5 +12,6 @@ The owner picked this idea on 30 December: cats at a night market. **Put somethi
 - **Special rounds:** it pours (no smells), lights out (no faces), hiccups (everybody twitches), sharp noses (two free looks). From night 2 one fish costs double each round.
 - **Every place has its own rule:** on the river everybody hears what anybody finds out. The catfish frowns when he smells a lie, and he's right three times out of four. At the end he swallows the worst liar, who loses a third of his coins.
 - **The cats** all lie, judge and give themselves away differently (`fishy/rules/cats.js`). Tap a cat to see what you know about him so far.
+- **Presents:** for every night you win for the first time you pick one of three (`fishy/rules/charms.js`): one kind of look for free, 8 more coins, more time for your ear, a second trick of one kind, double pay for honest fish. Only when you play alone. After the ninth night the other cats bring 6 more coins every night, so it gets harder and harder.
 - **Medals** for every night: won, never caught, 80 coins.
 - **Friends:** up to three on their own screens, a cat takes every empty seat. Red is the cream cat, green the grey one, blue the ginger one.

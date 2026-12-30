@@ -581,11 +581,11 @@ function makeRoom(game, inputs, audio) {
     if (!shape(s, initial) || !count(s.tick) || s.tick > tick || s.tick < tick - syncLate ||
         (!s.people[0] && !(cover && s.people[cover.lead])) || !within(s.winner, -1, 3) || (over && (s.tick !== tick || s.winner < 0)) ||
         !within(s.phase, PACK, TALLY) || !count(s.clock) || !within(s.round, 0, rounds - 1) || !within(s.turn, 0, seats) || !within(s.seller, -1, 3) ||
-        !within(s.place, 0, 2) || !within(s.night, 1, 999) || !s.menu.every(f => within(f, -1, fishes - 1)) || !within(s.wish, -1, fishes - 1)) return false
+        !within(s.charms, 0, 511) || !within(s.place, 0, 2) || !within(s.night, 1, 999) || !s.menu.every(f => within(f, -1, fishes - 1)) || !within(s.wish, -1, fishes - 1)) return false
     const thing = t => within(t, 0, things.length - 1), sign = v => within(v, -1, 2), { dish } = s
     return thing(dish.thing) && within(dish.claim, 0, fishes - 1) && within(dish.trick, -1, 2) && dish.signs.every(sign) && count(dish.price) &&
       s.cats.every((c, i) => c.id === i && c.ice.every(thing) && within(c.pick, -1, 3) && within(c.trick, -1, 2) && within(c.claim, -1, fishes - 1) &&
-        within(c.vote, 0, 2) && c.seen.every(sign) && count(c.coins) && c.tools.every(n => within(n, 0, 1)))
+        within(c.vote, 0, 2) && c.seen.every(sign) && count(c.coins) && c.tools.every(n => within(n, 0, 2)))
   }
   invitation()
   return room

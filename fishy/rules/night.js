@@ -35,15 +35,20 @@ function planOf(night) {
   return { place, menu: base.menu, news: [0, 1, 2].map(i => mix[(night * 3 + i * 2) % mix.length]), wish: 1, tricks: 1 }
 }
 
-function newNight(seed = 0x4649, people = [true, false, false], night = 1, ease = 0) {
+function newNight(seed = 0x4649, people = [true, false, false], night = 1, ease = 0, charms = 0) {
   const plan = planOf(night)
   const s = {
-    tick: 0, seed, people: [...people], events: [], winner: -1, ease, night, place: plan.place,
+    tick: 0, seed, people: [...people], events: [], winner: -1, ease, charms, night, place: plan.place,
     menu: Array.from({ length: 6 }, (_, i) => plan.menu[i] ?? -1), news: [...plan.news], wishes: plan.wish || 0, tricky: plan.tricks || 0,
     phase: PACK, clock: 0, round: 0, turn: 0, wish: -1, seller: -1,
     dish: { thing: 0, trick: -1, claim: 0, price: 0, signs: [0, 0, 0], lie: false, tells: 0, omen: 0 },
     cats: Array.from({ length: seats }, (_, id) => newCat(id))
   }
+  // After the ninth night word gets around, and richer cats come to the table.
+  if (people.filter(Boolean).length === 1) for (const c of s.cats) if (!personAt(s, c.id)) c.coins += 6 * Math.max(0, night - plans.length)
+  const me = s.cats[0]
+  if (hasCharm(s, me, PURSE)) me.coins += 8
+  for (let i = 0; i < 3; i++) if (hasCharm(s, me, SPARE + i)) me.tools[i]++
   startRound(s)
   return s
 }
@@ -137,12 +142,12 @@ function startJudging(s) {
 // In the rain nothing smells, and in the dark you can't see a face.
 const canLook = (s, k) => !(k === SMELL && newsNow(s) === RAIN)
 const freeLooks = s => newsNow(s) === SHARP ? 2 : 1
-const lookPrice = (s, c) => Math.max(0, c.looks + 1 - freeLooks(s))
+const lookPrice = (s, c, k) => hasCharm(s, c, k) ? 0 : Math.max(0, c.looks + 1 - freeLooks(s))
 function look(s, c, k) {
-  const cost = lookPrice(s, c)
+  const cost = lookPrice(s, c, k)
   if (s.phase !== JUDGE || c.id === s.seller || c.vote || !canLook(s, k) || c.seen[k] >= 0 || c.coins < cost) return false
   c.coins -= cost
-  c.looks++
+  if (!hasCharm(s, c, k)) c.looks++
   const sign = s.dish.signs[k]
   // Sound carries over the quiet river: there, everybody hears everything.
   if (s.place === 1) for (const cat of s.cats) { if (cat.id !== s.seller) cat.seen[k] = sign }
@@ -203,7 +208,7 @@ function stepFace(s, c) {
     if (s.dish.lie && s.dish.tells < 2 && chance(s, localAt(s, c.id).nerve - .3)) c.soon = s.tick + Math.round((2.5 + 2 * random(s)) * second)
     return
   }
-  c.twitch = s.tick + twitchTime(s)
+  c.twitch = s.tick + twitchTime(s) + (hasCharm(s, c, COOL) ? Math.round(.5 * second) : 0)
   emit(s, 'twitch', c.id)
 }
 function touchFace(s, c) {
@@ -245,7 +250,7 @@ function pay(s) {
     }
     if (dish.tells && c.id !== s.seller) c.doubt[s.seller] = clamp(c.doubt[s.seller] + (dish.lie ? -.25 : .3), 0, .9)
   }
-  if (sold) give(s, seller, dish.price)
+  if (sold) give(s, seller, dish.price * (hasCharm(s, seller, HONEST) ? 2 : 1))
   if (dish.lie && s.cats.some(c => c.vote === LIAR)) seller.caught++
   seller.past.shift()
   seller.past.push(dish.lie ? 0 : 1)

@@ -21,4 +21,4 @@ const locals = [
 const localAt = (s, id) => locals[s.place][(id + 2) % 3]
 // Nobody's at his best on the first nights, and they go easy on somebody who
 // has just lost.
-const sharpness = s => Math.min(1, .3 + .065 * (s.night - 1)) * (1 - .45 * s.ease)
+const sharpness = s => Math.min(1, .3 + .1 * (s.night - 1)) * (1 - .45 * s.ease)

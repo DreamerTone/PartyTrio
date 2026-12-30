@@ -190,7 +190,25 @@ const locals = [
 const localAt = (s, id) => locals[s.place][(id + 2) % 3]
 // Nobody's at his best on the first nights, and they go easy on somebody who
 // has just lost.
-const sharpness = s => Math.min(1, .3 + .065 * (s.night - 1)) * (1 - .45 * s.ease)
+const sharpness = s => Math.min(1, .3 + .1 * (s.night - 1)) * (1 - .45 * s.ease)
+
+
+// A present for every night you win for the first time. They stay with you, but
+// only when you play alone: among friends everybody starts the same.
+// The first three belong to shaking, sniffing and knocking, in that order.
+const PURSE = 3, COOL = 4, SPARE = 5, HONEST = 8
+const charms = [
+  { name: 'Good ears', text: ['Shaking is', 'always free'], icon: 'ui/shake' },
+  { name: 'Fine nose', text: ['Sniffing is', 'always free'], icon: 'ui/sniff' },
+  { name: 'Hard knuckles', text: ['Knocking is', 'always free'], icon: 'ui/knock' },
+  { name: 'Fat purse', text: ['8 more coins', 'every night'], icon: 'ui/coin' },
+  { name: 'Cool face', text: ['More time when', 'your ear twitches'], icon: 'ui/mirror' },
+  { name: 'More cotton', text: ['Two cotton wools', 'every night'], icon: 'ui/cotton' },
+  { name: 'More lemons', text: ['Two lemons', 'every night'], icon: 'ui/lemon' },
+  { name: 'Spare music', text: ['Two music boxes', 'every night'], icon: 'ui/musicbox' },
+  { name: 'Good name', text: ['Honest fish', 'pays you double'], icon: 'ui/bell' }
+]
+const hasCharm = (s, c, i) => c.id === 0 && (s.charms >> i & 1) === 1
 
 
 // A whole night is one plain object, so any moment can be saved and played
@@ -230,15 +248,20 @@ function planOf(night) {
   return { place, menu: base.menu, news: [0, 1, 2].map(i => mix[(night * 3 + i * 2) % mix.length]), wish: 1, tricks: 1 }
 }
 
-function newNight(seed = 0x4649, people = [true, false, false], night = 1, ease = 0) {
+function newNight(seed = 0x4649, people = [true, false, false], night = 1, ease = 0, charms = 0) {
   const plan = planOf(night)
   const s = {
-    tick: 0, seed, people: [...people], events: [], winner: -1, ease, night, place: plan.place,
+    tick: 0, seed, people: [...people], events: [], winner: -1, ease, charms, night, place: plan.place,
     menu: Array.from({ length: 6 }, (_, i) => plan.menu[i] ?? -1), news: [...plan.news], wishes: plan.wish || 0, tricky: plan.tricks || 0,
     phase: PACK, clock: 0, round: 0, turn: 0, wish: -1, seller: -1,
     dish: { thing: 0, trick: -1, claim: 0, price: 0, signs: [0, 0, 0], lie: false, tells: 0, omen: 0 },
     cats: Array.from({ length: seats }, (_, id) => newCat(id))
   }
+  // After the ninth night word gets around, and richer cats come to the table.
+  if (people.filter(Boolean).length === 1) for (const c of s.cats) if (!personAt(s, c.id)) c.coins += 6 * Math.max(0, night - plans.length)
+  const me = s.cats[0]
+  if (hasCharm(s, me, PURSE)) me.coins += 8
+  for (let i = 0; i < 3; i++) if (hasCharm(s, me, SPARE + i)) me.tools[i]++
   startRound(s)
   return s
 }
@@ -332,12 +355,12 @@ function startJudging(s) {
 // In the rain nothing smells, and in the dark you can't see a face.
 const canLook = (s, k) => !(k === SMELL && newsNow(s) === RAIN)
 const freeLooks = s => newsNow(s) === SHARP ? 2 : 1
-const lookPrice = (s, c) => Math.max(0, c.looks + 1 - freeLooks(s))
+const lookPrice = (s, c, k) => hasCharm(s, c, k) ? 0 : Math.max(0, c.looks + 1 - freeLooks(s))
 function look(s, c, k) {
-  const cost = lookPrice(s, c)
+  const cost = lookPrice(s, c, k)
   if (s.phase !== JUDGE || c.id === s.seller || c.vote || !canLook(s, k) || c.seen[k] >= 0 || c.coins < cost) return false
   c.coins -= cost
-  c.looks++
+  if (!hasCharm(s, c, k)) c.looks++
   const sign = s.dish.signs[k]
   // Sound carries over the quiet river: there, everybody hears everything.
   if (s.place === 1) for (const cat of s.cats) { if (cat.id !== s.seller) cat.seen[k] = sign }
@@ -398,7 +421,7 @@ function stepFace(s, c) {
     if (s.dish.lie && s.dish.tells < 2 && chance(s, localAt(s, c.id).nerve - .3)) c.soon = s.tick + Math.round((2.5 + 2 * random(s)) * second)
     return
   }
-  c.twitch = s.tick + twitchTime(s)
+  c.twitch = s.tick + twitchTime(s) + (hasCharm(s, c, COOL) ? Math.round(.5 * second) : 0)
   emit(s, 'twitch', c.id)
 }
 function touchFace(s, c) {
@@ -440,7 +463,7 @@ function pay(s) {
     }
     if (dish.tells && c.id !== s.seller) c.doubt[s.seller] = clamp(c.doubt[s.seller] + (dish.lie ? -.25 : .3), 0, .9)
   }
-  if (sold) give(s, seller, dish.price)
+  if (sold) give(s, seller, dish.price * (hasCharm(s, seller, HONEST) ? 2 : 1))
   if (dish.lie && s.cats.some(c => c.vote === LIAR)) seller.caught++
   seller.past.shift()
   seller.past.push(dish.lie ? 0 : 1)
@@ -1096,6 +1119,8 @@ function makeTable(pen, game) {
       if (sells) return !dish.lie ? 'win' : c.vote || s.cats.filter(o => o.vote === LIAR).length > s.cats.filter(o => o.vote === BUY).length ? 'caught' : 'win'
       return !c.vote ? 'calm' : (c.vote === BUY) === !dish.lie ? c.vote === BUY ? 'yum' : 'win' : c.vote === BUY ? 'yuck' : 'caught'
     }
+    // At the end the losers make the faces losers make.
+    if (game.phase === 'over' && s.winner === game.seat) return id % 2 ? 'caught' : 'think'
     if (s.phase === TALLY) return s.cats.every(o => o.coins <= c.coins) ? 'win' : 'calm'
     return 'calm'
   }
@@ -1527,7 +1552,7 @@ function makePanels(pen, controls, game, table, paint) {
     box(x + 138 + 420 * (hop - 1), B - 226, 424, 150, [.13, .07, .09], .84)
     pen.say(nameOf(s.dish.claim) + ' is:', x + 138 + 420 * (hop - 1), B - 280, 's', { scale: .9 })
     for (let k = 0; k < 3; k++) {
-      const cx = x + k * 138, cost = lookPrice(s, c), can = canLook(s, k) && !c.vote && c.coins >= cost
+      const cx = x + k * 138, cost = lookPrice(s, c, k), can = canLook(s, k) && !c.vote && c.coins >= cost
       if (column(k, cx, signs[k], seen[k], { key: s.round * 4 + s.turn, wait: .75 })) continue
       const press = can ? controls.button('look' + k, cx, B - 84, 130, 130, hand.look, k) : 1
       pen.put('ui/' + toolNames[k], cx, B - 84, { scale: press * fit('ui/shake', 128) * ease((age('tools') - .06 * k) / .25), tint: can ? null : [.35, .33, .4], turn: can && !c.looks ? .05 * Math.sin(clock * 5 + k) : 0 })
@@ -1769,6 +1794,20 @@ function makePanels(pen, controls, game, table, paint) {
     if (age('fresh') > .7) sign('got', 'ui/green', 'Got it!', middle, B - 92, 360, 'got', 0, { size: 'l', letters: .78 })
   }
 
+  function presents() {
+    const middle = (L + R) / 2, n = game.gifts.length, w = Math.min(440, (R - L - 30) / 3), y = (T + B) / 2 + 60
+    box(middle, (T + B) / 2, R - L + 80, B - T + 80, [.05, .03, .06], .6)
+    banner('Pick a present!', { tint: [1, .9, .5] })
+    game.gifts.forEach((i, at) => {
+      const { name, text, icon } = charms[i], x = middle + (at - (n - 1) / 2) * w, hop = bounce((age('presents') - .15 * at) / .35), k = hop * controls.button('gift' + at, x, y, w - 20, 560, 'gift', at), card = pen.find('ui/card')
+      pen.put('soft/spot', x, y - 60, { scale: 5.2 * k, tint: [1, .75, .3], alpha: .4 + .15 * Math.sin(clock * 3 + at), add: true })
+      if (card) pen.put('ui/card', x, y, { sx: k * (w - 24) / card.w, sy: k * 570 / card.h })
+      pen.put(icon, x, y - 74 * k, { scale: k * fit(icon, w * .5, 200), turn: .04 * Math.sin(clock * 2 + at * 2) })
+      pen.say(name, x, y + 82 * k, 'm', { scale: k * Math.min(1, (w - 64) / pen.wide(name, 'm')), tint: [1, .8, .45] })
+      text.forEach((line, j) => pen.say(line, x, y + (140 + 46 * j) * k, 's', { scale: k * Math.min(.95, (w - 64) / pen.wide(line, 's')) }))
+    })
+  }
+
   // The board with the code: scan it, read it out, or type a friend's code.
   let printed = null
   function lobby() {
@@ -1888,6 +1927,13 @@ function makePanels(pen, controls, game, table, paint) {
     sign('on', 'ui/green', 'Go on', middle, y, 380, 'on')
     sign('mute', 'ui/plank', game.quiet ? 'Sound: off' : 'Sound: on', middle - 400, y, 380, 'mute', 0, { letters: .86 })
     sign('out', 'ui/plank', 'Go home', middle + 400, y, 380, 'home')
+    // All the presents I've got so far.
+    const mine = game.room.connected ? [] : charms.filter((_, i) => game.charms >> i & 1)
+    mine.forEach(({ name, icon }, i) => {
+      const x = middle + (i - (mine.length - 1) / 2) * 138
+      pen.put(icon, x, y + 190, { scale: fit(icon, 104) })
+      pen.say(name, x, y + 262, 's', { scale: Math.min(.6, 128 / pen.wide(name, 's')) })
+    })
   }
 
   function draw(s, time, delta) {
@@ -1897,6 +1943,10 @@ function makePanels(pen, controls, game, table, paint) {
       purses(s)
       controls.targets.length = 0
       return fresh(s)
+    }
+    if (game.lesson === 'gift') {
+      controls.targets.length = 0
+      return presents()
     }
     if (game.lesson) return lesson()
     if (game.phase === 'title') {
@@ -3017,11 +3067,11 @@ function makeRoom(game, inputs, audio) {
     if (!shape(s, initial) || !count(s.tick) || s.tick > tick || s.tick < tick - syncLate ||
         (!s.people[0] && !(cover && s.people[cover.lead])) || !within(s.winner, -1, 3) || (over && (s.tick !== tick || s.winner < 0)) ||
         !within(s.phase, PACK, TALLY) || !count(s.clock) || !within(s.round, 0, rounds - 1) || !within(s.turn, 0, seats) || !within(s.seller, -1, 3) ||
-        !within(s.place, 0, 2) || !within(s.night, 1, 999) || !s.menu.every(f => within(f, -1, fishes - 1)) || !within(s.wish, -1, fishes - 1)) return false
+        !within(s.charms, 0, 511) || !within(s.place, 0, 2) || !within(s.night, 1, 999) || !s.menu.every(f => within(f, -1, fishes - 1)) || !within(s.wish, -1, fishes - 1)) return false
     const thing = t => within(t, 0, things.length - 1), sign = v => within(v, -1, 2), { dish } = s
     return thing(dish.thing) && within(dish.claim, 0, fishes - 1) && within(dish.trick, -1, 2) && dish.signs.every(sign) && count(dish.price) &&
       s.cats.every((c, i) => c.id === i && c.ice.every(thing) && within(c.pick, -1, 3) && within(c.trick, -1, 2) && within(c.claim, -1, fishes - 1) &&
-        within(c.vote, 0, 2) && c.seen.every(sign) && count(c.coins) && c.tools.every(n => within(n, 0, 1)))
+        within(c.vote, 0, 2) && c.seen.every(sign) && count(c.coins) && c.tools.every(n => within(n, 0, 2)))
   }
   invitation()
   return room
@@ -3075,7 +3125,7 @@ function makeGame(controls, hooks) {
   const inputs = [controls, null, null]
   const game = {
     phase: 'title', age: 0, s: null, inputs, room: null, unlocked: saved('night', 1), night: 1, ease: saved('ease', 0),
-    menu: false, lesson: false, quiet: !!saved('quiet', 0), note: { id: -1, at: -9 }, start, join, update, press, buttons, seen, watch, medals, won: n => prizes[n] || 0, get seat() { return game.room?.seat ?? 0 }
+    menu: false, lesson: false, quiet: !!saved('quiet', 0), charms: saved('charms', 0), gifts: [], note: { id: -1, at: -9 }, start, join, update, press, buttons, seen, watch, medals, won: n => prizes[n] || 0, get seat() { return game.room?.seat ?? 0 }
   }
   // With friends every night is at another place.
   const together = [2, 5, 8, 3, 6, 9]
@@ -3085,6 +3135,7 @@ function makeGame(controls, hooks) {
 
   // A notebook about every cat: how often he lied, and what his face did.
   let book = {}, prizes = {}
+  try { game.gifts = JSON.parse(localStorage.getItem('fishy-gifts')) || [] } catch { /* None waiting. */ }
   try { prizes = JSON.parse(localStorage.getItem('fishy-prizes')) || {} } catch { /* None yet. */ }
   try { book = JSON.parse(localStorage.getItem('fishy-book')) || {} } catch { /* A new one, then. */ }
   function seen(name) { return book[name] ??= { dishes: 0, lies: 0, told: 0, shy: 0 } }
@@ -3106,7 +3157,7 @@ function makeGame(controls, hooks) {
   }
   const demo = () => newNight(Math.floor(Math.random() * 4e9), [true, false, false], game.night, 0)
   function start(sync, people = [true, false, false]) {
-    const next = newNight(Math.floor(Math.random() * 4e9), people, sync ? together[sync.match % together.length] : game.night, sync ? 0 : game.ease)
+    const next = newNight(Math.floor(Math.random() * 4e9), people, sync ? together[sync.match % together.length] : game.night, sync ? 0 : game.ease, sync ? 0 : game.charms)
     if (sync) sync.begin(sync.match + 1, next)
     join(sync, false, next)
   }
@@ -3137,6 +3188,13 @@ function makeGame(controls, hooks) {
       game.lesson = name
       return save('taught', 1)
     }
+    if (name === 'gift') {
+      save('charms', game.charms |= 1 << game.gifts[which])
+      save('gifts', JSON.stringify(game.gifts = []))
+      game.lesson = false
+      name = 'play'
+    }
+    if ((name === 'play' || name === 'next') && game.gifts.length && !game.room.status) return game.lesson = 'gift'
     if (name === 'got') {
       name = game.lesson
       game.lesson = false
@@ -3164,7 +3222,13 @@ function makeGame(controls, hooks) {
     if (!friends()) {
       if (won) {
         game.night = game.s.night + 1
-        if (game.night > game.unlocked) save('night', game.unlocked = game.night)
+        if (game.night > game.unlocked) {
+          save('night', game.unlocked = game.night)
+          // Three presents to choose from, none of them twice, no tricks before there are any.
+          const left = charms.map((_, i) => i).filter(i => !(game.charms >> i & 1) && (game.night > 2 || i < SPARE || i >= HONEST))
+          game.gifts = Array.from({ length: Math.min(3, left.length) }, () => left.splice(Math.floor(Math.random() * left.length), 1)[0])
+          save('gifts', JSON.stringify(game.gifts))
+        }
         prizes[game.s.night] = medals(game.s).reduce((n, on, i) => n | (on ? 1 << i : 0), prizes[game.s.night] || 0)
         save('prizes', JSON.stringify(prizes))
       }

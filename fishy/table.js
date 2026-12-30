@@ -41,6 +41,8 @@ function makeTable(pen, game) {
       if (sells) return !dish.lie ? 'win' : c.vote || s.cats.filter(o => o.vote === LIAR).length > s.cats.filter(o => o.vote === BUY).length ? 'caught' : 'win'
       return !c.vote ? 'calm' : (c.vote === BUY) === !dish.lie ? c.vote === BUY ? 'yum' : 'win' : c.vote === BUY ? 'yuck' : 'caught'
     }
+    // At the end the losers make the faces losers make.
+    if (game.phase === 'over' && s.winner === game.seat) return id % 2 ? 'caught' : 'think'
     if (s.phase === TALLY) return s.cats.every(o => o.coins <= c.coins) ? 'win' : 'calm'
     return 'calm'
   }

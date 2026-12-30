@@ -106,7 +106,7 @@ function makePanels(pen, controls, game, table, paint) {
     box(x + 138 + 420 * (hop - 1), B - 226, 424, 150, [.13, .07, .09], .84)
     pen.say(nameOf(s.dish.claim) + ' is:', x + 138 + 420 * (hop - 1), B - 280, 's', { scale: .9 })
     for (let k = 0; k < 3; k++) {
-      const cx = x + k * 138, cost = lookPrice(s, c), can = canLook(s, k) && !c.vote && c.coins >= cost
+      const cx = x + k * 138, cost = lookPrice(s, c, k), can = canLook(s, k) && !c.vote && c.coins >= cost
       if (column(k, cx, signs[k], seen[k], { key: s.round * 4 + s.turn, wait: .75 })) continue
       const press = can ? controls.button('look' + k, cx, B - 84, 130, 130, hand.look, k) : 1
       pen.put('ui/' + toolNames[k], cx, B - 84, { scale: press * fit('ui/shake', 128) * ease((age('tools') - .06 * k) / .25), tint: can ? null : [.35, .33, .4], turn: can && !c.looks ? .05 * Math.sin(clock * 5 + k) : 0 })
@@ -348,6 +348,20 @@ function makePanels(pen, controls, game, table, paint) {
     if (age('fresh') > .7) sign('got', 'ui/green', 'Got it!', middle, B - 92, 360, 'got', 0, { size: 'l', letters: .78 })
   }
 
+  function presents() {
+    const middle = (L + R) / 2, n = game.gifts.length, w = Math.min(440, (R - L - 30) / 3), y = (T + B) / 2 + 60
+    box(middle, (T + B) / 2, R - L + 80, B - T + 80, [.05, .03, .06], .6)
+    banner('Pick a present!', { tint: [1, .9, .5] })
+    game.gifts.forEach((i, at) => {
+      const { name, text, icon } = charms[i], x = middle + (at - (n - 1) / 2) * w, hop = bounce((age('presents') - .15 * at) / .35), k = hop * controls.button('gift' + at, x, y, w - 20, 560, 'gift', at), card = pen.find('ui/card')
+      pen.put('soft/spot', x, y - 60, { scale: 5.2 * k, tint: [1, .75, .3], alpha: .4 + .15 * Math.sin(clock * 3 + at), add: true })
+      if (card) pen.put('ui/card', x, y, { sx: k * (w - 24) / card.w, sy: k * 570 / card.h })
+      pen.put(icon, x, y - 74 * k, { scale: k * fit(icon, w * .5, 200), turn: .04 * Math.sin(clock * 2 + at * 2) })
+      pen.say(name, x, y + 82 * k, 'm', { scale: k * Math.min(1, (w - 64) / pen.wide(name, 'm')), tint: [1, .8, .45] })
+      text.forEach((line, j) => pen.say(line, x, y + (140 + 46 * j) * k, 's', { scale: k * Math.min(.95, (w - 64) / pen.wide(line, 's')) }))
+    })
+  }
+
   // The board with the code: scan it, read it out, or type a friend's code.
   let printed = null
   function lobby() {
@@ -467,6 +481,13 @@ function makePanels(pen, controls, game, table, paint) {
     sign('on', 'ui/green', 'Go on', middle, y, 380, 'on')
     sign('mute', 'ui/plank', game.quiet ? 'Sound: off' : 'Sound: on', middle - 400, y, 380, 'mute', 0, { letters: .86 })
     sign('out', 'ui/plank', 'Go home', middle + 400, y, 380, 'home')
+    // All the presents I've got so far.
+    const mine = game.room.connected ? [] : charms.filter((_, i) => game.charms >> i & 1)
+    mine.forEach(({ name, icon }, i) => {
+      const x = middle + (i - (mine.length - 1) / 2) * 138
+      pen.put(icon, x, y + 190, { scale: fit(icon, 104) })
+      pen.say(name, x, y + 262, 's', { scale: Math.min(.6, 128 / pen.wide(name, 's')) })
+    })
   }
 
   function draw(s, time, delta) {
@@ -476,6 +497,10 @@ function makePanels(pen, controls, game, table, paint) {
       purses(s)
       controls.targets.length = 0
       return fresh(s)
+    }
+    if (game.lesson === 'gift') {
+      controls.targets.length = 0
+      return presents()
     }
     if (game.lesson) return lesson()
     if (game.phase === 'title') {
