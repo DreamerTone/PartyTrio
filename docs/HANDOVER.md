@@ -122,4 +122,5 @@ The owner went to sleep on 30 December at 01:47 with these words: all three plac
 - [x] Job 31: tests, launch pictures, page and spreadsheet of every piece
 - [x] Presents, a sheet for what's new tonight, a sound switch
 - [x] Live on `main`
-- [ ] Job 32: fresh eyes, WebKit once more, the loudest moment
+- [x] Job 32 audio: the loudest moment
+- [ ] Job 32: fresh eyes, WebKit once more

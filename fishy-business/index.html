@@ -2012,8 +2012,9 @@ function makeAudio(game, table) {
       ctx = new Context({ latencyHint: 'interactive' })
       try { navigator.audioSession && (navigator.audioSession.type = 'ambient') } catch { /* Only Safari has it. */ }
       const guard = ctx.createDynamicsCompressor()
-      guard.threshold.value = -7
-      guard.ratio.value = 6
+      guard.threshold.value = -14
+      guard.knee.value = 16
+      guard.ratio.value = 8
       guard.release.value = .18
       master = ctx.createGain()
       master.gain.value = game.quiet ? 0 : loudness
@@ -2113,7 +2114,7 @@ function makeAudio(game, table) {
     switch (type) {
       case 'round':
         play('round', -22)
-        if (id === RAIN) play('thunder', -17, 1, .3, .7)
+        if (id === RAIN) play('thunder', -25, 1, .3, .7)
         return
       case 'pick': return mine && play('pick', -24, vary())
       case 'trick': case 'back': return mine && play('card', -24, vary())
@@ -2130,16 +2131,16 @@ function makeAudio(game, table) {
       case 'votes':
         s.cats.forEach((c, i) => {
           if (i === s.seller || !c.vote) return
-          play('stamp', -22, 1, sideOf(i), .1 * i)
-          if (c.vote === LIAR && i !== game.seat) play('shout', -19, voice(i) * vary(), sideOf(i), .12 + .1 * i)
+          play('stamp', -28, 1, sideOf(i), .1 * i)
+          if (c.vote === LIAR && i !== game.seat) play('shout', -22, voice(i) * vary(), sideOf(i), .12 + .1 * i)
         })
         return
       case 'drum': return play('drum', -21)
       case 'lid':
-        play('lid', -17)
-        return play(id ? 'lie' : 'truth', -20, 1, 0, .3)
+        play('lid', -24)
+        return play(id ? 'lie' : 'truth', -24, 1, 0, .3)
       case 'pay': {
-        if (value > 0) for (let i = 0; i < Math.min(8, value); i++) play('coin', (mine ? -24 : -34) - i * .4, 1 + i * .06, side, .05 * i)
+        if (value > 0) for (let i = 0; i < Math.min(8, value); i++) play('coin', (mine ? -24 : -34) - Math.min(4, value - 1) - i * .4, 1 + i * .06, side, .05 * i)
         if (value < 0) play('lost', mine ? -22 : -32, 1, side)
         const c = s.cats[by], sells = by === s.seller, right = c.vote && (c.vote === BUY) !== s.dish.lie
         const name = by === eater(s) ? '' : sells ? value > 0 ? 'laugh' : s.dish.lie ? 'eek' : '' : !c.vote ? '' : right ? c.vote === BUY ? 'yum' : 'laugh' : c.vote === BUY ? 'yuck' : 'eek'
@@ -2153,7 +2154,7 @@ function makeAudio(game, table) {
       case 'twitch': return mine && play('twitch', -19)
       case 'calm': return mine && play('calm', -22)
       case 'tell': return newsNow(s) !== DARK && play('tell', mine ? -20 : -25, voice(by), side)
-      case 'swallow': return play('swallow', -14, 1, 0, .5)
+      case 'swallow': return play('swallow', -20, 1, 0, .5)
       case 'tally': return play('bell', -23)
     }
   }
