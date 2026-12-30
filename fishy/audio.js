@@ -5,7 +5,8 @@ function makeAudio(game, table) {
   const loudness = .75, lead = .25, length = 64, voices = { kitten: 1.36, ginger: .7, black: .8, tabby: .94, white: 1.06, lady: 1.15, tiny: 1.6, sailor: .64, siamese: .97, cream: 1.02 }
   const effectFile = fetched('sounds/effects.wav'), songs = {}
   let ctx, master, muffle, effects, playing = null, paused = false, said = 0, rain = null, night = null
-  const audio = { hear, update, unlock, pause, play, over }
+  const audio = { hear, update, unlock, pause, play, over, quiet }
+  function quiet() { master?.gain.setTargetAtTime(game.quiet ? 0 : loudness, ctx.currentTime, .05) }
 
   function unlock() {
     if (paused || document.hidden) return
@@ -19,7 +20,7 @@ function makeAudio(game, table) {
       guard.ratio.value = 6
       guard.release.value = .18
       master = ctx.createGain()
-      master.gain.value = loudness
+      master.gain.value = game.quiet ? 0 : loudness
       master.connect(guard).connect(ctx.destination)
       muffle = ctx.createBiquadFilter()
       muffle.type = 'lowpass'

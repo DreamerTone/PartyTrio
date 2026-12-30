@@ -18,7 +18,7 @@ async function picture(name) {
 let paint = makePaint(gl)
 const pen = makePen(paint), controls = makeControls(canvas), stayAwake = matchWakeLock()
 let shade = 0, veil = 0, clock = 0, last = null, repaint = true, upright = false, waiting = false, safe = { left: 12, right: 12, top: 8, bottom: 8 }, glass = [0, 0, 1536, 1024], loaded = null, loading = null
-const game = makeGame(controls, { start: () => { table.reset(); showPlace() }, over: won => audio.over(won), clock: () => clock })
+const game = makeGame(controls, { start: () => { table.reset(); showPlace() }, over: won => audio.over(won), quiet: () => audio.quiet(), clock: () => clock })
 const table = makeTable(pen, game), panels = makePanels(pen, controls, game, table, paint), audio = makeAudio(game, table)
 const room = game.room = makeRoom(game, game.inputs, audio)
 const air = table.air = makeAir(pen, table)
@@ -39,6 +39,13 @@ async function bringFriends() {
   }
 }
 async function showPlace() {
+  try { await goThere() } catch {
+    // The line was gone for a moment: try again until the place is there.
+    loading = null
+    setTimeout(showPlace, 1500)
+  }
+}
+async function goThere() {
   const name = placeNames[game.s.place]
   bringFriends()
   if (loaded === name) {
