@@ -9,7 +9,24 @@ From then on the lines in `AGENTS.md` about stopping after a job, leaving `main`
 **The bar:** the owner should not notice the change. Slow and beautiful beats fast. One point at a time, and it isn't done until you have looked at it in the running game.
 
 
-## The new kitchen (30 December, this comes before everything else in here)
+## The close-up kitchen (30 December, 00:20, this comes before everything else in here)
+
+The owner played the assembly kitchen: "everything small and still hard to see everything, I want it to feel like papas pizzeria. One person does the meats and one person does the veggies, but we have our own little screen of the burger assembly." He saw the sketches in `docs/look/stack-shack/big/` and said yes.
+
+1. **Your own big screen.** The day's work happens in a close-up: striped awning on top, the desert moving past behind the counter, your fox on the left, the burger huge in the middle (foods three times as big), the guest on the right (twice as big), his ticket next to him, your station along the bottom.
+2. **Stations.** Grill: patty, bacon, egg, three big stoves. Cold: veggies and cheese in big bowls. With three players the cold things are shared out: veggies for one, cheese, fried rings and the top bun for the other. With one or two players the top bun is in the cold station. Alone you switch with the round signs, with friends everybody has his own station and they rotate every morning. **You can only add what's in your station.**
+3. **One burger, several screens.** Everybody who looks at the same guest sees the same burger. The next piece hangs over it as a pale picture. If it's yours it blinks, if it's a friend's it shows his colour.
+4. **Tickets.** Up to three guests at a time. The one you're building for hangs big, the others small at the top left. Tap one to go to his burger.
+5. Tapping a food drops it from above, a little crooked. Dragging it over the burger drops it exactly where you let go. A crooked tower leans, a tap pushes it straight. A wrong piece: tap the burger, it's flicked away. All as in the rules that are there.
+6. **The whole tortoise** is seen in the title, in the morning (day board, presents, guests hopping on), at supper and when it's over. In between the picture zooms in.
+
+- [ ] Paint the big pieces (Job 26).
+- [ ] Rules for stations (`stack/rules/stations.js`), the close-up (`stack/closeup.js`), hands for it (Claude).
+- [ ] Friends: every one his station, rooms tested again.
+- [ ] Feel, sound, sizes, speed.
+- [ ] Live, then the page with every piece (`docs/jobs/22.md`).
+
+## The new kitchen (30 December, the rules in here still hold, the view has changed)
 
 The owner tried the finished version on his iPad and said: too difficult to get around and to get the ingredients, keep the assets and everything, make it more like assembly in the restaurant games he likes. So the world, the pictures, the light, the sound, the days, the guests, the weather and playing together stay. How you play is new.
 
