@@ -12,11 +12,19 @@ try {
   await p.touchscreen.tap(5,5)
   await l.step(3)
   await wait(p, () => window.song?.context.state === 'running')
-  for (const phase of ['title','rules','ice','story','menu','serve','judge','reveal','tally','end']) {
+  for (const phase of ['title','rules','new','ice','story','menu','serve','judge','reveal','tally','end']) {
     const tick = await p.evaluate(phase => {
       const {game:g,tap} = T
       if (phase === 'rules') tap('home rules')
-      if (phase === 'ice') { g.lesson = false; g.start() }
+      if (phase === 'new') {
+        __step(11,90)
+        tap('got')
+        g.night=2
+        g.start()
+        __step(12,90)
+        if (g.lesson!=='new') throw Error('Missing night instructions')
+      }
+      if (phase === 'ice') tap('got')
       if (phase === 'menu') tap('menu')
       if (phase === 'serve') tap('on')
       const s = g.s

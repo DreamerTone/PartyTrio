@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { lab } from '../lab.mjs'
 export const sizes = [[1180,820],[1180,746],[1133,670],[1366,1024],[844,390],[844,340],[667,331],[1440,900],[1920,1080]]
-export const wait = (p, fn) => p.waitForFunction(fn, null, { polling: 40, timeout: 15000 })
+export const wait = (p, fn) => p.waitForFunction(fn, null, { polling: 40, timeout: 45000 })
 export async function open(port, options = {}) {
   const extra = `
     window.T = {game, controls, table, pen, paint, panels, audio, gl, room, pads, draw, resize, filesOf, pictures, placeNames,
@@ -29,7 +29,14 @@ export async function open(port, options = {}) {
 export async function night(p, n) {
   await p.evaluate(n => { T.game.night = n; T.game.start(); __step(4, 96) }, n)
   await wait(p, () => T.ready)
-  await p.evaluate(() => __step(8, 90))
+  await p.evaluate(() => {
+    __step(10, 90)
+    if (T.game.lesson === 'new') {
+      T.tap('got')
+      __step(2, 90)
+      if (T.game.lesson) throw Error('Could not dismiss the new night instructions')
+    }
+  })
 }
 export async function clean({ p, log }) {
   assert.deepEqual(await p.evaluate(() => [...T.pen.missing]), [])

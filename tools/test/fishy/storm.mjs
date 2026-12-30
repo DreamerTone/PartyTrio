@@ -1,0 +1,66 @@
+// WEBKIT=/path/to/pw_run.sh node tools/test/fishy/storm.mjs [screenshots]
+import { open, night, clean, wait } from './lab.mjs'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+if (!process.env.WEBKIT) throw Error('Set WEBKIT to the Playwright WebKit executable')
+const out = process.argv[2]
+if (out) mkdirSync(out,{recursive:true})
+const l = await open(9879, {width:1180,height:820,dpr:2}), {p} = l
+try {
+  const bytes = await p.evaluate(async () => {
+    const files = performance.getEntriesByType('resource').filter(e => e.name.includes('/art/'))
+    const common = files.filter(e => /\/(common|soft|letters)-/.test(e.name)).map(e => e.name)
+    const measure = async files => (await Promise.all(files.map(async file=>{
+      const im = new Image()
+      im.src = file
+      await im.decode()
+      return im.width*im.height*4
+    }))).reduce((a,b)=>a+b,0)
+    const shared = await measure(common), result = []
+    for (const name of T.placeNames) {
+      const local = await measure(T.filesOf(name).map(file => '../fishy/art/'+file))
+      result.push((shared+local)/1048576)
+    }
+    return result
+  })
+  for (let i=0; i<=10; i++) {
+    const place = i%3
+    await night(p, [3,6,9][place])
+    await wait(p, () => T.pictures.size===0)
+    const live = await p.evaluate(() => T.placeNames.map(name => T.filesOf(name).filter(file => T.paint.has(file.replace(/\.\w+$/,''))).length))
+    assert.equal(live.filter(Boolean).length,1)
+    assert.equal(live[place],await p.evaluate(() => T.filesOf(T.pen.place).length))
+    if (i>=3) continue
+    // Three accusations, raining hard or swallowing, a rising lid,
+    // flying coins, smell and the lights on the water. Wait for actual GPU work.
+    const result = await p.evaluate(() => {
+      const {game, table, gl} = T, s = game.s
+      Object.assign(s,{phase:T.REVEAL, clock:159, seller:2})
+      s.cats.forEach(c=>{c.vote=2; c.pick=1})
+      Object.assign(s.dish,{thing:8,claim:1,lie:true})
+      if (!s.place) s.news[s.round]=1
+      table.rainy=2.6
+      table.gulp=table.clock
+      for(const c of s.cats) table.hear(s,{type:'pay',by:c.id,value:12})
+      const pixel = new Uint8Array(4)
+      const flush = () => gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+      __step(4)
+      flush()
+      const start = performance.now()
+      __step(24)
+      flush()
+      return [(performance.now()-start)/24,gl.getError(),T.pen.place]
+    })
+    assert.equal(result[1],0)
+    console.log(result[2],result[0].toFixed(1),'ms/frame',bytes[place].toFixed(1),'MiB of RGBA sheets')
+    if (out) {
+      const png = await p.evaluate(() => { T.draw(0); return T.gl.canvas.toDataURL() })
+      writeFileSync(out+'/'+result[2]+'.png', Buffer.from(png.split(',')[1], 'base64'))
+    }
+  }
+  // Rapid reversals used to leave the old asynchronous request in charge.
+  await p.evaluate(() => { for(const n of [4,7,4]) {T.game.night=n;T.game.start()} })
+  await wait(p,()=>T.ready && T.pictures.size===0)
+  assert.equal(await p.evaluate(()=>T.pen.place),'river')
+  await clean(l)
+} finally { await l.end() }

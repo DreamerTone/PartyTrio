@@ -47,11 +47,18 @@ try {
       g.phase = 'title'; g.unlocked = 3; g.night = 2
       g.s = T.newNight(700,[true,false,false],3)
       check('title','play friends earlier later')
+      const room = g.room
+      g.room = {status:'friend', connected:true, seat:0, entry(){}, code:'1234', line:'', people:[true,true,false]}
+      check('friends','play share x')
+      g.room = room
       g.lesson = 'rules'; check('rules','got'); g.lesson = false
       g.phase = 'play'
+      g.lesson = 'new'
+      check('new night','got')
+      g.lesson = false
       const s = g.s, cat = s.cats[0]
       check('ice','pick0 pick1 pick2 pick3 menu cat1 cat2 cat3')
-      g.menu = true; check('menu','on out'); g.menu = false
+      g.menu = true; check('menu','on mute out'); g.menu = false
       cat.ice[0] = 1; cat.pick = 0
       check('pack','claim0 claim1 claim2 claim3 claim4 claim5 back trick0 trick1 trick2')
       cat.ready = 10

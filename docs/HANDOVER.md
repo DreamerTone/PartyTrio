@@ -119,5 +119,5 @@ The owner went to sleep on 30 December at 01:47 with these words: all three plac
 - [ ] The river: all moods in, water and willow move
 - [ ] The catfish: all moods in, he blinks, frowns at liars, swallows the worst one
 - [ ] Balance: a beginner wins about 7 of 10 first nights and 3 of 10 late ones
-- [ ] Job 31: tests, launch pictures, page and spreadsheet of every piece
+- [x] Job 31: tests, launch pictures, page and spreadsheet of every piece
 - [ ] Live on `main`, and looked at there
