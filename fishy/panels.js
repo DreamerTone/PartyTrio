@@ -54,15 +54,16 @@ function makePanels(pen, controls, game, table, paint) {
     if (o.crown) pen.put('ui/crown', x, y - 34 * k, { scale: fit('ui/crown', 96 * k), ay: 1, turn: .05 * Math.sin(clock * 2) })
   }
 
+  const shortReveal = () => game.s.phase === REVEAL && glass[3] < 990
   function banner(text, o = {}) {
     if (!text) return
-    const t = bounce(age('banner' + (o.key || text)) / .35), x = (L + R) / 2, y = T + 62 - 150 * (1 - t)
+    const t = bounce(age('banner' + (o.key || text)) / .35), x = (L + R) / 2, y = T + (shortReveal() ? 48 : 62) - 150 * (1 - t)
     // Keep the cloth between the night number and the player's coins.
     const limit = Math.max(320, (R - L - 476) * .86 - 150)
     const size = pen.wide(text, 'm') > limit ? 's' : 'm'
     const width = pen.wide(text, size), w = Math.min(limit, width) + 150
     const cloth = pen.find('ui/banner')
-    if (cloth) pen.put('ui/banner', x, y, { sx: Math.max(.5, w / (cloth.w * .86)), sy: .62 })
+    if (cloth) pen.put('ui/banner', x, y, { sx: Math.max(.5, w / (cloth.w * .86)), sy: shortReveal() ? .47 : .62 })
     else box(x, y, w - 60, 78, [.5, .1, .12], .92)
     pen.say(text, x, y + 6, size, { tint: o.tint, scale: Math.min(1, limit / width) })
     if (o.time != null) {
@@ -235,36 +236,48 @@ function makePanels(pen, controls, game, table, paint) {
     pen.say(n, x + 20 * k, y + 3, 's', { scale: k, tint: double ? [1, .85, .4] : null })
   }
 
+  // In a cropped view, stack each vote under its total beside the face.
+  // Use the safe width so no sign changes sides halfway through the zoom.
+  function revealLabel(slot, x, vote = false) {
+    const narrow = R - L < 1680
+    // With less space, tuck the first pair under the night number and
+    // the last pair in the gap between the middle and right cats.
+    if (narrow && slot === 0) return vote ? [L + 132, T + 144] : [L + 342, T + 154]
+    const y = T + (narrow && slot === 1 ? 250 : 208) + (vote ? 88 : 0)
+    if (slot === 1) return [x - (game.s.place === 2 ? 204 : 246), y]
+    if (narrow) return [x - 254, y]
+    return [clamp(x + (slot ? 242 : -228), L + 132, R - 132), y]
+  }
+
   function verdicts(s) {
-    const t = s.clock / second, level = y => Math.max(T + 215, y + 30)
+    const t = s.clock / second
+    if (t > 4.9) return
     let left = null
-    // From left to right, so that the cat in the middle knows where the first sign is.
+    // From left to right, so the middle sign can clear its neighbour on tablets.
     for (const id of s.cats.map((_, id) => id).sort((a, b) => table.slotOf(a) - table.slotOf(b))) {
       const c = s.cats[id], slot = table.slotOf(id)
-      if (id === game.seat || id === s.seller || !c.vote || t > 4.9) continue
-      const [x, y] = over(...table.headOf(id)), k = bounce((t - .1 * id) / .28), buy = c.vote === BUY, p = pen.find(buy ? 'ui/green' : 'ui/red')
-      let side = x + [194, -222, -194][slot], at = level(y)
-      // Wide screens have room outside the two side cats. The middle
-      // vote then fits just below its purse, clear of both eyes.
-      if (slot === 0 && x - L > 340) side = x - 210
-      if (slot === 2 && R - x > 340) side = x + 210
-      if (slot !== 1 && purseAt(id)[1] === T + 164) at = Math.max(at, T + 250)
-      if (slot === 0) left = at
-      // He holds it lower where his coins are beside his head, and higher where his neighbour's sign is.
-      if (slot === 1 && purseAt(id)[0] < x) {
-        if (R - L > 1730) side = x - 246, at = T + 268
-        else side = x + 212, at = Math.max(y + 190, T + 320)
+      if (id === game.seat || id === s.seller || !c.vote) continue
+      const k = bounce((t - .1 * id) / .28), buy = c.vote === BUY, sign = buy ? 'ui/green' : 'ui/red', p = pen.find(sign)
+      const [x, y] = over(...table.headOf(id))
+      let side, at
+      if (shortReveal()) {
+        [side, at] = revealLabel(slot, x, true)
+      } else {
+        // The lake kitten's right eyelid reaches farther into the gap.
+        side = x + (table.who(id) === 'tiny' ? 218 : [194, -222, -194][slot])
+        at = Math.max(T + 215, y + 30)
+        if (slot === 0) left = at
+        if (slot === 1 && left != null) at = Math.min(at, left - 92)
       }
-      else if (slot === 1 && left != null) at = Math.min(at, left - 92)
-      if (p) pen.put(buy ? 'ui/green' : 'ui/red', side, at, { scale: k * 236 / p.w, turn: .05 * Math.sin(clock * 3 + id) })
+      if (p) pen.put(sign, side, at, { scale: k * 236 / p.w, turn: .05 * Math.sin(clock * 3 + id) })
       pen.say(buy ? 'buy' : 'liar!', side, at + 8, 'm', { scale: k * .9 })
     }
   }
 
-  // Above the head, or beside it where the banner hangs too low. It stays on
-  // its side when we lean in.
   function purseAt(id) {
     const head = table.headOf(id), [x, y] = over(...head), slot = table.slotOf(id)
+    if (shortReveal()) return revealLabel(slot, x)
+    // Above the head, or beside it where the banner hangs too low.
     if (head[1] - 34 > T + 150) return [x, Math.max(T + 160, y - 34)]
     return slot === 1 ? [x - 262, Math.max(T + 178, y + 20)] : [x + (slot ? 118 : -60), T + 164]
   }

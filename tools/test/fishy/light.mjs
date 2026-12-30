@@ -4,12 +4,71 @@ import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { open, night, wait, clean } from './lab.mjs'
 
+// Night one, first seller. Play the zoom and the lid bounce before freezing
+// the caught pose. Jumping straight to 151 would leave the camera pulled back.
+async function frog(p) {
+  await p.setViewportSize({width:844,height:390})
+  await night(p,1)
+  await wait(p, () => !T.pictures.size)
+  const covered = await p.evaluate(() => {
+    const {game, table, panels, gl, draw, paint} = T, s = game.s
+    T.resize()
+    game.lesson = false
+    Object.assign(s,{phase:T.REVEAL, seller:2, clock:0})
+    s.dish.thing = 17
+    Object.assign(s.dish,{claim:1, price:3, lie:true})
+    for (const c of s.cats) c.vote = c.id === s.seller ? 0 : 2
+
+    // As in tour.mjs, advance every frame but only submit the ones we read.
+    const update = game.update, render = {}
+    game.update = () => {
+      for (const e of T.stepNight(s,[0,0,0])) T.hear(s,e)
+    }
+    for (const name of ['begin','shed','slide','wet','far','back','front','quad','light','onGlass','finish','flush']) {
+      render[name] = paint[name]
+      paint[name] = () => {}
+    }
+    try { __step(151) } finally {
+      Object.assign(paint,render)
+      game.update = update
+    }
+    if (s.clock !== 151 || table.zoom <= 1) throw Error('Missed the close-up')
+
+    // Bound both eyes in the win / caught / win artwork, including breathing.
+    // Use the actual camera rectangle and the bottom-left WebGL origin.
+    const eyes = {kitten:[228,452,368,512], ginger:[675,325,855,416], black:[1190,376,1380,445]}
+    const {set,draw:overlay} = panels
+    let lens
+    panels.set = (view,rect,safe) => { lens = rect; set(view,rect,safe) }
+    function read() {
+      draw(0)
+      const [x,y,w,h] = lens, sx = gl.canvas.width/w, sy = gl.canvas.height/h
+      return Object.values(eyes).map(([left,top,right,bottom]) => {
+        const width = Math.ceil((right-left)*sx), height = Math.ceil((bottom-top)*sy)
+        const pixels = new Uint8Array(width*height*4)
+        gl.readPixels(Math.floor((left-x)*sx),Math.floor((y+h-bottom)*sy),width,height,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+        if (gl.getError()) throw Error('Could not read reaction')
+        return pixels
+      })
+    }
+    try {
+      const shown = read()
+      panels.draw = () => {}
+      const bare = read()
+      return Object.keys(eyes).filter((cat,i) => !shown[i].every((v,j) => v === bare[i][j]))
+    } finally { Object.assign(panels,{set,draw:overlay}) }
+  })
+  assert.deepEqual(covered,[], 'Eyes covered at tick 151: ' + covered.join(', '))
+  console.log('alley 844 390 frog, three reactions clear at tick 151')
+}
+
 const out = process.argv[2]
 if (out) mkdirSync(out, {recursive:true})
 const l = await open(9897, {width:1180, height:820, dpr:2}), {p} = l
 try {
   await wait(p, () => T.ready && !T.pictures.size)
   await p.waitForSelector('#loading', {state:'detached'})
+  await frog(p)
   for (const n of [3,6,9]) {
     await night(p,n)
     await wait(p, () => !T.pictures.size)

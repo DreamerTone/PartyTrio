@@ -232,7 +232,7 @@ function frame(ms) {
   // A night only begins once its place is there.
   if (!controls.paused && !room.waiting && loaded === placeNames[game.s.place]) game.update(seconds, hear)
   if (!controls.paused) room.frame(seconds)
-  table.update(game.s, seconds)
+  table.update(game.s, seconds, glass[3])
   air.update(seconds)
   audio.update(game.s, seconds, clock)
   stayAwake(game.phase === 'play' && !controls.paused)

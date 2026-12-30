@@ -74,11 +74,14 @@ function makeTable(pen, game) {
     if (e.type === 'votes') table.shake = .25
   }
 
-  function update(s, seconds) {
+  function update(s, seconds, height = 1024) {
     clock += seconds
     const revealing = s.phase === REVEAL, t = s.clock / second
     const close = revealing && t > .8 && t < 3.1 ? 1 : 0
-    table.zoom += ((close ? 1.16 : 1) - table.zoom) * Math.min(1, seconds * (close ? 2.2 : 4))
+    // The dish sits at the bottom. Keep the top of the lens above the
+    // ginger's raised eyes, with room for the banner to bounce in.
+    const zoom = close ? Math.min(1.16, height / 815) : 1
+    table.zoom += (zoom - table.zoom) * Math.min(1, seconds * (close ? 2.2 : 4))
     table.dark += ((close ? t > 2 ? .5 : .66 : s.phase === JUDGE || s.phase === SERVE ? .2 : 0) - table.dark) * Math.min(1, seconds * 5)
     table.flash = Math.max(0, table.flash - seconds * 2.4)
     table.shake = Math.max(table.gulp && clock - table.gulp > .4 && clock - table.gulp < 1.6 ? .7 : 0, table.shake - seconds * 1.6)
