@@ -18,7 +18,7 @@ let render = makeRenderer(gl, ...art)
 const picture = makePicture(), day = makeDay(), place = makePlace(picture), cast = makeCast(picture, place), air = makeAir(picture, place)
 const budget = makeFrameBudget(), controls = makeControls(), stayAwake = matchWakeLock()
 const game = makeGame(controls, { start: enterLandscape, over: () => audio.play('over', 320, -15, 1, .4), press: () => {}, friends: true })
-const hud = makeHud(picture, controls, game, place), audio = makeAudio()
+const hud = makeHud(picture, controls, game, place), audio = makeAudio(), weather = makeWeather(picture, place, day, audio)
 const camera = { x: 0, y: 0, rows: 427, columns: 640, rest: 0, high: 70, shake: 0 }
 let clock = 0, last = null
 
@@ -74,6 +74,7 @@ function advance(seconds) {
   day.update(game.s, seconds)
   picture.sky = day
   place.update(game.s, seconds)
+  weather.update(game.s, seconds, budget.level)
   air.update(game.s, seconds, budget.level)
   audio.seat = game.seat
   audio.update(game.s, seconds, game.phase, day)
@@ -108,9 +109,11 @@ function draw(seconds = 0) {
   cast.cooks(s, target)
   cast.gifts(s, clock, target)
   place.before()
+  weather.things()
   cast.bubbles(s, clock)
   hud.inKitchen(s, seat, target, clock)
   air.draw()
+  weather.draw()
   f.onGlass()
   hud.draw(s, seat, target, clock, seconds)
   render(f, budget.level)

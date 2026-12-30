@@ -10,7 +10,7 @@ const source = [
   'const shaders = ' + JSON.stringify(shaders),
   ...['stage', 'food', 'plate', 'cook', 'guests', 'tortoise', 'gear', 'helpers', 'kitchen'].map(name => read('rules/' + name + '.js')),
   read('../game/screen.js'),
-  ...['picture', 'gl', 'render', 'day', 'place', 'cast', 'air', 'controls', 'hud', 'game', 'audio', 'loop'].map(name => read(name + '.js'))
+  ...['picture', 'gl', 'render', 'day', 'place', 'cast', 'air', 'controls', 'hud', 'game', 'audio', 'weather', 'loop'].map(name => read(name + '.js'))
 ].join('\n\n')
 mkdirSync(new URL('../stack-shack/', import.meta.url), { recursive: true })
 writeFileSync(new URL('../stack-shack/index.html', import.meta.url), read('page.html').replace('/* scene */', () => source))
