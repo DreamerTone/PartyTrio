@@ -40,7 +40,7 @@ void main() {
       k = before + l * (1. + .95 * facing);
       // Five or six steps of light, like shading done by hand.
       float m = max(k.r, max(k.g, k.b));
-      k *= (floor(m * 7. + mix(.5, grain, .8)) + .15) / 7. / max(m, .001);
+      k *= (floor(m * 7. + mix(.5, grain, .1 + .7 * step(.1, slope))) + .15) / 7. / max(m, .001);
       float grey = dot(c.rgb, vec3(.3, .55, .15)), edge = max(0., facing) / max(.001, slope);
       more = l * (.08 * c.a + .5 * grey) * step(.72, slope) * step(.62, edge) * strong * .5;
       // Metal: the lamps slide over it.

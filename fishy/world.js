@@ -7,23 +7,23 @@ const scenes = {
   // The canal through the rainy town.
   alley: {
     sky: ['#1f2647', '#27345b', '#30436e', '#3b5480'].map(rgb), deep: ['#22355a', '#1d2c4e', '#182341'].map(rgb), bright: rgb('#c9d4ee'), stars: 0, streaks: 1,
-    before: [.78, .76, .92], dark: [.2, .22, .34], haze: rgb('#2b3b64'), speed: 34, rain: 1, far: 'far/town', quay: rgb('#1b2145'), edge: rgb('#344270'), front: rgb('#12152e')
+    before: [.86, .82, .9], dark: [.2, .22, .34], haze: rgb('#2b3b64'), speed: 34, rain: 1, far: 'far/town', quay: rgb('#1b2145'), edge: rgb('#344270'), front: rgb('#12152e')
   },
   // The lotus river at blue hour.
   river: {
     sky: ['#263063', '#4a4a86', '#8c6596', '#dd9a92'].map(rgb), deep: ['#5b5685', '#3b4573', '#29365f'].map(rgb), bright: rgb('#ffd9b8'), stars: .5, streaks: 1,
-    before: [.86, .8, .92], dark: [.24, .2, .32], haze: rgb('#5d5a8c'), speed: 26, rain: 0, far: 'far/hills', quay: rgb('#2a2f56'), edge: rgb('#4c4f80'), front: rgb('#1a1e3d')
+    before: [.9, .82, .9], dark: [.24, .2, .32], haze: rgb('#5d5a8c'), speed: 26, rain: 0, far: 'far/hills', quay: rgb('#2a2f56'), edge: rgb('#4c4f80'), front: rgb('#1a1e3d')
   },
   // The wide lake under the moon, where he lives.
   catfish: {
     sky: ['#1a2044', '#21264a', '#2c3c68', '#3a5680'].map(rgb), deep: ['#20506c', '#1b3f5f', '#16304f'].map(rgb), bright: rgb('#7fa9c9'), stars: 1, streaks: .8,
-    before: [.74, .8, .92], dark: [.18, .24, .32], haze: rgb('#27456a'), speed: 20, rain: 0, far: 'far/reeds', moon: [300, 150, 104, 1]
+    before: [.8, .84, .92], dark: [.18, .24, .32], haze: rgb('#27456a'), speed: 20, rain: 0, far: 'far/reeds', moon: [300, 150, 104, 1]
   }
 }
 const stalls = ['noodles', 'fish', 'lanterns', 'tea', 'fruit', 'masks']
 
 function makeWorld(pen, paint, game, table) {
-  const world = { update, back, front, lamps: [], place: '', under: 0, out: 0, rock: 0, swing: 0, lantern: [128, 136], gust: 0, before: [1, 1, 1], behind: [1, 1, 1], flash: 0 }
+  const world = { update, back, front, lamps: [], place: '', under: 0, out: 0, rock: 0, swing: 0, hook: 1010, lantern: [1010, 200], gust: 0, before: [1, 1, 1], behind: [1, 1, 1], flash: 0 }
   let clock = 0, gone = 0, scene = scenes.alley, seed = 1, L = 0, R = 1536, T = 0, B = 1024
   let rear = [], bank = [], folk = [], swim = [], drops = [], rings = [], tunnel = null, nextFolk = 0, nextSwim = 2, nextRaid = 26, spin = 0, wind = 0, blow = -9, lit = 1
   const chance = () => (seed = seed * 48271 % 2147483647) / 2147483647, any = (a, b) => a + (b - a) * chance(), one = list => list[Math.floor(chance() * list.length)]
@@ -89,7 +89,9 @@ function makeWorld(pen, paint, game, table) {
     const push = .5 * Math.sin(clock * 1.05) * (.16 + .9 * world.rock) + .9 * wind + (tunnel ? .3 : 0)
     spin += ((push - world.swing) * 9 - spin * .7) * seconds
     world.swing += spin * seconds
-    world.lantern = [128 + 132 * Math.sin(world.swing), T + 6 + 132 * Math.cos(world.swing)]
+    // On the title it hangs beside the sign, at the table between the two cats on the left.
+    world.hook += ((playing ? 508 : 1010) - world.hook) * Math.min(1, seconds * 1.4)
+    world.lantern = [world.hook + 190 * Math.sin(world.swing), T + 8 + 190 * Math.cos(world.swing)]
     gone += seconds * scene.speed * (tunnel ? 1.6 : 1)
     fill()
 
@@ -275,6 +277,7 @@ function makeWorld(pen, paint, game, table) {
     pen.put('boat/post-right', R, T, { ax: 1, ay: 0 })
     pen.put('boat/awning', 768, T - 4, { ay: 0 })
     const [x, y] = world.lantern
+    for (let i = 0; i < 4; i++) pen.put('soft/dot', lerp(world.hook, x, (i + .5) / 5.6), lerp(T, y, (i + .5) / 5.6), { sx: 2.5 / 8, sy: 40 / 8, turn: -world.swing, tint: [.12, .09, .16] })
     pen.put('boat/lantern', x, y, { ay: .5, turn: -world.swing, ...(lit > .5 ? { lamp: true } : {}), tint: lit > .5 ? null : [.5, .46, .55] })
   }
   return world

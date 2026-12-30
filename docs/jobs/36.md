@@ -12,7 +12,8 @@ Everything you see behind the cats becomes a living world, so every thing in you
 6. `catfish.png`: the giant catfish from your second picture, complete, in one piece with his three houses, without eyes (closed smooth skin where they are). Next to him separately: both eyes open without pupils, both pupils, both eyes closed, both eyes angry; his two whiskers; his mouth wide open as he swallows somebody. And his tail fin sticking out of the water.
 7. `lake.png`: the moon; three clumps of reeds; three lotus flowers and three groups of leaves; a floating paper lantern; a wooden post with a rope; a duck (two pictures: paddling); a small fish jumping (three pictures: up, over, down); a splash (three pictures).
 8. `far.png`: three strips over the full width that can be repeated sideways: roofs of a town, hills with pine trees, reeds and mist. Each in only two dark blue tones.
-9. Then one more picture like your first two: `4-boat-river.png`. The same boat at blue hour on a quiet river full of lotus flowers, hills behind, a small temple with a red gate on the bank, paper lanterns floating on the water, willow branches hanging down from above. The three cats are the ones in `docs/look/fishy-business/new/style-river.png`.
+9. `bridge.png`: the wooden arched bridge with its two lamps from your first picture, complete, alone, seen from the front, both ends resting on short stone feet. Below it only magenta.
+10. Then one more picture like your first two: `4-boat-river.png`. The same boat at blue hour on a quiet river full of lotus flowers, hills behind, a small temple with a red gate on the bank, paper lanterns floating on the water, willow branches hanging down from above. The three cats are the ones in `docs/look/fishy-business/new/style-river.png`.
 
 Look at each sheet next to your own two pictures before you push. If something has more detail than there, take it out.
 

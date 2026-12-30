@@ -123,6 +123,12 @@ def draft():
         p, _ = clean(q, 3, 24, 20, False); out[key] = [(p, 1, 0, 0, p.shape[1] * G, p.shape[0] * G)]
     p = np.zeros((110, 640, 4), np.uint8); p[..., 3] = 255; p[...] = (24, 24, 52, 255); p[0:4] = (74, 48, 72, 255); p[4:5] = (40, 30, 56, 255); out['boat/rail'] = [(p, 1, 0, 0, 640 * G, 110 * G)]
     p = np.zeros((112, 640, 4), np.uint8); p[...] = (124, 66, 56, 255); p[0:2] = (168, 96, 72, 255); p[22:24] = (84, 44, 48, 255); p[24:62] = (112, 58, 52, 255); p[62:64] = (76, 40, 46, 255); p[64:] = (98, 50, 50, 255); out['boat/table'] = [(p, 1, 0, 0, 640 * G, 112 * G)]
+    rng = np.random.default_rng(4)
+    for key, w in (('tunnel/left', 40), ('tunnel/middle', 128), ('tunnel/right', 40)):
+        p = np.zeros((190, w, 4), np.uint8); p[...] = (30, 34, 66, 255)
+        for r in range(0, 190, 24): p[r:r + 1] = (18, 20, 44, 255); p[r + 1:r + 2] = (40, 46, 84, 255); [p.__setitem__((slice(r, r + 24), slice(c, c + 1)), (18, 20, 44, 255)) for c in range((r // 24 % 2) * 21, w, 42)]
+        if w == 40: p[:, slice(0, 8) if key.endswith('left') else slice(-8, None)] = (52, 60, 104, 255)
+        out[key] = [(p, 1, 0, 0, w * G, 190 * G)]
     pack(out, 'world')
 def reliefs():
     """Which way every pixel faces, for the live light. Cats and paws go on where the table or the screen cuts them off."""
