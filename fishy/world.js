@@ -349,7 +349,7 @@ function makeWorld(pen, paint, game, table) {
   function strand(s) {
     let x = s.x
     s.parts.forEach(({ name, p }, j) => {
-      const push = (3 + 2.4 * j) * Math.sin(clock * .8 + s.seed - j * .5) + (16 + 9 * j) * wind(s.x, .1 * j)
+      const far = Math.min(j, 6), push = p.h * ((.035 + .012 * far) * Math.sin(clock * .8 + s.seed - j * .5) + (.1 + .03 * far) * wind(s.x, .1 * j))
       pen.put(name, x + p.ox - s.x, p.oy, { ax: 0, ay: 0, lean: -push / p.h, tint: [.82, .82, .86], dull: true })
       x += push
     })
