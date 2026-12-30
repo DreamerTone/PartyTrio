@@ -1,3 +1,3 @@
 # Job 38 in progress
 
-[Hanging objects](look/fishy-business/calm/alley/hanging.png) sit on #FF00FF in the same frame as the street. The wooden fish keeps its ropes. The table lantern is on this sheet too. The game supplies the lantern strings.
+[Pose one](look/fishy-business/calm/alley/cats-1.png) matches the full scene. The ladle starts at the right of the pot and the left trader offers the fish. Two more poses and the walkers follow.
