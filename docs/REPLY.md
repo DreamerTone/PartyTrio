@@ -1,3 +1,3 @@
 # Job 39 in progress
 
-[Catfish · still](look/fishy-business/calm/catfish/still.png) — The empty lake keeps the moon, clouds, trees, willow branches, table, runner, ceramics and fruit basket.
+[Catfish · fish](look/fishy-business/calm/catfish/fish.png) — The fish and his village run to both edges, ending on art row 160. The cats, nets and lamps follow separately.
