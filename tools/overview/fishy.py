@@ -1,5 +1,7 @@
 """Run after node tools/overview/fishy.mjs. The page is the source of every row."""
+import base64
 import json
+import subprocess
 import re
 from functools import lru_cache
 from io import BytesIO
@@ -22,6 +24,7 @@ rows = json.loads(re.search(r'^const rows = (\[.*\])$', page, re.M)[1])
 by_number = {r['number']: r for r in rows}
 assert len(by_number) == len(rows)
 ink = '101E3C'
+live = json.loads(subprocess.check_output(['node', Path(__file__).with_name('fishy-previews.mjs')]))
 
 
 @lru_cache(maxsize=4)
@@ -41,19 +44,25 @@ def crop(row):
 @lru_cache(maxsize=None)
 def preview(number):
     row = by_number[number]
-    art = crop(row)
-    if 'scene' in row:
-        for pose in rows:
-            if pose.get('mood') == 'cats' and pose['key'].startswith(row['scene'] + '/'):
-                art.alpha_composite(crop(pose), (pose['ox'], pose['oy']))
-    if row.get('fish'):
-        base = sheet('fishy/art/catfish.webp').copy()
-        base.alpha_composite(art, (row['ox'], row['oy']))
-        art = base.crop((320, 60, 1216, 780))
+    if 'scene' in row or 'seconds' in row:
+        art = Image.open(BytesIO(base64.b64decode(live[str(number)]))).convert('RGBA')
+    elif 'layers' in row:
+        art = Image.new('RGBA', (row['w'], row['h']))
+        for part in row['layers']:
+            if part.get('frame', 0) == 0:
+                art.alpha_composite(crop(part), (part['dx'], part['dy']))
+    elif 'strip' in row:
+        # The kitten's eyes are visible halfway through the loading loop.
+        width = row['w'] // row['strip']
+        art = crop({**row, 'x': 3*width, 'w': width, 'strip': 1})
+    else:
+        art = crop(row)
     box = art.getbbox()
     assert box, row
     art = art.crop(box)
     k = min(150/art.width, 90/art.height)
+    if k >= 1:
+        k = int(k)
     mode = Image.Resampling.LANCZOS if k < 1 else Image.Resampling.NEAREST
     art = art.resize((max(1, round(art.width*k)), max(1, round(art.height*k))), mode)
     mat = Image.new('RGB', (152, 92), '#' + ink)
@@ -115,8 +124,7 @@ def make_tab(name, entries):
         cell.alignment = Alignment(horizontal='left', vertical='center', indent=1)
     for n, r in enumerate(entries, 2):
         ws.append(values(r))
-        picture = 'w' in r
-        ws.row_dimensions[n].height = 75 if picture else 36
+        ws.row_dimensions[n].height = 75
         for i in range(1, len(columns)+1):
             cell = ws.cell(n, i)
             cell.font = Font(name='Calibri', size=11, bold=i in (1, 3),
@@ -124,20 +132,19 @@ def make_tab(name, entries):
             cell.alignment = Alignment(horizontal='right' if i in (1, 6, 7, 8) else 'left',
                                        vertical='center', wrap_text=True, indent=1)
             color = 'FFFFFF' if n % 2 else 'EFF5FB'
-            if i == 2 and picture:
+            if i == 2:
                 color = ink
             if i == 11:
                 color = 'FFF5DB' if n % 2 else 'FFEFCA'
             cell.fill = fills[color]
         ws.cell(n, 1).number_format = '"#"0'
         ws.cell(n, 8).number_format = '0.000'
-        if picture:
-            img = Drawing(BytesIO(preview(r['number'])))
-            # Both corners stay in the same row when the sheet is filtered.
-            img.anchor = TwoCellAnchor(editAs='twoCell',
-                _from=AnchorMarker(col=1, row=n-1, colOff=emu(7), rowOff=emu(4)),
-                to=AnchorMarker(col=1, row=n-1, colOff=emu(159), rowOff=emu(96)))
-            ws.add_image(img)
+        img = Drawing(BytesIO(preview(r['number'])))
+        # Both corners stay in the same row when the sheet is filtered.
+        img.anchor = TwoCellAnchor(editAs='twoCell',
+            _from=AnchorMarker(col=1, row=n-1, colOff=emu(7), rowOff=emu(4)),
+            to=AnchorMarker(col=1, row=n-1, colOff=emu(159), rowOff=emu(96)))
+        ws.add_image(img)
     ws.auto_filter.ref = ws.dimensions
 
 
@@ -151,6 +158,10 @@ assert check.sheetnames == list(groups)
 for ws, items in zip(check, groups.values()):
     assert ws.freeze_panes == 'D2' and ws.auto_filter.ref == ws.dimensions
     assert list(ws.values) == [headings, *map(values, items)], ws.title
-    assert [i.anchor._from.row for i in ws._images] == [
-        n for n, r in enumerate(items, 1) if 'w' in r], ws.title
+    assert len(ws._images) == len(items), ws.title
+    for n, (img, row) in enumerate(zip(ws._images, items), 1):
+        start, end = img.anchor._from, img.anchor.to
+        assert start.row == end.row == n and start.col == end.col == 1, ws.title
+        assert img._data() == preview(row['number']), row
+    assert all(cell.data_type != 'e' for line in ws for cell in line), ws.title
 print('Reopened and verified', len(rows), 'numbers in', len(groups), 'tabs')

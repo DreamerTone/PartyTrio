@@ -1,4 +1,4 @@
-// Large drawings keep their full pixels. Scroll the frame on a small phone.
+// Only visible tiles need their own drawing buffers.
 const $ = s => document.querySelector(s)
 function el(tag, parent, cls, text) {
   const e = document.createElement(tag)
@@ -17,8 +17,8 @@ function picture(file) {
   return cache.get(file)
 }
 const logo = $('#logo')
-logo.width = logo.height = 68
-logo.getContext('2d').drawImage(await picture('fishy/art/icon-180.png'),0,0,68,68)
+logo.width = logo.height = 180
+logo.getContext('2d').drawImage(await picture('fishy/art/icon-180.png'),0,0)
 $('#total').textContent = rows.length+' pieces'
 const marked = new Set(), numbers = $('#numbers'), copy = $('#copy')
 function refresh() {
@@ -39,6 +39,13 @@ copy.onclick = async () => {
 }
 let audio, active
 const tracks = new Map()
+function track(ctx,row) {
+  const key = row.ambience || row.file
+  if (!tracks.has(key)) tracks.set(key, row.ambience
+    ? Promise.resolve().then(()=>atmosphere(ctx,row.ambience))
+    : fetch('../../'+row.file).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b)))
+  return tracks.get(key)
+}
 function listen(row,button) {
   const last = active
   if (last) {
@@ -53,11 +60,7 @@ function listen(row,button) {
   const playing = active = {button}
   button.setAttribute('aria-pressed','true')
   button.textContent = 'Stop'
-  const key = row.ambience || row.file
-  if (!tracks.has(key)) tracks.set(key, row.ambience
-    ? Promise.resolve().then(()=>atmosphere(audio,row.ambience))
-    : fetch('../../'+row.file).then(r=>r.arrayBuffer()).then(b=>audio.decodeAudioData(b)))
-  tracks.get(key).then(buffer => {
+  track(audio,row).then(buffer => {
     if (playing!==active) return
     const source = playing.source = audio.createBufferSource()
     source.buffer = buffer
@@ -67,98 +70,108 @@ function listen(row,button) {
     }
     source.start(0,row.at,row.seconds)
   }).catch(() => {
-    tracks.delete(key)
+    tracks.delete(row.ambience||row.file)
     if (playing===active) { active=null; button.textContent='Retry'; button.setAttribute('aria-pressed','false') }
   })
 }
 
-// Use the game's own water, rain, lamps, table and poses. Upload only the
-// current place to one shared WebGL canvas, including its movement mask.
-let renderer, current
-function paintPlaceInit() {
-  if (!renderer) {
-    const target = document.createElement('canvas')
-    target.width = 1536
-    target.height = 1024
-    const gl = target.getContext('webgl2',{alpha:false,depth:false,antialias:false})
-    if (!gl) return
-    const paint = makePaint(gl)
-    paint.resize(1536,1024)
-    renderer = {paint,target}
+// One WebGL renderer, three independent clocks. Each tile holds its last
+// frame while another place is playing, even when both are on screen.
+let renderer
+const glass = [0,0,1536,1024]
+async function setup(w,h) {
+  const target = document.createElement('canvas')
+  target.width = w
+  target.height = h
+  const gl = target.getContext('webgl2',{alpha:false,depth:false,antialias:false})
+  if (!gl) throw Error('The live tables need WebGL 2')
+  const paint = makePaint(gl)
+  paint.resize(w,h,w,h)
+  const pen = makePen(paint)
+  pen.also = 'alley'
+  for (const [book,art] of Object.entries(books)) {
+    pen.add(['letters','soft'].includes(book)?'common':book,book==='soft'?'soft':'pix/'+book,art)
   }
-}
-function paintPlace(view,t) {
-  const {paint,target} = renderer
-  if (view!==current) {
-    if (current) for (const k of current.files.keys()) paint.dropSheet(k)
-    for (const [k,img] of view.files) paint.addSheet(k,img)
-    current = view
+  async function upload(book) {
+    const prefix = book==='soft'?'art/':'pix/'
+    const sheets = Array.from({length:books[book].sheets},(_,i)=>book+'-'+i)
+    if (placeNames.includes(book) || book==='common') sheets.push(...sheets.map(k=>k+'-relief'))
+    if (placeNames.includes(book)) sheets.push(book+'-wet')
+    await Promise.all(sheets.map(async key=>{
+      const wet = key.endsWith('-wet')
+      const image = await picture('fishy/'+prefix+key+(wet?'.png':'.webp'))
+      paint.addSheet(wet||book==='soft'?key:'pix/'+key,image,{pixels:book!=='soft'})
+    }))
   }
-  const {scene,table,state,ctx} = view, dt = Math.min(.1,t-(view.last??t))
-  view.last = t
-  table.update(state,dt)
-  table.air.update(dt)
-  const light = table.light
-  light.update(dt,scene,false)
-  paint.begin([0,0,1536,1024])
-  paint.shed(light)
-  paint.plate({plate:scene,life:scene+'-life'},{time:t,rain:tables[scene].rain,breath:scene==='catfish'?1:0,wind:light.wind,mist:light.mist,haze:light.haze,cam:light.cam})
-  table.draw(state)
-  paint.light({bloom:1,focus:{x:768,y:512,size:330,dark:0},flash:[1,1,1,0]})
-  ctx.drawImage(target,0,0)
+  await Promise.all(['common','letters','soft','world'].map(upload))
+  return {pen,paint,target,upload}
 }
-async function preparePlace(view) {
-  const {scene,ctx} = view
-  const book = await (await fetch('../../fishy/art/'+scene+'.json')).json()
-  const soft = await (await fetch('../../fishy/art/soft.json')).json()
-  const keys = [scene,scene+'-life',scene+'-depth','soft-0',...Array.from({length:book.sheets},(_,i)=>[scene+'-cats-'+i,scene+'-cats-'+i+'-relief']).flat()]
-  const files = new Map(await Promise.all(keys.map(async k=>[k,await picture('fishy/art/'+k+(k.endsWith('-life')?'.png':'.webp'))])))
-  ctx.drawImage(files.get(scene),0,0)
-  if (!renderer) paintPlaceInit()
-  if (!renderer) return
-  const pen = makePen(renderer.paint)
-  pen.add(scene,scene+'-cats',book)
-  pen.add('common','soft',soft)
-  pen.place = scene
-  const state = newNight(41,[true,false,false],1+3*placeNames.indexOf(scene)), table = makeTable(pen,{s:state,seat:0,phase:'title'})
-  table.air = makeAir(pen,table)
-  table.light = makeLight(table,table.air)
-  Object.assign(view,{files,state,table})
+async function preparePlace(v) {
+  const {scene,w,h} = v
+  renderer ??= setup(w,h)
+  const {pen,paint,target,upload} = await renderer
+  await upload(scene)
+  const s = newNight(41,[true,false,false],1+3*placeNames.indexOf(scene))
+  const game = {s,seat:0,phase:'title'}, table = makeTable(pen,game)
+  const air = table.air = makeAir(pen,table), world = makeWorld(pen,paint,game,table)
+  const light = table.light = makeLight(table,air,world)
+  table.seat = world.seat
+  const ctx = v.canvas.getContext('2d')
+  v.draw = seconds => {
+    pen.place = scene
+    table.update(s,seconds,glass[3])
+    air.update(seconds)
+    const [fx,fy] = table.front()
+    world.update(seconds,glass,scene,s,false)
+    light.update(seconds)
+    table.shade = light.gone
+    table.rock = world.rock
+    table.under = world.under
+    paint.begin(glass)
+    paint.shed(light,table.clock)
+    world.back(light.flash)
+    table.draw(s)
+    world.front()
+    paint.light({bloom:.55,lens:glass,focus:{x:fx,y:fy-150,size:330,dark:table.dark},flash:[1,.95,.8,table.flash*.5]})
+    paint.onGlass(glass)
+    paint.finish()
+    ctx.drawImage(target,0,0)
+  }
+  v.draw(0)
 }
 const byKey = new Map(rows.map(r=>[r.key,r]))
 async function prepare(view) {
   const {row} = view
-  if (row.scene) {
-    view.ctx = view.canvas.getContext('2d')
-    return preparePlace(view)
-  }
+  if (row.scene) return preparePlace(view)
   const alternate = {calm:'blink',sell:'talk',talk:'sell'}[row.mood]
   if (alternate) view.alt = byKey.get(row.key.slice(0,row.key.lastIndexOf('/')+1)+alternate)
-  view.image = await picture(row.file)
-  if (view.alt) view.second = await picture(view.alt.file)
-  if (row.fish) view.base = await picture('fishy/art/catfish.webp')
+  const parts = row.layers || (view.alt?[row,view.alt]:[row])
+  view.images = new Map(await Promise.all(parts.map(async p=>[p.file,await picture(p.file)])))
+  view.animated = !!(view.alt || row.cat || row.strip || row.poses)
   if (visible.has(view)) show(view)
-  view.animated = !!(view.alt || row.cat || row.strip)
 }
 function show(v) {
   v.canvas.width=v.w
   v.canvas.height=v.h
   v.ctx=v.canvas.getContext('2d')
+  v.ctx.imageSmoothingEnabled=false
   render(v,0)
 }
 function render(v,t) {
-  const {row,ctx,w,h} = v
-  const alt = v.alt && (row.mood==='calm' ? t%3>2.87 : Math.sin(t*15+1)+Math.sin(t*9.7)<-.2)
-  const r = alt?v.alt:row, img = alt?v.second:v.image, width = r.w/(r.strip||1)
-  const sy = r.cat?1+.007*Math.sin(t*1.9)+(r.mood==='win'?.018*Math.abs(Math.sin(t*11)):0):1
+  const {row,ctx,w,h,images} = v
   ctx.clearRect(0,0,w,h)
-  if (r.fish) {
-    ctx.drawImage(v.base,0,0,1536,h,0,0,1536,h)
-    ctx.drawImage(img,r.x,r.y,r.w,r.h,r.ox,r.oy,r.w,r.h)
-  } else {
-    const x = r.strip?Math.floor(t*9)%r.strip*width:r.x||0
-    ctx.drawImage(img,x,r.y||0,width,r.h,Math.round((w-width)/2),h-Math.round(r.h*sy),width,Math.round(r.h*sy))
+  if (row.layers) {
+    const frame = row.poses?.[Math.floor(t*row.fps)%row.poses.length]
+    for (const p of row.layers) if (p.frame==null || p.frame===frame) {
+      ctx.drawImage(images.get(p.file),p.x,p.y,p.w,p.h,p.dx,p.dy,p.w,p.h)
+    }
+    return
   }
+  const alt = v.alt && (row.mood==='calm' ? t%3>2.87 : Math.sin(t*15+1)+Math.sin(t*9.7)<-.2)
+  const r = alt?v.alt:row, width = r.w/(r.strip||1)
+  const x = r.strip?Math.floor(t*8/1.3)%r.strip*width:r.x
+  const rise = r.cat ? Math.round(1+Math.sin(t*1.9)+(r.mood==='win'?3*Math.abs(Math.sin(t*11)):0)) : 0
+  ctx.drawImage(images.get(r.file),x,r.y||0,width,r.h,Math.round((w-width)/2),h-r.h-rise,width,r.h)
 }
 const views = new Map(), visible = new Set()
 const observer = new IntersectionObserver(entries=>{
@@ -173,12 +186,11 @@ const observer = new IntersectionObserver(entries=>{
       }
       continue
     }
-    v.ratio = e.intersectionRatio
     visible.add(v)
     if (v.animated!=null && !v.ctx) show(v)
     v.loaded ??= prepare(v)
   }
-},{threshold:[0,.25,.5,.75,1]})
+})
 const groups = [...new Set(rows.map(r=>r.group))]
 for (const [i,group] of groups.entries()) {
   const section = el('section',$('main'))
@@ -192,7 +204,7 @@ for (const [i,group] of groups.entries()) {
   select.value=i
   select.onchange = () => { $('#g'+select.value).scrollIntoView(); select.value=i }
   const grid = el('div',section,'grid'+(group==='Places'?' places':''))
-  let widest = 0
+  grid.style.setProperty('--width',({Sounds:330,Songs:330,'Home and sharing':400,'Live light':400}[group]||174)+'px')
   for (const row of rows.filter(r=>r.group===group)) {
     const card = el('article',grid,row.seconds?'audio':'')
     card.id='piece-'+row.number
@@ -208,31 +220,29 @@ for (const [i,group] of groups.entries()) {
     if (!row.seconds) {
       const frame = el('span',tile,'frame'+(row.scene?' scene':''))
       // Large home-screen files can be discarded by Safari between visits.
-      if (!row.scene && !row.strip && row.x==null) {
+      if (!row.scene && !row.strip && !row.layers && row.x==null) {
         const img = el('img',frame)
         img.loading='lazy'
         img.width=row.w
         img.height=row.h
         img.alt=''
         img.src='../../'+row.file
-        widest=Math.max(widest,row.w+6)
       } else {
         const canvas = el('canvas',frame)
-        const w = row.fish?1536:row.w/(row.strip||1)+(row.cat?32:0)
-        const h = row.fish?810:row.h+(row.cat?24:0)
+        const w = row.w/(row.strip||1)+(row.cat?10:0)
+        const h = row.h+(row.cat?10:0)
         canvas.width=row.scene?w:0
         canvas.height=row.scene?h:0
-        // Big cats shrink to fit a phone, small things grow until you can tap them.
-        const space = Math.min(innerWidth,1200)-46, scale = w>space ? space/w : Math.max(1,Math.ceil(88/Math.max(w,h)))
-        if (!row.scene) {
-          canvas.style.width=w*scale+'px'
-          canvas.style.height=h*scale+'px'
-        }
-        widest=Math.max(widest,w*scale+6)
+        // Draw every sprite at its native size. Enlarge in whole steps only.
+        const scale = Math.max(1,Math.ceil(85/Math.max(w,h)))
+        if (!row.scene) canvas.style.width=w*scale+'px'
+        canvas.style.aspectRatio=w+'/'+h
+        if (w>370) card.classList.add('wide')
+        else if (w>170) card.classList.add('large')
         views.set(canvas,{row,w,h,canvas,scene:row.scene})
         observer.observe(canvas)
       }
-    } else widest=330
+    }
     const label = el('span',tile,'label')
     el('span',label,'code','#'+row.number)
     el('span',label,'name',row.name)
@@ -243,20 +253,29 @@ for (const [i,group] of groups.entries()) {
       b.onclick = () => listen(row,b)
     }
   }
-  grid.style.setProperty('--width',Math.max(140,widest)+'px')
 }
-let lastFrame=0
+const heading = $('nav'), tray = $('footer')
+let lastFrame=0, current
 function animate(ms) {
   requestAnimationFrame(animate)
-  if (ms-lastFrame<50 || document.hidden) return
+  if (ms-lastFrame<32 || document.hidden) return
+  const seconds = Math.min(.1,(ms-lastFrame)/1000)
   lastFrame=ms
-  // Keep one scene resident when two large cards meet at a screen edge.
-  let best
-  for(const v of visible) {
-    if (v.files && (!best || v.ratio>best.ratio)) best=v
+  let best, closest=Infinity
+  for (const v of visible) {
+    if (v.draw) {
+      const {top,bottom} = v.canvas.getBoundingClientRect()
+      const start = Math.max(heading.getBoundingClientRect().bottom,0), end = tray.getBoundingClientRect().top
+      const distance = Math.abs(top+bottom-start-end)
+      if (bottom>start && top<end && distance<closest) {
+        best=v
+        closest=distance
+      }
+    }
     if (v.animated && v.ctx) render(v,ms/1000)
   }
-  if (best) paintPlace(best,ms/1000)
+  if (best) best.draw(best===current ? seconds : 0)
+  current=best
 }
 refresh()
 requestAnimationFrame(animate)

@@ -1,5 +1,5 @@
-# Job 45 done
+# Job 43 done
 
-- Wide phones ease to 1.07× with votes and totals beside the faces. The tablet keeps 1.16× and the lake kitten’s sign clears its eyelid.
-- At tick 151 the frog check caught all three overlaps on `8fd2bc2`. All three pairs of eyes now match pixel for pixel.
-- Checked all five ticks as buyer and seller on nights 1, 4 and 9 at all four sizes in WebKit and Chromium. Light, hands and WebKit storm passed.
+- The gallery shows 587 pieces with permanent numbers. Only the table in focus moves.
+- I reopened all 33 workbook tabs and verified every row’s picture, including the audio waveforms.
+- Chromium and WebKit passed. I checked the page at 1180 × 820 and 390 × 844.

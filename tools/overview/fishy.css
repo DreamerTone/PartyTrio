@@ -1,19 +1,30 @@
 header{flex-wrap:wrap}
-#logo{border-radius:8px}
+#logo{width:68px;height:68px;border-radius:8px}
 header a{margin-left:auto;color:var(--gold);padding:13px 0;text-underline-offset:5px}
 .tile{width:100%}
-.grid.places{display:block}
+.grid.places{--scene:614px;display:block;max-width:calc(var(--scene) + 2 * var(--pad) + 4px);margin:auto}
+.frame.scene canvas{width:var(--scene)}
+@media(min-width:1256px){.grid.places{--scene:1228px}}
+.grid .wide{grid-column:1/-1}
+@media(min-width:390px){.grid .large{grid-column:span 2}}
 .places article{margin-bottom:16px}
 .frame{background-color:var(--ink);min-height:115px}
-.frame canvas{margin:auto;flex:none}
-.frame.scene canvas{width:100%;height:auto;image-rendering:auto}
-.frame.scene{aspect-ratio:3/2}
-.label{line-height:1.65;flex-wrap:wrap}
-.name{overflow-wrap:anywhere}
+.frame canvas{margin:auto;flex:none;max-width:100%;height:auto}
+.frame.scene{aspect-ratio:614/410}
+.label{text-transform:none;line-height:1.65}
+.name{text-wrap:balance;overflow-wrap:anywhere}
 .label .code{color:var(--gold)}
 .audio .tile{min-width:0}
 .grid .audio .label{gap:8px;align-content:center}
 .play{min-height:48px}
 #numbers{height:30px}
-@media(max-width:480px){#logo{width:44px;height:44px}header a{margin:0}header h1{font-size:14px}h2{max-width:calc(100% - 85px)}}
-.frame img{display:block;margin:auto;max-width:100%;height:auto;object-fit:contain}
+@media(max-width:480px){
+  header{display:grid;grid-template-columns:44px 1fr auto;gap:0 10px}
+  header div{display:contents}
+  #logo{width:44px;height:44px;grid-row:span 2}
+  header h1{font-size:14px;grid-column:2/-1}
+  header p{margin:0}
+  header a{font-size:9px;padding:7px 0}
+  h2{max-width:calc(100% - 85px)}
+}
+.frame img{display:block;margin:auto;max-width:100%;height:auto;object-fit:contain;image-rendering:pixelated}
