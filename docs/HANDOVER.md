@@ -106,6 +106,8 @@ He tests on an iPad, wants everything hands off and is only told when there's so
 
 ## Fishy Business
 
+**Current instruction for the quieter version.** Keep it on `stack-shack` until the owner explicitly says yes to going live. This takes priority over the earlier release instructions. [Job 43](jobs/43.md) still covers the page and spreadsheet.
+
 The owner went to sleep on 30 December at 01:47 with these words: all three places, keep the art exactly as it is and only paint new what the game needs, don't stop until it's done, and make a page and a spreadsheet of every asset.
 
 **How it's made:** `docs/look/fishy-business/` holds the three paintings he picked (`1-rain-a`, `2-river-a`, `3-catfish-b`), `parts/` the parts. `python3 tools/art/fishy.py [alley river catfish common letters soft extras]` cuts everything into `fishy/art/`: the background is the painting itself, only where something was taken away comes the new part. `node fishy/build.mjs` builds `fishy-business/index.html`. Rules in `fishy/rules/`, the same for everybody, 60 steps a second. `table.js` draws the picture, `panels.js` what lies on top, `paint.js` talks to the graphics card. Sounds and songs: `tools/music/fishy/`.
@@ -130,3 +132,8 @@ Wait for the owner’s feedback on Fishy Business. Start Pass the Smudge only wh
 - [x] Live light: lamps, gusts, lightning, open lids, candle, fireflies (`fishy/light.js`, `fishy/shaders/light.frag`, "Light and depth" in `docs/FISHY.md`)
 - [x] Job 33: painted depth maps for all three places
 - [x] Job 34: the new light on WebKit
+- [x] Job 40 artwork at `4525f13`. All 71 outlines match the six guides. Checked the twelve badges at 24 pixels and watched the lids lift in all three places in a local build.
+
+The branch at that revision still has the earlier dishes in `fishy/pix/`. The director's preview used `python3 tools/art/calm.py cats common reliefs` and `node fishy/build.mjs`. Use the same sheets for the game and the final gallery. The [hidden eye on a phone](look/fishy-business/alive/phone-frown.jpg) occurs in both builds. Job 44 covers the offer alone.
+
+Review limits at `4525f13` — Three seats rejoined with matching coins using local WebRTC and longer browser timeouts. The twelve random nights finished in WebKit after Chromium timed out. Physical iPad speed, Pencil input and listening on speakers remain unchecked. The separate Stack Shack checks for `screens`, `guests`, `resume` and `rooms` still failed as written.
