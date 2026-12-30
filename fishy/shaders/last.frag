@@ -19,7 +19,7 @@ void main() {
   vec3 glow = (texture(near, q).rgb * .25 + texture(far, q).rgb * .55) * bloom;
   c += min(glow, (1. - c) * .65);
   vec2 v = at - .5;
-  c *= 1. - .5 * smoothstep(.25, .95, dot(v, v) * 1.9);
+  c *= 1. - .24 * smoothstep(.3, .95, dot(v, v) * 1.9);
   c = mix(c, flash.rgb, flash.a);
   vec4 sign = crisp(pane, vec2(at.x, 1. - at.y), max(vec2(1.), zoom));
   color = vec4(c * (1. - sign.a) + sign.rgb, 1);

@@ -194,12 +194,13 @@ def scene(place, out):
         if os.path.exists(folder + f'cats-{i + 1}.png'):
             for key, (q, x, y) in boxed(folder + f'cats-{i + 1}.png', CAST[place]).items(): out[f'{place}/cast/{key}/{i}'] = one(*regrid(q, (x, y), 20))
     if os.path.exists(folder + 'walkers.png'):
-        for who, row in zip(('back0', 'back1', 'back2', 'front0', 'front1', 'front2'), things(folder + 'walkers.png')):
-            high = max(p.shape[0] for p, *_ in row); wide = max(p.shape[1] for p, *_ in row)
-            for i, (p, *_) in enumerate(row[:4]):
-                c = np.zeros((high, wide, 4), np.uint8); c[high - p.shape[0]:, (wide - p.shape[1]) // 2:(wide - p.shape[1]) // 2 + p.shape[1]] = p
-                # Near the table they're as big as in the painting, at the end of the street tiny. Every size is drawn anew.
-                tall = 190.; out[f'{place}/walk/{who}/{i}'] = [(clean(c, high / (tall * s / G), 16, 16, False, calm=2.5)[0], s, 0, 0, wide * tall / high, tall) for s in (.26, .3, .35, .41, .48, .56, .66, .78, .9, 1.)]
+        q = keyed(folder + 'walkers.png'); cw, ch = q.shape[1] / 4, q.shape[0] / 6
+        for r, who in enumerate(('back0', 'back1', 'back2', 'front0', 'front1', 'front2')):
+            cell = [q[round(r * ch):round((r + 1) * ch), round(c * cw):round((c + 1) * cw)] for c in range(4)]; m = np.max([c[..., 3] for c in cell], 0) > 0; ys, xs = np.flatnonzero(m.any(1)), np.flatnonzero(m.any(0))
+            for i, c in enumerate(cell):
+                c = c[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1]; high, wide = c.shape[:2]
+                # Near the table they're big, at the end of the street tiny. Every size is drawn anew.
+                tall = 190.; out[f'{place}/walk/{who}/{i}'] = [(clean(c.copy(), high / (tall * z / G), 16, 14, False, calm=2)[0], z, 0, 0, wide * tall / high, tall) for z in (.26, .3, .35, .41, .48, .56, .66, .78, .9)]
 def world():
     out = {}
     for place in ('alley', 'river', 'catfish'): scene(place, out)

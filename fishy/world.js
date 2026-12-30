@@ -9,7 +9,7 @@ const scenes = {
     lamps: [[536, 269, 150, .4], [1225, 133, 170, .4], [1237, 303, 160, .4], [374, 390, 150, .5], [404, 40, 110, .25], [1473, 926, 330, .8, 1]],
     // Where the strings are tied to the houses.
     strings: [[470, 96], [1400, 150]],
-    paths: [[[640, 740], [742, 392]], [[900, 740], [812, 392]], [[780, 740], [776, 392]]]
+    paths: [[[430, 690], [728, 384]], [[1070, 690], [826, 384]], [[560, 560], [752, 384]], [[960, 560], [800, 384]]]
   },
   river: { before: [1, .98, 1.02], behind: [1, 1, 1], dark: [.24, .2, .32], night: [.34, .32, .46], rain: 0, lamps: [] },
   catfish: { before: [.96, 1, 1.02], behind: [1, 1, 1], dark: [.18, .24, .32], night: [.28, .36, .46], rain: 0, lamps: [] }
@@ -38,7 +38,7 @@ function makeWorld(pen, paint, game, table) {
     const kinds = [...new Set(list(world.place + '/walk/').map(k => k.split('/')[2]))]
     if (!kinds.length || !scene.paths) return
     const who = kinds[Math.floor(Math.random() * kinds.length)], away = who.startsWith('back')
-    folk.push({ who, path: Math.floor(Math.random() * scene.paths.length), t: t ?? (away ? 0 : 1), v: (away ? 1 : -1) * any(.022, .036), side: any(-46, 46), step: any(0, 4), stay: 0 })
+    folk.push({ who, path: Math.floor(Math.random() * scene.paths.length), t: t ?? (away ? 0 : 1), v: (away ? 1 : -1) * any(.022, .036), side: any(-34, 34), step: any(0, 4), stay: 0 })
   }
 
   function update(seconds, glass, place, s, playing) {
@@ -143,12 +143,13 @@ function makeWorld(pen, paint, game, table) {
       }
       strings()
       for (const h of hung) if (h.lamp) swing(h)
-      const far = 1 - clamp(world.out * 4, 0, 1), near = 1 + .06 * Math.sin(clock * 7.3) - .4 * world.out
+      const far = 1 - clamp(world.out * 4, 0, 1)
       spot(world.place + '/hang/dots', { lamp: true, tint: [far, far, far] })
-      spot(world.place + '/hang/ours', { lamp: true, tint: [near, near, near] })
     })
     paint.wet({ time: clock, rough: world.gust, mask: world.place + '-wet' })
     paint.back(() => {
+      const burn = 1 + .06 * Math.sin(clock * 7.3) - .4 * world.out
+      spot(world.place + '/hang/ours', { lamp: true, tint: [burn, burn, burn] })
       const near = [...folk].sort((a, b) => place(a)[1] - place(b)[1])
       for (const f of near) walker(f)
       for (const c of stage) spot(c.name + '/' + c.pose, { dull: true })
@@ -180,8 +181,8 @@ function makeWorld(pen, paint, game, table) {
   }
   // Down the street everything gets smaller towards the end.
   function place(f) {
-    const [a, b] = scene.paths[f.path], k = f.t ** .62
-    return [lerp(a[0], b[0], k) + f.side * (1 - k), lerp(a[1], b[1], k), lerp(1, .26, k)]
+    const [a, b] = scene.paths[f.path], k = f.t ** .7
+    return [lerp(a[0], b[0], k) + f.side * (1 - k), lerp(a[1], b[1], k), lerp(.86, .26, k)]
   }
   function walker(f) {
     const [x, y, k] = place(f), name = world.place + '/walk/' + f.who + '/' + (f.stay > 0 ? 1 : Math.floor(f.step) % 4)
