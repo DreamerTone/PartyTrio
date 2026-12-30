@@ -46,6 +46,11 @@ function makeGame(controls, hooks) {
   function join(sync, again, local) {
     game.s = sync ? sync.state : local
     change('play')
+    // Something new tonight? Then there's a sheet of paper on the table first.
+    if (!sync && freshNews[game.s.night] && !saved('new' + game.s.night, 0)) {
+      game.lesson = 'new'
+      save('new' + game.s.night, 1)
+    }
     hooks.start()
   }
   function change(phase) {
@@ -68,7 +73,7 @@ function makeGame(controls, hooks) {
     if (name === 'got') {
       name = game.lesson
       game.lesson = false
-      if (name === 'rules') return
+      if (name === 'rules' || name === 'new') return
     }
     if (name === 'note') return game.note = game.note.id === which && hooks.clock() - game.note.at < 6 ? { id: -1, at: -9 } : { id: which, at: hooks.clock() }
     if (name === 'play' || name === 'next') return game.room.press(name === 'play' ? 'play' : 'again')
@@ -104,7 +109,7 @@ function makeGame(controls, hooks) {
   function update(seconds, hear) {
     game.age += seconds
     const sync = game.room.sync
-    if (game.phase !== 'play' || (game.menu && !sync)) return
+    if (game.phase !== 'play' || ((game.menu || game.lesson) && !sync)) return
     let steps
     if (sync) {
       for (const e of sync.replay()) hear(game.s, e)

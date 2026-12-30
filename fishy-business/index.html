@@ -1432,6 +1432,15 @@ const placeText = ['The alley in the rain', 'The quiet river', 'The giant catfis
 const placeRule = ['', 'Here everybody hears what you find out', 'If he frowns, it might be a lie']
 const toolNames = ['shake', 'sniff', 'knock']
 
+// What's new, and on which night: a headline, two lines, a few pictures.
+const freshNews = {
+  2: ["Tonight's favourite", ['One fish costs double tonight.', 'Its price is written in gold.'], [['thing/salmon'], ['ui/coin'], ['ui/coin']]],
+  3: ['Three little tricks', ['Tap one while you pack.', 'You have one of each per night.'], [['ui/cotton', 'mark/soft', 'sounds soft'], ['ui/lemon', 'mark/nothing', 'no smell'], ['ui/musicbox', 'mark/still', 'lies still']]],
+  4: ['The quiet river', ['Here everybody hears', 'what anybody finds out.'], [['ui/shake'], ['mark/wet'], ['mark/scratch']]],
+  5: ['Hiccups!', ['In some rounds everybody twitches.', 'Then trust no face!'], [['face/red/tell'], ['face/green/tell'], ['face/blue/tell']]],
+  6: ['Lights out', ['Some rounds hide every face.', 'Some let you look twice for free.'], [['face/red/blink'], ['ui/sniff'], ['ui/candle']]],
+  7: ['The giant catfish', ['He frowns when he smells a lie.', 'The worst liar gets swallowed!'], [['ui/sniff'], ['ui/cross'], ['ui/coin']]]
+}
 function makePanels(pen, controls, game, table, paint) {
   let glass = [0, 0, 1536, 1024], world = glass, L = 0, R = 1536, T = 0, B = 1024, clock = 0, seconds = 0
   const shown = {}
@@ -1744,6 +1753,22 @@ function makePanels(pen, controls, game, table, paint) {
     if (age('lesson') > .8) sign('got', 'ui/green', 'Got it!', middle, B - 104, 380, 'got', 0, { size: 'l', letters: .8 })
   }
 
+  // The first time something new comes up, one sheet of paper explains it.
+  function fresh(s) {
+    const [head, lines, things] = freshNews[s.night], middle = (L + R) / 2, y = (T + B) / 2 - 50, k = bounce(age('fresh') / .4), p = pen.find('ui/menu')
+    box(middle, (T + B) / 2, R - L + 80, B - T + 80, [.05, .03, .06], .6)
+    if (p) pen.put('ui/menu', middle, y, { sx: k * 940 / p.w, sy: k * 640 / p.h })
+    pen.say(head, middle, y - 164 * k, 'm', { scale: 1.1 * k })
+    things.forEach(([name, mark, word], i) => {
+      const x = middle + (i - (things.length - 1) / 2) * 262 * k
+      pen.put(name, x, y - 30 * k, { scale: k * fit(name, 190, 160), turn: .03 * Math.sin(clock * 2 + i) })
+      if (mark) pen.put(mark, x + 66 * k, y + 28 * k, { scale: k * fit(mark, 84) })
+      if (word) pen.say(word, x, y + 98 * k, 's', { scale: .9 * k, tint: [1, .75, .4] })
+    })
+    lines.forEach((line, i) => pen.say(line, middle, y + (150 + 48 * i) * k, 's', { scale: k * Math.min(1, 800 / pen.wide(line, 's')) }))
+    if (age('fresh') > .7) sign('got', 'ui/green', 'Got it!', middle, B - 92, 360, 'got', 0, { size: 'l', letters: .78 })
+  }
+
   // The board with the code: scan it, read it out, or type a friend's code.
   let printed = null
   function lobby() {
@@ -1868,6 +1893,11 @@ function makePanels(pen, controls, game, table, paint) {
   function draw(s, time, delta) {
     clock = time
     seconds = delta
+    if (game.lesson === 'new') {
+      purses(s)
+      controls.targets.length = 0
+      return fresh(s)
+    }
     if (game.lesson) return lesson()
     if (game.phase === 'title') {
       title(s)
@@ -3083,6 +3113,11 @@ function makeGame(controls, hooks) {
   function join(sync, again, local) {
     game.s = sync ? sync.state : local
     change('play')
+    // Something new tonight? Then there's a sheet of paper on the table first.
+    if (!sync && freshNews[game.s.night] && !saved('new' + game.s.night, 0)) {
+      game.lesson = 'new'
+      save('new' + game.s.night, 1)
+    }
     hooks.start()
   }
   function change(phase) {
@@ -3105,7 +3140,7 @@ function makeGame(controls, hooks) {
     if (name === 'got') {
       name = game.lesson
       game.lesson = false
-      if (name === 'rules') return
+      if (name === 'rules' || name === 'new') return
     }
     if (name === 'note') return game.note = game.note.id === which && hooks.clock() - game.note.at < 6 ? { id: -1, at: -9 } : { id: which, at: hooks.clock() }
     if (name === 'play' || name === 'next') return game.room.press(name === 'play' ? 'play' : 'again')
@@ -3141,7 +3176,7 @@ function makeGame(controls, hooks) {
   function update(seconds, hear) {
     game.age += seconds
     const sync = game.room.sync
-    if (game.phase !== 'play' || (game.menu && !sync)) return
+    if (game.phase !== 'play' || ((game.menu || game.lesson) && !sync)) return
     let steps
     if (sync) {
       for (const e of sync.replay()) hear(game.s, e)
