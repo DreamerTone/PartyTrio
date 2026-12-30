@@ -1,5 +1,5 @@
 # Job 26 in progress
 
-4 of 12 sheets pushed, through `painted-guest-lizard.png`. All eight lizard poses line up, including the orange outburst and the hop.
-Each sheet matches its guide’s size, cells and silhouette. Next up is `guest-armadillo.png`.
+5 of 12 sheets pushed, through `painted-guest-armadillo.png`. The armadillo keeps the shell, snout and feet in their original cells.
+Each sheet matches its guide’s size, cells and silhouette. Next up is `guest-vulture.png`.
 I set Job 25 aside and left the game code alone.
