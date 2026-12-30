@@ -24,7 +24,7 @@ The owner played the assembly kitchen: "everything small and still hard to see e
 - [x] Rules for stations (`stack/rules/stations.js`), the close-up (`stack/closeup.js`), hands for it. Live.
 - [x] Friends tested again, feel, sound, sizes, speed (Job 27, `docs/jobs/27.md`).
 - [x] Live.
-- [ ] The page with every piece (`docs/jobs/28.md`).
+- [x] The page with every piece (`docs/jobs/28.md`) is at `stack-shack/pieces/`.
 
 ## The new kitchen (30 December, the rules in here still hold, the view has changed)
 
@@ -52,7 +52,7 @@ The owner tried the finished version on his iPad and said: too difficult to get 
 - [x] Friends and controllers (`docs/jobs/24.md`).
 - [ ] Make it feel great, sounds, sizes, speed (`docs/jobs/25.md`).
 - [ ] Sizes, speed, playing it like a stranger, all tests.
-- [ ] Live, then the page with every piece (`docs/jobs/22.md`).
+- [x] The close-up is live. Job 28 supplies the page originally planned for Job 22.
 
 ## The round trip for every change
 
@@ -98,7 +98,7 @@ Three foxes cook on a tortoise that walks through the desert. A guest shows a pi
 - [x] (Job 20) Speed: `makeFrameBudget` gives 0 to 3. Level 1 halves the glow, 2 thins dust and rain, 3 drops the ground marks and half the plants.
 - [x] (Job 21) Play it. Ten full days, alone and with helpers, by touch size, by keys, by mouse. Fix whatever feels slow, unfair or unclear.
 - [ ] Live since 30 December, so the owner can already try it on his iPad. After every further finished job: merge `stack-shack` into `main` (fast forward, never rewrite history). It's then at <https://dreamertone.github.io/PartyTrio/stack-shack/>. Fry Fight stays at the top address until the owner says otherwise.
-- [ ] (Job 22) A page with every single piece, numbered, moving and with its sound, like the one for Fry Fight (`tools/overview/`), so the owner can point at what he doesn't like. Put it at `stack-shack/pieces/`.
+- [x] (Job 22, completed in Job 28) A page with every single piece, numbered, moving and with its sound, like the one for Fry Fight (`tools/overview/`), so the owner can point at what he doesn't like. Put it at `stack-shack/pieces/`.
 
 ## The owner
 

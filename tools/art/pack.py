@@ -209,6 +209,10 @@ def close():                # everything the close-up needs, two or three times 
         else:
             for n in names: grow('food/'+n,3,'big/'+n)
         for n in names: grow('food/'+n,2,'mid/'+n)
+    # Give the repaired onion its own palette so the other foods keep theirs.
+    if have('onion'):
+        for _,_,im,ax,ay in frames('big','onion',1,1,190,66,95,58,k=16)[0]:
+            add('big/onion',im,ax,ay)
     for g in G.GUESTS:
         if have('guest-'+g):
             for i,part,im,ax,ay in frames('big','guest-'+g,3,3,160,152,80,144,k=64)[0]:

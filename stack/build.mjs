@@ -1,4 +1,5 @@
 // Run with node stack/build.mjs. Builds stack-shack/index.html. Pages serves the art directly.
+import { buildPieces } from '../tools/overview/stack.mjs'
 import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs'
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
@@ -25,3 +26,5 @@ writeFileSync(new URL('../stack-shack/index.html', import.meta.url), read('page.
   .replace('<!-- launch -->', launch)
   .replace('/* loading */', () => 'data:image/png;base64,' + readFileSync(new URL('art/loading.png', import.meta.url)).toString('base64'))
   .replace('/* scene */', () => source))
+
+buildPieces()

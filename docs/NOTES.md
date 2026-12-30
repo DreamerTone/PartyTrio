@@ -6,7 +6,8 @@ The owner wants detailed pixel art, few controls and almost no words. The old co
 
 ## Stack Shack
 
-- The close-up uses twelve `big/painted-*.png` sheets in `docs/look/stack-shack/`. Follow `tools/art/bigguides.py` for cell sizes. The second food sheet uses 4× pixels, the others 3×. The counter and awning repeat every 88 art pixels.
+- The owner loved the close-up kitchen. It uses thirteen `big/painted-*.png` sheets in `docs/look/stack-shack/`. Follow `tools/art/bigguides.py` for cell sizes. The second food sheet uses 4× pixels, the others 3×. The repaired onion has its own 190×66 cell. The counter and awning repeat every 88 art pixels.
+- `node stack/build.mjs` also builds `stack-shack/pieces/` from the atlas, game code and audio. Only append to `tools/overview/stack-ids.json` so old numbers stay the same. Run `node tools/test/pieces.mjs out` for phone and tablet checks.
 - `stack/closeup.js` draws one shared order from each cook's side. `rules/stations.js` divides the food among the cooks who are present, rotating each morning. A solo player switches signs. The wide view returns at supper.
 - Run `node tools/test/closeup.mjs out` to check the counter joins, bowls and ticket and capture both stations on days one and eight. `hands.mjs` exercises taps, dragging and keys.
 - The owner picked `docs/look/stack-shack/3-tortoise-b.png`. Keep the tortoise from that picture. `tools/art/turtle_.py` cuts out its face, legs, shell and straps.

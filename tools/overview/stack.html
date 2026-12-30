@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1732">
+<link rel="icon" href="../../stack/art/icon-180.png">
+<title>Stack Shack · Pieces</title>
+<!-- FONT_LICENSE -->
+<style>
+@font-face{font-family:Pixel;src:url(data:font/woff2;base64,FONT_DATA) format("woff2");font-display:swap}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#ffcf74;--ink:#0a1229;--blue:#1b2e53;--paper:#fff0cc;--edge:#394f7a;--red:#ff615c;--pad:max(12px,env(safe-area-inset-left),env(safe-area-inset-right))}
+body{margin:0;background:#101c38;color:var(--paper);font:11px/1.6 Pixel;-webkit-text-size-adjust:100%}
+button,select,textarea{font:inherit;color:inherit;cursor:pointer}
+button,summary{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible,summary:focus-visible,.jump:focus-within{outline:3px solid #9ef5ff;outline-offset:-3px}
+button:active{filter:brightness(1.18)}
+canvas{display:block;image-rendering:pixelated}
+header,main,.tray{max-width:1304px;margin:auto}
+header{display:flex;align-items:center;gap:14px;padding:calc(16px + env(safe-area-inset-top)) var(--pad) 12px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(15px,4.7vw,25px);text-shadow:0 3px #89342f;color:var(--gold);line-height:1.4}
+header p{margin-top:7px;font-size:10px;color:#bfd6fa}
+main{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+section{margin-bottom:12px}
+nav{position:sticky;z-index:3;top:0;padding:calc(7px + env(safe-area-inset-top)) var(--pad) 7px;display:flex;align-items:center;gap:8px;background:#101c38;border-bottom:2px solid var(--edge)}
+h2{font-size:clamp(11px,3vw,15px);line-height:1.4;margin-right:auto}
+.jump,.scarf{display:flex;align-items:center;gap:9px;position:relative;justify-content:center;border:2px solid #486698;background:var(--blue);color:#d3e7ff;white-space:nowrap;min-height:44px;padding:0 10px;font-size:10px}
+.jump{overflow:hidden}
+.jump::after{content:'';border:5px solid transparent;border-top:6px solid var(--gold);margin-top:6px}
+select{min-width:0;max-width:100%;position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px}
+.scarf{min-width:88px;color:white;text-shadow:1px 2px #0b1229}
+.scarf::before{content:'';background:var(--swatch);width:12px;height:12px;box-shadow:inset 0 3px #ffffff66,0 2px #090f24}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--width,160px),100%),1fr));gap:12px;padding:14px var(--pad);align-items:stretch}
+article{min-width:0;background:var(--blue);box-shadow:0 3px var(--ink);border:2px solid var(--edge);display:flex;flex-direction:column}
+[hidden]{display:none!important}
+@media(min-width:768px){.burger{grid-row:span 3}}
+article.selected{border-color:var(--red);box-shadow:0 0 0 2px var(--red),0 4px var(--ink)}
+.tile{background:none;border:0;display:flex;flex:1 0 auto;flex-direction:column;min-width:0;max-width:100%;padding:0;text-align:left}
+.frame{display:flex;align-items:center;flex:1 0 auto;width:100%;min-height:85px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-color:#6484bc transparent;scrollbar-width:thin;touch-action:pan-x pan-y pinch-zoom}
+.surface{margin:auto;flex:none}
+.frame.wide{background:linear-gradient(to right,#2e4268 0 4px,transparent 4px calc(100% - 4px),#2e4268 calc(100% - 4px))}
+.surface canvas{width:100%;height:100%}
+.label{width:100%;min-height:42px;display:flex;align-items:center;gap:8px;justify-content:space-between;background:#101931;padding:8px 10px;font-size:10px;line-height:1.65;text-transform:capitalize}
+.name{text-align:right;overflow-wrap:anywhere;min-width:0}
+.code{color:var(--gold);font-size:11px;white-space:nowrap}
+.selected>.tile>.label{background:#762e43}
+.selected>.tile>.label>.code{color:white}
+details{background:var(--ink)}
+summary{cursor:pointer;list-style:none;padding:12px;min-height:44px;font-size:10px;color:#abcbff}
+summary::-webkit-details-marker{display:none}
+summary::before{content:'+ ';color:var(--gold)}
+details[open]>summary::before{content:'- '}
+details.marked>summary{color:#ff9690}
+.parts{display:grid;gap:12px;padding:6px 8px 12px;grid-template-columns:minmax(0,1fr)}
+.audio{flex-direction:row}
+.audio .tile{flex:1 1 auto}
+.audio .label{min-height:62px;height:100%;justify-content:start;gap:14px}
+.play,#copy{background:var(--gold);color:#371f25;border:0;border-top:3px solid #ffe8a1;box-shadow:inset 0 -4px #c97838;padding:10px;min-width:74px;font-size:11px}
+.play[aria-pressed=true]{background:#ff8980;box-shadow:inset 0 -4px #bc4053}
+footer{position:fixed;bottom:0;left:0;right:0;z-index:5;border-top:2px solid #52688e;background:var(--ink);padding-bottom:env(safe-area-inset-bottom)}
+.tray{display:flex;gap:10px;align-items:center;padding:10px var(--pad)}
+#copy{height:48px;min-width:84px}
+#copy:disabled{opacity:.55}
+#count{font-size:10px;color:#b7c9ee}
+#picks{min-width:0;flex:1;display:flex;flex-direction:column}
+#numbers{color:var(--gold);font:11px/1.7 Pixel;width:100%;height:24px;background:none;border:0;padding:3px 0;resize:none;white-space:pre;overflow:auto;scrollbar-width:none}
+#numbers::placeholder{color:#f4e3c1;opacity:1;font-size:10px}
+@media(max-width:470px){
+  header{gap:10px;padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:6px}
+  header p,.label,.jump,.scarf,#count{font-size:9px}
+  .label{padding:8px;gap:6px}
+  .audio .label{font-size:10px}
+  .jump,.scarf{padding:0 7px}
+  .grid{gap:10px}
+  #numbers{font-size:10px}
+}
+@media(max-width:370px){.code{font-size:9px}.grid{--width:100%!important}.scarf{min-width:76px}.jump,.scarf{font-size:8px}.name{font-size:9px}}
+</style>
+</head>
+<body>
+<header><canvas id="logo" width="74" height="68" aria-hidden="true"></canvas><div><h1>STACK SHACK</h1><p id="total">Pieces</p></div></header>
+<main></main>
+<footer><div class="tray"><div id="picks"><span id="count" role="status" aria-live="polite">Tap a piece to mark it</span><textarea id="numbers" rows="1" readonly aria-label="Selected numbers" placeholder="No pieces selected"></textarea></div><button id="copy" disabled>Copy</button></div></footer>
+<script type="module">
+const {atlas, sounds, shaders, rows} = /* DATA */
+/* GAME */
+/* GALLERY */
+</script>
+</body>
+</html>
