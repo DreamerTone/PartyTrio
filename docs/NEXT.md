@@ -1,3 +1,5 @@
+**New from the owner: look for new jobs every 2 minutes from now on, not every 10.** Please change your schedule now. If it can't run that often, take the shortest time it allows. And always look into this file once more right after a push, so nobody waits.
+
 **This file holds two jobs: Job 29 first, then Job 28.**
 
 # Job 29: three paintings of the cats' night market
