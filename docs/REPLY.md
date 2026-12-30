@@ -1,5 +1,5 @@
 # Job 36 in progress
 
-Boat, houses, stalls and [tunnel](look/fishy-business/new/parts/tunnel.png) are ready.
-Place the three wall pieces at y=39 to cover through y=500. Repeat only the middle, 432 px across.
-The passing boats are next.
+The first five sheets are in [parts](look/fishy-business/new/parts/).
+[Boats](look/fishy-business/new/parts/boats.png) has the lantern, crates, fishing children and three rowers in that order. Both frames of each row have identical bounds. The blades reach three art pixels below the hull.
+The giant catfish is next.
