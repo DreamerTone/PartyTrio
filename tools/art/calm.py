@@ -183,6 +183,8 @@ def wet(place, a):
     if place != 'alley': return
     street = (b > r + 10) & (lum < 74) & (Y > 330) & (Y < 752); lab, n = nd.label(nd.binary_opening(street, iterations=2)); street = lab == lab[600, 768]; street = nd.binary_closing(street, iterations=5) & (Y < 752)
     table = (r > b + 8) & (lum < 78) & (Y > 756); table = nd.binary_opening(nd.binary_closing(table, iterations=3), iterations=4); m = np.dstack([street, table, np.zeros_like(table)]).astype(np.uint8) * 255
+    # Blue: how far away it is, from the end of the street (900, 325) towards us. Our table and the awning above us are near.
+    near = np.maximum(abs(X - 900) / 900, (Y - 325) / 430).clip(0, 1); far = 1 - .74 * near ** .8; top = (r > 110) & (Y < 100); lab, n = nd.label(nd.binary_dilation(top, iterations=2)); ours = np.isin(lab, np.unique(lab[0])[1:]); far[nd.binary_erosion(ours, iterations=1, border_value=1) | (Y > 752)] = 0; m[..., 2] = far * 255
     Image.fromarray(m).resize((614, 410), Image.NEAREST).save(f'{OUT}{place}-wet.png', optimize=True); print(place, 'wet', round(float(street.mean()) * 100), '%', round(float(table.mean()) * 100), '%')
 def scene(place, out):
     folder = CALM + place + '/'; one = lambda p, x, y: [(p, 1, x, y, p.shape[1] * G, p.shape[0] * G)]

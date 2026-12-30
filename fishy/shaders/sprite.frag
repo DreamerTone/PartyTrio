@@ -19,8 +19,7 @@ void main() {
   // Three and more: the mirror image of something that swims.
   if (vLit >= 3.) {
     float row = floor(gl_FragCoord.y * .5);
-    from.x += floor(1.6 * sin(row * 1.7 + time * 2.4) + .5) / float(textureSize(sheet, 0).x);
-    if (fract(sin(row * 12.9 + floor(time * 3.)) * 43758.5) > .72) discard;
+    from.x += floor(1.4 * sin(row * .62 + time * .9) + .5) / float(textureSize(sheet, 0).x);
   }
   vec4 c = texture(sheet, from);
   c.rgb *= vTint.rgb;

@@ -7,6 +7,10 @@ const scenes = {
     before: [1, .98, 1.02], behind: [1, 1, 1], dark: [.2, .22, .34], night: [.3, .33, .5], rain: 1,
     // Lamps that don't hang: windows, the fire below the pot, the lantern on our table.
     lamps: [[536, 269, 150, .4], [1225, 133, 170, .4], [1237, 303, 160, .4], [374, 390, 150, .5], [404, 40, 110, .25], [1473, 926, 330, .8, 1]],
+    // The streaks on the wet ground, where they are in his picture: x, top, half
+    // its width, length, strength, colour. The last ones lie on our table.
+    poles: [[484, 440, 34, 290, 1, 1, .5, .12], [418, 560, 26, 190, .55, 1, .66, .18], [964, 362, 17, 170, .95, 1, .42, .12], [1050, 468, 33, 300, 1, 1, .5, .12], [870, 330, 170, 130, .3, 1, .52, .2],
+      [1392, 868, 24, 190, .5, 1, .62, .26], [1052, 757, 34, 190, .16, 1, .5, .24], [470, 757, 34, 170, .14, 1, .5, .24]],
     // Where the strings are tied to the houses.
     strings: [[470, 96], [1400, 150]],
     paths: [[[430, 690], [728, 384]], [[1070, 690], [826, 384]], [[560, 560], [752, 384]], [[960, 560], [800, 384]]]
@@ -16,8 +20,8 @@ const scenes = {
 }
 
 function makeWorld(pen, paint, game, table) {
-  const world = { update, back, front, lamps: [], place: '', out: 0, rock: 0, under: 0, gust: 0, before: [1, 1, 1], behind: [1, 1, 1] }
-  let clock = 0, scene = scenes.alley, L = 0, R = 1536, T = 0, B = 1024, hung = [], stage = [], folk = [], drops = [], rings = [], steam = [], blow = 3, way = 1, nextFolk = 0, puff = 0
+  const world = { update, back, front, lamps: [], place: '', out: 0, rock: 0, under: 0, gust: 0, before: [1, 1, 1], behind: [1, 1, 1], lift: 0 }, poles = new Float32Array(96), hues = new Float32Array(96)
+  let streaks = 0, clock = 0, scene = scenes.alley, L = 0, R = 1536, T = 0, B = 1024, hung = [], stage = [], folk = [], drops = [], rings = [], steam = [], blow = 3, way = 1, nextFolk = 0, puff = 0
   const any = (a, b) => a + (b - a) * Math.random(), art = name => pen.has(name)
   const list = head => Object.keys(worldArt.pieces).filter(k => k.startsWith(head))
 
@@ -50,6 +54,8 @@ function makeWorld(pen, paint, game, table) {
     clock += seconds
     const news = playing ? newsNow(s) : 0, dark = news === DARK && s.phase !== TALLY && s.phase !== REVEAL
     world.rock += ((news === HICCUPS ? 1 : 0) - world.rock) * Math.min(1, seconds * 1.2)
+    // While there's a sign up there, the wooden fish is pulled up behind the awning.
+    world.lift += ((playing ? 1 : 0) - world.lift) * Math.min(1, seconds * 2.4)
     world.out = clamp(world.out + seconds * (dark ? .75 : -1.2), 0, 1)
     // Every few seconds a gust runs through the street, in the storm it never stops.
     if (clock > blow + 9) {
@@ -124,6 +130,18 @@ function makeWorld(pen, paint, game, table) {
       lamps.push([h.x - Math.sin(h.a) * h.h * .55, h.y + Math.cos(h.a) * h.h * .55, 60 + h.w * 3.2, Math.min(1, h.w / 66) * h.burn, 1, .58, .3, Math.min(1, h.w / 66)])
     })
     for (const [x, y, reach, strong, ours] of scene.lamps) lamps.push([x, y, reach, strong * flicker(x) * (ours ? 1 - .45 * world.out : 1 - world.out), 1, .7, .38, strong])
+    // Every streak burns and sways like the lantern above it.
+    streaks = 0
+    const streak = (x, y, wide, long, strong, r, g, b) => {
+      if (streaks === 24 || strong < .02) return
+      poles.set([x, y, wide, long], streaks * 4)
+      hues.set([r, g, b, strong], streaks++ * 4)
+    }
+    for (const [x, y, wide, long, strong, ...hue] of scene.poles || []) {
+      const h = lit.reduce((a, b) => !a || Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a, null), ours = y > 800
+      streak(x - (h && !ours ? 26 * Math.sin(h.a) : 0), y, wide, long, strong * (ours ? flicker(3) * (1 - .4 * world.out) : h ? h.burn : 1), ...hue)
+    }
+    for (const h of lit) streak(h.x - 26 * Math.sin(h.a), 338 + 1.7 * h.w, h.w * .24, 3.6 * h.w, .4 * h.burn, 1, .48, .12)
     const g = smooth(world.out), tone = (a, b) => a.map((v, i) => lerp(v, b[i], g))
     world.before = tone(scene.before, scene.dark)
     world.behind = tone(scene.behind, scene.night)
@@ -146,10 +164,8 @@ function makeWorld(pen, paint, game, table) {
       const far = 1 - clamp(world.out * 4, 0, 1)
       spot(world.place + '/hang/dots', { lamp: true, tint: [far, far, far] })
     })
-    paint.wet({ time: clock, rough: world.gust, mask: world.place + '-wet' })
+    paint.wet({ time: clock, rough: world.gust, mask: world.place + '-wet', count: streaks, poles, hues })
     paint.back(() => {
-      const burn = 1 + .06 * Math.sin(clock * 7.3) - .4 * world.out
-      spot(world.place + '/hang/ours', { lamp: true, tint: [burn, burn, burn] })
       const near = [...folk].sort((a, b) => place(a)[1] - place(b)[1])
       for (const f of near) walker(f)
       for (const c of stage) spot(c.name + '/' + c.pose, { dull: true })
@@ -157,14 +173,25 @@ function makeWorld(pen, paint, game, table) {
         const t = m.age / 2.6
         pen.put('soft/puff', m.x + 26 * Math.sin(m.age * 1.3 + m.seed) + 90 * t * world.gust * way, m.y - 170 * t, { scale: .5 + 1.1 * t, turn: m.seed + m.age * .4, tint: [.95, .86, .8], alpha: .3 * Math.min(1, t * 5, (1 - t) * 3) })
       }
-      for (const h of hung) if (!h.lamp) swing(h)
-      for (const r of rings) pen.put('soft/ring', r.x, r.y, { scale: (.25 + .8 * r.age / .5) * (r.near ? .9 : .3 + .5 * (r.y - 430) / 312), alpha: .5 * (1 - r.age / .5) })
-      for (const d of drops) if (d.y > T - 40) pen.put('soft/dot', d.x, d.y, { sx: 2.5 / 8, sy: (d.near ? 34 : 14 + 14 * (d.end - 430) / 312) / 8, tint: d.near ? [.66, .78, .95] : [.5, .6, .82], alpha: d.near ? .6 : .5 })
+      for (const h of hung) if (!h.lamp && !/fish$/.test(h.name)) swing(h)
+      wetness(false)
+    })
+    paint.far({ mask: world.place + '-wet', soft: 3.2, dim: .5, fog: .2 })
+    // And this is close to us.
+    paint.back(() => {
+      const burn = 1 + .06 * Math.sin(clock * 7.3) - .4 * world.out
+      for (const h of hung) if (/fish$/.test(h.name) && world.lift < .98) swing(h, -230 * smooth(world.lift))
+      spot(world.place + '/hang/ours', { lamp: true, tint: [burn, burn, burn] })
+      wetness(true)
     })
     paint.front()
   }
-  function swing(h) {
-    pen.put(h.name, h.x, h.y, { ay: 0, turn: -h.a, ...(h.lamp ? h.burn > .3 ? { lamp: true, tint: [h.burn, h.burn, h.burn].map(v => Math.min(1.08, .72 + .3 * v)) } : { tint: [.42, .38, .5] } : { dull: true }) })
+  function wetness(near) {
+    for (const r of rings) if (!r.near === !near) pen.put('soft/ring', r.x, r.y, { scale: (.25 + .8 * r.age / .5) * (near ? .9 : .3 + .5 * (r.y - 430) / 312), alpha: .5 * (1 - r.age / .5) })
+    for (const d of drops) if (!d.near === !near && d.y > T - 40) pen.put('soft/dot', d.x, d.y, { sx: 2.5 / 8, sy: (near ? 34 : 14 + 14 * (d.end - 430) / 312) / 8, tint: near ? [.66, .78, .95] : [.5, .6, .82], alpha: near ? .6 : .5 })
+  }
+  function swing(h, up = 0) {
+    pen.put(h.name, h.x, h.y + up, { ay: 0, turn: -h.a, ...(h.lamp ? h.burn > .3 ? { lamp: true, tint: [h.burn, h.burn, h.burn].map(v => Math.min(1.08, .72 + .3 * v)) } : { tint: [.42, .38, .5] } : { dull: true }) })
   }
   // The strings go from lantern to lantern and give a little when they swing.
   function strings() {

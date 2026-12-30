@@ -17,9 +17,10 @@ void main() {
   vec2 away = (at - focus.xy) * vec2(size.x / size.y, 1.);
   c *= 1. - focus.w * smoothstep(focus.z, focus.z * 2.4, length(away));
   vec3 glow = (texture(near, q).rgb * .25 + texture(far, q).rgb * .55) * bloom;
-  c += min(glow, (1. - c) * .65);
+  // What's bright already keeps its colour, the glow lies around it.
+  c += glow * (1. - max(c.r, max(c.g, c.b)));
   vec2 v = at - .5;
-  c *= 1. - .24 * smoothstep(.3, .95, dot(v, v) * 1.9);
+  c *= 1. - .24 * smoothstep(.3, .95, dot(v, v) * 1.9) * (1. - smoothstep(.12, .5, texture(near, q).r));
   c = mix(c, flash.rgb, flash.a);
   vec4 sign = crisp(pane, vec2(at.x, 1. - at.y), max(vec2(1.), zoom));
   color = vec4(c * (1. - sign.a) + sign.rgb, 1);

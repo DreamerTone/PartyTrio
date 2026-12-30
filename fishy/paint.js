@@ -3,7 +3,7 @@
 function makePaint(gl) {
   const programs = {}, sheets = {}, most = 600, stride = 20, data = new Float32Array(most * stride)
   const corners = gl.createBuffer(), instances = gl.createBuffer(), arrays = gl.createVertexArray(), plain = gl.createVertexArray()
-  let count = 0, sheet = null, view = [0, 0, 1536, 1024], width = 0, height = 0, scene, pane, mirror, glows, small, lit = 0, moment = 0, night = { before: [1, 1, 1], behind: [1, 1, 1] }, eye = null, outer = [2, 2]
+  let count = 0, sheet = null, view = [0, 0, 1536, 1024], width = 0, height = 0, scene, pane, haze, glows, small, lit = 0, moment = 0, night = { before: [1, 1, 1], behind: [1, 1, 1] }, eye = null, outer = [2, 2]
   function program(name, vert, frag) {
     const p = gl.createProgram()
     for (const [type, source] of [[gl.VERTEX_SHADER, vert], [gl.FRAGMENT_SHADER, frag]]) {
@@ -24,6 +24,8 @@ function makePaint(gl) {
   program('sprite', 'sprite.vert', 'sprite.frag')
   program('wet', 'full.vert', 'wet.frag')
   program('light', 'full.vert', 'light.frag')
+  program('soft', 'full.vert', 'soft.frag')
+  program('lay', 'full.vert', 'lay.frag')
   program('bright', 'full.vert', 'bright.frag')
   program('blur', 'full.vert', 'blur.frag')
   program('last', 'full.vert', 'last.frag')
@@ -72,16 +74,16 @@ function makePaint(gl) {
   function resize(w, h, outW, outH) {
     outer = [outW, outH]
     if (w === width && h === height) return
-    if (scene) for (const t of [scene, pane, mirror, small, ...glows]) t.free()
+    if (scene) for (const t of [scene, pane, haze, small, ...glows]) t.free()
     width = w
     height = h
     // The world, and what shines in it.
     scene = pair(w, h)
     pane = target(w, h)
-    mirror = target(w, h)
     const part = n => [Math.max(2, Math.ceil(w / n)), Math.max(2, Math.ceil(h / n))]
     glows = [target(...part(2)), target(...part(2)), target(...part(6)), target(...part(6))]
     small = pair(...part(5))
+    haze = pair(...part(2))
   }
   function addSheet(name, image, { smooth = true, pixels = false } = {}) {
     sheets[name] && gl.deleteTexture(sheets[name].texture)
@@ -195,26 +197,48 @@ function makePaint(gl) {
       else gl['uniform' + v.length + 'fv'](where, v)
     }
   }
-  // Wet stone and wet wood show whatever shines so far. It's only light on top.
+  // Wet stone and wet wood show every lamp as one long streak of light.
   function wet(o) {
     flush()
     const mask = sheets[o.mask]
     if (!mask) return
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, scene.frame)
-    gl.readBuffer(gl.COLOR_ATTACHMENT1)
-    gl.activeTexture(gl.TEXTURE0)
-    gl.bindTexture(gl.TEXTURE_2D, mirror.texture)
-    gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height)
-    gl.readBuffer(gl.COLOR_ATTACHMENT0)
-    inScene()
     const at = use('wet')
     gl.enable(gl.BLEND)
-    gl.blendFunc(gl.ONE, gl.ONE)
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.uniform4f(at.view, ...view)
     gl.uniform1f(at.time, o.time)
     gl.uniform1f(at.rough, o.rough)
-    bind(0, mirror.texture, at.mirror)
-    bind(1, mask.texture, at.mask)
+    gl.uniform1i(at.count, o.count)
+    gl.uniform4fv(at['poles[0]'], o.poles)
+    gl.uniform4fv(at['hues[0]'], o.hues)
+    bind(0, mask.texture, at.mask)
+    whole()
+  }
+  // Everything painted so far is behind the table: soft, darker, a little pale.
+  function far(o) {
+    flush()
+    const mask = sheets[o.mask]
+    if (!mask) return
+    const pass = (name, from) => {
+      const at = use(name)
+      from.forEach((texture, i) => bind(i, texture, at[['scene', 'shine', 'mask'][i]]))
+      gl.uniform4f(at.view, ...view)
+      return at
+    }
+    let at = pass('soft', [scene.parts[0].texture, scene.parts[1].texture, mask.texture])
+    gl.disable(gl.BLEND)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, haze.frame)
+    gl.viewport(0, 0, haze.w, haze.h)
+    gl.uniform2f(at.one, 1 / width, 1 / height)
+    gl.uniform1f(at.reach, o.soft)
+    whole()
+    at = pass('lay', [haze.parts[0].texture, haze.parts[1].texture, mask.texture])
+    inScene()
+    gl.enable(gl.BLEND)
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    gl.uniform3f(at.behind, ...night.behind)
+    gl.uniform1f(at.dim, o.dim)
+    gl.uniform1f(at.fog, o.fog)
     whole()
   }
   // Out there it's farther away and darker than at our table.
@@ -281,5 +305,5 @@ function makePaint(gl) {
     gl.uniform1f(at.bloom, eye.bloom || 0)
     whole()
   }
-  return { shed, wet, back, front, resize, addSheet, dropSheet, begin, quad, light, onGlass, finish, flush, has: name => !!sheets[name] }
+  return { shed, wet, far, back, front, resize, addSheet, dropSheet, begin, quad, light, onGlass, finish, flush, has: name => !!sheets[name] }
 }
