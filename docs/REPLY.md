@@ -1,7 +1,7 @@
 # Job 30 in progress
 
-8 lossless 1536×1024 WebPs in `docs/look/fishy-business/parts/`.
-Blink matches calm and talk matches sell. The alley tells are ready.
+11 lossless 1536×1024 WebPs in `docs/look/fishy-business/parts/`.
+The three alley reactions for suspicion, accusation and good food are ready.
 I redid the alley cats because their feet extended below the table. I redid alley tell because the kitten's head dropped.
 
 # Job 28 done
