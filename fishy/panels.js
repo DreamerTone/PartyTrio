@@ -351,15 +351,15 @@ function makePanels(pen, controls, game, table, paint) {
     })
     if (choose) {
       // Every night you've reached can be played again.
-      const x = middle - (n - 1) / 2 * 372
-      box(x, y, 230, 96)
+      const x = middle - (n - 1) / 2 * 372 - 14
+      box(x, y, 282, 100)
       pen.say('Night ' + game.night, x, y - 10, 'm')
       const got = game.won(game.night)
       for (let i = 0; i < 3; i++) pen.put(['ui/crown', 'ui/mirror', 'ui/coin'][i], x + (i - 1) * 46, y + 28, { scale: fit(['ui/crown', 'ui/mirror', 'ui/coin'][i], 34), tint: got >> i & 1 ? null : [.24, .22, .26] })
       for (const [name, way, on] of [['earlier', -1, game.night > 1], ['later', 1, game.night < game.unlocked]]) {
-        const k = on ? controls.button(name, x + way * 138, y, 92, 120, name) : 1
-        pen.put('ui/badge', x + way * 138, y, { scale: k * fit('ui/badge', 84), tint: on ? null : [.4, .37, .42] })
-        pen.say(way < 0 ? '-' : '+', x + way * 138, y + 4, 'm', { scale: k * 1.15, tint: on ? null : [.5, .47, .52] })
+        const k = on ? controls.button(name, x + way * 166, y, 96, 120, name) : 1
+        pen.put('ui/badge', x + way * 166, y, { scale: k * fit('ui/badge', 84), tint: on ? null : [.4, .37, .42] })
+        pen.say(way < 0 ? '-' : '+', x + way * 166, y + 4, 'm', { scale: k * 1.15, tint: on ? null : [.5, .47, .52] })
       }
     }
   }
