@@ -1,7 +1,7 @@
 # Job 30 in progress
 
-22 lossless 1536×1024 WebPs in `docs/look/fishy-business/parts/`.
-All 12 player expressions and all 24 paws are ready. The lower-left pair in cat-1 and cat-3 matches for speech.
+25 lossless 1536×1024 WebPs in `docs/look/fishy-business/parts/`.
+Signs, nine clue badges, and the four board props are ready. Cut the signs at y=240 to leave room for the sniff lines.
 I redid the alley cats because their feet extended below the table. I redid alley tell because the kitten's head dropped.
 
 # Job 28 done
