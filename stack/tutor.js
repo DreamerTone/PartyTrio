@@ -52,18 +52,19 @@ function makeTutor() {
     const goal = needed && spot(s, h)
     needed = !!goal
     if (needed) {
-      const [x, y] = goal, far = Math.hypot(x - tutor.x, y - tutor.y) > 200
+      const [x, y, up] = goal, far = Math.hypot(x - tutor.x, y - tutor.y) > 200
       if (tutor.shown < .05 || far) [tutor.x, tutor.y] = [x, y]
       const ease = Math.min(1, seconds * 16)
       tutor.x += (x - tutor.x) * ease
       tutor.y += (y - tutor.y) * ease
+      tutor.up = !!up
     }
     tutor.shown = clamp(tutor.shown + (needed ? 6 : -8) * seconds, 0, 1)
-    if (tutor.shown > .05) point(tutor.x, tutor.y, time, tutor.shown)
+    if (tutor.shown > .05) point(tutor.x, tutor.y, time, tutor.shown, tutor.up)
   }
-  function point(x, y, time, shown) {
+  function point(x, y, time, shown, up) {
     const hop = Math.round(5 * Math.abs(Math.sin(time * 5)))
-    picture.put('ui/arrowDown', x, y - hop, false, 1, .1 + .1 * Math.sin(time * 9), 1 - Math.round(shown * 4) / 4)
+    picture.put(up ? 'ui/arrowUp' : 'ui/arrowDown', x, up ? y + hop : y - hop, false, 1, .1 + .1 * Math.sin(time * 9), 1 - Math.round(shown * 4) / 4)
   }
   return tutor
 }

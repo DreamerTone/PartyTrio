@@ -2187,18 +2187,19 @@ function makeTutor() {
     const goal = needed && spot(s, h)
     needed = !!goal
     if (needed) {
-      const [x, y] = goal, far = Math.hypot(x - tutor.x, y - tutor.y) > 200
+      const [x, y, up] = goal, far = Math.hypot(x - tutor.x, y - tutor.y) > 200
       if (tutor.shown < .05 || far) [tutor.x, tutor.y] = [x, y]
       const ease = Math.min(1, seconds * 16)
       tutor.x += (x - tutor.x) * ease
       tutor.y += (y - tutor.y) * ease
+      tutor.up = !!up
     }
     tutor.shown = clamp(tutor.shown + (needed ? 6 : -8) * seconds, 0, 1)
-    if (tutor.shown > .05) point(tutor.x, tutor.y, time, tutor.shown)
+    if (tutor.shown > .05) point(tutor.x, tutor.y, time, tutor.shown, tutor.up)
   }
-  function point(x, y, time, shown) {
+  function point(x, y, time, shown, up) {
     const hop = Math.round(5 * Math.abs(Math.sin(time * 5)))
-    picture.put('ui/arrowDown', x, y - hop, false, 1, .1 + .1 * Math.sin(time * 9), 1 - Math.round(shown * 4) / 4)
+    picture.put(up ? 'ui/arrowUp' : 'ui/arrowDown', x, up ? y + hop : y - hop, false, 1, .1 + .1 * Math.sin(time * 9), 1 - Math.round(shown * 4) / 4)
   }
   return tutor
 }
@@ -3475,11 +3476,11 @@ function makeCloseup(f, place, controls, cast) {
   function layout(s) {
     const { left, right, top, bottom } = controls.view, wide = right - left
     view.base = bottom - 116
-    view.x = Math.round(left + wide * .49)
+    view.x = Math.round(left + wide * .48)
     const both = stationsOf(s, game.seat) === 7, station = both ? view.panel : stationsOf(s, game.seat)
     geo = {
       left, right, top, bottom, both, station, grill: station === 1,
-      ticket: view.x + 100, guest: Math.min(right - 84, view.x + 218), fox: Math.max(left + 92, view.x - 196),
+      ticket: Math.min(view.x + 114, right - 172), guest: Math.min(right - 80, view.x + 226), fox: Math.max(left + 92, view.x - 196),
       raws: [], bowls: [], signs: []
     }
     const raws = s.tray.map((kind, i) => ({ kind, i })).filter(o => isRaw(o.kind))
@@ -3534,7 +3535,7 @@ function makeCloseup(f, place, controls, cast) {
   }
   // Where the arrow for beginners points.
   function spot(s, { what, which }) {
-    const sign = panel => { const o = geo.signs.find(o => o.panel === panel); return o && [o.x, o.y - 34] }
+    const sign = panel => { const o = geo.signs.find(o => o.panel === panel); return o && (o.panel === 1 ? [o.x, o.y - 34] : [o.x, o.y + 34, true]) }
     if (what === hand.toss) {
       const o = [...geo.raws, ...geo.bowls].find(o => o.i === which)
       return o ? [o.x, o.y - (geo.grill ? 26 : 30)] : sign(isRaw(s.tray[which]) ? 1 : 6)

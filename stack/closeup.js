@@ -52,11 +52,11 @@ function makeCloseup(f, place, controls, cast) {
   function layout(s) {
     const { left, right, top, bottom } = controls.view, wide = right - left
     view.base = bottom - 116
-    view.x = Math.round(left + wide * .49)
+    view.x = Math.round(left + wide * .48)
     const both = stationsOf(s, game.seat) === 7, station = both ? view.panel : stationsOf(s, game.seat)
     geo = {
       left, right, top, bottom, both, station, grill: station === 1,
-      ticket: view.x + 100, guest: Math.min(right - 84, view.x + 218), fox: Math.max(left + 92, view.x - 196),
+      ticket: Math.min(view.x + 114, right - 172), guest: Math.min(right - 80, view.x + 226), fox: Math.max(left + 92, view.x - 196),
       raws: [], bowls: [], signs: []
     }
     const raws = s.tray.map((kind, i) => ({ kind, i })).filter(o => isRaw(o.kind))
@@ -111,7 +111,7 @@ function makeCloseup(f, place, controls, cast) {
   }
   // Where the arrow for beginners points.
   function spot(s, { what, which }) {
-    const sign = panel => { const o = geo.signs.find(o => o.panel === panel); return o && [o.x, o.y - 34] }
+    const sign = panel => { const o = geo.signs.find(o => o.panel === panel); return o && (o.panel === 1 ? [o.x, o.y - 34] : [o.x, o.y + 34, true]) }
     if (what === hand.toss) {
       const o = [...geo.raws, ...geo.bowls].find(o => o.i === which)
       return o ? [o.x, o.y - (geo.grill ? 26 : 30)] : sign(isRaw(s.tray[which]) ? 1 : 6)
