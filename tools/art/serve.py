@@ -34,14 +34,14 @@ def hand(down):             # shows beginners where to tap: an open fox paw from
     if down: [p.line([(16+x*11,3+y),(16+x*14.4,.6+y)],(255,240,180),1.6) for x,y in ((-1,1),(1,1))]; p.line([(16,.8),(16,3)],(255,240,180),1.6)
     return p.small()
 def cursor(c,l): p=Pad(20,20); p.oval(10,10,9.6,9.6,INK); p.oval(10,10,8.6,8.6,c); p.oval(10,12.4,4,3.4,l); [p.oval(10+a,10+b,1.7,2.2,l) for a,b in ((-4.4,-.4),(-1.6,-3.4),(1.8,-3.4),(4.6,-.4))]; return p.small()
-def items():
-    A=[]; x=6
-    for k in 'LMR': im=shelf(k); A.append(('shelf'+k,im,x,6)); x+=im.width+8
-    for n,im in (('gauge',gauge()),('needle',needle()),('icon/flip',flipicon()),('hand0',hand(False)),('hand1',hand(True))): A.append((n,im,x,8)); x+=im.width+9
-    x=6
-    for n in ('time','fire','tower'):
-        for m in ('gold','silver','bronze'): im=medal(n,m); A.append((f'medal/{n}-{m}',im,x,72)); x+=im.width+6
-    for k,(c,l) in enumerate((((232,66,52),(255,190,170)),((92,182,78),(206,244,170)),((66,132,226),(190,220,255)))): im=cursor(c,l); A.append((f'paw{k}',im,x,73)); x+=im.width+6
+def items():               # laid out like the other sheets, 512 by 341, so the painter and the packer can treat it the same way
+    A=[]; x=24
+    for k in 'LMR': im=shelf(k); A.append(('shelf'+k,im,x,20)); x+=im.width+24
+    x+=20
+    for n,im in (('gauge',gauge()),('needle',needle()),('icon/flip',flipicon()),('hand0',hand(False)),('hand1',hand(True))): A.append((n,im,x,28)); x+=im.width+26
+    for r,n in enumerate(('time','fire','tower')):
+        for c,m in enumerate(('gold','silver','bronze')): A.append((f'medal/{n}-{m}',medal(n,m),30+c*46,116+r*44))
+    for k,(c,l) in enumerate((((232,66,52),(255,190,170)),((92,182,78),(206,244,170)),((66,132,226),(190,220,255)))): A.append((f'paw{k}',cursor(c,l),220+46*k,118))
     return A
 if __name__=='__main__':
-    import json; A=items(); print(max(x+im.width for _,im,x,y in A),max(y+im.height for _,im,x,y in A)); c=sheet(362,104,5,[(im,x,y) for _,im,x,y in A],'guide-serve.png'); json.dump({n:[x,y,im.width,im.height] for n,im,x,y in A},open('serve.json','w'))
+    import json; A=items(); print(max(x+im.width for _,im,x,y in A),max(y+im.height for _,im,x,y in A)); c=sheet(512,341,3,[(im,x,y) for _,im,x,y in A],'guide-serve.png'); json.dump({n:[x,y,im.width,im.height] for n,im,x,y in A},open('serve.json','w'))

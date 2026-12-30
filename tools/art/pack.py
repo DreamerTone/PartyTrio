@@ -44,7 +44,7 @@ def turned(im,ax,ay,deg):
     for i in range(64): np.add.at(cnt,(np.arange(2*R)[:,None],np.arange(2*R)[None],b[...,i]),1)
     cover=64-cnt[...,empty]; cnt[...,empty]=-1; best=cnt.argmax(2); o=cols[best].astype(np.uint8); o[cover<32]=0; return Image.fromarray(o),R,R
 # ---------- the cast
-FOX=dict(run=['run%d'%i for i in range(8)],carry=['carry%d'%i for i in range(8)],stand=['stand0','stand1','stand2','stand3','hold0','hold1','hold2','hold3'],jump=['crouch','rise','float','fall','holdCrouch','holdRise','holdFloat','holdFall'],acts=['windup','let','reach','bend','catch','tip0','tip1','shock'],fun=['cheer0','cheer1','sad0','sad1','slip','sit','clap','point'])
+FOX=dict(run=['run%d'%i for i in range(8)],carry=['carry%d'%i for i in range(8)],stand=['stand0','stand1','stand2','stand3','hold0','hold1','hold2','hold3'],jump=['crouch','rise','float','fall','holdCrouch','holdRise','holdFloat','holdFall'],acts=['windup','let','reach','bend','catch','tip0','tip1','shock'],fun=['cheer0','cheer1','sad0','sad1','slip','sit','clap','point'],work=['flip0','flip1','flip2','steady0','steady1','present','phew','wait'])
 def cloths(sheet):          # where the guide has the scarf and where the mouth, for every pose: how far each spot is from them
     g=np.asarray(Image.open(LOOK+'fox/guide-'+sheet+'.png').convert('RGB'))[2::5,2::5].astype(int); near=lambda c:nd.distance_transform_edt(~c) if c.any() else np.full(c.shape,99.); o=[]
     for i in range(8):
@@ -160,7 +160,7 @@ def signs():
         draw.line((0,2,41,2),fill=tuple(int(c*.75) for c in colour))
         pieces['bubble/'+name]=(fill,21,0,dict(flat=True))
 def ui():
-    for sheet,rects in (('signs','signs.json'),('bits','bits.json')):
+    for sheet,rects in (('signs','signs.json'),('bits','bits.json'),('serve','serve.json')):
         im,done=layer('ui',sheet,k=72); a=np.asarray(im).copy(); R=json.load(open(HERE+rects)); l,n=nd.label(a[...,3]>0,np.ones((3,3))); owner={}
         # Each loose bit belongs to the box its middle lies in.
         for i,b in enumerate(nd.find_objects(l)):
@@ -174,7 +174,8 @@ def ui():
             if name=='weed':
                 b=q.getbbox(); r=q.crop(b)
                 for k in range(16): t,tx,ty=turned(r,r.width/2,r.height/2,k*22.5); add(f'weed{k}',t,tx,ty)
-            elif name.startswith(('poof','burst','dust','steam','coin','heart','cross','sweat','bang','note','love','spark','you','icon/','button/')): add('ui/'+name,q,x+w//2,y+h//2,**o)
+            elif name.startswith('shelf'): add('ui/'+name,q,x,y,**o)
+            elif name.startswith(('gauge','needle','hand','medal','paw','poof','burst','dust','steam','coin','heart','cross','sweat','bang','note','love','spark','you','icon/','button/')): add('ui/'+name,q,x+w//2,y+h//2,**o)
             elif name.startswith('flame'): add('ui/'+name,q,x+w//2,y+h,code=np.where(m,192,0))
             else: add('ui/'+name,q,x,y,**o)
 def small():

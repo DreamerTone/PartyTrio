@@ -4,111 +4,61 @@ const HEEL = 1, CROWN = 2, RAW = 3, PATTY = 4, BURNT = 5, CHEESE = 6, LETTUCE = 
   AVOCADO = 21, PINEAPPLE = 22, HASH = 23, CHILI = 24
 // How much taller each one makes the burger.
 const foodHeight = [0, 9, 15, 10, 10, 10, 3, 5, 6, 5, 4, 5, 5, 5, 5, 6, 8, 0, 0, 5, 5, 5, 6, 8, 5]
-// raw, ready, black
-const grilled = [[RAW, PATTY, BURNT], [RAWBACON, BACON, BURNTBACON], [RAWEGG, EGG, BURNTEGG]]
-const recipeOf = kind => grilled.find(r => r.includes(kind))
+// raw, done, black, how many sides, seconds for one side
+const grilled = [[RAW, PATTY, BURNT, 2, 5.2], [RAWBACON, BACON, BURNTBACON, 1, 4.6], [RAWEGG, EGG, BURNTEGG, 1, 3.8]]
+const recipeOf = kind => kind ? grilled.find(r => r[0] === kind || r[1] === kind || r[2] === kind) : undefined
 const isRaw = kind => grilled.some(r => r[0] === kind)
 const isBurnt = kind => grilled.some(r => r[2] === kind)
-const rawOf = kind => recipeOf(kind)?.[0] ?? kind
-const foodGravity = 900, grillTime = { ready: 4 * second, black: 11 * second }, grillHeight = 26
+const foodGravity = 900
 
-function newFood() {
-  return { kind: 0, at: '', x: 0, y: 0, vx: 0, vy: 0, by: -1, aim: -1, since: 0 }
+// Food in the air. 'toss' flies in an arc from a tray, the grill or a hand to a
+// burger or into the tortoise's mouth. 'fall' drops from where it was let go.
+const newFood = () => ({ kind: 0, at: '', quality: 1, seat: 0, off: 0, from: '', which: 0, age: 0, time: 1, x: 0, y: 0, vx: 0, vy: 0, by: -1, since: 0 })
+function addFood(s, kind, at, more) {
+  let slot = s.foods.find(f => !f.kind)
+  if (!slot) slot = s.foods.reduce((a, b) => b.since < a.since ? b : a)
+  return Object.assign(slot, newFood(), { kind, at, since: s.tick }, more)
 }
 
-// Takes a free slot. When there is none, the oldest food on the floor makes room.
-function addFood(s, kind, at, x, y) {
-  let slot = null
-  for (const f of s.foods) {
-    if (!f.kind) {
-      slot = f
-      break
-    }
-    if (f.at !== 'hand' && (!slot || f.since < slot.since)) slot = f
-  }
-  Object.assign(slot, { kind, at, x, y, vx: 0, vy: 0, by: -1, aim: -1, since: s.tick })
-  return slot
-}
-
-function clearFood(f) {
-  f.kind = 0
-  f.at = ''
-}
-
-function fling(s, f, vx, vy, by = -1, aim = -1) {
-  Object.assign(f, { at: 'air', vx, vy, by, aim, since: s.tick })
+// seat -1 is the tortoise's mouth.
+function toss(s, kind, seat, more) {
+  const time = seat < 0 ? .5 : .4
+  emit(s, 'toss', seat < 0 ? stage.mouth : stage.seats[seat].plate, stage.floor, kind, more.by ?? -1)
+  return addFood(s, kind, 'toss', { seat, time: Math.round(time * second), ...more })
 }
 
 function stepFoods(s) {
   for (const f of s.foods) {
-    if (f.at === 'floor' && s.tick - f.since > 14 * second) clearFood(f)
-    if (f.at !== 'air') continue
-    const y = f.y
-    f.vx += s.wind * .5 * dt
-    f.x += f.vx * dt
-    f.y += (f.vy + .5 * foodGravity * dt) * dt
-    f.vy += foodGravity * dt
-    if (f.y > stage.floor + 40) {
-      // Over the edge. In front the tortoise is waiting with its mouth open.
-      emit(s, f.x < 320 ? 'fed' : 'lost', f.x, f.y, f.kind, f.by)
-      clearFood(f)
+    if (!f.kind) continue
+    f.age++
+    if (f.at === 'toss') {
+      if (f.age < f.time) continue
+      const kind = f.kind
+      f.kind = 0
+      if (f.seat < 0) swallow(s, f, kind)
+      else landOn(s, f.seat, kind, f.quality, f.off, f.by, false)
       continue
     }
-    if (caught(s, f) || f.vy <= 0 || landOnPlate(s, f, y) || landOnGrill(s, f, y) || bounce(s, f, y)) continue
-    if (f.x < stage.edge[0] - 6 || f.x > stage.edge[1] + 8) continue
-    const net = netAt(s, f.x, y, f.y), floor = net ? net.y - netHeight : below(f.x, y)
-    if (f.y < floor) continue
-    Object.assign(f, { y: floor, at: 'floor', since: s.tick, by: -1, aim: -1 })
-    emit(s, net ? 'netted' : 'splat', f.x, f.y, f.kind)
+    const from = f.y
+    f.vy += foodGravity * dt
+    f.vx += s.wind * .5 * dt
+    f.x += f.vx * dt
+    f.y += f.vy * dt
+    if (f.vy > 0 && f.age > 6 && f.from === 'hand' && dropOn(s, f, from)) continue
+    if (f.y < stage.floor) continue
+    emit(s, 'splat', f.x, stage.floor, f.kind, f.by)
+    f.kind = 0
   }
 }
 
-// Flying food lands in empty hands, unless it was tossed at a burger.
-function caught(s, f) {
-  if (f.aim >= 0) return false
-  for (const c of s.cooks) {
-    if (busy(c) || (f.by === c.id && s.tick - f.since < 90)) continue
-    if (Math.abs(f.x - c.x) > 24 || f.y < c.y - 66 || f.y > c.y - 8) continue
-    c.food = s.foods.indexOf(f)
-    f.at = 'hand'
-    emit(s, 'catch', f.x, f.y, f.kind, c.id)
+function dropOn(s, f, from) {
+  for (let i = 0; i < 3; i++) {
+    const p = s.plates[i], top = towerTop(p)
+    if (s.guests[i].at !== 'wait' || from > top.y + 1 || f.y < top.y || Math.abs(f.x - top.x) > 30) continue
+    const kind = f.kind
+    f.kind = 0
+    landOn(s, i, kind, f.quality, f.x - top.x, f.by, true)
     return true
   }
   return false
-}
-
-function bounce(s, f, from) {
-  const spring = springAt(s, f.x, from, f.y)
-  if (!spring) return false
-  f.y = spring.y - springHeight
-  f.vy = -clamp(f.vy * .92, 300, 520)
-  f.aim = -1
-  spring.bend = 30
-  emit(s, 'boing', f.x, f.y, f.kind)
-  return true
-}
-
-function landOnGrill(s, f, from) {
-  if (!isRaw(f.kind)) return false
-  const slot = s.grill.find(g => g.x && !g.kind && from <= g.y - grillHeight && f.y >= g.y - grillHeight && Math.abs(f.x - g.x) < 22)
-  if (slot) putOnGrill(s, slot, f)
-  return !!slot
-}
-
-function putOnGrill(s, slot, f) {
-  slot.kind = f.kind
-  slot.ticks = 0
-  emit(s, 'sizzle', slot.x, slot.y - grillHeight, f.kind)
-  clearFood(f)
-}
-
-function stepGrill(s) {
-  for (const g of s.grill) {
-    if (!g.kind) continue
-    g.ticks++
-    const turn = g.ticks === grillTime.ready ? 1 : g.ticks === grillTime.black ? 2 : 0
-    if (!turn) continue
-    g.kind = recipeOf(g.kind)[turn]
-    emit(s, turn === 1 ? 'ready' : 'burnt', g.x, g.y - grillHeight, g.kind)
-  }
 }
