@@ -7,5 +7,6 @@ Finished in `docs/look/stack-shack/fox/`
 - `painted-stand.png`
 - `painted-jump.png`
 - `painted-acts.png`
+- `painted-fun.png`
 
-I’m using the finished run cycle and the original model for the remaining poses.
+All six sheets are ready for packing and the browser check.
