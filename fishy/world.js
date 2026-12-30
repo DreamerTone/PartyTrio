@@ -12,12 +12,12 @@ const scenes = {
   // The lotus river at blue hour.
   river: {
     sky: ['#263063', '#4a4a86', '#8c6596', '#dd9a92'].map(rgb), deep: ['#5b5685', '#3b4573', '#29365f'].map(rgb), bright: rgb('#ffd9b8'), stars: .5, streaks: 1,
-    before: [.9, .82, .9], dark: [.24, .2, .32], haze: rgb('#5d5a8c'), speed: 26, shore: 300, hook: 508, rain: 0, far: 'far/hills', quay: rgb('#2a2f56'), edge: rgb('#4c4f80'), front: rgb('#1a1e3d')
+    before: [.9, .82, .9], dark: [.24, .2, .32], haze: rgb('#5d5a8c'), speed: 26, green: [90, 260], reeds: .12, shore: 300, hook: 508, rain: 0, far: 'far/hills', quay: rgb('#2a2f56'), edge: rgb('#4c4f80'), front: rgb('#1a1e3d')
   },
   // The wide lake under the moon, where he lives.
   catfish: {
     sky: ['#1a2044', '#21264a', '#2c3c68', '#3a5680'].map(rgb), deep: ['#20506c', '#1b3f5f', '#16304f'].map(rgb), bright: rgb('#7fa9c9'), stars: 1, streaks: .8,
-    before: [.8, .84, .92], dark: [.18, .24, .32], haze: rgb('#27456a'), speed: 20, shore: 352, hook: 330, rain: 0, far: 'far/reeds', moon: [300, 150, 104, 1]
+    before: [.8, .84, .92], dark: [.18, .24, .32], haze: rgb('#27456a'), speed: 20, green: [160, 420], reeds: .55, shore: 352, hook: 330, rain: 0, far: 'far/reeds', moon: [300, 178, 92, 1]
   }
 }
 const stalls = ['noodles', 'fish', 'lanterns', 'tea', 'fruit', 'masks']
@@ -25,7 +25,7 @@ const stalls = ['noodles', 'fish', 'lanterns', 'tea', 'fruit', 'masks']
 function makeWorld(pen, paint, game, table) {
   const world = { update, back, front, lamps: [], place: '', under: 0, out: 0, rock: 0, swing: 0, hook: 1010, lantern: [1010, 200], gust: 0, before: [1, 1, 1], behind: [1, 1, 1], flash: 0 }
   let shore = 292, clock = 0, gone = 0, scene = scenes.alley, seed = 1, L = 0, R = 1536, T = 0, B = 1024
-  let rear = [], bank = [], folk = [], swim = [], drops = [], rings = [], tunnel = null, nextFolk = 0, nextSwim = 2, nextRaid = 26, spin = 0, wind = 0, blow = -9, lit = 1
+  let rear = [], bank = [], green = [], folk = [], swim = [], drops = [], rings = [], tunnel = null, nextFolk = 0, nextSwim = 2, nextRaid = 26, spin = 0, wind = 0, blow = -9, lit = 1
   const chance = () => (seed = seed * 48271 % 2147483647) / 2147483647, any = (a, b) => a + (b - a) * chance(), one = list => list[Math.floor(chance() * list.length)]
   const has = name => !!pen.has(name), far = .3, mid = .62
 
@@ -35,11 +35,13 @@ function makeWorld(pen, paint, game, table) {
     seed = 1 + Math.floor(Math.random() * 1e6)
     rear = []
     bank = []
+    green = []
     folk = []
     swim = []
     tunnel = null
     gone = 0
     fill()
+    grow()
     for (let i = 0; i < 5; i++) stroll(any(L, R) + gone * mid)
   }
   // New houses and stalls join on the right before anybody can see them.
@@ -64,6 +66,17 @@ function makeWorld(pen, paint, game, table) {
         return { name, x: end + (bridge ? 40 : any(50, 230)), w: p ? p.w : 200, h: p ? p.h : 120, bridge, seed: chance() * 99 }
       })
     }
+  }
+  // Lotus and reeds grow in the water. What's nearer passes faster.
+  function grow() {
+    if (!scene.green) return
+    let end = green.length ? green[green.length - 1].at : L - 200
+    while (end - gone < R + 1600) {
+      end += any(...scene.green)
+      const y = shore + 18 + (rail - 40 - shore) * chance() ** 1.3, share = .5 + .9 * (y - shore) / (rail - shore), reeds = chance() < scene.reeds
+      green.push({ at: end, y, share, x: end * share + (1 - share) * gone * 0, name: reeds ? 'reed/' + Math.floor(chance() * 3) : 'pads/' + Math.floor(chance() * 3), bloom: !reeds && chance() < .6 ? 'lotus/' + Math.floor(chance() * 3) : '', dx: any(-20, 20), seed: chance() * 9 })
+    }
+    while (green.length && green[0].at - gone < L - 1700) green.shift()
   }
   const kinds = ['red', 'old', 'child', 'monger', 'lady', 'friends']
   function stroll(x) {
@@ -96,6 +109,7 @@ function makeWorld(pen, paint, game, table) {
     world.lantern = [world.hook + 190 * Math.sin(world.swing), T + 8 + 190 * Math.cos(world.swing)]
     gone += seconds * scene.speed * (tunnel ? 1.6 : 1)
     fill()
+    grow()
 
     // A stone bridge: it comes from the right and stays above us as long as it has to.
     if (dark && !tunnel) tunnel = { from: R + 40, to: null }
@@ -216,7 +230,8 @@ function makeWorld(pen, paint, game, table) {
     })
     paint.water({ deep: scene.deep, time: clock, line, low: rail + 60, rough: world.rock + .5 * wind, calm: 1, wake: gone })
     paint.back(() => {
-      for (const o of [...swim].sort((a, b) => a.y - b.y)) afloat(o, bob)
+      const list = [...swim, ...green.map(o => ({ ...o, kind: 'green', x: (o.at - gone) * o.share + (1 - o.share) * 768 }))].filter(o => o.x > L - 260 && o.x < R + 260)
+      for (const o of list.sort((a, b) => a.y - b.y)) o.kind === 'green' ? plant(o, bob) : afloat(o, bob)
       for (const r of rings) pen.put('soft/ring', r.x, r.y + bob, { scale: (.3 + .9 * r.age / .55) * (.35 + .65 * (r.y - shore) / (rail - shore)), alpha: .5 * (1 - r.age / .55) })
       if (tunnel) stones()
       else for (const d of drops) if (d.near) streak(d)
@@ -249,8 +264,17 @@ function makeWorld(pen, paint, game, table) {
     const frame = f.stay > 0 ? 1 : Math.floor(f.step) % 4
     pen.put('folk/' + f.who + '/' + frame, f.x - gone * mid, y, { ay: 1, flip: f.v < 0, dull: true, tint: [.62, .66, .9] })
   }
+  function plant(o, bob) {
+    const y = o.y + bob, sway = grid * Math.round(.7 * Math.sin(clock * 1.2 + o.seed))
+    if (o.name.startsWith('reed')) {
+      pen.put(o.name, o.x, y - 3, { ay: 1, sy: -.7, mirror: true, alpha: .4 })
+      return void pen.put(o.name, o.x, y, { ay: 1, lean: .02 * Math.sin(clock * .9 + o.seed) + .07 * wind })
+    }
+    pen.put(o.name, o.x + sway, y, { ay: 1 })
+    if (o.bloom) pen.put(o.bloom, o.x + o.dx + sway, y - 12, { ay: 1, dull: true })
+  }
   function afloat(o, bob) {
-    const y = o.y + bob + grid * Math.round(.8 * Math.sin(clock * 1.7 + o.y)), flip = o.kind === 'boat' ? o.v - scene.speed * o.share < 0 : o.kind === 'duck' || o.way || false
+    const y = o.y + bob + grid * Math.round(.8 * Math.sin(clock * 1.7 + o.y)), flip = o.kind === 'boat' || o.kind === 'duck' ? o.v - scene.speed * o.share < 0 : !!o.way
     let name = '', lift = 0
     if (o.kind === 'boat') name = 'boat/' + o.who + '/' + (Math.sin(clock * 2.1 + o.y) > 0 ? 0 : 1)
     if (o.kind === 'duck') name = 'duck/' + (Math.floor(clock * 3) % 2)

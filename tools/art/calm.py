@@ -113,6 +113,26 @@ def letters():
         widths[cap][' '] = round(cap * .42)
     pack(out, 'letters', 512); j = json.load(open(OUT + 'letters.json')); j['widths'] = widths; json.dump(j, open(OUT + 'letters.json', 'w'), separators=(',', ':'))
 NEW = ROOT + '/docs/look/fishy-business/new/'
+# Sheets to be painted over: every piece stays exactly where it is, only its surface gets quieter.
+SHEETS_TO_CALM = {
+    'dishes-alley': (2, 'alley', [k + '/' + w for k in ('dish', 'plate', 'lid') for w in ('left', 'middle', 'right', 'mine')]),
+    'dishes-river': (2, 'river', [k + '/' + w for k in ('dish', 'plate', 'lid') for w in ('left', 'middle', 'right', 'mine')]),
+    'dishes-lake': (2, 'catfish', [k + '/' + w for k in ('dish', 'plate', 'lid') for w in ('left', 'middle', 'right', 'mine')]),
+    'signs': (2, 'common', ['ui/title', 'ui/green', 'ui/red', 'ui/plank', 'ui/banner', 'ui/bubble', 'ui/tag', 'ui/coin', 'ui/crown', 'ui/badge', 'ui/arrow', 'ui/bell', 'ui/tick', 'ui/cross', 'ui/mirror']),
+    'boards': (2, 'common', ['ui/crate', 'ui/menu', 'ui/card', 'ui/notebook']),
+    'tools': (2, 'common', ['ui/shake', 'ui/sniff', 'ui/knock', 'ui/lemon', 'ui/cotton', 'ui/musicbox', 'ui/candle', *('mark/' + m for m in ('soft', 'hard', 'wet', 'nothing', 'sea', 'stink', 'still', 'scratch', 'wobble'))]),
+}
+def guides():
+    places = {}
+    for name, (z, bookname, keys) in SHEETS_TO_CALM.items():
+        info = json.load(open(f'{OUT}{bookname}.json'))['pieces']; o = np.zeros((1024, 1536, 4), np.uint8); o[...] = (255, 0, 255, 255); x = y = 16; row = 0; places[name] = {}
+        for key in keys:
+            n, sx, sy, w, h, s, *_ = info[key][-1]; im = np.asarray(Image.open(f'{OUT}{bookname}-{n}.webp').convert('RGBA'))[sy:sy + h, sx:sx + w].repeat(z, 0).repeat(z, 1)
+            if x + im.shape[1] > 1524: x, y, row = 16, y + row + 18, 0
+            if y + im.shape[0] > 1016: raise SystemExit(f'{name}: {key} does not fit')
+            m = im[..., 3] > 0; o[y:y + im.shape[0], x:x + im.shape[1]][m] = im[m]; places[name][key] = [x, y, w, h, s]; x += im.shape[1] + 18; row = max(row, im.shape[0])
+        Image.fromarray(o[..., :3]).save(f'{NEW}calm/{name}-guide.png', optimize=True); print(name, len(keys), 'bottom', y + row)
+    json.dump(places, open(NEW + 'calm/places.json', 'w'), indent=0)
 def keyed(path):
     """Takes the magenta away. True pixels have hard edges, so there's nothing in between."""
     a = np.asarray(Image.open(path).convert('RGB')).astype(np.float32); m = np.minimum(a[..., 0], a[..., 2]) - a[..., 1]
@@ -171,8 +191,12 @@ def giant(out):
     low = [p for p in t if p[1] < 1000 and p is not body]; whiskers = sorted([p for p in low if p[2] < 600], key=lambda p: p[1]); rest = sorted([p for p in low if p[2] >= 600], key=lambda p: p[1])
     for side, (q, *_) in zip('lr', whiskers): put(out, f'giant/whisker-{side}', q, 3, 6)
     put(out, 'giant/mouth', rest[0][0], 3, 14); put(out, 'giant/tail', rest[1][0], 3, 10)
+def lake(out):
+    r = things(NEW + 'parts/lake.png', 5, 30); names = [['moon', 'reed/0', 'reed/1', 'reed/2'], ['lotus/0', 'lotus/1', 'lotus/2'], ['float', 'post'], ['pads/0', 'pads/1', 'pads/2'], ['hop/0', 'hop/1', 'hop/2', 'duck/0', 'duck/1'], ['splash/0', 'splash/1', 'splash/2']]
+    for row, keys in zip(r, names):
+        for key, (q, *_) in zip(keys, row): put(out, key, q, 3, 10)
 def world():
-    out = {}; boat(out); folk(out); panes = houses(out); stalls(out); tunnel(out); boats(out); giant(out); pack(out, 'world')
+    out = {}; boat(out); folk(out); panes = houses(out); stalls(out); tunnel(out); boats(out); giant(out); lake(out); pack(out, 'world')
     j = json.load(open(OUT + 'world.json')); j['panes'] = panes; json.dump(j, open(OUT + 'world.json', 'w'), separators=(',', ':'))
 def reliefs():
     """Which way every pixel faces, for the live light. Cats and paws go on where the table or the screen cuts them off."""
@@ -190,4 +214,4 @@ def reliefs():
                     dy, dx = np.gradient(up); v = np.dstack([-dx, -dy, np.full(dx.shape, .8)]); v /= np.linalg.norm(v, axis=2, keepdims=True); out[y:y + h, x:x + w] = v[3:3 + h, 3:3 + w, :2]
             rgb = np.dstack([out * .5 + .5, np.full((*out.shape[:2], 1), .5)]); Image.fromarray((rgb * 255).round().clip(0, 255).astype(np.uint8)).save(f'{OUT}{name}-{n}-relief.webp', quality=88, method=6); print(name, n, 'relief', os.path.getsize(f'{OUT}{name}-{n}-relief.webp') // 1024, 'KB')
 if __name__ == '__main__':
-    for t in sys.argv[1:] or ['cats', 'common', 'letters', 'reliefs']: {'cats': cats, 'common': common, 'letters': letters, 'reliefs': reliefs, 'world': world}[t]()
+    for t in sys.argv[1:] or ['cats', 'common', 'letters', 'reliefs']: {'cats': cats, 'common': common, 'letters': letters, 'reliefs': reliefs, 'world': world, 'guides': guides}[t]()
