@@ -44,19 +44,20 @@ try {
   await screen('presents',()=>T.tap('next'))
   await p.evaluate(()=>{ T.tap('gift0'); T.game.lesson=false })
   const bytes = await p.evaluate(async () => {
-    const files = performance.getEntriesByType('resource').filter(e => e.name.includes('/art/'))
-    const common = files.filter(e => /\/(common|soft|letters)-/.test(e.name)).map(e => e.name)
+    const files = performance.getEntriesByType('resource')
+    const common = new Set(files.filter(e => /\/fishy\/(pix|art)\/(common|world|soft|letters)-.*\.webp$/.test(e.name)).map(e => e.name))
     const measure = async files => (await Promise.all(files.map(async file=>{
       const im = new Image()
       im.src = file
       await im.decode()
       return im.width*im.height*4
     }))).reduce((a,b)=>a+b,0)
-    const shared = await measure(common), result = []
+    const shared = await measure([...common]), result = []
+    if (!shared) throw Error('No shared sheets measured')
     for (const name of T.placeNames) {
       const sheets = T.filesOf(name)
-      const relief = sheets.filter(f => f.includes('cats')).map(f => f.replace('.webp','-relief.webp'))
-      const local = await measure([...sheets,...relief].map(file => '../fishy/art/'+file))
+      const relief = sheets.filter(f => f.endsWith('.webp')).map(f => T.sheetOf(f)+'-relief.webp')
+      const local = await measure([...sheets,...relief].map(file => T.artFolder+file))
       result.push((shared+local)/1048576)
     }
     return result
@@ -65,7 +66,7 @@ try {
     const place = i%3
     await night(p, [3,6,9][place])
     await wait(p, () => T.pictures.size===0)
-    const live = await p.evaluate(() => T.placeNames.map(name => T.filesOf(name).filter(file => T.paint.has(file.replace(/\.\w+$/,''))).length))
+    const live = await p.evaluate(() => T.placeNames.map(name => T.filesOf(name).filter(file => T.paint.has(T.sheetOf(file))).length))
     assert.equal(live.filter(Boolean).length,1)
     assert.equal(live[place],await p.evaluate(() => T.filesOf(T.pen.place).length))
     if (i>=3) continue

@@ -60,7 +60,7 @@ try {
       const elapsed=performance.now()-t
       const place=T.pen.place
       for(const name of T.placeNames) for(const file of T.filesOf(name)) {
-        if (paint.has(file.replace(/\.\w+$/,''))!==(name===place)) throw Error(file)
+        if (paint.has(T.sheetOf(file))!==(name===place)) throw Error(file)
       }
       return {place,frames,ms:+(elapsed/frames).toFixed(2),...live,width:gl.canvas.width,error:gl.getError(),pending:T.pictures.size,coins:T.table.coins.length,notes:T.table.notes.length}
     })

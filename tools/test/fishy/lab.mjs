@@ -6,7 +6,7 @@ export const sizes = [[1180,820],[1180,746],[1133,670],[1366,1024],[844,390],[84
 export const wait = (p, fn) => p.waitForFunction(fn, null, { polling: 40, timeout: 45000 })
 export async function open(port, options = {}) {
   const extra = `
-    window.T = {game, controls, table, pen, paint, panels, audio, makeAudio, sounds, gl, room, pads, draw, resize, filesOf, pictures, placeNames,
+    window.T = {game, controls, table, pen, paint, panels, audio, makeAudio, sounds, gl, room, pads, draw, resize, filesOf, sheetOf, artFolder, world, pictures, placeNames,
       newNight, things, hand, packHand, hint, hear, stepNight, PACK, SERVE, JUDGE, REVEAL, TALLY,
       get ready() { return loaded === placeNames[game.s.place] && !loading },
       run(n) { for (let i = 0; i < n; i++) game.update(dt, hear) },

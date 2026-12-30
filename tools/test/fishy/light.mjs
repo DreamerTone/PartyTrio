@@ -15,8 +15,8 @@ try {
     await wait(p, () => !T.pictures.size)
     const place = await p.evaluate(() => {
       const {game, pen, paint} = T
-      for (const f of T.filesOf(pen.place).filter(f => f.includes('cats'))) {
-        if (!paint.has(f.replace('.webp','-relief'))) throw Error('Missing relief for ' + f)
+      for (const f of T.filesOf(pen.place).filter(f => f.endsWith('.webp'))) {
+        if (!paint.has(T.sheetOf(f)+'-relief')) throw Error('Missing relief for ' + f)
       }
       window.resume = game.update
       game.update = () => {}
@@ -26,7 +26,7 @@ try {
     for (const [width,height] of [[1180,820],[844,390]]) {
       await p.setViewportSize({width,height})
       const shots = await p.evaluate(save => {
-        const {game, pen, table, gl, draw} = T, s = game.s, light = table.light
+        const {game, pen, table, gl, draw, world} = T, s = game.s, light = table.light
         const shots = {}
         T.resize()
         const canvas = document.createElement('canvas')
@@ -55,24 +55,30 @@ try {
         shot('quiet')
         if (!['buy','liar'].every(k => T.controls.targets.some(t => t.name === k))) throw Error('Choices hidden')
         // Catch the next normal gust, without waiting on the GPU for the lull.
+        function breeze() {
+          world.update(.1,T.controls.view,pen.place,s,true)
+          light.update(.1)
+        }
         let i = 0
-        while (light.wind && ++i < 40) light.update(.1,pen.place,false)
-        while (!light.wind && ++i < 190) light.update(.1,pen.place,false)
-        if (!light.wind) throw Error('No gust')
+        while (world.gust && ++i < 40) breeze()
+        while (!world.gust && ++i < 190) breeze()
+        if (!world.gust) throw Error('No gust')
         const dim = new Map()
-        for (let j=0; j<16; j++) {
-          light.update(.1,pen.place,false)
-          for (let k=0; k<light.count; k++) {
-            const x = light.lamps[k*4]
-            if (light.glow[k*4+3] < .7 && !dim.has(x)) dim.set(x,j)
-          }
+        for (let j=0; j<24; j++) {
+          breeze()
+          // Hanging lamps keep their order here. The shader list is sorted
+          // by strength each frame and their screen positions sway.
+          world.lamps.forEach((lamp,k) => {
+            const strength = lamp[3], painted = lamp[7]
+            if (strength < .82 * painted && !dim.has(k)) dim.set(k,j)
+          })
           if (j===2 || j===7 || j===12) shot('gust'+j)
         }
         if (new Set(dim.values()).size < 2) throw Error('Lamps did not dip in sequence')
         if (pen.place === 'alley') {
           table.air.thunder()
           __step(3)
-          if (light.bolt[3]<.5) throw Error('No lightning')
+          if (light.flash < .5 || light.bolt[3] < .35) throw Error('No lightning')
           shot('lightning')
         }
         if (pen.place === 'catfish') {
@@ -83,7 +89,12 @@ try {
         }
         s.news[s.round] = 2
         __step(17,85)
-        if (light.gone!==1 || !table.candle || !light.also) throw Error('No candle')
+        const lit = (x,y) => {
+          for (let i=0; i<light.count*4; i+=4) {
+            if (Math.abs(light.lamps[i]-x)<.1 && Math.abs(light.lamps[i+1]-y)<.1 && light.lamps[i+3]>0) return light.glow.slice(i,i+3)
+          }
+        }
+        if (light.gone!==1 || !table.candle || !lit(table.candle[0],table.candle[1]-160)) throw Error('No candle')
         shot('dark')
         // Same claim, public clues and instant. Even a forced tell must not
         // give away a hidden lie anywhere on the buyer's screen.
@@ -105,7 +116,8 @@ try {
         for (const lie of [true,false]) {
           Object.assign(s.dish, {thing:lie ? 8 : 1, lie})
           __step(11,85)
-          if (!table.golds.length || (light.tone[1] > light.tone[0]) !== lie) throw Error('Wrong lid light')
+          const tone = table.golds.length && lit(...table.golds[0])
+          if (!tone || (tone[1] > tone[0]) !== lie) throw Error('Wrong lid light')
           shot(lie ? 'lie' : 'truth')
         }
         return shots
