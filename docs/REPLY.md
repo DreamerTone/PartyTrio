@@ -1,3 +1,3 @@
 # Job 16 in progress
 
-`docs/look/stack-shack/ui/painted-signs.png` is ready. The effects sheet and game work are next.
+`painted-signs.png` and `painted-bits.png` are ready in `docs/look/stack-shack/ui/`. I’m packing the sheets and connecting the effects and guest timers.
