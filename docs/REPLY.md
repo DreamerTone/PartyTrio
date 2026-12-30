@@ -1,5 +1,4 @@
 # Job 36 in progress
 
-Eight sheets are ready. [Far](look/fishy-business/new/parts/far.png) goes town, hills, reeds from top to bottom.
-All three strips repeat at 1536 px. Each uses exactly two blues.
-The wooden bridge is next.
+All nine [sheets](look/fishy-business/new/parts/) are ready through [bridge](look/fishy-business/new/parts/bridge.png). Its lamp centres are (83,8) and (155,9) in art pixels after trimming.
+The blue-hour river view is next.
