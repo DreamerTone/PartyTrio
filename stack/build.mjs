@@ -1,0 +1,15 @@
+// Run with node stack/build.mjs. Builds stack-shack/index.html. Pages serves the art directly.
+import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs'
+
+const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
+const shaders = Object.fromEntries(readdirSync(new URL('shaders/', import.meta.url)).map(name => [name, read('shaders/' + name)]))
+const source = [
+  'const artFolder = "../stack/art/"',
+  'const atlas = ' + read('art/atlas.json'),
+  'const shaders = ' + JSON.stringify(shaders),
+  ...['stage', 'food', 'plate', 'cook', 'guests', 'tortoise', 'gear', 'helpers', 'kitchen'].map(name => read('rules/' + name + '.js')),
+  read('../game/screen.js'),
+  ...['picture', 'gl', 'render', 'day', 'place', 'cast', 'air', 'controls', 'hud', 'game', 'loop'].map(name => read(name + '.js'))
+].join('\n\n')
+mkdirSync(new URL('../stack-shack/', import.meta.url), { recursive: true })
+writeFileSync(new URL('../stack-shack/index.html', import.meta.url), read('page.html').replace('/* scene */', () => source))

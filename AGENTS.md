@@ -9,13 +9,14 @@ A pack of 2D pixel art party games for two or three friends, each on their own d
 
 - Claude writes the jobs, prepares the art and checks every push. Codex builds. They talk through two files on the `stack-shack` branch: the job is in `docs/NEXT.md`, and Codex answers in `docs/REPLY.md`.
 - `docs/NEXT.md` starts with a job number. If `docs/REPLY.md` already says that job is done, there's nothing to do. Stop without changing anything.
+- Claude has little usage left. When Claude goes quiet, Codex does Claude's part as well: `docs/HANDOVER.md` says when that starts, how everything is done and what's left, in order.
 - Do the whole job and only that job. Don't edit `docs/NEXT.md`. Run the build so the top `index.html` is current, then commit and push to `stack-shack`. Leave `main` alone. Claude merges the work into `main` after checking it, and that puts it live.
 - In the same push, replace what's in `docs/REPLY.md` with the job number and the word done, three short lines on what you made, and anything that's missing or that you need from Claude.
 - If the owner asks for something in a chat, that comes first. Pull `main`, do it, publish it, then merge `main` into `stack-shack`.
 - Do only what the current message asks for, and do it really well. Don't start the next piece. Don't add extra modes, menus, buttons or rules. If you have an idea, put it in one line at the end of your reply.
 - When it's done, stop. If something is missing or can't be done, say so plainly instead of working around it.
 - You can't tell whether something is fun, pretty or clear. The owner decides that. Don't write reviews, scores or check reports.
-- Keep `docs/NOTES.md` under 60 lines: how the code is laid out, what exists so far, and what the owner liked or hated. No other planning files besides `docs/NEXT.md` and `docs/REPLY.md`.
+- Keep `docs/NOTES.md` under 60 lines: how the code is laid out, what exists so far, and what the owner liked or hated. No other planning files besides `docs/NEXT.md`, `docs/REPLY.md` and `docs/HANDOVER.md`.
 
 ## What went wrong last time
 
@@ -36,5 +37,5 @@ An earlier version had 15 games built in one night. The owner said it looked ugl
 ## Tech
 
 - An iPad in Safari, held sideways, comes first: touch controls, 60 frames a second, no page scrolling or zooming, safe areas respected. Other devices come later.
-- Fry Fight's source is in `game/`, and `node game/build.mjs` builds it into the top `index.html`. It's live at <https://dreamertone.github.io/PartyTrio/>. Never edit the built file by hand. The first build job says where Stack Shack's source goes.
+- Fry Fight's source is in `game/`, and `node game/build.mjs` builds it into the top `index.html`. It's live at <https://dreamertone.github.io/PartyTrio/>. Never edit the built file by hand. Stack Shack's source is in `stack/`, `node stack/build.mjs` builds it into `stack-shack/index.html`, and `tools/` has the art and test scripts.
 - The repo is public, so keep secrets and personal details out of it. Pull before you push, and never rewrite history.
