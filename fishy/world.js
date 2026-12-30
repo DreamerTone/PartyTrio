@@ -32,7 +32,7 @@ const scenes = {
 
 function makeWorld(pen, paint, game, table) {
   const world = { update, back, front, seat, lamps: [], place: '', out: 0, rock: 0, under: 0, gust: 0, before: [1, 1, 1], behind: [1, 1, 1], lift: 0 }, poles = new Float32Array(96), hues = new Float32Array(96)
-  let streaks = 0, clock = 0, scene = scenes.alley, L = 0, R = 1536, T = 0, B = 1024, blow = 3, way = 1, nextFolk = 0, up = 0, look = '', lookNext = 2, wink = 3
+  let streaks = 0, clock = 0, scene = scenes.alley, L = 0, R = 1536, T = 0, B = 1024, blow = 3, way = 1, nextFolk = 0, up = 0, down = 0, look = '', lookNext = 2, wink = 3
   let hung = [], strands = [], stage = [], folk = [], floats = [], boats = [], koi = [], drops = [], rings = [], steam = [], glints = [], mist = []
   const any = (a, b) => a + (b - a) * Math.random(), art = name => pen.has(name), here = name => world.place + '/' + name
   const list = head => Object.keys(worldArt.pieces).filter(k => k.startsWith(head))
@@ -95,6 +95,8 @@ function makeWorld(pen, paint, game, table) {
     [L, T] = glass
     R = L + glass[2]
     B = T + glass[3]
+    // A wide phone cuts off the top. What's behind the table slides down for it.
+    down = grid * Math.round(.75 * Math.max(0, T) / grid)
     scene = scenes[place]
     if (place !== world.place) enter(place)
     clock += seconds
@@ -173,7 +175,7 @@ function makeWorld(pen, paint, game, table) {
       d.x -= v * seconds * slant
       if (d.y < d.end) continue
       if (rings.length < 50) rings.push({ x: d.x, y: d.end, near: d.near, age: 0 })
-      Object.assign(d, from(land()), { y: T - any(20, 260) })
+      Object.assign(d, from(land()), { y: T - (d.near ? 0 : down) - any(20, 260) })
     }
     for (let i = rings.length; i--;) if ((rings[i].age += seconds) > .5) rings.splice(i, 1)
     for (const [a, b, y, k, ...tint] of scene.smoke) if (Math.random() < seconds * 3.3) steam.push({ x: any(a, b), y: any(y - 13, y + 13), k, tint, age: 0, seed: Math.random() * 9 })
@@ -213,12 +215,12 @@ function makeWorld(pen, paint, game, table) {
     lit.forEach((h, i) => {
       h.burn = burning(h.seed, i, lit.length) * (1 - .3 * Math.abs(wind(h.x)))
       const k = Math.min(1, h.w / 66)
-      lamps.push([h.x - Math.sin(h.a) * h.h * .55, h.y + riding(h) + Math.cos(h.a) * h.h * .55, 60 + h.w * 3.2, k * h.burn, 1, .58, .3, k])
+      lamps.push([h.x - Math.sin(h.a) * h.h * .55, h.y + down + riding(h) + Math.cos(h.a) * h.h * .55, 60 + h.w * 3.2, k * h.burn, 1, .58, .3, k])
     })
     afloat.forEach((f, i) => {
       f.burn = burning(f.seed, i, afloat.length)
       const k = Math.min(1, f.w / 60), x = f.x + drift(f.seed, 12)
-      lamps.push([x, f.y - f.h * .5, 50 + f.w * 2.4, .7 * k * f.burn, 1, .66, .34, .7 * k])
+      lamps.push([x, f.y + down - f.h * .5, 50 + f.w * 2.4, .7 * k * f.burn, 1, .66, .34, .7 * k])
       streak(x, f.y - 4, f.w * .3, 60 + f.w * 1.9, .8 * f.burn, 1, .58, .2)
     })
     for (const [x, y, wide, long, strong, ...hue] of scene.poles) {
@@ -228,7 +230,7 @@ function makeWorld(pen, paint, game, table) {
     // Lanterns that hang above the ground, or above the water.
     for (const h of lit) if (!scene.arch) streak(h.x - 26 * Math.sin(h.a), 338 + 1.7 * h.w, h.w * .24, 3.6 * h.w, .4 * h.burn, 1, .48, .12)
     else if (h.w > 34) streak(h.x - 26 * Math.sin(h.a), world.place === 'river' ? 300 + 1.2 * h.w : 500, h.w * .3, 60 + 2.4 * h.w, .6 * h.burn, 1, .44, .14)
-    for (const [x, y, reach, strong, ours] of scene.lamps) lamps.push([x, y, reach, strong * flicker(x) * (ours ? 1 - .45 * world.out : 1 - world.out), 1, .7, .38, strong])
+    for (const [x, y, reach, strong, ours] of scene.lamps) lamps.push([x, y + (ours ? 0 : down), reach, strong * flicker(x) * (ours ? 1 - .45 * world.out : 1 - world.out), 1, .7, .38, strong])
     const g = smooth(world.out), tone = (a, b) => a.map((v, i) => lerp(v, b[i], g))
     world.before = tone(scene.before, scene.dark)
     world.behind = tone(scene.behind, scene.night)
@@ -241,12 +243,15 @@ function makeWorld(pen, paint, game, table) {
     if (p) pen.put(name, p.ox + (o?.dx || 0), p.oy + (o?.dy || 0), { ax: 0, ay: 0, ...o })
   }
   function back() {
+    const { edge } = table.tableNow(), mask = world.place + '-wet'
+    paint.slide(down)
     paint.back(() => {
-      const still = here('still')
-      if (art(still)) {
-        pen.put(still, 768, 512, {})
+      const still = here('still'), p = art(still)
+      if (p) {
+        pen.put(still, 0, 0, { ax: 0, ay: 0 })
         // Beyond the edges it goes on as in a mirror.
-        for (const x of [-768, 2304]) if (x < 0 ? L < 0 : R > 1536) pen.put(still, x, 512, { flip: true, tint: [.7, .7, .78] })
+        if (L < 0) pen.put(still, 0, 0, { ax: 0, ay: 0, flip: true, tint: [.7, .7, .78] })
+        if (R > 1536) pen.put(still, 1536, 0, { ax: 1, ay: 0, flip: true, tint: [.7, .7, .78] })
       }
       if (scene.arch) {
         const shine = 1 - .55 * world.out, sky = art(here('over/sky'))
@@ -260,7 +265,7 @@ function makeWorld(pen, paint, game, table) {
       const far = 1 - clamp(world.out * 4, 0, 1)
       spot(here('hang/dots'), { lamp: true, tint: [far, far, far] })
     })
-    paint.wet({ time: clock, rough: world.gust, mask: world.place + '-wet', count: streaks, poles, hues })
+    paint.wet({ time: clock, rough: world.gust, mask, count: streaks, poles, hues, edge })
     paint.back(() => {
       if (scene.arch) onWater()
       else for (const f of [...folk].sort((a, b) => place(a)[1] - place(b)[1])) walker(f)
@@ -271,12 +276,21 @@ function makeWorld(pen, paint, game, table) {
     })
     // When he frowns we look at him.
     const eye = world.place === 'catfish' ? .7 * Math.max(table.omen, world.face === 'open' ? 1 : 0) : 0
-    paint.far({ mask: world.place + '-wet', soft: scene.soft * (1 - eye), dim: scene.dim * (1 - .6 * eye), fog: scene.fog, haze: scene.haze })
-    // And this is close to us.
+    paint.far({ mask, soft: scene.soft * (1 - eye), dim: scene.dim * (1 - .6 * eye), fog: scene.fog, haze: scene.haze, edge })
+    paint.back(() => { for (const f of floats) if (f.reed) pen.put(f.name, f.x, f.y, { ay: 1, dull: true, lean: .05 * Math.sin(clock * .9 + f.seed) + .16 * wind(f.x), tint: [.8, .8, .86] }) })
+    // And this is close to us: the table, and what hangs from above.
+    paint.slide(0)
+    paint.back(() => {
+      const wood = art(here('table'))
+      if (!wood) return
+      if (L < 0) pen.put(here('plank'), L, wood.oy, { ax: 0, ay: 0, sx: -L / 20, tint: [.86, .86, .9] })
+      if (R > 1536) pen.put(here('plank'), 1536, wood.oy, { ax: 0, ay: 0, sx: (R - 1536) / 20, tint: [.86, .86, .9] })
+      spot(here('table'))
+    })
+    paint.wet({ time: clock, rough: world.gust, mask, count: streaks, poles, hues, edge, table: true })
     paint.back(() => {
       const burn = 1 + .06 * Math.sin(clock * 7.3) - .4 * world.out
-      for (const h of hung) if (!h.lamp && scene.near.test(h.name) && world.lift < .98) swing(h, -230 * smooth(world.lift))
-      for (const f of floats) if (f.reed) pen.put(f.name, f.x, f.y, { ay: 1, dull: true, lean: .05 * Math.sin(clock * .9 + f.seed) + .16 * wind(f.x), tint: [.8, .8, .86] })
+      for (const h of hung) if (!h.lamp && scene.near.test(h.name) && world.lift < .98) swing(h, Math.max(0, T) - 230 * smooth(world.lift))
       for (const s of strands) strand(s)
       for (const name of list(here('hang/ours'))) spot(name, { lamp: true, tint: [burn, burn, burn] })
       wetness(true)
@@ -298,6 +312,9 @@ function makeWorld(pen, paint, game, table) {
     }
     if (art(here('fish'))) {
       spot(here('fish'), { dy: -up })
+      // On a wide phone his whiskers go on beyond the picture.
+      if (L < 0) pen.put(here('over/whisker-left'), 0, art(here('fish')).oy - up, { ax: 0, ay: 0, flip: true, dull: true, tint: [.7, .7, .78] })
+      if (R > 1536) pen.put(here('over/whisker-right'), 1536, art(here('fish')).oy - up, { ax: 1, ay: 0, flip: true, dull: true, tint: [.7, .7, .78] })
       if (world.face) spot(here('face/' + world.face), { dy: -up })
       spot(here('village'), { dy: -up })
       for (const f of folk) crosser(f)
@@ -352,7 +369,7 @@ function makeWorld(pen, paint, game, table) {
     let x = s.x
     s.parts.forEach(({ name, p }, j) => {
       const far = Math.min(j, 6), push = p.h * ((.035 + .012 * far) * Math.sin(clock * .8 + s.seed - j * .5) + (.1 + .03 * far) * wind(s.x, .1 * j))
-      pen.put(name, x + p.ox - s.x, p.oy, { ax: 0, ay: 0, lean: -push / p.h, tint: [.82, .82, .86], dull: true })
+      pen.put(name, x + p.ox - s.x, p.oy + Math.max(0, T), { ax: 0, ay: 0, lean: -push / p.h, tint: [.82, .82, .86], dull: true })
       x += push
     })
   }

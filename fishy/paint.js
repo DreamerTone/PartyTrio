@@ -3,7 +3,7 @@
 function makePaint(gl) {
   const programs = {}, sheets = {}, most = 600, stride = 20, data = new Float32Array(most * stride)
   const corners = gl.createBuffer(), instances = gl.createBuffer(), arrays = gl.createVertexArray(), plain = gl.createVertexArray()
-  let count = 0, sheet = null, view = [0, 0, 1536, 1024], width = 0, height = 0, scene, pane, haze, glows, small, lit = 0, moment = 0, night = { before: [1, 1, 1], behind: [1, 1, 1] }, eye = null, outer = [2, 2]
+  let count = 0, sheet = null, view = [0, 0, 1536, 1024], base = view, width = 0, height = 0, scene, pane, haze, glows, small, lit = 0, moment = 0, night = { before: [1, 1, 1], behind: [1, 1, 1] }, eye = null, outer = [2, 2]
   function program(name, vert, frag) {
     const p = gl.createProgram()
     for (const [type, source] of [[gl.VERTEX_SHADER, vert], [gl.FRAGMENT_SHADER, frag]]) {
@@ -155,7 +155,7 @@ function makePaint(gl) {
   }
 
   function begin(rect) {
-    view = rect
+    view = base = rect
     gl.bindFramebuffer(gl.FRAMEBUFFER, scene.frame)
     gl.viewport(0, 0, width, height)
   }
@@ -211,8 +211,10 @@ function makePaint(gl) {
     gl.uniform1i(at.count, o.count)
     gl.uniform4fv(at['poles[0]'], o.poles)
     gl.uniform4fv(at['hues[0]'], o.hues)
+    gl.uniform1f(at.table, o.table ? 1 : 0)
     bind(0, mask.texture, at.mask)
-    whole()
+    if (o.table) whole()
+    else above(o.edge, whole)
   }
   // Everything painted so far is behind the table: soft, darker, a little pale.
   function far(o) {
@@ -240,7 +242,19 @@ function makePaint(gl) {
     gl.uniform3f(at.haze, ...o.haze)
     gl.uniform1f(at.dim, o.dim)
     gl.uniform1f(at.fog, o.fog)
-    whole()
+    above(o.edge, whole)
+  }
+  // What's behind the table can slide down a little, below the table's edge.
+  function slide(by) {
+    flush()
+    view = by ? [base[0], base[1] - by, base[2], base[3]] : base
+  }
+  function above(edge, work) {
+    const high = Math.max(0, Math.min(height, Math.round((edge - base[1]) / base[3] * height)))
+    gl.enable(gl.SCISSOR_TEST)
+    gl.scissor(0, height - high, width, high)
+    work()
+    gl.disable(gl.SCISSOR_TEST)
   }
   // Out there it's farther away and darker than at our table.
   const back = work => {
@@ -306,5 +320,5 @@ function makePaint(gl) {
     gl.uniform1f(at.bloom, eye.bloom || 0)
     whole()
   }
-  return { shed, wet, far, back, front, resize, addSheet, dropSheet, begin, quad, light, onGlass, finish, flush, has: name => !!sheets[name] }
+  return { shed, slide, wet, far, back, front, resize, addSheet, dropSheet, begin, quad, light, onGlass, finish, flush, has: name => !!sheets[name] }
 }

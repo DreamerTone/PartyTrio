@@ -5,14 +5,14 @@ precision highp float;
 uniform sampler2D mask; // red: street, green: table
 uniform vec4 view, poles[24], hues[24]; // x, top, half its width, length; colour, strength
 uniform int count;
-uniform float time, rough;
+uniform float time, rough, table;
 in vec2 at;
 layout(location=0) out vec4 color;
 layout(location=1) out vec4 gleam;
 void main() {
   vec2 p = view.xy + at * view.zw, m = p / vec2(1536., 1024.);
   m.x = m.x < 0. ? -m.x : m.x > 1. ? 2. - m.x : m.x;
-  vec2 wet = textureLod(mask, m, 0.).rg;
+  vec2 wet = textureLod(mask, m, 0.).rg * vec2(1. - table, table);
   if (wet.r + wet.g < .1) discard;
   float row = floor(p.y / 2.5), near = clamp((p.y - 340.) / 412., 0., 1.);
   // The water moves a little, slowly. Close to us you see more of it.

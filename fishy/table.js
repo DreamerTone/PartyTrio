@@ -56,7 +56,9 @@ function makeTable(pen, game) {
     if (e.type === 'tell') cats[e.by].pop = clock
     if (e.type === 'pay' && e.value) {
       const [x, y] = headOf(e.by), at = e.by === game.seat ? null : home(e.by)
-      notes.push({ x, y: y + (at ? at.base.h * at.k * .66 : 0), at: clock, text: (e.value > 0 ? '+' : '') + e.value, good: e.value > 0 })
+      // Two payments at once show one after the other.
+      const last = notes.filter(n => n.x === x).pop()
+      notes.push({ x, y: y + (at ? at.base.h * at.k * .66 : 0), at: last && clock < last.at + .9 ? last.at + .9 : clock, text: (e.value > 0 ? '+' : '') + e.value, good: e.value > 0 })
       const [fx, fy] = front(), many = Math.min(9, Math.abs(e.value))
       for (let i = 0; i < many; i++) coins.push({ at: clock + i * .05, from: e.value > 0 ? [fx, fy - 140] : [x, y + 60], to: e.value > 0 ? [x, y + 60] : [fx, fy - 140], spin: Math.random() * 6 })
     }

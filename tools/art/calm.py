@@ -3,7 +3,7 @@ painted grain away, keeps every face, and puts them on the same pixel grid as St
 one pixel is 2.5 units wide, so an iPad shows 590 x 410 of them.
 python3 tools/art/calm.py [cats common letters reliefs]   (no name: everything)
 Every piece comes in the sizes the game really shows (fishy-sizes.json), never stretched."""
-import json, os, sys
+import collections, json, os, sys
 import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage as nd
@@ -196,6 +196,7 @@ def rows_of(path, rows, cols):
 ARCH = [(985, 212), (1040, 186), (1080, 170), (1120, 156), (1160, 147), (1200, 141), (1240, 139), (1280, 141), (1320, 148), (1360, 162), (1400, 180)]
 SKY = {'river': (980, 116, 1060, 170, 212), 'catfish': (740, 0, 940, 180, 120)}
 TALL = {'river': ((0, 690, 240, 924), (1418, 664, 1536, 912)), 'catfish': ((12, 740, 142, 944),)}
+EDGE = {'alley': 301, 'river': 302, 'catfish': 307}
 def wet(place, a):
     """Where the ground mirrors the light: street or water in red, the table in green. Blue: how far away it is."""
     r, g, b = (a[..., i].astype(int) for i in range(3)); Y, X = np.mgrid[:a.shape[0], :a.shape[1]]; lum = (r + g + b) / 3; edge = {'alley': 752, 'river': 754, 'catfish': 766}[place]
@@ -225,7 +226,12 @@ def scene(place, out):
             thing = name(kind)
             for pose, q in enumerate(sheets): p = q[box].copy(); p[lab[box] != i + 1, 3] = 0; out[f'{thing}/{pose}'] = one(*regrid(p, (box[1].start, box[0].start), 22))
     if there('still'):
-        a = np.asarray(Image.open(folder + 'still.png').convert('RGB')); wet(place, a); q = np.dstack([a, np.full(a.shape[:2], 255, np.uint8)]); out[place + '/still'] = one(*regrid(q, k=72))
+        a = np.asarray(Image.open(folder + 'still.png').convert('RGB')); wet(place, a); q = np.dstack([a, np.full(a.shape[:2], 255, np.uint8)]); p, _, _ = regrid(q, k=72); cut = EDGE[place]
+        # Behind the table and the table itself are two pictures: on a wide phone the far one slides down, so that you still see it all.
+        usual = np.stack([max(map(tuple, row), key=collections.Counter(map(tuple, row)).get) for row in p[:, 150:420].tolist()]).astype(np.uint8)
+        table = p[cut:].copy(); out[place + '/table'] = one(table, 0, cut * G); out[place + '/plank'] = one(np.repeat(usual[cut:, None], 8, 1), 0, cut * G); p = p[:cut].copy()
+        for x0, y0, x1, y1 in TALL.get(place, ()): u, v, w = int(x0 / G), int(y0 / G), int(np.ceil(x1 / G)); p[v:cut, u:w] = usual[v:cut, None]
+        out[place + '/still'] = one(p, 0, 0)
         # Sun and moon shine by themselves.
         if place in SKY:
             x0, y0, x1, y1, least = SKY[place]; q = a[y0:y1, x0:x1]; m = q.astype(int).sum(2) > least * 3; lab, n = nd.label(m); m = lab == 1 + int(np.argmax(nd.sum(m, lab, range(1, n + 1)))); ys, xs = np.flatnonzero(m.any(1)), np.flatnonzero(m.any(0))
@@ -243,6 +249,8 @@ def scene(place, out):
         # The big fish comes straight from the painting. All his faces share one palette, and only what changes gets cut out.
         q = [keyed(folder + n + '.png')[:486] for n in ('fish', 'fish-blink', 'fish-angry', 'fish-open', 'fish-left', 'fish-right') if there(n)]; big = clean(np.concatenate(q), G, 26, 26, False, calm=3)[0]; high = big.shape[0] / len(q); part = [big[round(i * high):round((i + 1) * high)] for i in range(len(q))]
         body = part[0]; ys = np.flatnonzero((body[..., 3] > 0).any(1)); top = ys[0]; body = body[top:].copy(); out[place + '/fish'] = one(body, 0, top * G)
+        # On a wide phone his whiskers go on beyond the picture.
+        for side, (x0, x1) in {'left': (0, 88), 'right': (body.shape[1] - 88, body.shape[1])}.items(): out[f'{place}/over/whisker-{side}'] = one(body[:, x0:x1].copy(), x0 * G, top * G)
         for name_, p, src in zip(('blink', 'angry', 'open', 'left', 'right'), part[1:], q[1:]):
             d = (abs(src.astype(int) - q[0].astype(int)).sum(2) > 24).astype(np.uint8); d = cv2.resize(d.astype(np.float32), (body.shape[1], round(high)), interpolation=cv2.INTER_AREA) > .12; d = nd.binary_dilation(nd.binary_opening(d), iterations=2) & (p[:d.shape[0], :, 3] > 0); ys, xs = np.flatnonzero(d.any(1)), np.flatnonzero(d.any(0))
             if len(ys): x0, x1, y0, y1 = xs[0], xs[-1] + 1, ys[0], ys[-1] + 1; out[f'{place}/face/{name_}'] = one(np.dstack([p[y0:y1, x0:x1, :3], d[y0:y1, x0:x1] * 255]).astype(np.uint8), x0 * G, y0 * G)
