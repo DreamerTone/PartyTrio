@@ -33,7 +33,7 @@ const pads = makeGamepads(controls, game, () => audio.unlock())
 controls.did = t => { if (typeof t.what !== 'number' && t.what !== 'none') audio.play('tap', -22) }
 
 // Only the place we're at is in memory, the next one is fetched beforehand.
-const filesOf = name => [...(name !== 'catfish' ? ['pix/' + name + '-wet.png'] : []), ...Array.from({ length: placeArt[name].sheets }, (_, i) => 'pix/' + name + '-' + i + '.webp')]
+const filesOf = name => ['pix/' + name + '-wet.png', ...Array.from({ length: placeArt[name].sheets }, (_, i) => 'pix/' + name + '-' + i + '.webp')]
 const sheetOf = file => file.replace(/\.\w+$/, '').replace(/^art\//, '').replace(/^pix\/(\w+-wet)$/, '$1')
 
 // Which way every pixel faces comes later. Until then the light falls on it as

@@ -20,13 +20,13 @@ const scenes = {
     before: [1, .98, 1.02], behind: [1, 1, 1], dark: [.24, .2, .32], night: [.34, .32, .46], rain: 0,
     lamps: [[1020, 147, 420, .5], [1335, 872, 300, .7, 1]], poles: [[1020, 268, 54, 300, .5, 1, .5, .36]],
     arch: [[985, 212], [1040, 186], [1080, 170], [1120, 156], [1160, 147], [1200, 141], [1240, 139], [1280, 141], [1320, 148], [1360, 162], [1420, 188]],
-    near: /willow/, smoke: [], ground: [30, 1500, 420, 742], glints: [1, .74, .68], mist: [.96, .78, .84], soft: 2.2, dim: .27, fog: .1, haze: [.42, .26, .36]
+    near: /willow/, smoke: [], ground: [30, 1500, 420, 742], glints: [1, .74, .68], mist: [.96, .78, .84], bank: 252, soft: 2.2, dim: .27, fog: .1, haze: [.42, .26, .36]
   },
   catfish: {
     before: [.96, 1, 1.02], behind: [1, 1, 1], dark: [.18, .24, .32], night: [.28, .36, .46], rain: 0,
     lamps: [[840, 82, 420, .45], [1455, 850, 300, .7, 1], [160, 960, 200, .5, 1]], poles: [[840, 480, 70, 270, .3, .95, .9, .6]],
-    arch: [[770, 100], [840, 128], [910, 132], [980, 104]],
-    near: /willow|reed/, smoke: [[482, 498, 50, .5, .5, .56, .68], [978, 992, 30, .5, .5, .56, .68]], ground: [30, 1500, 500, 756], glints: [.6, .8, .78], mist: [.5, .6, .74], soft: 2.2, dim: .4, fog: .16, haze: [.06, .1, .17]
+    arch: [[758, 116], [800, 130], [840, 136], [880, 138], [920, 134], [960, 124], [990, 112]],
+    near: /willow|reed/, smoke: [[482, 498, 50, .5, .5, .56, .68], [978, 992, 30, .5, .5, .56, .68]], ground: [30, 1500, 500, 756], glints: [.6, .8, .78], mist: [.5, .6, .74], bank: 466, shore: [250, 1290, 484], soft: 2.2, dim: .4, fog: .16, haze: [.06, .1, .17]
   }
 }
 
@@ -297,6 +297,7 @@ function makeWorld(pen, paint, game, table) {
     if (art(here('fish'))) {
       spot(here('fish'), { dy: -up })
       if (world.face) spot(here('face/' + world.face), { dy: -up })
+      spot(here('village'), { dy: -up })
       for (const f of folk) crosser(f)
     }
     for (const k of koi) {
@@ -309,7 +310,15 @@ function makeWorld(pen, paint, game, table) {
       const t = g.age / g.life
       pen.put('soft/dot', g.x + g.v * g.age, g.y, { sx: g.w * (.5 + .5 * Math.sin(t * Math.PI)) / 8, sy: 2.5 / 8, tint: scene.glints, alpha: .26 * Math.sin(t * Math.PI), dull: true })
     }
-    for (const m of mist) pen.put('soft/spot', m.x, scene.ground[2] - 170 + m.y, { sx: 3.4 * m.k, sy: .5 * m.k, tint: scene.mist, alpha: .16 })
+    // Little waves around the big fish, wider when he breathes out.
+    if (scene.shore) {
+      const [x0, x1, y] = scene.shore
+      for (let i = 0; i < 30; i++) {
+        const x = lerp(x0, x1, (i + .5) / 30) + 9 * Math.sin(clock * .5 + i * 2.7), w = 24 + 15 * Math.sin(clock * .9 + i * 1.9) - up
+        pen.put('soft/dot', x, y + grid * (i % 3), { sx: w / 8, sy: 2.5 / 8, tint: scene.glints, alpha: .2 + .16 * Math.sin(clock * 1.1 + i * 2.3), dull: true })
+      }
+    }
+    for (const m of mist) pen.put('soft/spot', m.x, scene.bank + m.y, { sx: 3.4 * m.k, sy: .5 * m.k, tint: scene.mist, alpha: .16 })
     const all = [...floats.filter(f => !f.reed), ...boats].sort((a, b) => a.y - b.y)
     for (const f of all) {
       if (f.row !== undefined) {
@@ -377,7 +386,11 @@ function makeWorld(pen, paint, game, table) {
     const [ax, ay] = scene.arch[i], [bx, by] = scene.arch[i + 1]
     pen.put(name, lerp(ax, bx, at - i), lerp(ay, by, at - i) + riding(), { ay: 1, flip: !f.right, alpha: Math.min(1, f.t * 14, (1 - f.t) * 14), dull: true })
   }
-  // What hangs in front of everything: the awnings above us.
-  function front() {}
+  // What stands on the table and is tall: teapot, bottle, chopsticks.
+  function front() {
+    const all = list(here('tall/'))
+    if (all.length) paint.back(() => { for (const name of all) spot(name, { dull: true }) })
+    paint.front()
+  }
   return world
 }

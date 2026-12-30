@@ -40,7 +40,7 @@ def clean(rgba, f, k=26, sr=24, line=True, at=(0, 0), calm=3.5):
     body = nd.binary_opening(np.pad(full > .5, 2, mode='edge'), np.ones((3, 3)))[2:-2, 2:-2]; body = nd.binary_dilation(body) & (full > .5); al = body | (full > .34)
     lab, m = nd.label(al, np.ones((3, 3))); size = nd.sum(al, lab, range(1, m + 1)) if m else []; al = np.isin(lab, 1 + np.flatnonzero(np.asarray(size) > max(3, al.sum() * .002)))
     if not al.any(): al = full > .2
-    L = oklab(cell.reshape(-1, 3)).reshape(H, W, n * n, 3) * np.array([1, 1.4, 1.4]); d = ((L[:, :, :, None] - L[:, :, None]) ** 2).sum(4); pick = np.exp(-d / .004).sum(3).argmax(2)
+    L = oklab(cell.reshape(-1, 3)).reshape(H, W, n * n, 3) * np.array([1, 1.4, 1.4]); pick = np.concatenate([np.exp(-((l[:, :, :, None] - l[:, :, None]) ** 2).sum(4) / .004).sum(3).argmax(2) for l in np.array_split(L, max(1, H // 48))])
     small = np.take_along_axis(cell, pick[:, :, None, None].repeat(3, 3), 2)[:, :, 0]; L = oklab(small[al].astype(np.float32)); C = palette(L, k); q = ((L[:, None] * [1, 1.5, 1.5] - C[None]) ** 2).sum(2).argmin(1)
     col = np.array([np.median(small[al][q == i], 0) if (q == i).any() else [0, 0, 0] for i in range(len(C))]); m = np.full((H, W), -1); m[al] = q; dist = np.sqrt(((C[:, None] - C[None]) ** 2).sum(2))
     for _ in range(3):    # grain joins its neighbours, a drawn dot stays
@@ -195,6 +195,7 @@ def rows_of(path, rows, cols):
 # The bridge on the river: where the cats walk. Its railing goes in front of them.
 ARCH = [(985, 212), (1040, 186), (1080, 170), (1120, 156), (1160, 147), (1200, 141), (1240, 139), (1280, 141), (1320, 148), (1360, 162), (1400, 180)]
 SKY = {'river': (980, 116, 1060, 170, 212), 'catfish': (740, 0, 940, 180, 120)}
+TALL = {'river': ((0, 690, 240, 924), (1418, 664, 1536, 912)), 'catfish': ((12, 740, 142, 944),)}
 def wet(place, a):
     """Where the ground mirrors the light: street or water in red, the table in green. Blue: how far away it is."""
     r, g, b = (a[..., i].astype(int) for i in range(3)); Y, X = np.mgrid[:a.shape[0], :a.shape[1]]; lum = (r + g + b) / 3; edge = {'alley': 752, 'river': 754, 'catfish': 766}[place]
@@ -214,6 +215,13 @@ def wet(place, a):
 def scene(place, out):
     folder = CALM + place + '/'; one = lambda p, x, y: [(p, 1, x, y, p.shape[1] * G, p.shape[0] * G)]; there = lambda n: os.path.exists(folder + n + '.png'); number = {}
     def name(kind): number[kind] = number.get(kind, -1) + 1; return f'{place}/{kind}/{number[kind]}'
+    def poses(kind, files, wanted=lambda x, y: True):
+        """Three sheets, three poses. Everything is cut from all of them with the same box."""
+        sheets = [keyed(f) for f in files]; every = np.max([q[..., 3] for q in sheets], 0) > 0; lab, n = nd.label(nd.binary_dilation(every, iterations=3))
+        for i, box in enumerate(nd.find_objects(lab)):
+            if (every[box] & (lab[box] == i + 1)).sum() < 200 or not wanted((box[1].start + box[1].stop) / 2, box[0].stop): continue
+            thing = name(kind)
+            for pose, q in enumerate(sheets): p = q[box].copy(); p[lab[box] != i + 1, 3] = 0; out[f'{thing}/{pose}'] = one(*regrid(p, (box[1].start, box[0].start), 22))
     if there('still'):
         a = np.asarray(Image.open(folder + 'still.png').convert('RGB')); wet(place, a); q = np.dstack([a, np.full(a.shape[:2], 255, np.uint8)]); out[place + '/still'] = one(*regrid(q, k=72))
         # Sun and moon shine by themselves.
@@ -223,30 +231,42 @@ def scene(place, out):
         if place == 'river':
             Y, X = np.mgrid[:a.shape[0], :a.shape[1]]; deck = np.interp(X, *zip(*ARCH)); lum = a.mean(2); r, b = a[..., 0].astype(int), a[..., 2].astype(int)
             m = (Y > deck - 34) & (Y < deck + 12) & (X > 978) & (X < 1404) & ((lum < 118) | (r > b + 74) & (lum < 150)); rail = np.dstack([a, m * 255]).astype(np.uint8); ys, xs = np.flatnonzero(m.any(1)), np.flatnonzero(m.any(0)); out[place + '/over/bridge'] = one(*regrid(rail[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1], (int(xs[0]), int(ys[0])), 14))
+        # What stands on the table and is taller than its edge goes in front of the cats.
+        for i, (x0, y0, x1, y1) in enumerate(TALL.get(place, ())):
+            q = a[y0:y1, x0:x1].astype(int); key = q[..., 0] << 16 | q[..., 1] << 8 | q[..., 2]; back = a[y0:y1, 260:1250].astype(int); known = np.unique(back[..., 0] << 16 | back[..., 1] << 8 | back[..., 2]); m = np.isin(key, known) & (q.sum(2) > 100)
+            lab, n = nd.label(m); rim = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]])); water = nd.sum((q[..., 1] > q[..., 0] + 14) & (q[..., 2] > q[..., 0] + 14), lab, range(1, n + 1)) / np.maximum(1, nd.sum(m, lab, range(1, n + 1))) if n else []; size = nd.sum(m, lab, range(1, n + 1)) if n else []
+            out_ = np.isin(lab, rim[rim > 0]) | np.isin(lab, 1 + np.flatnonzero((np.asarray(water) > .9) & (np.asarray(size) > 400))); m = ~out_; lab, n = nd.label(m); m = lab == 1 + int(np.argmax(nd.sum(m, lab, range(1, n + 1))))
+            out[name('tall')] = one(*regrid(np.dstack([a[y0:y1, x0:x1], m * 255]).astype(np.uint8), (x0, y0), 24))
+    if there('fish'):
+        # The big fish comes straight from the painting. All his faces share one palette, and only what changes gets cut out.
+        q = [keyed(folder + n + '.png')[:486] for n in ('fish', 'fish-blink', 'fish-angry', 'fish-open', 'fish-left', 'fish-right') if there(n)]; big = clean(np.concatenate(q), G, 26, 26, False, calm=3)[0]; high = big.shape[0] / len(q); part = [big[round(i * high):round((i + 1) * high)] for i in range(len(q))]
+        body = part[0]; ys = np.flatnonzero((body[..., 3] > 0).any(1)); top = ys[0]; body = body[top:].copy(); out[place + '/fish'] = one(body, 0, top * G)
+        for name_, p, src in zip(('blink', 'angry', 'open', 'left', 'right'), part[1:], q[1:]):
+            d = (abs(src.astype(int) - q[0].astype(int)).sum(2) > 24).astype(np.uint8); d = cv2.resize(d.astype(np.float32), (body.shape[1], round(high)), interpolation=cv2.INTER_AREA) > .12; d = nd.binary_dilation(nd.binary_opening(d), iterations=2) & (p[:d.shape[0], :, 3] > 0); ys, xs = np.flatnonzero(d.any(1)), np.flatnonzero(d.any(0))
+            if len(ys): x0, x1, y0, y1 = xs[0], xs[-1] + 1, ys[0], ys[-1] + 1; out[f'{place}/face/{name_}'] = one(np.dstack([p[y0:y1, x0:x1, :3], d[y0:y1, x0:x1] * 255]).astype(np.uint8), x0 * G, y0 * G)
+    if there('village'): q = keyed(folder + 'village.png'); ys, xs = np.flatnonzero((q[..., 3] > 0).any(1)), np.flatnonzero((q[..., 3] > 0).any(0)); out[place + '/village'] = one(*regrid(q[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1], (int(xs[0]), int(ys[0])), 40))
+    if there('fins'):
+        for q, x, y in apart(folder + 'fins.png', least=1000): out[f'{place}/under/body' if q.shape[1] > 700 else name('under/fin')] = one(*regrid(q, (x, y), 10))
     if there('hanging') and place in HANG:
         for key, (q, x, y) in boxed(folder + 'hanging.png', HANG[place]).items(): out[f'{place}/hang/{key}'] = one(*regrid(q, (x, y), 18))
     elif there('hanging'):
         for q, x, y in apart(folder + 'hanging.png', 3):
-            r, g, b = (q[q[..., 3] > 0][:, i].mean() for i in range(3)); p, u, v = regrid(q, (x, y), 18)
+            c = q[q[..., 3] > 0][:, :3].astype(int); r, g, b = c.mean(0); p, u, v = regrid(q, (x, y), 18)
+            hot = ((c[:, 0] > 225) & (c[:, 1] > 170)).mean() > .18 or ((c[:, 0] > 200) & (c[:, 1] < 140) & (c[:, 2] < 70)).mean() > .4
             if y > 700: out[name('hang/ours')] = one(p, u, v)
-            elif g > r + 4 and y < 30:
+            elif g > r + 4:
                 # A strand gets cut into short pieces, so that it can bend.
                 strand = name('hang/willow'); n = max(1, round(p.shape[0] / 17)); cut = [round(i * p.shape[0] / n) for i in range(n + 1)]
                 for i in range(n): out[f'{strand}/{i}'] = one(p[cut[i]:cut[i + 1]], u, v + cut[i] * G)
-            elif r > b + 60 and r > 150: out[name('hang/lamp')] = one(p, u, v)
+            elif hot: out[name('hang/lamp')] = one(p, u, v)
             else: out[name('hang/thing')] = one(p, u, v)
     if there('floating'):
         for q, x, y in apart(folder + 'floating.png'):
-            r, g, b = (q[q[..., 3] > 0][:, i].mean() for i in range(3)); out[name('float/lamp' if r > 180 and g > 130 and r > b + 60 and q.shape[1] < q.shape[0] * 2 else 'float/reed' if q.shape[0] > 100 else 'float/lily')] = one(*regrid(q, (x, y), 16))
-    if there('boats-3'):
-        # Three sheets, three poses. Every boat is cut from all of them with the same box.
-        sheets = [keyed(folder + f'boats-{i}.png') for i in (1, 2, 3)]; every = np.max([q[..., 3] for q in sheets], 0) > 0; lab, n = nd.label(nd.binary_dilation(every, iterations=3))
-        for i, box in enumerate(nd.find_objects(lab)):
-            if (every[box] & (lab[box] == i + 1)).sum() < 200: continue
-            boat = name('boat')
-            for pose, q in enumerate(sheets): p = q[box].copy(); p[lab[box] != i + 1, 3] = 0; out[f'{boat}/{pose}'] = one(*regrid(p, (box[1].start, box[0].start), 22))
+            r, g, b = (q[q[..., 3] > 0][:, i].mean() for i in range(3)); out[name('float/lamp' if r > 180 and g > 130 and r > b + 60 and q.shape[1] < q.shape[0] * 2 else 'tall' if y > 900 else 'float/reed' if q.shape[0] > 100 else 'float/lily')] = one(*regrid(q, (x, y), 16))
+    if there('boats-3'): poses('boat', [folder + f'boats-{i}.png' for i in (1, 2, 3)])
     if there('seats'):
         for q, x, y in apart(folder + 'seats.png', least=2000): out[name('seat')] = one(*regrid(q, (x, y), 18))
+    if there('cats-3') and place not in CAST: poses('cast', [folder + f'cats-{i}.png' for i in (1, 2, 3)], lambda x, y: place != 'catfish' or not 790 < x < 990)
     for i in range(3):
         if there(f'cats-{i + 1}') and place in CAST:
             for key, (q, x, y) in boxed(folder + f'cats-{i + 1}.png', CAST[place]).items(): out[f'{place}/cast/{key}/{i}'] = one(*regrid(q, (x, y), 20))
