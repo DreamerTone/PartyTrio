@@ -1,7 +1,7 @@
 # Job 30 in progress
 
-14 lossless 1536×1024 WebPs in `docs/look/fishy-business/parts/`.
-All 14 alley files are ready, including the last three reactions.
+17 lossless 1536×1024 WebPs in `docs/look/fishy-business/parts/`.
+All 20 items and eight red-cuffed poses are ready. On fish, the salmon tail runs just past x=384.
 I redid the alley cats because their feet extended below the table. I redid alley tell because the kitten's head dropped.
 
 # Job 28 done
