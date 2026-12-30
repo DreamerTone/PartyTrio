@@ -1,3 +1,3 @@
 # Job 35 in progress
 
-[The boat in the rain](look/fishy-business/new/1-boat-rain.png) is ready to compare. I kept the cats pixel for pixel. The moonlit lake, street and two walking sheets are coming.
+[Canal in the rain](look/fishy-business/new/1-boat-rain.png) and [moonlit lake](look/fishy-business/new/2-boat-fish.png) are ready. The same cats, paws and lid sit in both. The street and the walking sheets are coming.
