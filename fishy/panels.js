@@ -141,15 +141,15 @@ function makePanels(pen, controls, game, table) {
     const middle = (L + R) / 2
     if (c.ready) return
     if (c.pick < 0) {
-      const p = pen.find('ui/crate'), w = Math.min(1240, R - L - 30), up = ease(age('crate') / .4), y = B - 158 + 380 * (1 - up)
-      if (p) pen.put('ui/crate', middle, B + 46 + 380 * (1 - up), { ay: 1, scale: w / p.w })
+      const p = pen.find('ui/crate'), w = Math.min(1290, R - L - 10), up = ease(age('crate') / .4), high = p ? p.h * w / p.w : 330, y = B + 20 - high * .69 + 480 * (1 - up)
+      if (p) pen.put('ui/crate', middle, B + 20 + 480 * (1 - up), { ay: 1, scale: w / p.w })
       else box(middle, y, w, 330, [.45, .28, .16], .95)
       for (let i = 0; i < 4; i++) {
-        const x = middle + (i - 1.5) * w * .222, thing = c.ice[i], name = 'thing/' + things[thing].name, k = controls.button('pick' + i, x, y, w * .215, 290, hand.pick, i)
+        const x = middle + (i - 1.5) * w * .206, thing = c.ice[i], name = 'thing/' + things[thing].name, k = controls.button('pick' + i, x, y + 20, w * .2, 360, hand.pick, i)
         const hop = bounce((age('crate') - .2 - .07 * i) / .3)
-        pen.put('soft/spot', x, y + 88, { sx: 1.9, sy: .5, tint: [.05, .1, .2], alpha: .5 })
-        pen.put(name, x, y + 96, { ay: 1, scale: k * hop * fit(name, w * .2, 210) })
-        if (isFish(thing)) price(x + w * .075, y - 96, priceOf(s, thing), thing === s.wish)
+        pen.put('soft/spot', x, y + 26, { sx: 1.9, sy: .5, tint: [.05, .1, .2], alpha: .6 })
+        pen.put(name, x, y + 36, { ay: 1, scale: k * hop * fit(name, w * .19, 220) })
+        if (isFish(thing)) price(x, y + 84, priceOf(s, thing), thing === s.wish)
       }
       return
     }
@@ -221,7 +221,7 @@ function makePanels(pen, controls, game, table) {
     }
     for (const n of table.notes) {
       const t = table.clock - n.at, [x, y] = over(n.x, n.y)
-      pen.say(n.text, x, Math.max(T + 210, y + 40) - 60 * ease(t), 'l', { scale: bounce(t / .25) * .9, alpha: 1 - smooth((t - 1.4) / .5), tint: n.good ? [.62, 1, .5] : [1, .42, .34] })
+      pen.say(n.text, x, Math.max(T + 330, y + 200) - 60 * ease(t), 'l', { scale: bounce(t / .25) * .9, alpha: 1 - smooth((t - 1.4) / .5), tint: n.good ? [.62, 1, .5] : [1, .42, .34] })
     }
   }
 

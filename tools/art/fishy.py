@@ -40,12 +40,12 @@ def trim(q, x=0, y=0):
     ys, xs = np.flatnonzero(on.any(1)), np.flatnonzero(on.any(0))
     return q[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1], x + int(xs[0]), y + int(ys[0])
 
-def cells(name, columns, rows, names):
+def cells(name, columns, rows, names, loose=4):
     """One piece per cell. A piece may hang over the edge of its cell a little."""
     a = part(name)
     if a is None: return {}
     q = cut(a); h, w = q.shape[:2]; cw, ch = w / columns, h / rows
-    lab, n = nd.label(nd.binary_dilation(q[..., 3] > 0, iterations=4))
+    lab, n = nd.label(nd.binary_dilation(q[..., 3] > 0, iterations=loose))
     at = nd.center_of_mass(q[..., 3] > 0, lab, range(1, n + 1)); size = nd.sum(q[..., 3] > 0, lab, range(1, n + 1))
     owner = np.zeros(n + 1, int) - 1
     for i, (y, x) in enumerate(at):
@@ -181,7 +181,10 @@ def common():
     for sheet, moods in (('cat-1', ('calm', 'blink', 'sell', 'tell')), ('cat-2', ('think', 'liar', 'yum', 'yuck')), ('cat-3', ('caught', 'win', 'talk', 'twitch'))):
         pieces.update({'cream/' + k: v for k, v in cells('you/' + sheet, 2, 2, moods).items()})
     pieces.update({'ui/' + k: v for k, v in cells('ui/signs', 3, 4, ('green', 'red', 'plank', 'shake', 'sniff', 'knock', 'lemon', 'cotton', 'musicbox', 'coin', 'bell', 'mirror')).items()})
-    pieces.update({'mark/' + k: v for k, v in cells('ui/marks', 3, 3, ('soft', 'hard', 'wet', 'nothing', 'sea', 'stink', 'still', 'scratch', 'wobble')).items()})
+    pieces.update({'mark/' + k: v for k, v in cells('ui/marks', 3, 3, ('soft', 'hard', 'wet', 'nothing', 'sea', 'stink', 'still', 'scratch', 'wobble'), 1).items()})
+    # The signs lie on the screen, they don't hang: off with the ropes.
+    for k in ('green', 'red', 'plank'):
+        if 'ui/' + k in pieces: p, x, y = pieces['ui/' + k]; wide = (p[..., 3] > 0).sum(1); top = int(np.flatnonzero(wide > wide.max() * .6)[0]); pieces['ui/' + k] = trim(p[top:], x, y + top)
     pieces.update({'ui/' + k: v for k, v in cells('ui/board', 2, 2, ('crate', 'menu', 'candle', 'notebook')).items()})
     pieces.update({'ui/' + k: v for k, v in cells('ui/title', 1, 1, ('title',)).items()})
     # The face in the mirror: a round cut-out of the head.

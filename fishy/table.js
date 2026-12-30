@@ -181,7 +181,7 @@ function makeTable(pen, game) {
     if (open || peek || packing) {
       const jump = open ? bounce(age / .35) : 1, hop = open ? 26 * Math.abs(Math.sin(clock * 5)) * Math.max(0, 1 - age / 1.6) : 0
       if (open) pen.put('soft/rays', x, y - 130, { scale: 7 * ease(age / .3), turn: clock * .25, tint: s.dish.lie ? [.5, .9, .3] : [1, .8, .4], alpha: .5, add: true })
-      drawThing(thing, x, y - 34 * k - hop, { scale: (peek ? .66 : .98) * jump * k * .92 })
+      drawThing(thing, x, y - 34 * k - hop, { scale: (peek ? .66 : packing ? .74 : .98) * jump * k * .92 })
     }
     if (packing) return
     if (open) {
