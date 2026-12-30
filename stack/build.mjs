@@ -23,5 +23,5 @@ const launch = readdirSync(new URL('art/launch/', import.meta.url)).filter(name 
 mkdirSync(new URL('../stack-shack/', import.meta.url), { recursive: true })
 writeFileSync(new URL('../stack-shack/index.html', import.meta.url), read('page.html')
   .replace('<!-- launch -->', launch)
-  .replace('/* loading */', () => 'data:image/png;base64,' + readFileSync(new URL('../game/art/ui/loading.png', import.meta.url)).toString('base64'))
+  .replace('/* loading */', () => 'data:image/png;base64,' + readFileSync(new URL('art/loading.png', import.meta.url)).toString('base64'))
   .replace('/* scene */', () => source))
