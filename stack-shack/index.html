@@ -886,6 +886,42 @@ const atlas = {
 }
 
 
+const sounds = {
+  "grab": [0.0, 0.164, -16.4],
+  "toss": [0.214, 0.2, -10.8],
+  "catch": [0.464, 0.12, -14.4],
+  "stack": [0.634, 0.5, -9.9],
+  "perfect": [1.184, 1.175, -9.6],
+  "creak": [2.409, 0.334, -11.0],
+  "topple": [2.793, 0.85, -10.9],
+  "splat": [3.6929, 0.2, -13.9],
+  "sizzle": [3.9429, 1.3, -17.4],
+  "ready": [5.2929, 1.43, -9.8],
+  "burnt": [6.7729, 0.54, -11.5],
+  "order": [7.3629, 0.75, -8.9],
+  "no": [8.1629, 0.56, -7.6],
+  "served": [8.7729, 1.16, -11.3],
+  "storm": [9.9829, 0.9, -10.6],
+  "chomp": [10.9329, 0.9647, -12.7],
+  "burp": [11.9477, 0.72, -11.6],
+  "snort": [12.7177, 0.85, -12.6],
+  "sulk": [13.6177, 1.25, -9.9],
+  "step": [14.9177, 0.4, -11.1],
+  "boing": [15.3677, 0.5, -9.4],
+  "set": [15.9177, 0.3, -10.2],
+  "heart": [16.2677, 1.1, -10.1],
+  "day": [17.4177, 1.674, -10.2],
+  "gulp": [19.1417, 0.12, -6.5],
+  "jump": [19.3117, 0.12, -7.9],
+  "land": [19.4817, 0.12, -12.9],
+  "open": [19.6517, 1.54, -9.6],
+  "over": [21.2417, 2.38, -9.9],
+  "fed": [23.6717, 1.46, -9.9],
+  "thunder": [25.1816, 3.2, -11.5],
+  "wheel": [28.4316, 0.19, -10.7]
+}
+
+
 const shaders = {"air.frag":"#version 300 es\nprecision highp float;\nprecision highp sampler2D;\nuniform sampler2D noiseMap;\nflat in vec4 vSpot, vTint, vForm;\nlayout(location=0) out vec4 result;\nlayout(location=1) out vec4 glow;\nconst int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);\nvoid main() {\n  ivec2 at = ivec2(gl_FragCoord.xy);\n  float grain = (float(dots[(at.x & 3) + 4 * (at.y & 3)]) + .5) / 16.;\n  vec4 c = vTint;\n  int kind = int(vForm.x);\n  if (kind > 0) {\n    vec2 d = (gl_FragCoord.xy - vSpot.xy - .5 * vSpot.zw) / (.5 * vSpot.zw);\n    float r = length(d);\n    if (kind == 1) { // a puff with a lit and a dark side\n      float lumps = texture(noiseMap, d * .055 * min(3., vSpot.z / 12.) + vForm.y).r;\n      float size = 1. - .55 * lumps;\n      if (r > size) discard;\n      if (grain > c.a * (1.35 - .5 * r / size)) discard;\n      float side = dot(d, vec2(-.55, -.8)) + .9 * (lumps - .5);\n      c.rgb *= side > .12 ? 1. : side > -.32 ? .87 : .73;\n      c.a = 1.;\n    } else { // a ring\n      float line = vForm.y / vSpot.z;\n      if (r > 1. || r < 1. - 2. * line * (1. - vForm.w)) discard;\n      if (grain > c.a) discard;\n      c.a = 1.;\n    }\n  }\n  result = c;\n  glow = vec4(c.rgb * vForm.z, c.a);\n}\n","air.vert":"#version 300 es\n// Dust, smoke, sparks, rain: thin things on top of the finished light.\nlayout(location=0) in vec4 spot;\nlayout(location=1) in vec4 tint;\nlayout(location=2) in vec4 form; // kind, seed, glow, share of its life\nuniform vec2 size;\nflat out vec4 vSpot, vTint, vForm;\nvoid main() {\n  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);\n  vSpot = spot;\n  vTint = tint;\n  vForm = form;\n  gl_Position = vec4((spot.xy + corner * spot.zw) / size * 2. - 1., 0., 1.);\n}\n","light.frag":"#version 300 es\nprecision highp float;\nprecision highp sampler2D;\n// Every painted pixel gets its light here: sun or moon, all the lamps and the\n// air between us and the mountains. Where nothing was painted there is sky.\nuniform sampler2D paint, facts, noiseMap;\nuniform vec2 corner; // where the world begins on the canvas\nuniform float time, stars, power, storm, flash;\nuniform vec3 sky[4], haze, ambient, sunlight, cloudLit, cloudShade;\nuniform vec4 sun, moon; // x, y, radius, strength\nuniform int lampCount;\nuniform vec4 lamps[24];      // x, y, radius, strength\nuniform vec4 lampColors[24]; // rgb, 1 for fire\nlayout(location=0) out vec4 result;\nlayout(location=1) out vec4 glow;\n\nconst int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);\nfloat grain() {\n  ivec2 p = ivec2(gl_FragCoord.xy) & 3;\n  return (float(dots[p.x + 4 * p.y]) + .5) / 16.;\n}\nfloat steps(float v, float n) { return floor(v * n + grain()) / n; }\nfloat hash(vec2 p) {\n  vec3 q = fract(vec3(p.xyx) * .1031);\n  q += dot(q, q.yzx + 33.33);\n  return fract((q.x + q.y) * q.z);\n}\n\n// Five bands of light, like shading done by hand. Flat ground gets a fine grain\n// instead, otherwise the edges of the bands would show on it.\nfloat soften = .5;\nfloat facing(vec3 normal, vec3 d) {\n  float cosine = dot(normal, d) * inversesqrt(max(dot(d, d), 1.));\n  return .25 * floor(4. * clamp(cosine, 0., 1.) + soften);\n}\n\nvec3 starlight(vec2 p) {\n  vec3 c = vec3(0.);\n  float up = 1. - smoothstep(120., 270., p.y);\n  float s = hash(p);\n  float band = texture(noiseMap, p / vec2(340., 190.)).r;\n  float milky = exp(-pow((p.y - 150. + .42 * p.x - 60. * (band - .5)) / 34., 2.));\n  if (s > .9972 - .006 * milky * band) c += vec3(.75, .85, 1.) * (.25 + .75 * hash(p + 9.)) * (.7 + .3 * sin(time * (1. + 4. * s) + s * 900.));\n  // A few big ones, a whole cross of pixels.\n  vec2 cell = floor(p / 46.), o = p - cell * 46. - floor(6. + 34. * vec2(hash(cell + 3.), hash(cell + 7.)));\n  float m = abs(o.x) + abs(o.y), blink = .6 + .4 * sin(time * 1.7 + 6. * hash(cell));\n  if (hash(cell) > .45 && min(abs(o.x), abs(o.y)) < .5 && m < 2.5) c += vec3(.9, .95, 1.) * (m < .5 ? 1. : m < 1.5 ? .55 * blink : .2 * blink);\n  c += steps(milky * band * .5, 5.) * vec3(.16, .17, .34);\n  return c * up * stars;\n}\n\nvoid heaven(vec2 p) {\n  float s = clamp(p.y / 306., 0., .999) * 3.;\n  int i = int(s);\n  vec3 c = mix(sky[i], sky[i + 1], steps(fract(s), 7.));\n  glow = vec4(0., 0., 0., 1.);\n  if (stars > 0.) {\n    vec3 far = starlight(p);\n    c += far * (1. - c);\n    glow.rgb += .35 * far;\n  }\n  if (sun.w > 0.) {\n    vec2 d = p - floor(sun.xy) - .5;\n    float r = length(d), halo = exp(-length(d * vec2(.8, 1.15)) / 62.);\n    c += (1. - c) * steps(halo, 9.) * .72 * sun.w * sunlight / max(sunlight.r, .001);\n    if (r < sun.z) {\n      c = mix(vec3(1., .86, .52), vec3(1., .97, .86), step(r, sun.z - 2.5));\n      glow.rgb = vec3(1., .62, .26) * sun.w;\n    }\n  }\n  if (moon.w > 0.) c += (1. - c) * steps(exp(-length(p - floor(moon.xy) - .5) / 44.), 8.) * .38 * moon.w * vec3(.55, .68, 1.);\n  c = mix(c, vec3(.75, .85, 1.), flash * .55);\n  result = vec4(c, 1.);\n}\n\nvoid main() {\n  ivec2 at = ivec2(gl_FragCoord.xy);\n  vec4 base = texelFetch(paint, at, 0), fact = texelFetch(facts, at, 0);\n  vec2 p = gl_FragCoord.xy - corner;\n  if (base.a < .5) {\n    heaven(p);\n    return;\n  }\n  float far = fact.a;\n  int what = int(fact.b * 255. + .5);\n  glow = vec4(0., 0., 0., 1.);\n  if (far > .97) { // signs and pictures: always readable\n    result = vec4(base.rgb, 1.);\n    if (what == 64) glow.rgb = base.rgb * vec3(1., .82, .55) * .42 * power;\n    return;\n  }\n  if (far > .955) { // the moon\n    vec3 c = mix(sky[1], base.rgb, moon.w);\n    result = vec4(c, 1.);\n    glow.rgb = vec3(.42, .5, .72) * moon.w;\n    return;\n  }\n  if (far > .9) { // clouds have their own two colours\n    float lum = smoothstep(.74, .97, dot(base.rgb, vec3(.3, .5, .2)));\n    vec3 c = mix(cloudShade, cloudLit, lum);\n    c = mix(c, vec3(.86, .92, 1.), flash * .6 * lum);\n    result = vec4(c, 1.);\n    return;\n  }\n  float edge = what == 255 ? 1. : 0.;\n  vec3 n = vec3(fact.xy * 2. - 1., 0.);\n  if (dot(n, n) < .001) {\n    n = vec3(0.);\n    soften = grain();\n  }\n  n.z = sqrt(max(0., 1. - dot(n, n)));\n  float near = 1. - smoothstep(.02, .2, far);\n  vec3 source = sun.w > 0. ? vec3(sun.xy - p, 60.) : vec3(moon.xy - p, 60.);\n  vec3 light = sunlight * (n.z > .999 ? .55 : facing(n, source));\n  vec3 warm = vec3(0.);\n  for (int i = 0; i < lampCount; ++i) {\n    vec4 lamp = lamps[i];\n    vec2 d = lamp.xy - p;\n    float r2 = dot(d, d) / (lamp.z * lamp.z);\n    if (r2 >= 1. || lamp.w <= 0.) continue;\n    float strength = lamp.w * (1. - r2) * (1. - r2);\n    warm += lampColors[i].rgb * facing(n, vec3(d, .36 * lamp.z)) * strength;\n  }\n  warm *= near;\n  light += flash * vec3(.5, .7, 1.) * (.4 + facing(n, vec3(-40., -200., 60.)));\n  vec3 c = base.rgb * (ambient * (1. + .07 * facing(n, vec3(0., -1., 0.))) + light + 1.15 * warm);\n  c += .10 * warm * smoothstep(.1, .55, base.rgb);\n  // Ink facing a lamp catches it along the outline.\n  vec3 all = .55 * light * power + warm;\n  float peak = max(all.r, max(all.g, all.b));\n  c = mix(c, all / max(peak, .001) * vec3(1., .96, .9), edge * min(.88, max(0., peak - .06) * 1.05));\n  if (what == 64) { // paper lanterns\n    c = mix(c, base.rgb * 1.35 + .16, power);\n    glow.rgb = base.rgb * base.rgb * power * .95;\n  } else if (what == 128) { // lamp glass\n    c = mix(c, vec3(1., .86, .48), power);\n    glow.rgb = vec3(1., .62, .2) * power;\n  } else if (what == 192) { // fire\n    c = base.rgb * 1.12;\n    glow.rgb = base.rgb * base.rgb * vec3(1., .72, .5) * (.5 + .5 * power);\n  }\n  // Air: the farther away, the more of it.\n  float air = far * 1.1;\n  c = mix(c, haze, clamp(air, 0., 1.));\n  result = vec4(min(c, 1.), 1.);\n}\n","shade.frag":"#version 300 es\nprecision highp float;\n// A soft shadow lying on whatever has been drawn so far. It multiplies.\nflat in vec4 vSpot, vBend;\nlayout(location=0) out vec4 paint;\nlayout(location=1) out vec4 facts;\nconst int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);\nvoid main() {\n  ivec2 at = ivec2(gl_FragCoord.xy);\n  vec2 d = (gl_FragCoord.xy - vSpot.xy - .5 * vSpot.zw) / (.5 * vSpot.zw);\n  float r = 1. - dot(d, d);\n  if (r <= 0.) discard;\n  float grain = (float(dots[(at.x & 3) + 4 * (at.y & 3)]) + .5) / 16.;\n  float deep = floor(min(1., r * vBend.y) * 3. + grain) / 3.;\n  paint = vec4(mix(vec3(1.), vec3(.56, .47, .60), deep * vBend.x), 1.);\n  facts = vec4(1.);\n}\n","sprite.frag":"#version 300 es\nprecision highp float;\nprecision highp sampler2D;\nuniform sampler2D atlas, relief;\nflat in vec4 vSpot, vCut, vBend, vLook;\nlayout(location=0) out vec4 paint;\nlayout(location=1) out vec4 facts; // which way it faces, what it is, how far away\n\nconst int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);\n\nvoid main() {\n  ivec2 at = ivec2(gl_FragCoord.xy), q = at - ivec2(vSpot.xy), full = ivec2(vCut.zw);\n  int kind = int(vBend.x), pad = int(vBend.y);\n  float a = vBend.z, b = vBend.w, away = vLook.y;\n  if (kind == 1) { // leg: the knee gives way, the foot slides\n    int foot = 15, tall = int(vSpot.w);\n    q.y = q.y < tall - foot ? q.y * (full.y - foot) / (tall - foot) : full.y - tall + q.y;\n    float down = clamp(float(q.y) / float(full.y - foot), 0., 1.);\n    q.x -= pad + int(round(a * down * down * (3. - 2. * down)));\n  } else if (kind == 2) { // cloth: tied at the top, the hem moves in the wind\n    float x = float(q.x), hem = clamp(float(q.y - pad) / float(full.y), 0., 1.);\n    float loose = sin(3.1416 * (x + 8.) / float(full.x + 16));\n    q.y -= pad + int(round(hem * loose * ((1. + .7 * b) * sin(x * .05 - a * 1.9) + b * 1.6 * sin(x * .11 - a * 5.3) - 2.2 * b)));\n  } else if (kind == 3) { // leaning by whole pixels\n    q.y -= pad + int(round((float(q.x) - .5 * float(full.x)) * a));\n  } else if (kind == 4) { // endless strip\n    q.x = int(mod(float(q.x) + a, float(full.x)));\n  } else if (kind == 5) { // ground: the nearer a row, the faster it passes\n    q.x = int(mod(floor(float(q.x) + a * (float(q.y) + b)), float(full.x)));\n    away = max(0., .2 * (1. - float(q.y) / 90.));\n    if (q.y >= full.y) q.y = 2 * full.y - 2 - q.y;\n  } else if (kind == 6) { // neck: as long as it has to be, never quite still. Its top hangs over by b.\n    float t = 1. - float(q.y) / vSpot.w;\n    q.x -= pad + int(round(b * t * t + (1. - t) * t * 3. * sin(a + 2. * t)));\n    q.y = q.y % full.y;\n  } else if (kind == 7) q.y = q.y % full.y; // repeated downwards\n  if (vLook.x > .5) q.x = full.x - 1 - q.x;\n  if (q.x < 0 || q.y < 0 || q.x >= full.x || q.y >= full.y) discard;\n  if (vLook.w > 0. && float(dots[(at.x & 3) + 4 * (at.y & 3)]) < vLook.w * 16.) discard;\n  ivec2 from = ivec2(vCut.xy) + q;\n  vec4 c = texelFetch(atlas, from, 0);\n  if (c.a < .5) discard;\n  vec3 r = texelFetch(relief, from, 0).rgb;\n  if (vLook.x > .5) r.x = 1. - r.x;\n  paint = vec4(mix(c.rgb, vec3(1.), vLook.z), 1.);\n  facts = vec4(r, away);\n}\n","sprite.vert":"#version 300 es\n// One picture from the atlas on whole art pixels. The canvas runs from top to\n// bottom until the very last pass turns it over.\nlayout(location=0) in vec4 spot; // left, top, width, height\nlayout(location=1) in vec4 cut;  // the same in the atlas\nlayout(location=2) in vec4 bend; // how it is bent, see sprite.frag\nlayout(location=3) in vec4 look; // mirrored, distance, white, faded\nuniform vec2 size;\nflat out vec4 vSpot, vCut, vBend, vLook;\nvoid main() {\n  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);\n  vSpot = spot;\n  vCut = cut;\n  vBend = bend;\n  vLook = look;\n  gl_Position = vec4((spot.xy + corner * spot.zw) / size * 2. - 1., 0., 1.);\n}\n"}
 
 // Where everything stands, in art pixels. The art's layout.json has the same numbers.
@@ -3566,6 +3602,7 @@ function makeGame(controls, hooks) {
     // Closed on the first two days? The helpers get quicker next time.
     ease = clamp(ease + (s.day < 3 ? .34 : -.2), 0, 1)
     save('ease', ease)
+    hooks.over()
     change('over')
   }
   function update(seconds, camera, hear) {
@@ -3588,6 +3625,161 @@ function makeGame(controls, hooks) {
 }
 
 
+// The song in three versions that run side by side, and one file with every
+// sound. Nothing plays before the first touch, because browsers want it so.
+function makeAudio() {
+  const base = artFolder.replace('art/', ''), fetched = name => fetch(base + name).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)
+  const effectFile = fetched('sounds/effects.wav'), songs = ['day', 'night', 'storm']
+  const loudness = .7, lead = .25, length = 64
+  let ctx, master, muffle, effects, buffers, loop = null, creak = 0, squeak = 0, songFiles = null
+  const audio = { hear, update, unlock, play, seat: 0, load: () => { songFiles ??= songs.map(name => fetched('music/' + name + '.mp3')); prepare() } }
+
+  function unlock() {
+    if (!ctx) {
+      const Context = window.AudioContext || window.webkitAudioContext
+      if (!Context) return
+      ctx = new Context({ latencyHint: 'interactive' })
+      try { navigator.audioSession && (navigator.audioSession.type = 'ambient') } catch { /* Only Safari has it. */ }
+      const guard = ctx.createDynamicsCompressor()
+      guard.threshold.value = -7
+      guard.ratio.value = 6
+      guard.release.value = .18
+      master = ctx.createGain()
+      master.gain.value = loudness
+      master.connect(guard).connect(ctx.destination)
+      muffle = ctx.createBiquadFilter()
+      muffle.type = 'lowpass'
+      muffle.frequency.value = 900
+      muffle.connect(master)
+      effectFile.then(file => file && ctx.decodeAudioData(file.slice(0))).then(b => effects = b).catch(() => {})
+      prepare()
+    }
+    if (ctx.state !== 'running') ctx.resume().catch(() => {})
+  }
+  for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, unlock, { passive: true })
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx) return
+    if (document.hidden) ctx.suspend().catch(() => {})
+    else ctx.resume().catch(() => {})
+  })
+  async function prepare() {
+    if (!ctx || !songFiles || buffers) return
+    buffers = []
+    buffers = await Promise.all(songFiles.map(async file => {
+      const data = await file
+      return data ? ctx.decodeAudioData(data).catch(() => null) : null
+    }))
+  }
+
+  // `level` is how loud the loudest moment comes out, in dB. The song sits at
+  // about -27, so a bell stands clear of it and a footstep stays underneath.
+  function play(name, x = 320, level = -24, rate = 1, delay = 0) {
+    if (!effects || ctx.state !== 'running') return
+    const [at, long, loud] = sounds[name], source = ctx.createBufferSource(), volume = ctx.createGain(), side = ctx.createStereoPanner()
+    source.buffer = effects
+    source.playbackRate.value = rate
+    volume.gain.value = 10 ** ((level + 3 - loud) / 20) / loudness
+    side.pan.value = clamp((x - 320) / 420, -.75, .75)
+    source.connect(volume).connect(side).connect(master)
+    source.start(ctx.currentTime + delay, at, long)
+  }
+  const vary = () => .96 + .08 * Math.random()
+  // A burger that grows climbs a scale that fits the song.
+  const steps = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24], note = count => 2 ** (steps[Math.min(steps.length - 1, Math.max(0, count - 1))] / 12)
+
+  function hear(s, e, layers) {
+    const { type, x, value, id } = e, other = id >= 0 && id !== audio.seat ? -6 : 0
+    switch (type) {
+      case 'jump': return play('jump', x, -36 + other, vary())
+      case 'land': return value > 240 ? play('land', x, -35 + other, vary()) : 0
+      case 'boing': return play('boing', x, -23 + other, vary())
+      case 'grab': return play('grab', x, -29 + other, vary())
+      case 'toss': case 'throw': return play('toss', x, -30 + other, vary())
+      case 'catch': return play('catch', x, -26 + other, vary())
+      case 'stack': return play('stack', x, -24, note(layers))
+      case 'perfect': return play('perfect', x, -21, note(layers))
+      case 'pinned': return play('ready', x, -25, 1.5)
+      case 'topple': return play('topple', x, -17)
+      case 'splat': return play('splat', x, -22, vary())
+      case 'netted': return play('boing', x, -27, 1.4)
+      case 'fed':
+        play('gulp', 110, -23, .8)
+        return play('chomp', 110, -30, 1.2, .1)
+      case 'sizzle': return play('sizzle', x, -26, vary())
+      case 'ready': return play('ready', x, -20)
+      case 'burnt': return play('burnt', x, -19)
+      case 'order': return play('order', x, -21, vary())
+      case 'no': return play('no', x, -21)
+      case 'served': return play('served', x, -16)
+      case 'storm': return play('storm', x, -16, vary())
+      case 'clean': return play('catch', x, -31, 1.3)
+      case 'down': return play('set', x, -30, 1.5)
+      case 'set': return play('set', x, -19)
+      case 'heal': return play('heart', x, -17)
+      case 'step': return play('step', x, value ? -21 : -30, vary())
+      case 'dusk': return play('sulk', 110, -24, 1.35, 2.2)
+      case 'hungry': return play('burp', 110, -22, .8)
+      case 'snort': return play('snort', 110, -19)
+      case 'chomp':
+        play('chomp', 130, -15)
+        play('fed', 200, -18, 1, .5)
+        return play('burp', 110, -18, 1, 1.5)
+      case 'sulk': return play('sulk', 110, -15)
+      case 'morning': return play('day', 320, -19, 1, .5)
+      case 'open': return play('open', 320, -20)
+      case 'gust': return play('snort', x, -29, .55)
+      case 'gulp': return play('gulp', x, -28, 1.3)
+    }
+  }
+
+  function begin(seconds) {
+    const now = ctx.currentTime + .03
+    loop = { at: now - seconds, parts: buffers.map((buffer, i) => {
+      if (!buffer) return null
+      const source = ctx.createBufferSource(), volume = ctx.createGain()
+      volume.gain.value = 0
+      source.buffer = buffer
+      source.loop = true
+      source.loopStart = lead
+      source.loopEnd = lead + length
+      source.connect(volume).connect(muffle)
+      source.start(now, lead + seconds % length)
+      return { source, volume: volume.gain }
+    }) }
+  }
+
+  // Beat one falls on the tortoise's step. If the two drift apart, the song
+  // runs a tiny bit faster or slower until they meet again.
+  function update(s, seconds, phase, day) {
+    if (!ctx || ctx.state !== 'running') return
+    const c = s.cooks[audio.seat], p = c.plate >= 0 && s.plates[c.plate]
+    creak -= seconds
+    if (phase === 'play' && p && creak <= 0 && Math.abs(p.lean) > 13 && !p.pinned) {
+      play('creak', p.x, -33 + Math.min(10, Math.abs(p.lean) - 13), .9 + Math.abs(p.lean) / 60)
+      creak = .55
+    }
+    if (!buffers?.length) return
+    const place = s.tick / second
+    if (!loop) return begin(place % length)
+    let off = (place - (ctx.currentTime - loop.at)) % 1
+    if (off > .5) off -= 1
+    if (off < -.5) off += 1
+    const rate = Math.abs(off) < .012 ? 1 : 1 + clamp(off * .2, -.012, .012), now = ctx.currentTime
+    loop.at -= (rate - 1) * seconds
+    const dark = smooth(3.35, 4.3, day.hour) * (1 - smooth(5.5, 6, day.hour)), wild = (1 - dark) * day.storm
+    const level = phase === 'play' ? .5 : phase === 'title' ? .3 : .16
+    ;[1 - dark - wild, dark, wild].forEach((share, i) => {
+      const part = loop.parts[i]
+      if (!part) return
+      part.source.playbackRate.setTargetAtTime(rate, now, .05)
+      part.volume.setTargetAtTime(level * Math.sqrt(clamp(share, 0, 1)), now, .35)
+    })
+    muffle.frequency.setTargetAtTime(phase === 'play' ? 19000 : phase === 'title' ? 2600 : 700, now, .4)
+  }
+  return audio
+}
+
+
 const canvas = document.querySelector('canvas')
 const loadImage = async name => {
   const image = new Image()
@@ -3607,8 +3799,8 @@ const gl = canvas.getContext('webgl2', { alpha: false, depth: false, stencil: fa
 let render = makeRenderer(gl, ...art)
 const picture = makePicture(), day = makeDay(), place = makePlace(picture), cast = makeCast(picture, place), air = makeAir(picture, place)
 const budget = makeFrameBudget(), controls = makeControls(), stayAwake = matchWakeLock()
-const game = makeGame(controls, { start: enterLandscape, press: () => {}, friends: true })
-const hud = makeHud(picture, controls, game, place)
+const game = makeGame(controls, { start: enterLandscape, over: () => audio.play('over', 320, -15, 1, .4), press: () => {}, friends: true })
+const hud = makeHud(picture, controls, game, place), audio = makeAudio()
 const camera = { x: 0, y: 0, rows: 427, columns: 640, rest: 0, high: 70, shake: 0 }
 let clock = 0, last = null
 
@@ -3646,6 +3838,7 @@ function hear(s, e) {
   cast.hear(s, e, clock)
   air.hear(s, e)
   if (game.phase === 'title') return
+  audio.hear(s, e, e.type === 'stack' || e.type === 'perfect' ? Math.max(1, ...s.plates.filter(p => Math.abs(p.x - e.x) < 40 && usable(p)).map(p => p.count)) : 0)
   hud.hear(e)
   if (e.type === 'topple') camera.shake = Math.max(camera.shake, .5)
   if (e.type === 'storm' || e.type === 'sulk' || e.type === 'chomp') camera.shake = 1
@@ -3664,6 +3857,8 @@ function advance(seconds) {
   picture.sky = day
   place.update(game.s, seconds)
   air.update(game.s, seconds, budget.level)
+  audio.seat = game.seat
+  audio.update(game.s, seconds, game.phase, day)
   camera.shake = Math.max(0, camera.shake - 2.6 * seconds)
   stayAwake(game.phase === 'play')
 }
@@ -3713,6 +3908,7 @@ function frame(ms) {
   draw(seconds)
 }
 let handle = requestAnimationFrame(frame)
+audio.load()
 canvas.addEventListener('webglcontextlost', e => e.preventDefault())
 canvas.addEventListener('webglcontextrestored', () => render = makeRenderer(gl, ...art))
 document.addEventListener('visibilitychange', () => last = null)

@@ -43,6 +43,7 @@ function makeGame(controls, hooks) {
     // Closed on the first two days? The helpers get quicker next time.
     ease = clamp(ease + (s.day < 3 ? .34 : -.2), 0, 1)
     save('ease', ease)
+    hooks.over()
     change('over')
   }
   function update(seconds, camera, hear) {

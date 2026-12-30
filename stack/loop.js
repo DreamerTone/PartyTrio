@@ -17,8 +17,8 @@ const gl = canvas.getContext('webgl2', { alpha: false, depth: false, stencil: fa
 let render = makeRenderer(gl, ...art)
 const picture = makePicture(), day = makeDay(), place = makePlace(picture), cast = makeCast(picture, place), air = makeAir(picture, place)
 const budget = makeFrameBudget(), controls = makeControls(), stayAwake = matchWakeLock()
-const game = makeGame(controls, { start: enterLandscape, press: () => {}, friends: true })
-const hud = makeHud(picture, controls, game, place)
+const game = makeGame(controls, { start: enterLandscape, over: () => audio.play('over', 320, -15, 1, .4), press: () => {}, friends: true })
+const hud = makeHud(picture, controls, game, place), audio = makeAudio()
 const camera = { x: 0, y: 0, rows: 427, columns: 640, rest: 0, high: 70, shake: 0 }
 let clock = 0, last = null
 
@@ -56,6 +56,7 @@ function hear(s, e) {
   cast.hear(s, e, clock)
   air.hear(s, e)
   if (game.phase === 'title') return
+  audio.hear(s, e, e.type === 'stack' || e.type === 'perfect' ? Math.max(1, ...s.plates.filter(p => Math.abs(p.x - e.x) < 40 && usable(p)).map(p => p.count)) : 0)
   hud.hear(e)
   if (e.type === 'topple') camera.shake = Math.max(camera.shake, .5)
   if (e.type === 'storm' || e.type === 'sulk' || e.type === 'chomp') camera.shake = 1
@@ -74,6 +75,8 @@ function advance(seconds) {
   picture.sky = day
   place.update(game.s, seconds)
   air.update(game.s, seconds, budget.level)
+  audio.seat = game.seat
+  audio.update(game.s, seconds, game.phase, day)
   camera.shake = Math.max(0, camera.shake - 2.6 * seconds)
   stayAwake(game.phase === 'play')
 }
@@ -123,6 +126,7 @@ function frame(ms) {
   draw(seconds)
 }
 let handle = requestAnimationFrame(frame)
+audio.load()
 canvas.addEventListener('webglcontextlost', e => e.preventDefault())
 canvas.addEventListener('webglcontextrestored', () => render = makeRenderer(gl, ...art))
 document.addEventListener('visibilitychange', () => last = null)
