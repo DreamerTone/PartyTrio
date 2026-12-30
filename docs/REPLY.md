@@ -1,8 +1,8 @@
 # Job 30 in progress
 
-32 lossless 1536×1024 WebPs in `docs/look/fishy-business/parts/`.
-River calm and sell are ready. I am adjusting tell to keep the white cat in place.
-I redid the alley cats because their feet extended below the table. I redid alley tell because the kitten's head dropped. River redos restored the bottom corner baskets and removed the tentacle from the closed dishes.
+35 lossless 1536×1024 WebPs in `docs/look/fishy-business/parts/`.
+River blink, talk and tell are ready. The fans stay with the cats.
+I redid the alley cats because their feet extended below the table. I redid alley tell because the kitten's head dropped. River redos restored the bottom corner baskets and removed the tentacle from the closed dishes. I also redid river tell to keep the white cat's head in place.
 
 # Job 28 done
 
