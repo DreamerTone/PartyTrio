@@ -108,7 +108,7 @@ if (left.size) throw Error('Unlisted drawings '+[...left])
 if (new Set(ids).size!==ids.length) throw Error('Repeated ID')
 writeFileSync(root+idsFile,JSON.stringify(ids,null,2)+'\n')
 const shaders = Object.fromEntries(readdirSync(root+'fishy/shaders').map(f=>[f,read('fishy/shaders/'+f)]))
-const game = ['rules/stage','rules/things','rules/cats','rules/night','rules/hands','rules/minds','paint','pen','table','air'].map(n=>read('fishy/'+n+'.js')).join('\n')
+const game = ['rules/stage','rules/things','rules/cats','rules/charms','rules/night','rules/hands','rules/minds','paint','pen','table','air'].map(n=>read('fishy/'+n+'.js')).join('\n')
 // Only the buffer makers, without the game's automatic looping and mixing.
 function bufferMaker(fn) {
   const source = read('fishy/audio.js')
