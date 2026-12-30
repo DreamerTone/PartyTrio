@@ -1568,6 +1568,9 @@ function makePanels(pen, controls, game, table, paint) {
       if (cost && can) {
         pen.put('ui/coin', cx + 44, B - 128, { scale: fit('ui/coin', 46) })
         pen.say(cost, cx + 44, B - 126, 's', { scale: .8 })
+      } else if (can) {
+        box(cx, B - 26, 96, 36, [.07, .16, .06], .88)
+        pen.say('free', cx, B - 24, 's', { scale: .7, tint: [.65, 1, .55] })
       }
     }
   }
@@ -1696,7 +1699,7 @@ function makePanels(pen, controls, game, table, paint) {
   // its side when we lean in.
   function purseAt(id) {
     const head = table.headOf(id), [x, y] = over(...head), slot = table.slotOf(id)
-    if (head[1] - 34 > T + 150) return [x, Math.max(T + 40, y - 34)]
+    if (head[1] - 34 > T + 150) return [x, Math.max(T + 160, y - 34)]
     return slot === 1 ? [x - 262, Math.max(T + 178, y + 20)] : [x + (slot ? 118 : -60), T + 164]
   }
   function purses(s) {
@@ -1751,7 +1754,7 @@ function makePanels(pen, controls, game, table, paint) {
       }
       if (t < 2.9 && !s.round && placeRule[s.place] && c.pick < 0) return banner(placeRule[s.place])
       if (c.ready) return banner(s.cats.filter(cat => cat.ready).length + ' of 4 ready', { key: 'ready' })
-      return banner(c.pick < 0 ? 'Pick one to hide' : 'Pick a fish to sell', many ? { time: 1 - s.clock / packTime(s) } : {})
+      return banner(c.pick < 0 ? 'Pick one to hide' : 'Now say what it is', many ? { time: 1 - s.clock / packTime(s) } : {})
     }
     if (s.phase === SERVE || s.phase === JUDGE) {
       const time = s.phase === JUDGE && many ? { time: 1 - s.clock / judgeTime(s) } : {}
