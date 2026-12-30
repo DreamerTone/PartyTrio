@@ -28,13 +28,11 @@ The painting stays as it is: with every lamp burning quietly you see exactly the
 
 ## The living world
 
-The owner on the first version: "it feels like it was just generated with ai and code thrown over it. i want the background to be alive, i want there to be less detail everywhere." So the painted background is gone. The law are `docs/look/fishy-business/new/1-boat-rain.png` and `2-boat-fish.png`.
+The owner on the first version: "i want the background to be alive, i want there to be less detail everywhere." And on Claude's boat: "now the background's completely different. In the first game you animated what we had and didn't change anything drastic."
 
-**The table stands on a small boat that glides through the night market.** Nights 1 to 3: a canal in the rainy town. 4 to 6: a lotus river at blue hour. 7 to 9: a wide lake under the moon, with the giant catfish next to us.
+So: **his three pictures stay the law** (`1-rain-a.png`, `2-river-a.png`, `3-catfish-b.png`). Same places, same things, same spots. They only get quieter, and everything in them moves. No new places, no new ideas for places.
 
-- **True big pixels.** One pixel is 2.5 units, an iPad shows 590 x 410. `tools/art/calm.py` makes them. Nothing is ever stretched: every piece exists in the sizes it's shown in.
-- **Calm.** Behind the cats everything is darker, bluer, softer. Only lamps and windows are warm. If in doubt, leave it out.
-- **Everything is a thing of its own.** Houses and stalls come by, no two rides are the same. Windows go on and off, somebody walks past behind them. Cats walk along the quay with umbrellas when it rains, stop at a stall, buy something, wave. A thief runs from a guard. Boats come towards us, ducks paddle, fish jump.
-- **Water is a mirror.** Whatever stands above it is in it upside down, broken up into bands, with rings from the rain and waves behind the boats.
-- **The light is real.** Every lamp that glides past lights up the cats. The lantern above our table swings with the waves, its light and the shadows swing with it.
-- **What happens in the game comes from the world.** Lights out: we glide under a stone bridge. No sniffing: it pours. Hiccups: choppy waves, the whole boat rocks. Two free looks: calm water. The liar gets swallowed: the catfish comes up.
+- **True big pixels.** One pixel is 2.5 units, an iPad shows 590 x 410. `tools/art/calm.py` makes them.
+- **Quieter.** The same picture with plain surfaces (`docs/look/fishy-business/calm/<place>/calm.png`).
+- **Alive.** `still.png` is the background without anything that moves. Everything that can move lies on top of it in its own place: lanterns swing on their strings, the cook stirs, squid sway, cats look around, people walk by below their umbrellas.
+- **The light is real.** Every lantern lights what's near it, and the wet street and the table mirror it live.
