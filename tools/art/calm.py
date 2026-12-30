@@ -177,32 +177,85 @@ def boxed(path, places):
         if not m.any(): print('  nothing at', key); continue
         ys, xs = np.flatnonzero(m.any(1)), np.flatnonzero(m.any(0)); out[key] = (p[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1].copy(), x0 + int(xs[0]), y0 + int(ys[0]))
     return out
+def apart(path, join=4, least=30):
+    """Everything on a sheet by itself: (picture, x, y). On these sheets nothing touches."""
+    q = keyed(path); lab, n = nd.label(nd.binary_dilation(q[..., 3] > 0, iterations=join)); out = []
+    for i, box in enumerate(nd.find_objects(lab)):
+        m = (lab[box] == i + 1) & (q[box][..., 3] > 0)
+        if m.sum() < least: continue
+        ys, xs = np.flatnonzero(m.any(1)), np.flatnonzero(m.any(0)); out.append((np.dstack([q[box][..., :3], m * 255]).astype(np.uint8)[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1], box[1].start + int(xs[0]), box[0].start + int(ys[0])))
+    return sorted(out, key=lambda t: t[1] + t[0].shape[1] / 2)
+def rows_of(path, rows, cols):
+    """A sheet of figures: rows of poses, every row cut to the box all its poses share."""
+    q = keyed(path); cw, ch = q.shape[1] / cols, q.shape[0] / rows; out = []
+    for r in range(rows):
+        cell = [q[round(r * ch):round((r + 1) * ch), round(c * cw):round((c + 1) * cw)] for c in range(cols)]; high, wide = min(c.shape[0] for c in cell), min(c.shape[1] for c in cell); cell = [c[:high, :wide] for c in cell]
+        m = np.max([c[..., 3] for c in cell], 0) > 0; ys, xs = np.flatnonzero(m.any(1)), np.flatnonzero(m.any(0)); out.append([c[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1] for c in cell])
+    return out
+# The bridge on the river: where the cats walk. Its railing goes in front of them.
+ARCH = [(985, 212), (1040, 186), (1080, 170), (1120, 156), (1160, 147), (1200, 141), (1240, 139), (1280, 141), (1320, 148), (1360, 162), (1400, 180)]
 def wet(place, a):
-    """Where the ground mirrors the light: the street in red, the table in green."""
-    r, g, b = (a[..., i].astype(int) for i in range(3)); Y, X = np.mgrid[:a.shape[0], :a.shape[1]]; lum = (r + g + b) / 3
-    if place != 'alley': return
-    street = (b > r + 10) & (lum < 74) & (Y > 330) & (Y < 752); lab, n = nd.label(nd.binary_opening(street, iterations=2)); street = lab == lab[600, 768]; street = nd.binary_closing(street, iterations=5) & (Y < 752)
-    table = (r > b + 8) & (lum < 78) & (Y > 756); table = nd.binary_opening(nd.binary_closing(table, iterations=3), iterations=4); m = np.dstack([street, table, np.zeros_like(table)]).astype(np.uint8) * 255
-    # Blue: how far away it is, from the end of the street (900, 325) towards us. Our table and the awning above us are near.
-    near = np.maximum(abs(X - 900) / 900, (Y - 325) / 430).clip(0, 1); far = 1 - .74 * near ** .8; top = (r > 110) & (Y < 100); lab, n = nd.label(nd.binary_dilation(top, iterations=2)); ours = np.isin(lab, np.unique(lab[0])[1:]); far[nd.binary_erosion(ours, iterations=1, border_value=1) | (Y > 752)] = 0; m[..., 2] = far * 255
+    """Where the ground mirrors the light: street or water in red, the table in green. Blue: how far away it is."""
+    r, g, b = (a[..., i].astype(int) for i in range(3)); Y, X = np.mgrid[:a.shape[0], :a.shape[1]]; lum = (r + g + b) / 3; edge = {'alley': 752, 'river': 754, 'catfish': 766}[place]
+    if place == 'alley': street = (b > r + 10) & (lum < 74) & (Y > 330) & (Y < edge); seed = (600, 768)
+    if place == 'river': street = (g > r + 14) & (b > r + 14) & (Y > 236) & (Y < edge); seed = (600, 768)
+    if place == 'catfish': street = (b >= r) & (lum < 90) & (Y > 470) & (Y < edge); seed = (700, 768)
+    lab, n = nd.label(nd.binary_opening(street, iterations=2)); street = lab == lab[seed]; street = nd.binary_closing(street, iterations=5) & (Y < edge)
+    table = (r > b + 8) & (lum < (78 if place == 'alley' else 130)) & (Y > edge + 4); table = nd.binary_opening(nd.binary_closing(table, iterations=3), iterations=4); m = np.dstack([street, table, np.zeros_like(table)]).astype(np.uint8) * 255
+    # From the end of the street, or the far bank, towards us. Our table and the awning above us are near.
+    if place == 'alley':
+        near = np.maximum(abs(X - 900) / 900, (Y - 325) / 430).clip(0, 1); far = 1 - .74 * near ** .8
+        top = (r > 110) & (Y < 100); lab, n = nd.label(nd.binary_dilation(top, iterations=2)); ours = np.isin(lab, np.unique(lab[0])[1:]); far[nd.binary_erosion(ours, iterations=1, border_value=1)] = 0
+    else: near = np.maximum(((Y - 240) / 500).clip(0, 1) ** .7, ((abs(X - 860) - 300) / 640).clip(0, 1) * (.75 if place == 'river' else .2)); far = 1 - .76 * near
+    if place == 'catfish': far *= .8
+    far[Y > edge] = 0; m[..., 2] = far * 255
     Image.fromarray(m).resize((614, 410), Image.NEAREST).save(f'{OUT}{place}-wet.png', optimize=True); print(place, 'wet', round(float(street.mean()) * 100), '%', round(float(table.mean()) * 100), '%')
 def scene(place, out):
-    folder = CALM + place + '/'; one = lambda p, x, y: [(p, 1, x, y, p.shape[1] * G, p.shape[0] * G)]
-    if os.path.exists(folder + 'still.png'):
+    folder = CALM + place + '/'; one = lambda p, x, y: [(p, 1, x, y, p.shape[1] * G, p.shape[0] * G)]; there = lambda n: os.path.exists(folder + n + '.png'); number = {}
+    def name(kind): number[kind] = number.get(kind, -1) + 1; return f'{place}/{kind}/{number[kind]}'
+    if there('still'):
         a = np.asarray(Image.open(folder + 'still.png').convert('RGB')); wet(place, a); q = np.dstack([a, np.full(a.shape[:2], 255, np.uint8)]); out[place + '/still'] = one(*regrid(q, k=72))
-    if os.path.exists(folder + 'hanging.png'):
+        if place == 'river':
+            Y, X = np.mgrid[:a.shape[0], :a.shape[1]]; deck = np.interp(X, *zip(*ARCH)); lum = a.mean(2); r, b = a[..., 0].astype(int), a[..., 2].astype(int)
+            m = (Y > deck - 34) & (Y < deck + 12) & (X > 978) & (X < 1404) & ((lum < 118) | (r > b + 74) & (lum < 150)); rail = np.dstack([a, m * 255]).astype(np.uint8); ys, xs = np.flatnonzero(m.any(1)), np.flatnonzero(m.any(0)); out[place + '/over/bridge'] = one(*regrid(rail[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1], (int(xs[0]), int(ys[0])), 14))
+    if there('hanging') and place in HANG:
         for key, (q, x, y) in boxed(folder + 'hanging.png', HANG[place]).items(): out[f'{place}/hang/{key}'] = one(*regrid(q, (x, y), 18))
+    elif there('hanging'):
+        for q, x, y in apart(folder + 'hanging.png', 3):
+            r, g, b = (q[q[..., 3] > 0][:, i].mean() for i in range(3)); p, u, v = regrid(q, (x, y), 18)
+            if y > 700: out[name('hang/ours')] = one(p, u, v)
+            elif g > r + 4 and q.shape[0] > 60:
+                # A strand gets cut into short pieces, so that it can bend.
+                strand = name('hang/willow'); n = max(1, round(p.shape[0] / 17)); cut = [round(i * p.shape[0] / n) for i in range(n + 1)]
+                for i in range(n): out[f'{strand}/{i}'] = one(p[cut[i]:cut[i + 1]], u, v + cut[i] * G)
+            elif r > b + 60 and r > 150: out[name('hang/lamp')] = one(p, u, v)
+            else: out[name('hang/thing')] = one(p, u, v)
+    if there('floating'):
+        for q, x, y in apart(folder + 'floating.png'):
+            r, g, b = (q[q[..., 3] > 0][:, i].mean() for i in range(3)); out[name('float/lamp' if r > 180 and g > 130 and r > b + 60 and q.shape[1] < q.shape[0] * 2 else 'float/reed' if q.shape[0] > 100 else 'float/lily')] = one(*regrid(q, (x, y), 16))
+    if there('boats-3'):
+        # Three sheets, three poses. Every boat is cut from all of them with the same box.
+        sheets = [keyed(folder + f'boats-{i}.png') for i in (1, 2, 3)]; every = np.max([q[..., 3] for q in sheets], 0) > 0; lab, n = nd.label(nd.binary_dilation(every, iterations=3))
+        for i, box in enumerate(nd.find_objects(lab)):
+            if (every[box] & (lab[box] == i + 1)).sum() < 200: continue
+            boat = name('boat')
+            for pose, q in enumerate(sheets): p = q[box].copy(); p[lab[box] != i + 1, 3] = 0; out[f'{boat}/{pose}'] = one(*regrid(p, (box[1].start, box[0].start), 22))
+    if there('seats'):
+        for q, x, y in apart(folder + 'seats.png', least=2000): out[name('seat')] = one(*regrid(q, (x, y), 18))
     for i in range(3):
-        if os.path.exists(folder + f'cats-{i + 1}.png'):
+        if there(f'cats-{i + 1}') and place in CAST:
             for key, (q, x, y) in boxed(folder + f'cats-{i + 1}.png', CAST[place]).items(): out[f'{place}/cast/{key}/{i}'] = one(*regrid(q, (x, y), 20))
-    if os.path.exists(folder + 'walkers.png'):
-        q = keyed(folder + 'walkers.png'); cw, ch = q.shape[1] / 4, q.shape[0] / 6
-        for r, who in enumerate(('back0', 'back1', 'back2', 'front0', 'front1', 'front2')):
-            cell = [q[round(r * ch):round((r + 1) * ch), round(c * cw):round((c + 1) * cw)] for c in range(4)]; m = np.max([c[..., 3] for c in cell], 0) > 0; ys, xs = np.flatnonzero(m.any(1)), np.flatnonzero(m.any(0))
-            for i, c in enumerate(cell):
-                c = c[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1]; high, wide = c.shape[:2]
-                # Near the table they're big, at the end of the street tiny. Every size is drawn anew.
-                tall = 190.; out[f'{place}/walk/{who}/{i}'] = [(clean(c.copy(), high / (tall * z / G), 16, 14, False, calm=2)[0], z, 0, 0, wide * tall / high, tall) for z in (.26, .3, .35, .41, .48, .56, .66, .78, .9)]
+    if there('walkers') and place == 'alley':
+        for who, cell in zip(('back0', 'back1', 'back2', 'front0', 'front1', 'front2'), rows_of(folder + 'walkers.png', 6, 4)):
+            # Near the table they're big, at the end of the street tiny. Every size is drawn anew.
+            for i, c in enumerate(cell): high, wide = c.shape[:2]; tall = 190.; out[f'{place}/walk/{who}/{i}'] = [(clean(c.copy(), high / (tall * z / G), 16, 14, False, calm=2)[0], z, 0, 0, wide * tall / high, tall) for z in (.26, .3, .35, .41, .48, .56, .66, .78, .9)]
+    elif there('walkers'):
+        cells = rows_of(folder + 'walkers.png', 6 if place == 'river' else 3, 4); usual = np.median([c[0].shape[0] for c in cells])
+        for r, cell in enumerate(cells):
+            for i, c in enumerate(cell): high, wide = c.shape[:2]; tall = round(48 * high / usual / G) * G; p = clean(c.copy(), high / (tall / G), 14, 14, False, calm=2)[0]; out[f'{place}/walk/{r}/{i}'] = one(p, 0, 0)
+    if there('koi'):
+        for r, cell in enumerate(rows_of(folder + 'koi.png', 3, 4)):
+            for i, c in enumerate(cell): high, wide = c.shape[:2]; long = 100.; out[f'{place}/koi/{r}/{i}'] = [(clean(c.copy(), wide / (long * z / G), 12, 14, False, calm=2)[0], z, 0, 0, long, high * long / wide) for z in (.55, .7, .85, 1)]
 def world():
     out = {}
     for place in ('alley', 'river', 'catfish'): scene(place, out)
