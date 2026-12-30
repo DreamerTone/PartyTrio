@@ -1,7 +1,7 @@
 // The night market the boat glides through. Nothing here is a painting:
 // houses and stalls come by, no two rides are the same, cats walk along the
 // quay, boats pass, the water mirrors it all, and every lamp gives light.
-const shore = 292, rail = 505
+const rail = 505
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
 const scenes = {
   // The canal through the rainy town.
@@ -24,7 +24,7 @@ const stalls = ['noodles', 'fish', 'lanterns', 'tea', 'fruit', 'masks']
 
 function makeWorld(pen, paint, game, table) {
   const world = { update, back, front, lamps: [], place: '', under: 0, out: 0, rock: 0, swing: 0, hook: 1010, lantern: [1010, 200], gust: 0, before: [1, 1, 1], behind: [1, 1, 1], flash: 0 }
-  let clock = 0, gone = 0, scene = scenes.alley, seed = 1, L = 0, R = 1536, T = 0, B = 1024
+  let shore = 292, clock = 0, gone = 0, scene = scenes.alley, seed = 1, L = 0, R = 1536, T = 0, B = 1024
   let rear = [], bank = [], folk = [], swim = [], drops = [], rings = [], tunnel = null, nextFolk = 0, nextSwim = 2, nextRaid = 26, spin = 0, wind = 0, blow = -9, lit = 1
   const chance = () => (seed = seed * 48271 % 2147483647) / 2147483647, any = (a, b) => a + (b - a) * chance(), one = list => list[Math.floor(chance() * list.length)]
   const has = name => !!pen.has(name), far = .3, mid = .62
@@ -76,6 +76,8 @@ function makeWorld(pen, paint, game, table) {
     [L, T] = glass
     R = L + glass[2]
     B = T + glass[3]
+    // On a wide screen the banner hangs lower, so the bank moves down too.
+    shore = Math.max(292, T + 226)
     if (place !== world.place) enter(place)
     clock += seconds
     const news = playing ? newsNow(s) : 0, dark = news === DARK && s.phase !== TALLY && s.phase !== REVEAL
@@ -180,7 +182,7 @@ function makeWorld(pen, paint, game, table) {
     lamps.length = 0
     const flicker = i => 1 + .07 * Math.sin(clock * 2.7 + i * 2.4) + .05 * Math.sin(clock * 7.1 + i * 5)
     const [lx, ly] = world.lantern
-    lamps.push([lx, ly, 640, .95 * lit * flicker(0), 1, .74, .42])
+    lamps.push([lx, ly, 640, .72 * lit * flicker(0), 1, .74, .42])
     for (const o of bank) {
       const x = o.x - gone * mid + o.w / 2
       if (x < L - 200 || x > R + 200) continue
@@ -245,7 +247,7 @@ function makeWorld(pen, paint, game, table) {
   }
   function person(f, y) {
     const frame = f.stay > 0 ? 1 : Math.floor(f.step) % 4
-    pen.put('folk/' + f.who + '/' + frame, f.x - gone * mid, y, { ay: 1, flip: f.v < 0 })
+    pen.put('folk/' + f.who + '/' + frame, f.x - gone * mid, y, { ay: 1, flip: f.v < 0, dull: true, tint: [.74, .76, .96] })
   }
   function afloat(o, bob) {
     const y = o.y + bob + grid * Math.round(.8 * Math.sin(clock * 1.7 + o.y)), flip = o.kind === 'boat' ? o.v - scene.speed * o.share > 0 : o.way || false

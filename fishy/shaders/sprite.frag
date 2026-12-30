@@ -24,7 +24,7 @@ void main() {
   }
   vec4 c = texture(sheet, from);
   c.rgb *= vTint.rgb;
-  bool lamp = vLit > .7 && vLit < .8, back = vLit > 0. && vLit < .7 || vLit >= 3.;
+  bool lamp = vLit > .7 && vLit < .8, back = vLit > 0. && vLit < .7 || vLit >= 3., dull = vLit > .55;
   vec3 more = vec3(0.);
   if (vLit > 0. && c.a > 0. && !lamp) {
     vec2 q = gl_FragCoord.xy / size;
@@ -32,7 +32,7 @@ void main() {
     vec2 d = textureLod(way, q, 0.).rg * 2. - 1.;
     l *= l * 4.;
     vec3 k;
-    if (back) k = mix(behind + l * .6, vec3(1.), .8 * shining(c.rgb));
+    if (back) k = mix(behind + l * .6, vec3(1.), dull ? 0. : .8 * shining(c.rgb));
     else {
       vec2 n = textureLod(relief, uv, 0.).rg * 2. - 1.;
       n = n.x * vAxes.xy + n.y * vAxes.zw;
@@ -54,7 +54,7 @@ void main() {
     c.rgb -= max(c.rgb - was, 0.) * (was / max(c.a, .001)) * .8;
     c.rgb = min(c.rgb + more, c.a);
   }
-  float bright = lamp ? smoothstep(.55, .9, max(c.r, c.g)) : back ? shining(c.rgb) * .55 : 0.;
+  float bright = lamp ? smoothstep(.55, .9, max(c.r, c.g)) : back && !dull ? shining(c.rgb) * .55 : 0.;
   // Two more in the last number means: only add light.
   float add = step(1.5, vWash.a), k = vWash.a - 2. * add;
   c.rgb = mix(c.rgb, vWash.rgb * c.a, k);

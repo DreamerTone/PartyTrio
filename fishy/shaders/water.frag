@@ -30,7 +30,7 @@ void main() {
   // Two rows wide steps, so the picture breaks into bands instead of blurring.
   float two = floor(row * .5), push = (sin(two * 1.9 + time * 2.3) * .6 + sin(two * .61 - time * 1.4) * .5) * (1.2 + 9. * t) * (1. + 1.4 * rough);
   vec2 q = vec2(p.x + floor(push + .5) * 2.5, line - (p.y - line) * mix(1.02, .92, t) - 3.);
-  vec4 m = above(q), a = above(q - vec2(0., 14. + 30. * t)), b = above(q + vec2(0., 12. + 22. * t));
+  vec4 m = above(q), a = above(q - vec2(5., 14. + 30. * t)), b = above(q + vec2(5., 12. + 22. * t));
   // Bright things stretch: a lamp becomes a long streak.
   vec3 l = max(m.rgb, max(a.rgb, b.rgb) * vec3(.92, .84, .78));
   float shine = max(max(m.a, a.a), b.a), high = max(l.r, max(l.g, l.b));

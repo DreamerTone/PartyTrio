@@ -149,7 +149,7 @@ function makePaint(gl) {
     data[i] = a * sw; data[i + 1] = b * sw; data[i + 2] = c * sh; data[i + 3] = d * sh
     data[i + 4] = x; data[i + 5] = y; data[i + 6] = o?.alpha ?? 1; data[i + 7] = o?.add ? 1 : 0
     data[i + 8] = sx / from.w; data[i + 9] = sy / from.h; data[i + 10] = sw / from.w; data[i + 11] = sh / from.h
-    data[i + 12] = tint ? tint[0] : 1; data[i + 13] = tint ? tint[1] : 1; data[i + 14] = tint ? tint[2] : 1; data[i + 15] = o?.lamp ? .75 : !lit || o?.add || o?.plain ? 0 : lit < 1 ? o?.mirror ? 3 : lit : 1 + (o?.gloss || 0)
+    data[i + 12] = tint ? tint[0] : 1; data[i + 13] = tint ? tint[1] : 1; data[i + 14] = tint ? tint[2] : 1; data[i + 15] = o?.lamp ? .75 : !lit || o?.add || o?.plain ? 0 : lit < 1 ? o?.mirror ? 3 : o?.dull ? .6 : lit : 1 + (o?.gloss || 0)
     data[i + 16] = wash ? wash[0] : 0; data[i + 17] = wash ? wash[1] : 0; data[i + 18] = wash ? wash[2] : 0; data[i + 19] = wash ? wash[3] : 0
   }
 
