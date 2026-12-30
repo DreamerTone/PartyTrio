@@ -4,6 +4,11 @@ Fry Fight is the first game. PLAY starts a match with three gulls. People can ta
 
 The owner wants detailed pixel art, few controls and almost no words. The old collection had too many games at once and confusing controls. The owner called Fry Fight perfect. Every new game keeps its pixel craft and level of detail and gets new colours and a new theme. Use the stills in `docs/look/` for comparison. Keep the neon glow, clean water around the posts and a big storm finish.
 
+## Fishy Business
+
+Build with `node fishy/build.mjs`. The 12-night replay, sync, touch, pad, resume, rooms, random-tap and WebKit stress tests live in `tools/test/fishy/`. Screens and timings are in `fishy/panels.js` and `fishy/table.js`.
+Run `node tools/overview/fishy.mjs && python3 tools/overview/fishy.py` to refresh the moving gallery and workbook at `fishy-business/pieces/`. Keep `fishy-ids.json` in order forever. The page is the workbook's source. Check both with `node tools/test/fishy/pieces.mjs` and the workbook generator's reopen check.
+
 ## Stack Shack
 
 - The owner loved the close-up kitchen. It uses thirteen `big/painted-*.png` sheets in `docs/look/stack-shack/`. Follow `tools/art/bigguides.py` for cell sizes. The second food sheet uses 4× pixels, the others 3×. The repaired onion has its own 190×66 cell. The counter and awning repeat every 88 art pixels.

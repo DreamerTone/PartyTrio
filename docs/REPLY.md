@@ -4,6 +4,6 @@ All 58 lossless paintings are in `docs/look/fishy-business/parts/`. Redos are li
 
 # Job 31 in progress
 
-Rooms now send the required rematch flag and validate a snapshot without local sounds. Pair and trio have both rejoined and resumed, full nights still running.
-I packed the last two moods and the three giant faces with a deeper mask for the lower lip. Keep all 54 catfish pieces when rebuilding.
-I also fixed fast changes of place and released the decoded pictures after upload. Replay, hands, pad, resume and launch images are in earlier pushes.
+The gallery and workbook at `fishy-business/pieces/` share 478 permanent numbers. All 30 tabs reopened with matching rows and images.
+Chromium and WebKit showed the three moving places, played all six music layers and the three ambient tracks, and copied the selected numbers.
+Both rooms finished with identical coins across seats. I’m checking the new night instructions before the final test push.
