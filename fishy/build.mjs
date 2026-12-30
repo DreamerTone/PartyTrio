@@ -3,6 +3,13 @@ import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 const shaders = Object.fromEntries(readdirSync(new URL('shaders/', import.meta.url)).map(name => [name, read('shaders/' + name)]))
 const art = name => existsSync(new URL('art/' + name + '.json', import.meta.url)) ? read('art/' + name + '.json') : '{"sheets":0,"pieces":{}}'
+// Match the physical launch images to iOS screen dimensions in CSS pixels.
+const launch = readdirSync(new URL('art/launch/', import.meta.url)).filter(name => name.endsWith('.png')).sort().map(name => {
+  const [w, h, dpr] = name.match(/\d+/g).map(Number)
+  const media = '(device-width: ' + Math.min(w, h) / dpr + 'px) and (device-height: ' + Math.max(w, h) / dpr +
+    'px) and (-webkit-device-pixel-ratio: ' + dpr + ') and (orientation: ' + (w > h ? 'landscape' : 'portrait') + ')'
+  return '<link rel="apple-touch-startup-image" href="../fishy/art/launch/' + name + '" media="' + media + '">'
+}).join('\n  ')
 const source = [
   'const artFolder = "../fishy/art/"',
   'const shaders = ' + JSON.stringify(shaders),
@@ -15,4 +22,5 @@ const source = [
 ].join('\n\n')
 mkdirSync(new URL('../fishy-business/', import.meta.url), { recursive: true })
 writeFileSync(new URL('../fishy-business/index.html', import.meta.url), read('page.html')
+  .replace('<!-- launch -->', launch)
   .replace('/* loading */', () => 'data:image/webp;base64,' + readFileSync(new URL('art/loading.webp', import.meta.url)).toString('base64')).replace('/* game */', () => source))
