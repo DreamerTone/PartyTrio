@@ -1,3 +1,3 @@
 # Job 38 in progress
 
-[Pose one](look/fishy-business/calm/alley/cats-1.png) matches the full scene. The ladle starts at the right of the pot and the left trader offers the fish. Two more poses and the walkers follow.
+[Pose two](look/fishy-business/calm/alley/cats-2.png) puts the ladle in the middle and the fish between both traders. The balcony cats look left while the roof cat reaches up and the sleeper breathes in.
