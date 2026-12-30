@@ -12,7 +12,7 @@ async function picture(name) {
       if (!left) throw e
       await new Promise(done => setTimeout(done, 700))
     }
-  })())
+  })().finally(() => pictures.delete(name)))
   return pictures.get(name)
 }
 let paint = makePaint(gl)
@@ -26,23 +26,28 @@ controls.did = t => { if (typeof t.what !== 'number' && t.what !== 'none') audio
 
 // Only the place we're at is in memory, the next one is fetched beforehand.
 const filesOf = name => [name + '.webp', name + '-life.png', ...Array.from({ length: placeArt[name].sheets }, (_, i) => name + '-cats-' + i + '.webp')]
-async function bring(name) {
-  const files = filesOf(name), images = await Promise.all(files.map(picture))
-  files.forEach((file, i) => paint.addSheet(file.replace(/\.\w+$/, ''), images[i], { smooth: file.includes('cats') }))
-}
+
 // Friends bring their own cats along: the grey one and the ginger one live in
 // the alley, so their pictures stay when we go somewhere else together.
 const friendsCats = filesOf('alley').filter(f => f.includes('cats')).map(f => f.replace(/\.\w+$/, ''))
 async function bringFriends() {
   if (!game.room?.status || friendsCats.every(paint.has)) return
-  for (const f of friendsCats) paint.addSheet(f, await picture(f + '.webp'))
+  for (const f of friendsCats) if (!paint.has(f)) {
+    const image = await picture(f + '.webp')
+    if (game.room.status && !paint.has(f)) paint.addSheet(f, image)
+  }
 }
 async function showPlace() {
   const name = placeNames[game.s.place]
   bringFriends()
-  if (loaded === name || loading === name) return
+  if (loaded === name) {
+    loading = null
+    return
+  }
+  if (loading === name) return
   loading = name
-  await bring(name)
+  // Decode first. A new selection can supersede this one before the fade.
+  const files = filesOf(name), images = await Promise.all(files.map(picture))
   if (loading !== name) return
   // Not before it's dark, so nobody sees the pictures change.
   for (let i = 0; i < 40 && veil < 1 && loaded && !document.hidden; i++) await new Promise(done => setTimeout(done, 16))
@@ -51,6 +56,7 @@ async function showPlace() {
     const sheet = file.replace(/\.\w+$/, '')
     if (!game.room?.status || !friendsCats.includes(sheet)) paint.dropSheet(sheet)
   }
+  files.forEach((file, i) => paint.addSheet(file.replace(/\.\w+$/, ''), images[i], { smooth: file.includes('cats') }))
   loaded = name
   loading = null
   pen.place = name

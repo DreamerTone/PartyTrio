@@ -4,6 +4,6 @@ All 58 lossless paintings are in `docs/look/fishy-business/parts/`. Redos are li
 
 # Job 31 in progress
 
-Replays and sync pass 1–12. All ten launch images are linked. Controls pass nine layouts, a pad plays a night and audio resumes in ten interruption checks.
-I separated card, ice and notebook taps, enlarged small controls, kept the mirror inside the screen and removed early or inactive actions.
-Focus now follows actionable controls. Taps queued just before sleep survive. The giant's open mouth reaches y=710. Please raise the fish-open mask cutoff in tools/art/fishy.py from 620 to 755 to include the lower lip.
+Rooms now send the required rematch flag and validate a snapshot without local sounds. Pair and trio have both rejoined and resumed, full nights still running.
+I packed the last two moods and the three giant faces with a deeper mask for the lower lip. Keep all 54 catfish pieces when rebuilding.
+I also fixed fast changes of place and released the decoded pictures after upload. Replay, hands, pad, resume and launch images are in earlier pushes.

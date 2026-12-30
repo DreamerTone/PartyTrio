@@ -20,7 +20,8 @@ function makeRoom(game, inputs, audio) {
   let round, lastHost, lastPacket, lastSent, showing = false, registered = false
   const links = new Set(), guests = [null, null, null]
   const returning = new Map()
-  const initial = newNight()
+  // Snapshots omit local events, including the first round announcement.
+  const initial = { ...newNight(), events: [] }
   const now = () => performance.now()
   // Skip B/8, G/6, S/5 and Z/2 lookalikes in print as well as I, O, 1 and 0.
   const printed = alphabet.replace(/[BGSZ]/g, '')
@@ -91,7 +92,7 @@ function makeRoom(game, inputs, audio) {
     entry()
     if (host()) {
       game.start(room.sync, room.people)
-      round = { n: room.sync.match, again: game.again }
+      round = { n: room.sync.match, again: room.sync.match > 1 }
       roster()
       for (const link of guests) if (link) link.heard = now()
     } else {

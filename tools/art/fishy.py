@@ -133,7 +133,7 @@ def place(name):
         a = part(name + '/fish-' + face)
         if a is None: continue
         dy, dx = shift(q0, a, (0, 330, 0, W)); a = np.roll(a, (dy, dx), (0, 1)); soft_ = [nd.gaussian_filter(v, (4, 4, 0)) for v in (q0, a)]
-        new = nd.binary_opening(np.abs(soft_[0] - soft_[1]).max(2) > 13, iterations=2); new[620:] = False; lab, n = nd.label(nd.binary_dilation(new, iterations=8)); size = nd.sum(new, lab, range(1, n + 1))
+        new = nd.binary_opening(np.abs(soft_[0] - soft_[1]).max(2) > 13, iterations=2); new[755 if face == 'open' else 620:] = False; lab, n = nd.label(nd.binary_dilation(new, iterations=8)); size = nd.sum(new, lab, range(1, n + 1))
         new = nd.binary_fill_holes(np.isin(lab, 1 + np.flatnonzero(size > 900))); k = np.clip(nd.gaussian_filter(new.astype(np.float32), 4) * 1.6, 0, 1); print('  fish', face, 'moved', (int(dy), int(dx)), 'covers', round(float(new.mean()) * 100, 1), '%')
         pieces['fish/' + face] = trim(np.dstack([a, np.round(k * 255)]))
     info, n = pack(pieces, name + '-cats')
