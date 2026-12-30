@@ -201,7 +201,7 @@ function makeWorld(pen, paint, game, table) {
       if (scene.moon) pen.has('moon') && pen.put('moon', scene.moon[0], scene.moon[1] + bob, { lamp: true })
       strip(scene.far, gone * .1, line - 4)
       if (scene.quay) {
-        for (const o of rear) pen.put(o.name, o.x - gone * far, o.y + bob, { ax: 0, ay: 1 })
+        for (const o of rear) house(o, bob)
         band(line - 38, line - 12, scene.quay)
         band(line - 40, line - 37, scene.edge)
         for (const d of drops) if (!d.near) streak(d)
@@ -224,6 +224,17 @@ function makeWorld(pen, paint, game, table) {
     pen.put('boat/board', middle, rail - 14, across('boat/board'))
     for (const x of [110, 512, 1010, 1440, -290, 1840]) pen.put('boat/stake', x, rail - 28, { ay: 0 })
     pen.put('boat/table', middle, edge, across('boat/table'))
+  }
+  // People come home, put on the light, walk past the window, go to bed.
+  function house(o, bob) {
+    const x = grid * Math.round((o.x - gone * far) / grid), p = pen.put(o.name, x, o.y + bob, { ax: 0, ay: 1 })
+    const panes = worldArt.panes?.[o.name] || []
+    if (p) panes.forEach(([px, py, w, h], i) => {
+      const beat = clock / (11 + i * 3) + o.seed * 1.7 + i * .61, on = Math.sin(Math.floor(beat) * 91.7 + o.seed * 13 + i * 7) > -.35, part = beat % 1
+      const cx = x + (px + w / 2) * grid, cy = o.y + bob - p.h + (py + h / 2) * grid
+      if (!on) pen.put('soft/dot', cx, cy, { sx: w * grid / 8, sy: h * grid / 8, tint: [.12, .13, .25] })
+      else if (part > .4 && part < .52) pen.put('soft/dot', cx + (w - 2) * grid * ((part - .4) / .12 - .5), cy + grid, { sx: 2 * grid / 8, sy: (h - 1) * grid / 8, tint: [.2, .13, .2] })
+    })
   }
   const band = (a, b, tint) => pen.put('soft/dot', (L + R) / 2, (a + b) / 2, { sx: (R - L + 20) / 8, sy: (b - a) / 8, tint })
   const streak = d => pen.put('soft/dot', d.x, d.y, { sx: 2.5 / 8, sy: (d.near ? 30 : 17) / 8, tint: d.near ? [.62, .74, .92] : [.42, .52, .74], alpha: d.near ? .55 : .45 })

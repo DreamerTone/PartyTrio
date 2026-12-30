@@ -149,8 +149,16 @@ def boat(out):
     top = np.flatnonzero(board[:, 700, 3] > 0)[0]
     for key, col in (('boat/board', column(board[top:], 700, 106)), ('boat/table', column(table, 760, 110))): p = np.zeros((len(col), 16, 4), np.uint8); p[..., :3] = col[:, None]; p[..., 3] = 255; out[key] = [(p, 1, 0, 0, 16 * G, len(col) * G)]
     x = np.flatnonzero(board[2, :, 3] > 0); x = x[x < 200]; put(out, 'boat/stake', board[:, x[0]:x[-1] + 1], 3, 8)
+def houses(out):
+    """Plain houses. Where their windows are goes along, so the game can put them on and off."""
+    panes = {}
+    for i, (q, *_) in enumerate(t for r in things(NEW + 'parts/houses.png') for t in r):
+        put(out, f'house/{i}', q, 3, 14); p = out[f'house/{i}'][0][0].astype(int); warm = (p[..., 3] > 0) & (p[..., 0] > 110) & (p[..., 0] > p[..., 2] * 1.5); lab, n = nd.label(warm, np.ones((3, 3)))
+        panes[f'house/{i}'] = [[b[1].start, b[0].start, b[1].stop - b[1].start, b[0].stop - b[0].start] for b in nd.find_objects(lab) if (b[1].stop - b[1].start) * (b[0].stop - b[0].start) >= 6]
+    return panes
 def world():
-    out = {}; boat(out); folk(out); pack(out, 'world')
+    out = {}; boat(out); folk(out); panes = houses(out); pack(out, 'world')
+    j = json.load(open(OUT + 'world.json')); j['panes'] = panes; json.dump(j, open(OUT + 'world.json', 'w'), separators=(',', ':'))
 def reliefs():
     """Which way every pixel faces, for the live light. Cats and paws go on where the table or the screen cuts them off."""
     for name in ('alley', 'river', 'catfish', 'common'):
