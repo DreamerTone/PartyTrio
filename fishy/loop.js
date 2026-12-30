@@ -196,7 +196,7 @@ function draw(seconds) {
   light.update(seconds, name, dark)
   table.shade = light.gone
   paint.begin(world)
-  paint.shed(light)
+  paint.shed(light, clock)
   paint.plate({ plate: name, life: name + '-life', other: name + '-other' }, { time: clock, rain: tables[name].rain * table.rainy, breath: name === 'catfish' ? 1 : 0, wind: light.wind, mist: light.mist, haze: light.haze, cam: light.cam })
   table.draw(s)
   paint.light({ bloom: 1, focus: { x: fx, y: fy - 150, size: 330 * (glass[3] / 1024), dark: table.dark }, flash: [1, .95, .8, Math.max(table.flash * .5, air.flash * .2)] })

@@ -12,11 +12,7 @@ in vec2 at;
 out vec4 color;
 const vec2 size = vec2(1536., 1024.);
 float hash(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-float cloud(vec2 p) {
-  vec2 i = floor(p), f = p - i;
-  f *= f * (3. - 2. * f);
-  return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y);
-}
+
 void main() {
   vec2 p = view.xy + at * view.zw, from = p, uv = vec2(at.x, 1. - at.y);
   // The cats stay where they are. What's behind them slides one way when we
@@ -39,7 +35,8 @@ void main() {
   vec2 q = (p + floor(d + .5)) / size;
   vec3 c = texture(plate, q).rgb;
   if (change > 0.) c = mix(c, texture(other, q).rgb, change);
-  vec3 k = texture(times, uv).rgb, lamp = texture(shine, uv).rgb * 4.;
+  vec4 light = texture(times, uv);
+  vec3 k = light.rgb, lamp = texture(shine, uv).rgb * 4.;
   k *= k * 4.;
   // Whatever stands out has an edge, and the edge that faces a light catches it.
   vec2 e = vec2(texture(depth, (p + vec2(3., 0.)) / size).r - texture(depth, (p - vec2(3., 0.)) / size).r, texture(depth, (p + vec2(0., 3.)) / size).r - texture(depth, (p - vec2(0., 3.)) / size).r) * -5.;
@@ -48,18 +45,13 @@ void main() {
   float grey = dot(c, vec3(.3, .55, .15)), facing = max(0., dot(e, now.xy));
   k *= clamp(1. + 2.4 * dot(e, now.zw), .4, 2.);
   vec3 lit = c * k + lamp * (.04 + .4 * grey) * facing * facing * .5;
-  c = mix(lit, c + (lit - c) * (1. - c), step(c, lit));
+  c = lit - max(lit - c, 0.) * c;
   // Mist hangs in the distance, and the lamps shine into it.
-  float far = 1. - z;
-  if (mist > 0. && far > .2) {
-    vec2 m = from * vec2(.0036, .0085) + vec2(-time * .045, time * .006);
-    float thick = .62 * cloud(m) + .38 * cloud(m * 2.3 + 7.);
-    thick = smoothstep(.34, .86, thick) * mist * smoothstep(.2, .8, far);
-    c = mix(c, haze * k + lamp * .07, thick);
-  }
+  float thick = light.a * mist * smoothstep(.2, .8, 1. - z);
+  c = mix(c, haze * k + lamp * .07, thick);
   // Rain falls in three depths. Whatever stands nearer than a drop hides it.
   if (rain > 0.) for (float i = 0.; i < 3.; i++) {
-    float deep = .3 + .19 * i, open = smoothstep(deep + .04, deep - .04, z);
+    float deep = .3 + .19 * i, open = smoothstep(-.04, .04, deep - z);
     if (open <= 0.) continue;
     float wide = 2. + i, column = floor((from.x + from.y * (.03 + .16 * wind)) / wide), h = hash(vec2(column, i * 7.3));
     float y = from.y / (110. + 100. * i) - time * (3. + .9 * i + h) + h * 19.;

@@ -7,7 +7,7 @@ const out = process.argv[2]
 if (out) mkdirSync(out,{recursive:true})
 const l = await open(9879, {width:1180,height:820,dpr:2}), {p} = l
 try {
-  await wait(p, () => T.ready)
+  await wait(p, () => T.ready && T.pictures.size===0)
   await p.waitForSelector('#loading',{state:'detached'})
   async function screen(name, setup) {
     await p.evaluate(setup)
@@ -54,7 +54,9 @@ try {
     }))).reduce((a,b)=>a+b,0)
     const shared = await measure(common), result = []
     for (const name of T.placeNames) {
-      const local = await measure(T.filesOf(name).map(file => '../fishy/art/'+file))
+      const sheets = T.filesOf(name)
+      const relief = sheets.filter(f => f.includes('cats')).map(f => f.replace('.webp','-relief.webp'))
+      const local = await measure([...sheets,...relief].map(file => '../fishy/art/'+file))
       result.push((shared+local)/1048576)
     }
     return result

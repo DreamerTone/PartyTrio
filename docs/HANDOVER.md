@@ -129,4 +129,4 @@ The owner went to sleep on 30 December at 01:47 with these words: all three plac
 Wait for the owner’s feedback on Fishy Business. Start Pass the Smudge only when the owner says they’re happy.
 - [x] Live light: lamps, gusts, lightning, open lids, candle, fireflies (`fishy/light.js`, `fishy/shaders/light.frag`, "Light and depth" in `docs/FISHY.md`)
 - [x] Job 33: painted depth maps for all three places
-- [ ] Job 34: the new light on WebKit
+- [x] Job 34: the new light on WebKit

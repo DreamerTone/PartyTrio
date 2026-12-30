@@ -32,14 +32,15 @@ async function play(n) {
           const put = pen.put, items = [], cats = []
           pen.put = (name, ...rest) => {
             if (name.startsWith('thing/')) items.push(name.slice(6))
-            if (/^(cream|kitten|ginger|black)\//.test(name)) cats.push(name.split('/')[0])
+            // An upside-down copy on the wet table isn't another player.
+            if (/^(cream|kitten|ginger|black)\//.test(name) && !(rest[2]?.sy < 0)) cats.push(name.split('/')[0])
             return put(name, ...rest)
           }
           T.draw(0)
           pen.put = put
           {
             const own = c.ice.map(i => T.things[i].name)
-            if (items.join() !== own.join() || cats.includes(table.who(game.seat)) || cats.length !== 3)
+            if (items.join() !== own.join() || cats.includes(table.who(game.seat)) || cats.length !== 3 || new Set(cats).size !== 3)
               throw Error(JSON.stringify({ seat:game.seat, items, own, cats }))
             window.boxes++
           }

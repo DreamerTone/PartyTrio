@@ -150,15 +150,17 @@ function makeTable(pen, game) {
     pen.put('soft/spot', x, tableNow().edge + 12, { sx: p.w * k / 104, sy: .42, tint: [0, 0, 0], alpha: .4 })
     if (tableNow().wet > .2) pen.put(name + '/' + frame, x, tableNow().edge - 2, { ax: (middle - p.ox) / p.w, ay: 1, scale: k, sy: -.3 * sy, alpha: .13 })
     pen.put(name + '/' + frame, x, floor + (p.oy + p.h - base.oy - base.h) * k, { ax: (middle - p.ox) / p.w, ay: 1, scale: k, sy, sx: 1 + .05 * pop, lean, turn })
-    if (isDark(s) && c.blink > 0) eyes(here, sy)
+    if (isDark(s) && c.blink > 0) eyes(here, 1 + .05 * pop, sy, lean)
   }
   // Lights out: only the eyes are left.
-  function eyes({ name, base, foot, floor, k }, sy) {
+  function eyes({ name, base, foot, floor, k }, sx, sy, lean) {
     const p = pen.find(name + '/eyes')
     if (!p) return
-    const x = foot + (p.ox + p.w / 2 - base.ox - base.w / 2) * k, y = floor + (p.oy + p.h / 2 - base.oy - base.h) * sy * k
+    // Stay on the calm face through the same squash and lean as the body.
+    const dy = (p.oy + p.h / 2 - base.oy - base.h) * sy * k
+    const x = foot + (p.ox + p.w / 2 - base.ox - base.w / 2) * sx * k - lean * dy, y = floor + dy
     pen.put('soft/spot', x, y, { sx: p.w / 60 * k, sy: p.h / 44 * k, tint: [1, .85, .3], alpha: .32, add: true })
-    pen.put(name + '/eyes', x, y, { scale: k, sy, plain: true })
+    pen.put(name + '/eyes', x, y, { scale: k, sx, sy, lean, plain: true })
   }
   const isDark = s => newsNow(s) === DARK && game.phase === 'play' && (s.phase === SERVE || s.phase === JUDGE || s.phase === PACK)
 

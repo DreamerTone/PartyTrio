@@ -144,13 +144,14 @@ function makePaint(gl) {
   }
   const shone = at => ['times', 'way', 'shine'].forEach((key, i) => { if (at[key]) bind(3 + i, small.parts[i].texture, at[key]) })
   // From here on everything stands in this light, until the glass.
-  function shed(light) {
+  function shed(light, time) {
     flush()
     const at = use('light')
     gl.disable(gl.BLEND)
     gl.bindFramebuffer(gl.FRAMEBUFFER, small.frame)
     gl.viewport(0, 0, small.w, small.h)
     gl.uniform4f(at.view, ...view)
+    gl.uniform1f(at.time, time)
     gl.uniform1i(at.count, light.count)
     gl.uniform1i(at.also, light.also)
     gl.uniform4fv(at['lamps[0]'], light.lamps)

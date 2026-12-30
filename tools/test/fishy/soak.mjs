@@ -21,7 +21,8 @@ function resident() {
   return Math.round(processes.reduce((sum,[pid,,rss])=>sum+(owned.has(pid)?rss:0),0)/1024)
 }
 try {
-  await wait(p,()=>T.ready)
+  // Count relative to a complete first place, including its late relief maps.
+  await wait(p,()=>T.ready && T.pictures.size===0)
   await p.touchscreen.tap(6,6)
   await p.evaluate(()=>{
     const gl=T.gl, counts=window.live={}

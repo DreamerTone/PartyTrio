@@ -7,7 +7,7 @@ The owner wants detailed pixel art, few controls and almost no words. The old co
 ## Fishy Business
 
 Build with `node fishy/build.mjs`. The 12-night replay, sync, touch, pad, resume, rooms, random-tap and WebKit stress tests live in `tools/test/fishy/`. Screens and timings are in `fishy/panels.js` and `fishy/table.js`.
-In `tools/test/fishy/`, `tour.mjs <night> <folder> <width> <height>` captures prompts and `mix.mjs` measures the song, voices and effects. Set `WEBKIT` to Playwright’s WebKit executable for `storm.mjs` and the ten-minute `soak.mjs`.
+In `tools/test/fishy/`, `tour.mjs <night> <folder> <width> <height>` captures prompts and `mix.mjs` measures the song, voices and effects. Set `WEBKIT` to Playwright’s WebKit executable for `light.mjs [screenshots]` (both layouts and hidden tells), `storm.mjs` and the ten-minute `soak.mjs`.
 Run `node tools/overview/fishy.mjs && python3 tools/overview/fishy.py` to refresh the moving gallery and workbook at `fishy-business/pieces/`. Keep `fishy-ids.json` in order forever. The page is the workbook's source. Check both with `node tools/test/fishy/pieces.mjs` and the workbook generator's reopen check.
 
 ## Stack Shack

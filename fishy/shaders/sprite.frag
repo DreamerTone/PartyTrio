@@ -11,10 +11,11 @@ void main() {
   c.rgb *= vTint.rgb;
   // Whatever stands in the world gets the light of the place it's at. Two
   // hundredths more than one: metal, the lamps slide over it.
-  if (vLit > 0.) {
-    vec2 q = gl_FragCoord.xy / size, n = texture(relief, uv).rg * 2. - 1.;
-    vec3 k = texture(times, q).rgb, lamp = texture(shine, q).rgb * 4.;
-    vec4 from = texture(way, q) * 2. - 1.;
+  // Sheets are premultiplied. No light can survive in a transparent margin.
+  if (vLit > 0. && c.a > 0.) {
+    vec2 q = gl_FragCoord.xy / size, n = textureLod(relief, uv, 0.).rg * 2. - 1.;
+    vec3 k = textureLod(times, q, 0.).rgb, lamp = textureLod(shine, q, 0.).rgb * 4.;
+    vec4 from = textureLod(way, q, 0.) * 2. - 1.;
     k *= k * 4.;
     n = n.x * vAxes.xy + n.y * vAxes.zw;
     // More light from the left lights the left cheek. A lamp that's gone leaves it dark.
@@ -30,8 +31,9 @@ void main() {
       c.rgb += lamp * c.a * (vLit - 1.) * exp(-dot(e, e) * 24.) * .2;
     }
     // Whatever gets brighter keeps its drawing instead of turning white.
-    c.rgb = mix(c.rgb, was + (c.rgb - was) * (1. - was / max(c.a, .001)), step(was, c.rgb));
-    c.rgb = min(c.rgb, c.a);
+    c.rgb -= max(c.rgb - was, 0.) * (was / max(c.a, .001));
+    // Leave some of the painted contrast even at the peak of a flash.
+    c.rgb = min(c.rgb, mix(was, vec3(c.a), .68));
   }
   // Two more in the last number means: only add light.
   float add = step(1.5, vWash.a), k = vWash.a - 2. * add;
