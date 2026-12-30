@@ -10,7 +10,7 @@ We're remaking a whole pack of little party games, **15 in the end, one after th
 
 - **Fry Fight** is finished and live. It's the bar for how good a game has to feel.
 - **Stack Shack** is the one we're making.
-- **Fishy Business** comes next: cats at a night market who lie about what's under the lid, see `docs/FISHY.md`. The owner picks the place from the paintings in `docs/look/fishy-business/`. Then **Pass the Smudge**. The owner picked these four himself. He picks the ones after that.
+- **Fishy Business** comes next: cats at a night market who lie about what's under the lid, see `docs/FISHY.md`. All three painted places are in it. Then **Pass the Smudge**. The owner picked these four himself. He picks the ones after that.
 - The old ideas are on the branch `overnight-version` in `docs/games/`. Take the core idea of a game from there and nothing else, no code, no looks, no rules. Think it through again from the start.
 - What he and his friends love to play: Roblox, Minecraft, It Takes Two, Split Fiction, LittleBigPlanet, WorldBox, Fortnite, Valorant, Overwatch. Chaos together, things to build, skill that shows, characters you like.
 
@@ -27,7 +27,7 @@ We're remaking a whole pack of little party games, **15 in the end, one after th
 
 If a game can't pass all eight, it isn't finished, however pretty it is.
 
-**How a new game starts:** think about what you do, what changes and why you'd play again, ten lines at most. Then have three very different places painted, one picture each, and let the owner pick. The picked picture is the law from then on. Then the rules without pictures, played by simulated people until they're good. Then the pieces, the building, the testing, live, and the page with every piece. **Never show the owner a new place or idea as a sketch drawn in code.** He has seen the tortoise painting and measures everything against it. New ideas are always painted, and only the layout of a screen may be a quick sketch made from finished pieces.
+**How a new game starts:** think about what you do, what changes and why you'd play again, ten lines at most. Then have three very different places painted, one picture each, and let the owner pick. The picked picture is the law from then on. Then the rules without pictures, played by simulated people until they're good. Then the pieces, the building, the testing, live, and the page with every piece. **Never show the owner a new place or idea as a sketch drawn in code.** He has seen the tortoise painting and measures everything against it. New ideas are always painted, and only the layout of a screen may be a quick sketch made from finished pieces. **The game is then cut straight out of the painting he picked:** the same picture edited into an empty place, the characters alone on magenta, and one edit per mood (`docs/jobs/30.md`, `tools/art/fishy.py`). That way nothing looks different from the picture he fell in love with, and it's five times faster than guides and repainting.
 
 ## Every round
 

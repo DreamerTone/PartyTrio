@@ -1,14 +1,16 @@
 # Fishy Business: the liars' table
 
-The owner picked this idea on 30 December: cats at a night market. **Put something under the lid. Say what it is. They buy it, or they yell LIAR.**
+The owner picked this idea on 30 December: cats at a night market. **Put something under the lid. Say what it is. They buy it, or they yell LIAR.** All three paintings are in the game: the alley in the rain (nights 1 to 3), the river at sunrise (4 to 6), the giant catfish (7 to 9). After that the nights mix.
 
-A first plan, to be played by simulated cats before anything is built:
-
-- **Nobody ever waits.** All cats do the same thing at the same time, each on his own big screen. One round takes about 40 seconds: pack, talk, check, lids off.
-- **Pack:** four things lie in your ice box, good fish and rubbish (boot, rubber duck, alarm clock, puffer fish). Drag one under your lid. Tap the picture of what you say it is. The better the fish you promise, the higher the price.
-- **Straight face:** if you lied, your cat starts to sweat. Keep your finger on his whiskers and hold them still, or his ear twitches and everybody sees it. An honest cat may twitch on purpose.
-- **Check:** the dishes slide on to the next cat. Shake it, sniff it, knock on it, hold the lantern to the seller's face. Every sign fits two things, one good and one bad (scratching is a crab or a rat), so a sign never proves anything.
-- **Buy or LIAR:** two huge buttons. Buy, and you pay and get whatever is under there. LIAR and he lied: he eats it and pays you. LIAR and it was true: you pay double.
-- **Lids off,** one after the other, with a drum roll. This is the big laugh of every round.
-- **Why it stays good:** collections that make you want a certain fish, and everybody can see which one. Tricks to buy: lemon against the smell, cotton wool against the noise, a false tail sticking out. Every night something new: rain washes the smells away, the lanterns go out, the big boss wants eel.
-- **Alone:** from table to table through the market. Every cat gives itself away in its own way, and you collect their signs in a notebook.
+- **A night** has three rounds. In each one everybody packs a dish at the same time, then the four dishes come to the table one after the other. The last round counts double. Whoever is richest at the end wins the night, the next one opens.
+- **Pack:** four things lie on the ice, a bit less than half of them fish. Tap one, then tap what you say it is. The cards show the price and which of the three signs would give you away.
+- **Three signs:** how it sounds (soft, hard, wet), how it smells (nothing, the sea, stinks), what answers when you knock (still, scratches, wobbles). If one sign doesn't fit, it's a lie for sure. If all fit, it still may be one.
+- **Judge:** one look is free, the second costs a coin, the third two. Then BUY or LIAR. Right: you win the price. Wrong: you lose it to the seller. An honest seller gets paid once by the first buyer.
+- **Straight face:** when you lie, your ear twitches in the mirror. Tap it in time and nobody sees it. Tap it although it's true, and the others think you lie.
+- **Then somebody has to eat it:** the liar who got caught, or the first buyer.
+- **Tricks** from night 3, one of each per night: cotton wool makes it sound soft, lemon takes the smell away, the music box puts it to sleep.
+- **Special rounds:** it pours (no smells), lights out (no faces), hiccups (everybody twitches), sharp noses (two free looks). From night 2 one fish costs double each round.
+- **Every place has its own rule:** on the river everybody hears what anybody finds out. The catfish frowns when he smells a lie, and he's right three times out of four. At the end he swallows the worst liar, who loses a third of his coins.
+- **The cats** all lie, judge and give themselves away differently (`fishy/rules/cats.js`). Tap a cat to see what you know about him so far.
+- **Medals** for every night: won, never caught, 80 coins.
+- **Friends:** up to three on their own screens, a cat takes every empty seat. Red is the cream cat, green the grey one, blue the ginger one.

@@ -9,16 +9,16 @@ const locals = [
     { name: 'ginger', lie: .65, fit: .45, nerve: .8, jumpy: .12, wit: .45, trust: .35, nose: SOUND },
     { name: 'black', lie: .35, fit: .7, nerve: .5, jumpy: .05, wit: .7, trust: -.3, nose: LIFE }
   ], [
-    { name: 'tabby', lie: .5, fit: .6, nerve: .8, jumpy: .25, wit: .5, trust: .4, nose: LIFE },
-    { name: 'white', lie: .7, fit: .75, nerve: .55, jumpy: .2, wit: .6, trust: .2, nose: SMELL },
-    { name: 'lady', lie: .45, fit: .9, nerve: .4, jumpy: .15, wit: .8, trust: -.1, nose: SOUND }
+    { name: 'tabby', lie: .5, fit: .6, nerve: .92, jumpy: .2, wit: .5, trust: .4, nose: LIFE },
+    { name: 'white', lie: .65, fit: .75, nerve: .72, jumpy: .15, wit: .6, trust: .2, nose: SMELL },
+    { name: 'lady', lie: .45, fit: .85, nerve: .6, jumpy: .1, wit: .8, trust: -.1, nose: SOUND }
   ], [
-    { name: 'white kitten', lie: .5, fit: .7, nerve: .7, jumpy: .45, wit: .6, trust: .3, nose: SOUND },
-    { name: 'sailor', lie: .7, fit: .85, nerve: .45, jumpy: .15, wit: .75, trust: 0, nose: SMELL },
-    { name: 'siamese', lie: .6, fit: 1, nerve: .28, jumpy: .2, wit: .92, trust: -.15, nose: LIFE }
+    { name: 'tiny', lie: .5, fit: .7, nerve: .9, jumpy: .3, wit: .6, trust: .3, nose: SOUND },
+    { name: 'sailor', lie: .65, fit: .8, nerve: .66, jumpy: .12, wit: .75, trust: 0, nose: SMELL },
+    { name: 'siamese', lie: .55, fit: .95, nerve: .45, jumpy: .15, wit: .92, trust: -.15, nose: LIFE }
   ]
 ]
 const localAt = (s, id) => locals[s.place][(id + 2) % 3]
 // Nobody's at his best on the first nights, and they go easy on somebody who
 // has just lost.
-const sharpness = s => Math.min(1, .3 + .1 * (s.night - 1)) * (1 - .45 * s.ease)
+const sharpness = s => Math.min(1, .3 + .065 * (s.night - 1)) * (1 - .45 * s.ease)
