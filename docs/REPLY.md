@@ -1,3 +1,3 @@
 # Job 41 in progress
 
-The left glance keeps both eye sockets and moves the pupils with their reflections. The right glance and village follow.
+The base fish and all five faces are in. Both glances change only pixels within the eyes. The village comes next.
