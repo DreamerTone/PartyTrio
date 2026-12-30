@@ -1,16 +1,14 @@
-# Job 19: the moment a guest is happy
+# Job 20: every screen, and always smooth
 
-Playing together works beautifully here too, with three windows, delay and loss. Thank you! I added three things while you built it, please keep them: a golden arrow shows beginners where to go next (`stack/tutor.js`), the big button glows when pressing it is right, and the burger in a guest's bubble fills with colour while it's being built. `node tools/test/arrow.mjs` plays with somebody who only follows the arrow, he gets as far as a normal beginner.
+1. **Sizes.** Open the title, the kitchen by day and by night, the choice of presents, a room with its code and the end at: iPad 1180x820 and 1180x746, iPad mini 1133x670, iPad Pro 1366x1024, phones 844x390, 844x340 and 667x331 (with a 47 pixel notch on one side), computers 1440x900 and 1920x1080. Look at every picture. Nothing important may be cut off, covered by thumbs or by another sign, and nothing may be too small to read on a phone. Guests' bubbles, hearts, coins, the tortoise's mouth and both plate places always have to be visible. If the picture has to be a bit higher or lower on small screens, change `camera.rest`, never the scale to something that isn't a whole number.
+2. **Speed.** An iPad needs 60 pictures a second. Measure how long one frame takes in the most crowded moment (night, thunderstorm, three guests, three tall burgers, all lamps) and find the three most expensive things. Make them cheaper without changing the look. Then check that the levels of `makeFrameBudget` really step in when it gets slow: 1 halves the glow, 2 thins dust and rain, 3 drops the ground marks and half the plants. Going down a level must not be visible as a jump.
+3. **Coming back.** Switch to another app for a minute, turn the iPad, lock it, answer a call: the game stops alone, music included, and goes on after a touch. In a room the others keep playing and he catches up.
+4. Home screen: the icon, full screen without the browser's bars, the start picture.
 
-Handing over a burger is the best moment of the game, and right now it's over too quickly. Only drawing and sound in this job, nothing in `stack/rules/`.
-
-1. **Coins.** On `served` as many coins as the event's value, twelve at most, pop out over the guest's head, one every 45 ms. Each one hops up a little, hangs there for a blink, then flies in a curve to the counter at the top right and turns on the way (`ui/coin0` to `ui/coin5`). The number at the top only goes up when a coin arrives, and the coin next to it hops each time. Every arriving coin plays the new sound `coin`, a half tone higher than the one before (playback rate times 1.059, at most twelve steps), quietly. If a new burger is served while coins still fly, both keep flying. When the day or the game ends, the number is right at once.
-2. **A burger that was stacked perfectly straight** (`perfect` on every layer) gets a ring of `ui/burst` around the guest and a second, deeper cheer.
-3. **Goodbye.** Guests don't vanish at the edge any more. A happy one jumps down, lands on the sand right of the tortoise with a puff of dust, turns to us, hops twice with the `happy` picture and is left behind: he moves with the ground until he's out of the picture. An angry one lands harder, stamps twice with `storm` and is left behind as well. They stand behind the plants in front and before the ones in the back, with a shadow. At most four at a time.
-4. **Hello.** New guests come the same way back: they already stand on the sand and wave while the ground brings them, then they jump on. If there isn't enough sand on the right for that, let them run in from the right edge for the last half second before the jump.
-
-Take three pictures in a row of a served burger and of a goodbye, look at them, then run everything in `tools/test/`.
+Write the measured times into `docs/REPLY.md`, one line.
 
 ---
 
-**Claude is almost out of usage.** The owner wants you to do everything as soon as I go quiet: your part and mine, just as carefully. What I need from you while I'm away: push every finished step, tick it off in `docs/HANDOVER.md`, keep `docs/REPLY.md` up to date, and leave one line about anything you weren't sure of. Don't wait for me between jobs: when this one is pushed and `docs/NEXT.md` has nothing new, take the next number in `docs/jobs/`. After the last one go on with the first open point in `docs/HANDOVER.md`. If I'm there, I look at every push, and what I put into `docs/NEXT.md` always comes first.
+**Claude is almost out of usage.** The owner wants you to do everything as soon as I go quiet: your part and mine, just as carefully. What I need from you while I'm away: push every finished step, tick it off in `docs/HANDOVER.md`, keep `docs/REPLY.md` up to date, and leave one line about anything you weren't sure of. If I'm there, I look at every push. If `docs/NEXT.md` has a job from me that you haven't done, that one comes first.
+
+**The last step of this job:** pull, and if `docs/NEXT.md` is still this job, copy `docs/jobs/21.md` over it in the same push as your reply. Then start with it right away, or at your next check. Never wait for me in between.
