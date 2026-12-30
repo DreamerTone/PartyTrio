@@ -100,17 +100,17 @@
   <script type="module">
 const artFolder = "../fishy/"
 
-const shaders = {"blur.frag":"#version 300 es\nprecision highp float;\nuniform sampler2D scene;\nuniform vec2 way;\nin vec2 at;\nout vec4 color;\nvoid main() {\n  vec2 p = vec2(at.x, 1. - at.y);\n  vec3 c = texture(scene, p).rgb * .227;\n  c += (texture(scene, p + way * 1.385).rgb + texture(scene, p - way * 1.385).rgb) * .316;\n  c += (texture(scene, p + way * 3.231).rgb + texture(scene, p - way * 3.231).rgb) * .0703;\n  color = vec4(c, 1);\n}\n","bright.frag":"#version 300 es\nprecision highp float;\nuniform sampler2D scene;\nin vec2 at;\nout vec4 color;\nvoid main() {\n  vec4 c = texture(scene, vec2(at.x, 1. - at.y));\n  color = vec4(c.rgb * c.a, 1);\n}\n","full.vert":"#version 300 es\nlayout(location=0) in vec2 corner;\nout vec2 at;\nvoid main() {\n  at = corner;\n  gl_Position = vec4(corner.x * 2. - 1., 1. - corner.y * 2., 0, 1);\n}\n","last.frag":"#version 300 es\nprecision highp float;\nuniform sampler2D scene, near, far, pane;\nuniform vec2 art, size;\nuniform vec4 lens, focus, flash;\nuniform float bloom;\nin vec2 at;\nout vec4 color;\n// Big pixels with clean edges at any size: only the last sliver is blended.\nvec4 crisp(sampler2D from, vec2 p, vec2 zoom) {\n  vec2 q = p * art, i = floor(q), f = q - i - .5, r = .5 - .5 / zoom;\n  return textureLod(from, (i + (f - clamp(f, -r, r)) * zoom + .5) / art, 0.);\n}\nvoid main() {\n  vec2 zoom = size / art, p = lens.xy + at * lens.zw, q = vec2(p.x, 1. - p.y);\n  vec3 c = crisp(scene, q, max(vec2(1.), zoom / lens.zw)).rgb;\n  vec2 away = (at - focus.xy) * vec2(size.x / size.y, 1.);\n  c *= 1. - focus.w * smoothstep(focus.z, focus.z * 2.4, length(away));\n  vec3 glow = (texture(near, q).rgb * .25 + texture(far, q).rgb * .55) * bloom;\n  c += min(glow, (1. - c) * .65);\n  vec2 v = at - .5;\n  c *= 1. - .5 * smoothstep(.25, .95, dot(v, v) * 1.9);\n  c = mix(c, flash.rgb, flash.a);\n  vec4 sign = crisp(pane, vec2(at.x, 1. - at.y), max(vec2(1.), zoom));\n  color = vec4(c * (1. - sign.a) + sign.rgb, 1);\n}\n","light.frag":"#version 300 es\nprecision highp float;\n// How the light differs from the painting, in a tiny picture because light is\n// soft. The painting shows every lamp burning quietly: then nothing changes.\nuniform vec4 view;\nuniform float time;\nuniform int count, also;\nuniform vec4 lamps[24], glow[24]; // x, y, reach squared, strength; colour, how it burns now\nuniform vec4 more[12], tone[12];  // lights that aren't in the painting\nuniform vec3 ambient;\nuniform vec4 bolt;\nin vec2 at;\nlayout(location=0) out vec4 times; // what the painting is multiplied with\nlayout(location=1) out vec4 way;   // where the light comes from, and how much of that is new\nlayout(location=2) out vec4 shine; // the lamps' own light\nfloat hash(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }\nfloat cloud(vec2 p) {\n  vec2 i = floor(p), f = p - i;\n  f *= f * (3. - 2. * f);\n  return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y);\n}\nvoid main() {\n  vec2 p = view.xy + at * view.zw, was = vec2(0.), is = vec2(0.);\n  vec3 a = vec3(1.), b = ambient, c = vec3(0.);\n  for (int i = 0; i < count; i++) {\n    vec2 d = lamps[i].xy - p;\n    float r = dot(d, d), w = 1. + r / lamps[i].z;\n    w = lamps[i].w / (w * w);\n    vec3 l = glow[i].rgb * w;\n    d *= w * inversesqrt(r + 2500.);\n    a += l;\n    was += d;\n    b += l * glow[i].a;\n    c += l * glow[i].a;\n    is += d * glow[i].a;\n  }\n  for (int i = 0; i < also; i++) {\n    vec2 d = more[i].xy - p;\n    float r = dot(d, d), w = 1. + r / more[i].z;\n    w = more[i].w / (w * w);\n    b += tone[i].rgb * w;\n    c += tone[i].rgb * w;\n    is += d * w * inversesqrt(r + 900.);\n  }\n  b += bolt.rgb * bolt.a;\n  c += bolt.rgb * bolt.a * .5;\n  is += vec2(-1., -1.8) * bolt.a;\n  // The mist changes slowly over hundreds of pixels. Carry its density\n  // in spare alpha and let the painting clip it against full detail depth.\n  vec2 m = p * vec2(.0036, .0085) + vec2(-time * .045, time * .006);\n  float fog = .62 * cloud(m) + .38 * cloud(m * 2.3 + 7.);\n  times = vec4(sqrt(min(b / a, 4.) * .25), smoothstep(.34, .86, fog));\n  way = vec4(is / (1. + length(is)) * .5 + .5, clamp((is - was) / (1. + length(was)) * .5, -1., 1.) * .5 + .5);\n  shine = vec4(min(c * .25, 1.), 1.);\n}\n","plate.frag":"#version 300 es\nprecision highp float;\n// The painting behind the cats. A second small picture says what moves in it:\n// red sways, green is the rhythm, blue is water and wet stone, alpha is light.\n// A third one says how far away everything is: 1 is right in front of us.\nuniform sampler2D plate, other, life, depth, times, way, shine;\nuniform vec4 view;\nuniform vec3 haze;\nuniform vec2 cam;\nuniform float time, rain, change, wind, breath, mist;\nin vec2 at;\nout vec4 color;\nconst vec2 size = vec2(1536., 1024.);\nfloat hash(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }\n\nvoid main() {\n  vec2 p = view.xy + at * view.zw, from = p, uv = vec2(at.x, 1. - at.y);\n  // The cats stay where they are. What's behind them slides one way when we\n  // sway, what's in front of them the other way.\n  float z = texture(depth, p / size).r;\n  p -= cam * (z - .76);\n  z = texture(depth, p / size).r;\n  p = from - cam * (z - .76);\n  // Beyond the edges of the painting it goes on as in a mirror, only darker.\n  float out_ = max(0., max(-from.x, from.x - size.x));\n  p.x = p.x < 0. ? -p.x : p.x > size.x ? 2. * size.x - p.x : p.x;\n  p.y = clamp(p.y, .5, size.y - .5);\n  vec4 l = texture(life, p / size);\n  float beat = l.g * 25.13;\n  vec2 d = vec2(l.r * (9. + 16. * wind) * sin(time * 1.25 + beat) + l.r * 9. * wind, l.r * 2. * sin(time * 2.1 + beat));\n  float row = floor(p.y / 3.);\n  // Water shimmers in rows. Above it, whatever is on the big fish's back goes up and down with him.\n  if (breath > 0. && p.y < 492.) d.y += l.b * 4. * sin(time * .9);\n  else d.x += l.b * 3.4 * (sin(row * .83 + time * 2.3) + .8 * sin(row * .31 - time * 1.6));\n  vec2 q = (p + floor(d + .5)) / size;\n  vec3 c = texture(plate, q).rgb;\n  if (change > 0.) c = mix(c, texture(other, q).rgb, change);\n  vec4 light = texture(times, uv);\n  vec3 k = light.rgb, lamp = texture(shine, uv).rgb * 4.;\n  k *= k * 4.;\n  // Whatever stands out has an edge, and the edge that faces a light catches it.\n  vec2 e = vec2(texture(depth, (p + vec2(3., 0.)) / size).r - texture(depth, (p - vec2(3., 0.)) / size).r, texture(depth, (p + vec2(0., 3.)) / size).r - texture(depth, (p - vec2(0., 3.)) / size).r) * -5.;\n  e /= max(1., length(e));\n  vec4 now = texture(way, uv) * 2. - 1.;\n  float grey = dot(c, vec3(.3, .55, .15)), facing = max(0., dot(e, now.xy));\n  k *= clamp(1. + 2.4 * dot(e, now.zw), .4, 2.);\n  vec3 lit = c * k + lamp * (.04 + .4 * grey) * facing * facing * .5;\n  c = lit - max(lit - c, 0.) * c;\n  // Mist hangs in the distance, and the lamps shine into it.\n  float thick = light.a * mist * smoothstep(.2, .8, 1. - z);\n  c = mix(c, haze * k + lamp * .07, thick);\n  // Rain falls in three depths. Whatever stands nearer than a drop hides it.\n  if (rain > 0.) for (float i = 0.; i < 3.; i++) {\n    float deep = .3 + .19 * i, open = smoothstep(-.04, .04, deep - z);\n    if (open <= 0.) continue;\n    float wide = 2. + i, column = floor((from.x + from.y * (.03 + .16 * wind)) / wide), h = hash(vec2(column, i * 7.3));\n    float y = from.y / (110. + 100. * i) - time * (3. + .9 * i + h) + h * 19.;\n    float drop = step(fract(y), .13 + .1 * h) * step(hash(vec2(column, floor(y) + i * 31.)), .10 * rain);\n    c += drop * open * (vec3(.42, .5, .6) * k + lamp * .34) * (.26 + .15 * i);\n  }\n  c *= 1. - .55 * smoothstep(0., 210., out_);\n  // Lamps and their mirror images say in alpha how much they glow.\n  color = vec4(c, l.a);\n}\n","sprite.frag":"#version 300 es\nprecision highp float;\nuniform sampler2D sheet, relief, times, way, shine;\nuniform vec2 size;\nin vec2 uv;\nflat in vec4 vTint, vWash, vAxes;\nflat in float vLit;\nout vec4 color;\nvoid main() {\n  vec4 c = texture(sheet, uv);\n  c.rgb *= vTint.rgb;\n  // Whatever stands in the world gets the light of the place it's at. Two\n  // hundredths more than one: metal, the lamps slide over it.\n  // Sheets are premultiplied. No light can survive in a transparent margin.\n  if (vLit > 0. && c.a > 0.) {\n    vec2 q = gl_FragCoord.xy / size, n = textureLod(relief, uv, 0.).rg * 2. - 1.;\n    vec3 k = textureLod(times, q, 0.).rgb, lamp = textureLod(shine, q, 0.).rgb * 4.;\n    vec4 from = textureLod(way, q, 0.) * 2. - 1.;\n    k *= k * 4.;\n    n = n.x * vAxes.xy + n.y * vAxes.zw;\n    // More light from the left lights the left cheek. A lamp that's gone leaves it dark.\n    k *= clamp(1. + 3. * dot(n, from.zw), .15, 2.2);\n    float grey = dot(c.rgb, vec3(.3, .55, .15)), slope = length(n), strong = length(from.xy);\n    vec3 was = c.rgb;\n    c.rgb *= k;\n    // An edge that faces a light catches it.\n    float facing = max(0., dot(n, from.xy)) / max(.001, strong * slope);\n    c.rgb += lamp * (.12 * c.a + .5 * grey) * smoothstep(.62, .96, slope) * facing * facing * strong * .42;\n    if (vLit > 1.) {\n      vec2 e = n - from.xy / max(.001, strong) * .5;\n      c.rgb += lamp * c.a * (vLit - 1.) * exp(-dot(e, e) * 24.) * .2;\n    }\n    // Whatever gets brighter keeps its drawing instead of turning white.\n    c.rgb -= max(c.rgb - was, 0.) * (was / max(c.a, .001));\n    // Leave some of the painted contrast even at the peak of a flash.\n    c.rgb = min(c.rgb, mix(was, vec3(c.a), .68));\n  }\n  // Two more in the last number means: only add light.\n  float add = step(1.5, vWash.a), k = vWash.a - 2. * add;\n  c.rgb = mix(c.rgb, vWash.rgb * c.a, k);\n  c *= vTint.a;\n  color = vec4(c.rgb, c.a * (1. - add));\n}\n","sprite.vert":"#version 300 es\nprecision highp float;\nuniform vec4 view;\nlayout(location=0) in vec2 corner;\nlayout(location=1) in vec4 turn;\nlayout(location=2) in vec4 place;\nlayout(location=3) in vec4 source;\nlayout(location=4) in vec4 tint;\nlayout(location=5) in vec4 wash;\nout vec2 uv;\nflat out vec4 vTint, vWash, vAxes;\nflat out float vLit;\nvoid main() {\n  vec2 p = mat2(turn.xy, turn.zw) * corner + place.xy;\n  uv = source.xy + corner * source.zw;\n  vTint = vec4(tint.rgb, place.z);\n  vWash = vec4(wash.rgb, wash.a + 2. * place.w);\n  vLit = tint.a;\n  vAxes = vec4(turn.xy / max(.001, length(turn.xy)), turn.zw / max(.001, length(turn.zw)));\n  vec2 q = (p - view.xy) / view.zw * 2. - 1.;\n  gl_Position = vec4(q.x, -q.y, 0, 1);\n}\n"}
+const shaders = {"blur.frag":"#version 300 es\nprecision highp float;\nuniform sampler2D scene;\nuniform vec2 way;\nin vec2 at;\nout vec4 color;\nvoid main() {\n  vec2 p = vec2(at.x, 1. - at.y);\n  vec3 c = texture(scene, p).rgb * .227;\n  c += (texture(scene, p + way * 1.385).rgb + texture(scene, p - way * 1.385).rgb) * .316;\n  c += (texture(scene, p + way * 3.231).rgb + texture(scene, p - way * 3.231).rgb) * .0703;\n  color = vec4(c, 1);\n}\n","bright.frag":"#version 300 es\nprecision highp float;\nuniform sampler2D scene;\nin vec2 at;\nout vec4 color;\nvoid main() { color = vec4(texture(scene, vec2(at.x, 1. - at.y)).rgb, 1); }\n","full.vert":"#version 300 es\nlayout(location=0) in vec2 corner;\nout vec2 at;\nvoid main() {\n  at = corner;\n  gl_Position = vec4(corner.x * 2. - 1., 1. - corner.y * 2., 0, 1);\n}\n","last.frag":"#version 300 es\nprecision highp float;\nuniform sampler2D scene, near, far, pane;\nuniform vec2 art, size;\nuniform vec4 lens, focus, flash;\nuniform float bloom;\nin vec2 at;\nout vec4 color;\n// Big pixels with clean edges at any size: only the last sliver is blended.\nvec4 crisp(sampler2D from, vec2 p, vec2 zoom) {\n  vec2 q = p * art, i = floor(q), f = q - i - .5, r = .5 - .5 / zoom;\n  return textureLod(from, (i + (f - clamp(f, -r, r)) * zoom + .5) / art, 0.);\n}\nvoid main() {\n  vec2 zoom = size / art, p = lens.xy + at * lens.zw, q = vec2(p.x, 1. - p.y);\n  vec3 c = crisp(scene, q, max(vec2(1.), zoom / lens.zw)).rgb;\n  vec2 away = (at - focus.xy) * vec2(size.x / size.y, 1.);\n  c *= 1. - focus.w * smoothstep(focus.z, focus.z * 2.4, length(away));\n  vec3 glow = (texture(near, q).rgb * .25 + texture(far, q).rgb * .55) * bloom;\n  c += min(glow, (1. - c) * .65);\n  vec2 v = at - .5;\n  c *= 1. - .5 * smoothstep(.25, .95, dot(v, v) * 1.9);\n  c = mix(c, flash.rgb, flash.a);\n  vec4 sign = crisp(pane, vec2(at.x, 1. - at.y), max(vec2(1.), zoom));\n  color = vec4(c * (1. - sign.a) + sign.rgb, 1);\n}\n","light.frag":"#version 300 es\nprecision highp float;\n// All the light at every spot, in a tiny picture because light is soft: how\n// much and which colour, and where most of it comes from.\nuniform vec4 view;\nuniform int count;\nuniform vec4 lamps[24], glow[24]; // x, y, reach squared, strength; colour\nuniform vec4 bolt;\nin vec2 at;\nlayout(location=0) out vec4 times;\nlayout(location=1) out vec4 way;\nvoid main() {\n  vec2 p = view.xy + at * view.zw, from = vec2(0.);\n  vec3 c = vec3(0.);\n  for (int i = 0; i < count; i++) {\n    vec2 d = lamps[i].xy - p;\n    float r = dot(d, d), w = 1. + r / lamps[i].z;\n    w = lamps[i].w / (w * w);\n    c += glow[i].rgb * w;\n    from += d * w * inversesqrt(r + 1600.);\n  }\n  c += bolt.rgb * bolt.a;\n  from += vec2(-.8, -1.6) * bolt.a;\n  times = vec4(sqrt(min(c, 4.) * .25), 1.);\n  way = vec4(from / (1. + length(from)) * .5 + .5, 0., 1.);\n}\n","plate.frag":"#version 300 es\nprecision highp float;\n// The painting behind the cats. A second small picture says what moves in it:\n// red sways, green is the rhythm, blue is water and wet stone, alpha is light.\n// A third one says how far away everything is: 1 is right in front of us.\nuniform sampler2D plate, other, life, depth, times, way, shine;\nuniform vec4 view;\nuniform vec3 haze;\nuniform vec2 cam;\nuniform float time, rain, change, wind, breath, mist;\nin vec2 at;\nout vec4 color;\nconst vec2 size = vec2(1536., 1024.);\nfloat hash(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }\n\nvoid main() {\n  vec2 p = view.xy + at * view.zw, from = p, uv = vec2(at.x, 1. - at.y);\n  // The cats stay where they are. What's behind them slides one way when we\n  // sway, what's in front of them the other way.\n  float z = texture(depth, p / size).r;\n  p -= cam * (z - .76);\n  z = texture(depth, p / size).r;\n  p = from - cam * (z - .76);\n  // Beyond the edges of the painting it goes on as in a mirror, only darker.\n  float out_ = max(0., max(-from.x, from.x - size.x));\n  p.x = p.x < 0. ? -p.x : p.x > size.x ? 2. * size.x - p.x : p.x;\n  p.y = clamp(p.y, .5, size.y - .5);\n  vec4 l = texture(life, p / size);\n  float beat = l.g * 25.13;\n  vec2 d = vec2(l.r * (9. + 16. * wind) * sin(time * 1.25 + beat) + l.r * 9. * wind, l.r * 2. * sin(time * 2.1 + beat));\n  float row = floor(p.y / 3.);\n  // Water shimmers in rows. Above it, whatever is on the big fish's back goes up and down with him.\n  if (breath > 0. && p.y < 492.) d.y += l.b * 4. * sin(time * .9);\n  else d.x += l.b * 3.4 * (sin(row * .83 + time * 2.3) + .8 * sin(row * .31 - time * 1.6));\n  vec2 q = (p + floor(d + .5)) / size;\n  vec3 c = texture(plate, q).rgb;\n  if (change > 0.) c = mix(c, texture(other, q).rgb, change);\n  vec4 light = texture(times, uv);\n  vec3 k = light.rgb, lamp = texture(shine, uv).rgb * 4.;\n  k *= k * 4.;\n  // Whatever stands out has an edge, and the edge that faces a light catches it.\n  vec2 e = vec2(texture(depth, (p + vec2(3., 0.)) / size).r - texture(depth, (p - vec2(3., 0.)) / size).r, texture(depth, (p + vec2(0., 3.)) / size).r - texture(depth, (p - vec2(0., 3.)) / size).r) * -5.;\n  e /= max(1., length(e));\n  vec4 now = texture(way, uv) * 2. - 1.;\n  float grey = dot(c, vec3(.3, .55, .15)), facing = max(0., dot(e, now.xy));\n  k *= clamp(1. + 2.4 * dot(e, now.zw), .4, 2.);\n  vec3 lit = c * k + lamp * (.04 + .4 * grey) * facing * facing * .5;\n  c = lit - max(lit - c, 0.) * c;\n  // Mist hangs in the distance, and the lamps shine into it.\n  float thick = light.a * mist * smoothstep(.2, .8, 1. - z);\n  c = mix(c, haze * k + lamp * .07, thick);\n  // Rain falls in three depths. Whatever stands nearer than a drop hides it.\n  if (rain > 0.) for (float i = 0.; i < 3.; i++) {\n    float deep = .3 + .19 * i, open = smoothstep(-.04, .04, deep - z);\n    if (open <= 0.) continue;\n    float wide = 2. + i, column = floor((from.x + from.y * (.03 + .16 * wind)) / wide), h = hash(vec2(column, i * 7.3));\n    float y = from.y / (110. + 100. * i) - time * (3. + .9 * i + h) + h * 19.;\n    float drop = step(fract(y), .13 + .1 * h) * step(hash(vec2(column, floor(y) + i * 31.)), .10 * rain);\n    c += drop * open * (vec3(.42, .5, .6) * k + lamp * .34) * (.26 + .15 * i);\n  }\n  c *= 1. - .55 * smoothstep(0., 210., out_);\n  // Lamps and their mirror images say in alpha how much they glow.\n  color = vec4(c, l.a);\n}\n","sky.frag":"#version 300 es\nprecision highp float;\n// A quiet sky in flat bands. Below the line it goes on as the bank's darkness.\nuniform vec4 view, moon; // moon: x, y, radius, strength\nuniform vec3 sky[4], bright;\nuniform float time, line, stars, flash, streaks;\nin vec2 at;\nlayout(location=0) out vec4 color;\nlayout(location=1) out vec4 gleam;\nconst int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);\nfloat hash(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }\nfloat wave(float x, float row) { float i = floor(x), f = x - i; f *= f * (3. - 2. * f); return mix(hash(vec2(i, row)), hash(vec2(i + 1., row)), f); }\nvoid main() {\n  vec2 p = view.xy + at * view.zw, g = floor(p / 2.5);\n  ivec2 b = ivec2(gl_FragCoord.xy) & 3;\n  float grain = (float(dots[b.x + 4 * b.y]) + .5) / 16.;\n  float s = clamp(p.y / line, 0., .999) * 3., i = floor(s);\n  float t = floor((s - i) * 4. + mix(.5, grain, .55)) / 4.;\n  vec3 c = mix(sky[int(i)], sky[int(i) + 1], t);\n  // Long thin clouds, each a few rows high, drifting by.\n  float row = floor(g.y / 5.);\n  float cloud = wave(p.x * .0032 + time * .006 * (1. + .6 * hash(vec2(row, 3.))) + row * 7.7, row);\n  c = mix(c, c * 1.16 + .015, step(.66, cloud) * streaks);\n  if (stars > 0.) {\n    float h = hash(g);\n    if (h > .9978) c += (.25 + .55 * hash(g + 5.)) * (.7 + .3 * sin(time * 1.7 + h * 900.)) * stars * smoothstep(line * .9, line * .2, p.y);\n  }\n  float glow = 0.;\n  if (moon.w > 0.) {\n    float r = length(floor((p - moon.xy) / 2.5) + .5) * 2.5 / moon.z;\n    c = mix(c, bright, (r < 1.18 ? .30 : r < 1.42 ? .17 : r < 1.8 ? .08 : 0.) * moon.w);\n    glow = .35 * moon.w * step(r, 1.);\n  }\n  c = mix(c, vec3(.72, .84, 1.), flash);\n  color = vec4(c, 1.);\n  gleam = vec4(c * glow, 1.);\n}\n","sprite.frag":"#version 300 es\nprecision highp float;\nuniform sampler2D sheet, relief, times, way;\nuniform vec2 size;\nuniform vec3 before, behind; // how dark it is where no lamp reaches: at our table, and out there\nuniform float time;\nin vec2 uv;\nflat in vec4 vTint, vWash, vAxes;\nflat in float vLit;\nlayout(location=0) out vec4 color;\nlayout(location=1) out vec4 gleam;\nconst int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);\n// What shines by itself: warm and bright, like a lamp or a lit window.\nfloat shining(vec3 c) { return smoothstep(.72, .96, c.r) * smoothstep(1.12, 1.45, c.r / max(c.b, .01)); }\nvoid main() {\n  ivec2 b = ivec2(gl_FragCoord.xy) & 3;\n  float grain = (float(dots[b.x + 4 * b.y]) + .5) / 16.;\n  vec2 from = uv;\n  // Three and more: the mirror image of something that swims.\n  if (vLit >= 3.) {\n    float row = floor(gl_FragCoord.y * .5);\n    from.x += floor(1.6 * sin(row * 1.7 + time * 2.4) + .5) / float(textureSize(sheet, 0).x);\n    if (fract(sin(row * 12.9 + floor(time * 3.)) * 43758.5) > .72) discard;\n  }\n  vec4 c = texture(sheet, from);\n  c.rgb *= vTint.rgb;\n  bool lamp = vLit > .7 && vLit < .8, back = vLit > 0. && vLit < .7 || vLit >= 3.;\n  vec3 more = vec3(0.);\n  if (vLit > 0. && c.a > 0. && !lamp) {\n    vec2 q = gl_FragCoord.xy / size;\n    vec3 l = textureLod(times, q, 0.).rgb;\n    vec2 d = textureLod(way, q, 0.).rg * 2. - 1.;\n    l *= l * 4.;\n    vec3 k;\n    if (back) k = mix(behind + l * .6, vec3(1.), .8 * shining(c.rgb));\n    else {\n      vec2 n = textureLod(relief, uv, 0.).rg * 2. - 1.;\n      n = n.x * vAxes.xy + n.y * vAxes.zw;\n      float strong = length(d), slope = length(n), facing = dot(n, d) / max(.001, strong);\n      k = before + l * (1. + .95 * facing);\n      // Five or six steps of light, like shading done by hand.\n      float m = max(k.r, max(k.g, k.b));\n      k *= (floor(m * 7. + mix(.5, grain, .8)) + .15) / 7. / max(m, .001);\n      float grey = dot(c.rgb, vec3(.3, .55, .15)), edge = max(0., facing) / max(.001, slope);\n      more = l * (.08 * c.a + .5 * grey) * step(.72, slope) * step(.62, edge) * strong * .5;\n      // Metal: the lamps slide over it.\n      if (vLit > 1.) {\n        vec2 e = n - d / max(.001, strong) * .5;\n        more += l * c.a * (vLit - 1.) * step(dot(e, e), .035) * .42;\n      }\n    }\n    vec3 was = c.rgb;\n    c.rgb *= k;\n    c.rgb -= max(c.rgb - was, 0.) * (was / max(c.a, .001)) * .8;\n    c.rgb = min(c.rgb + more, c.a);\n  }\n  float bright = lamp ? smoothstep(.55, .9, max(c.r, c.g)) : back ? shining(c.rgb) * .55 : 0.;\n  // Two more in the last number means: only add light.\n  float add = step(1.5, vWash.a), k = vWash.a - 2. * add;\n  c.rgb = mix(c.rgb, vWash.rgb * c.a, k);\n  c *= vTint.a;\n  color = vec4(c.rgb, c.a * (1. - add));\n  gleam = vec4(c.rgb * bright, c.a * (1. - add));\n}\n","sprite.vert":"#version 300 es\nprecision highp float;\nuniform vec4 view;\nlayout(location=0) in vec2 corner;\nlayout(location=1) in vec4 turn;\nlayout(location=2) in vec4 place;\nlayout(location=3) in vec4 source;\nlayout(location=4) in vec4 tint;\nlayout(location=5) in vec4 wash;\nout vec2 uv;\nflat out vec4 vTint, vWash, vAxes;\nflat out float vLit;\nvoid main() {\n  vec2 p = mat2(turn.xy, turn.zw) * corner + place.xy;\n  uv = source.xy + corner * source.zw;\n  vTint = vec4(tint.rgb, place.z);\n  vWash = vec4(wash.rgb, wash.a + 2. * place.w);\n  vLit = tint.a;\n  vAxes = vec4(turn.xy / max(.001, length(turn.xy)), turn.zw / max(.001, length(turn.zw)));\n  vec2 q = (p - view.xy) / view.zw * 2. - 1.;\n  gl_Position = vec4(q.x, -q.y, 0, 1);\n}\n","water.frag":"#version 300 es\nprecision highp float;\n// The water is a mirror: everything above the line lies in it upside down,\n// cut into dashes that never stand still. Lamps draw long bright streaks.\nuniform sampler2D mirror;\nuniform vec4 view;\nuniform vec3 deep[3];\nuniform float time, line, low, rough, calm, wake;\nin vec2 at;\nlayout(location=0) out vec4 color;\nlayout(location=1) out vec4 gleam;\n// What shines by itself: warm and bright, like a lamp or a lit window.\nfloat shining(vec3 c) { return smoothstep(.72, .96, c.r) * smoothstep(1.12, 1.45, c.r / max(c.b, .01)); }\nfloat hash(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }\nfloat wave(float x, float row) { float i = floor(x), f = x - i; f *= f * (3. - 2. * f); return mix(hash(vec2(i, row)), hash(vec2(i + 1., row)), f); }\nvec4 above(vec2 p) {\n  p = (p - view.xy) / view.zw;\n  vec3 c = textureLod(mirror, vec2(p.x, 1. - p.y), 0.).rgb;\n  return vec4(c, shining(c));\n}\nvoid main() {\n  vec2 p = view.xy + at * view.zw;\n  if (p.y < line) discard;\n  float t = (p.y - line) / (low - line), row = floor((p.y - line) / 2.5), s = clamp(t, 0., .999) * 2.;\n  vec3 c = mix(deep[int(s)], deep[int(s) + 1], floor(fract(s) * 4.) / 4.);\n  // Swell: broad lighter and darker dashes.\n  float drift = time * (.10 + .12 * t) + wake * .0016;\n  float dash = wave(p.x * mix(.016, .007, t) + drift, floor(row * mix(1., .5, t)) + floor(time * 1.6 + row * .37) * 17.);\n  c *= 1. + .13 * step(.72, dash) - .10 * step(dash, .22);\n  // Two rows wide steps, so the picture breaks into bands instead of blurring.\n  float two = floor(row * .5), push = (sin(two * 1.9 + time * 2.3) * .6 + sin(two * .61 - time * 1.4) * .5) * (1.2 + 9. * t) * (1. + 1.4 * rough);\n  vec2 q = vec2(p.x + floor(push + .5) * 2.5, line - (p.y - line) * mix(1.02, .92, t) - 3.);\n  vec4 m = above(q), a = above(q - vec2(0., 14. + 30. * t)), b = above(q + vec2(0., 12. + 22. * t));\n  // Bright things stretch: a lamp becomes a long streak.\n  vec3 l = max(m.rgb, max(a.rgb, b.rgb) * vec3(.92, .84, .78));\n  float shine = max(max(m.a, a.a), b.a), high = max(l.r, max(l.g, l.b));\n  float broken = step(hash(vec2(two, floor(time * 3. + two * .7))), .82 - .42 * t);\n  float k = mix(.22 * calm, .85, smoothstep(.42, .78, high + .5 * shine)) * broken;\n  c = mix(c, mix(m.rgb, l, smoothstep(.4, .7, high)), k * (1. - .35 * t));\n  color = vec4(c, 1.);\n  gleam = vec4(c * shine * k * .5, 1.);\n}\n"}
 
 const placeArt = {alley: {"sheets":2,"pieces":{"black/blink":[[0,507,761,168,178,1,1055.0,310.0,420.0,445.0]],"black/calm":[[0,338,761,168,178,1,1055.0,310.0,420.0,445.0]],"black/cats":[[0,0,576,167,184,1,1055.0,295.0,417.5,460.0]],"black/caught":[[1,0,0,167,158,1,1055.0,360.0,417.5,395.0]],"black/eyes":[[1,798,632,63,13,1,1195.0,425.0,157.5,32.5]],"black/liar":[[0,0,761,168,182,1,1052.5,300.0,420.0,455.0]],"black/sell":[[0,710,386,169,184,1,1050.0,295.0,422.5,460.0]],"black/talk":[[0,504,576,168,183,1,1050.0,297.5,420.0,457.5]],"black/tell":[[0,841,576,167,183,1,1055.0,297.5,417.5,457.5]],"black/think":[[0,169,761,168,181,1,1055.0,302.5,420.0,452.5]],"black/win":[[0,168,576,167,184,1,1055.0,295.0,417.5,460.0]],"black/yuck":[[0,673,576,167,183,1,1055.0,297.5,417.5,457.5]],"black/yum":[[0,336,576,167,184,1,1055.0,295.0,417.5,460.0]],"dish/left":[[1,0,517,137,76,1.0,-160,-56,341,188],[1,813,299,159,88,1.16,-160,-56,341,188]],"dish/middle":[[1,289,430,154,83,1.0,-180,-75,385,206],[1,152,299,179,96,1.16,-180,-75,385,206]],"dish/mine":[[1,872,430,132,77,1.0,-168,-59,328,192],[1,659,299,153,90,1.16,-168,-59,328,192]],"dish/right":[[1,733,430,138,79,1.0,-153,-65,344,196],[1,498,299,160,91,1.16,-153,-65,344,196]],"ginger/blink":[[0,474,386,235,187,1,445.0,290.0,587.5,467.5]],"ginger/calm":[[0,237,386,236,187,1,442.5,290.0,590.0,467.5]],"ginger/cats":[[0,0,194,234,191,1,445.0,277.5,585.0,477.5]],"ginger/caught":[[0,676,761,234,176,1,445.0,315.0,585.0,440.0]],"ginger/eyes":[[1,727,632,70,16,1,662.5,375.0,175.0,40.0]],"ginger/liar":[[0,0,0,235,193,1,442.5,272.5,587.5,482.5]],"ginger/sell":[[0,235,194,234,191,1,445.0,277.5,585.0,477.5]],"ginger/talk":[[0,705,194,234,190,1,445.0,280.0,585.0,475.0]],"ginger/tell":[[0,236,0,234,192,1,445.0,275.0,585.0,480.0]],"ginger/think":[[0,0,386,236,189,1,442.5,282.5,590.0,472.5]],"ginger/win":[[0,706,0,234,192,1,445.0,275.0,585.0,480.0]],"ginger/yuck":[[0,470,194,234,191,1,445.0,277.5,585.0,477.5]],"ginger/yum":[[0,471,0,234,192,1,445.0,275.0,585.0,480.0]],"kitten/blink":[[1,471,0,150,144,1,32.5,397.5,375.0,360.0]],"kitten/calm":[[1,320,0,150,144,1,32.5,397.5,375.0,360.0]],"kitten/cats":[[1,0,159,152,139,1,35.0,407.5,380.0,347.5]],"kitten/caught":[[1,0,299,151,130,1,32.5,430.0,377.5,325.0]],"kitten/eyes":[[1,466,632,57,23,1,197.5,470.0,142.5,57.5]],"kitten/liar":[[1,168,0,151,150,1,32.5,380.0,377.5,375.0]],"kitten/sell":[[1,778,0,153,139,1,32.5,407.5,382.5,347.5]],"kitten/talk":[[1,460,159,153,138,1,32.5,410.0,382.5,345.0]],"kitten/tell":[[1,773,159,153,134,1,35.0,420.0,382.5,335.0]],"kitten/think":[[1,614,159,158,135,1,32.5,417.5,395.0,337.5]],"kitten/win":[[1,622,0,155,139,1,32.5,407.5,387.5,347.5]],"kitten/yuck":[[1,306,159,153,138,1,32.5,410.0,382.5,345.0]],"kitten/yum":[[1,153,159,152,139,1,35.0,407.5,380.0,347.5]],"lid/left":[[1,797,517,90,52,0.72,-146,-153,311,178],[1,387,517,125,72,1.0,-146,-153,311,178],[1,444,430,145,83,1.16,-146,-153,311,178]],"lid/middle":[[1,513,517,103,57,0.72,-166,-168,355,196],[1,590,430,142,79,1.0,-166,-168,355,196],[1,332,299,165,91,1.16,-166,-168,355,196]],"lid/mine":[[1,709,517,87,53,0.72,-156,-155,302,181],[1,265,517,121,73,1.0,-156,-155,302,181],[1,147,430,141,84,1.16,-156,-155,302,181]],"lid/right":[[1,617,517,91,54,0.72,-140,-160,314,185],[1,138,517,126,74,1.0,-140,-160,314,185],[1,0,430,146,86,1.16,-140,-160,314,185]],"plate/left":[[1,279,632,95,23,0.72,-151,-24,328,78],[1,624,594,132,32,1.0,-151,-24,328,78],[1,0,594,153,37,1.16,-151,-24,328,78]],"plate/middle":[[1,524,632,105,22,0.72,-166,-25,362,76],[1,0,632,145,31,1.0,-166,-25,362,76],[1,300,594,168,36,1.16,-166,-25,362,76]],"plate/mine":[[1,375,632,90,23,0.72,-159,-24,312,79],[1,757,594,125,32,1.0,-159,-24,312,79],[1,154,594,145,37,1.16,-159,-24,312,79]],"plate/right":[[1,630,632,96,22,0.72,-144,-24,330,76],[1,146,632,132,31,1.0,-144,-24,330,76],[1,469,594,154,36,1.16,-144,-24,330,76]]}}, river: {"sheets":2,"pieces":{"dish/left":[[1,252,257,124,74,1.0,-147,-50,310,183],[1,146,171,144,85,1.16,-147,-50,310,183]],"dish/middle":[[1,126,257,125,74,1.0,-154,-50,312,183],[1,0,171,145,85,1.16,-154,-50,312,183]],"dish/mine":[[1,864,171,126,74,1.0,-164,-50,313,184],[1,727,0,146,86,1.16,-164,-50,313,184]],"dish/right":[[1,0,257,125,74,1.0,-158,-51,311,184],[1,874,0,145,86,1.16,-158,-51,311,184]],"lady/blink":[[0,316,364,156,174,1,1030.0,325.0,390.0,435.0]],"lady/calm":[[0,0,364,157,174,1,1030.0,325.0,392.5,435.0]],"lady/cats":[[0,790,364,156,172,1,1030.0,325.0,390.0,430.0]],"lady/caught":[[1,426,0,156,161,1,1030.0,352.5,390.0,402.5]],"lady/eyes":[[1,749,386,66,25,1,1142.5,432.5,165.0,62.5]],"lady/liar":[[0,615,364,174,172,1,1000.0,325.0,435.0,430.0]],"lady/sell":[[0,0,539,156,172,1,1030.0,325.0,390.0,430.0]],"lady/talk":[[0,157,539,156,172,1,1030.0,325.0,390.0,430.0]],"lady/tell":[[0,314,539,156,172,1,1030.0,325.0,390.0,430.0]],"lady/think":[[0,864,712,156,170,1,1030.0,330.0,390.0,425.0]],"lady/win":[[0,158,364,157,174,1,1027.5,325.0,392.5,435.0]],"lady/yuck":[[0,628,539,156,172,1,1030.0,325.0,390.0,430.0]],"lady/yum":[[0,471,539,156,172,1,1030.0,325.0,390.0,430.0]],"lid/left":[[1,711,332,88,49,0.72,-143,-119,305,167],[1,749,257,122,67,1.0,-143,-119,305,167],[1,721,171,142,78,1.16,-143,-119,305,167]],"lid/middle":[[1,441,332,89,49,0.72,-150,-120,306,169],[1,377,257,123,68,1.0,-150,-120,306,169],[1,291,171,142,79,1.16,-150,-120,306,169]],"lid/mine":[[1,621,332,89,49,0.72,-161,-119,307,168],[1,625,257,123,68,1.0,-161,-119,307,168],[1,434,171,143,78,1.16,-161,-119,307,168]],"lid/right":[[1,531,332,89,49,0.72,-155,-119,306,168],[1,501,257,123,68,1.0,-155,-119,306,168],[1,578,171,142,78,1.16,-155,-119,306,168]],"plate/left":[[1,381,386,91,33,0.72,-148,-45,314,114],[1,800,332,126,46,1.0,-148,-45,314,114],[1,872,257,146,53,1.16,-148,-45,314,114]],"plate/middle":[[1,473,386,91,33,0.72,-154,-45,314,114],[1,0,386,126,46,1.0,-154,-45,314,114],[1,0,332,146,53,1.16,-154,-45,314,114]],"plate/mine":[[1,657,386,91,33,0.72,-164,-45,314,114],[1,254,386,126,46,1.0,-164,-45,314,114],[1,294,332,146,53,1.16,-164,-45,314,114]],"plate/right":[[1,565,386,91,33,0.72,-159,-45,313,114],[1,127,386,126,46,1.0,-159,-45,313,114],[1,147,332,146,53,1.16,-159,-45,313,114]],"tabby/blink":[[1,143,0,141,170,1,92.5,335.0,352.5,425.0]],"tabby/calm":[[1,285,0,140,170,1,95.0,335.0,350.0,425.0]],"tabby/cats":[[0,142,712,140,172,1,95.0,325.0,350.0,430.0]],"tabby/caught":[[1,583,0,143,156,1,95.0,365.0,357.5,390.0]],"tabby/eyes":[[1,816,386,60,22,1,195.0,430.0,150.0,55.0]],"tabby/liar":[[0,706,712,157,170,1,80.0,330.0,392.5,425.0]],"tabby/sell":[[0,785,539,141,172,1,92.5,325.0,352.5,430.0]],"tabby/talk":[[0,0,712,141,172,1,92.5,325.0,352.5,430.0]],"tabby/tell":[[0,283,712,140,172,1,95.0,325.0,350.0,430.0]],"tabby/think":[[1,0,0,142,170,1,92.5,330.0,355.0,425.0]],"tabby/win":[[0,473,364,141,174,1,92.5,325.0,352.5,435.0]],"tabby/yuck":[[0,565,712,140,172,1,95.0,325.0,350.0,430.0]],"tabby/yum":[[0,424,712,140,172,1,95.0,325.0,350.0,430.0]],"white/blink":[[0,166,0,165,182,1,532.5,305.0,412.5,455.0]],"white/calm":[[0,0,0,165,182,1,532.5,305.0,412.5,455.0]],"white/cats":[[0,162,183,161,180,1,532.5,305.0,402.5,450.0]],"white/caught":[[0,648,183,161,180,1,532.5,305.0,402.5,450.0]],"white/eyes":[[1,877,386,62,17,1,670.0,437.5,155.0,42.5]],"white/liar":[[0,494,0,170,181,1,525.0,302.5,425.0,452.5]],"white/sell":[[0,828,0,161,180,1,532.5,305.0,402.5,450.0]],"white/talk":[[0,0,183,161,180,1,532.5,305.0,402.5,450.0]],"white/tell":[[0,665,0,162,180,1,532.5,305.0,405.0,450.0]],"white/think":[[0,810,183,162,179,1,530.0,307.5,405.0,447.5]],"white/win":[[0,332,0,161,182,1,532.5,305.0,402.5,455.0]],"white/yuck":[[0,486,183,161,180,1,532.5,305.0,402.5,450.0]],"white/yum":[[0,324,183,161,180,1,532.5,305.0,402.5,450.0]]}}, catfish: {"sheets":2,"pieces":{"dish/left":[[1,803,550,126,78,1.0,-140,-59,315,194],[1,652,437,147,91,1.16,-140,-59,315,194]],"dish/middle":[[1,416,550,128,78,1.0,-154,-60,318,195],[1,205,437,148,91,1.16,-154,-60,318,195]],"dish/mine":[[1,674,550,128,78,1.0,-175,-59,318,194],[1,503,437,148,91,1.16,-175,-59,318,194]],"dish/right":[[1,545,550,128,78,1.0,-164,-60,318,195],[1,354,437,148,91,1.16,-164,-60,318,195]],"fish/angry":[[1,0,0,419,160,1,405.0,57.5,1047.5,400.0]],"fish/blink":[[0,0,311,570,171,1,60.0,67.5,1425.0,427.5]],"fish/open":[[0,0,0,615,310,1,0.0,0.0,1537.5,775.0]],"lid/left":[[1,738,633,85,51,0.72,-129,-136,294,176],[1,359,633,118,71,1.0,-129,-136,294,176],[1,278,550,137,82,1.16,-129,-136,294,176]],"lid/middle":[[1,478,633,86,51,0.72,-143,-136,297,176],[1,0,633,119,71,1.0,-143,-136,297,176],[1,0,550,138,82,1.16,-143,-136,297,176]],"lid/mine":[[1,652,633,85,51,0.72,-164,-136,295,177],[1,240,633,118,71,1.0,-164,-136,295,177],[1,800,437,137,83,1.16,-164,-136,295,177]],"lid/right":[[1,565,633,86,51,0.72,-153,-136,296,176],[1,120,633,119,71,1.0,-153,-136,296,176],[1,139,550,138,82,1.16,-153,-136,296,176]],"plate/left":[[1,279,745,91,25,0.72,-140,-25,315,84],[1,833,705,126,34,1.0,-140,-25,315,84],[1,298,705,147,39,1.16,-140,-25,315,84]],"plate/middle":[[1,0,745,92,25,0.72,-154,-25,318,84],[1,446,705,128,34,1.0,-154,-25,318,84],[1,824,633,148,39,1.16,-154,-25,318,84]],"plate/mine":[[1,186,745,92,25,0.72,-175,-25,318,84],[1,704,705,128,34,1.0,-175,-25,318,84],[1,149,705,148,39,1.16,-175,-25,318,84]],"plate/right":[[1,93,745,92,25,0.72,-164,-25,318,84],[1,575,705,128,34,1.0,-164,-25,318,84],[1,0,705,148,39,1.16,-164,-25,318,84]],"sailor/blink":[[0,787,650,172,163,1,472.5,365.0,430.0,407.5]],"sailor/calm":[[0,170,816,172,162,1,472.5,365.0,430.0,405.0]],"sailor/cats":[[1,420,0,171,160,1,470.0,367.5,427.5,400.0]],"sailor/caught":[[1,708,161,170,140,1,470.0,417.5,425.0,350.0]],"sailor/eyes":[[1,371,745,21,14,1,725.0,465.0,52.5,35.0]],"sailor/liar":[[1,0,161,168,160,1,470.0,367.5,420.0,400.0]],"sailor/sell":[[0,513,816,169,161,1,475.0,365.0,422.5,402.5]],"sailor/talk":[[0,343,816,169,161,1,475.0,365.0,422.5,402.5]],"sailor/tell":[[1,592,0,171,160,1,470.0,367.5,427.5,400.0]],"sailor/think":[[1,338,161,166,156,1,472.5,377.5,415.0,390.0]],"sailor/win":[[0,0,816,169,163,1,470.0,365.0,422.5,407.5]],"sailor/yuck":[[1,764,0,170,160,1,470.0,367.5,425.0,400.0]],"sailor/yum":[[1,169,161,168,160,1,470.0,367.5,420.0,400.0]],"siamese/blink":[[0,809,483,201,165,1,932.5,357.5,502.5,412.5]],"siamese/calm":[[0,607,483,201,165,1,932.5,357.5,502.5,412.5]],"siamese/cats":[[0,172,650,202,164,1,932.5,357.5,505.0,410.0]],"siamese/caught":[[1,505,161,202,144,1,932.5,407.5,505.0,360.0]],"siamese/eyes":[[1,393,745,44,11,1,1052.5,447.5,110.0,27.5]],"siamese/liar":[[0,375,650,207,163,1,920.0,360.0,517.5,407.5]],"siamese/sell":[[0,773,311,200,166,1,937.5,352.5,500.0,415.0]],"siamese/talk":[[0,0,483,200,166,1,937.5,352.5,500.0,415.0]],"siamese/tell":[[0,0,650,171,165,1,932.5,355.0,427.5,412.5]],"siamese/think":[[0,583,650,203,163,1,930.0,360.0,507.5,407.5]],"siamese/win":[[0,571,311,201,168,1,935.0,352.5,502.5,420.0]],"siamese/yuck":[[0,404,483,202,165,1,932.5,355.0,505.0,412.5]],"siamese/yum":[[0,201,483,202,165,1,932.5,355.0,505.0,412.5]],"tiny/blink":[[1,0,437,102,112,1,175.0,492.5,255.0,280.0]],"tiny/calm":[[1,847,322,102,112,1,175.0,492.5,255.0,280.0]],"tiny/cats":[[1,430,322,104,112,1,175.0,487.5,260.0,280.0]],"tiny/caught":[[1,103,437,101,104,1,175.0,507.5,252.5,260.0]],"tiny/eyes":[[1,438,745,42,10,1,255.0,565.0,105.0,25.0]],"tiny/liar":[[1,0,322,109,114,1,170.0,482.5,272.5,285.0]],"tiny/sell":[[1,220,322,104,113,1,175.0,485.0,260.0,282.5]],"tiny/talk":[[1,325,322,104,113,1,175.0,485.0,260.0,282.5]],"tiny/tell":[[1,744,322,102,112,1,175.0,487.5,255.0,280.0]],"tiny/think":[[1,110,322,109,113,1,170.0,485.0,272.5,282.5]],"tiny/win":[[1,879,161,104,115,1,175.0,485.0,260.0,287.5]],"tiny/yuck":[[1,535,322,104,112,1,175.0,487.5,260.0,280.0]],"tiny/yum":[[1,640,322,103,112,1,175.0,487.5,257.5,280.0]]}}}
 
 const commonArt = {"sheets":3,"pieces":{"cream/blink":[[2,924,146,63,56,0.29,-268,-250,540,482],[0,217,257,216,193,1.0,-268,-250,540,482]],"cream/calm":[[2,860,146,63,56,0.29,-268,-249,539,482],[0,0,257,216,193,1.0,-268,-249,539,482]],"cream/caught":[[2,128,211,63,56,0.29,-269,-249,539,482],[0,0,451,216,193,1.0,-269,-249,539,482]],"cream/eyes":[[2,530,539,23,7,0.29,-91,-142,197,53],[2,199,539,79,22,1.0,-91,-142,197,53]],"cream/liar":[[2,576,211,63,56,0.29,-268,-248,538,480],[0,651,645,216,192,1.0,-268,-248,538,480]],"cream/sell":[[2,0,211,63,56,0.29,-268,-249,539,482],[0,434,257,216,193,1.0,-268,-249,539,482]],"cream/talk":[[2,448,211,63,56,0.29,-269,-249,540,481],[0,217,645,216,193,1.0,-269,-249,540,481]],"cream/tell":[[2,64,211,63,56,0.29,-268,-249,540,482],[0,651,257,216,193,1.0,-268,-249,540,482]],"cream/think":[[2,512,211,63,56,0.29,-268,-248,539,480],[0,434,645,216,192,1.0,-268,-248,539,480]],"cream/twitch":[[2,192,211,63,56,0.29,-268,-249,540,482],[0,217,451,216,193,1.0,-268,-249,540,482]],"cream/win":[[2,384,211,63,56,0.29,-268,-249,540,481],[0,0,645,216,193,1.0,-268,-249,540,481]],"cream/yuck":[[2,320,211,63,56,0.29,-268,-249,538,481],[0,651,451,216,193,1.0,-268,-249,538,481]],"cream/yum":[[2,256,211,63,56,0.29,-268,-249,539,481],[0,434,451,216,193,1.0,-268,-249,539,481]],"face/blue/blink":[[2,227,373,46,46,0.5,0,0,230,230],[2,881,0,69,69,0.74,0,0,230,230]],"face/blue/calm":[[2,180,373,46,46,0.5,0,0,230,230],[2,811,0,69,69,0.74,0,0,230,230]],"face/blue/tell":[[2,274,373,46,46,0.5,0,0,230,230],[2,951,0,69,69,0.74,0,0,230,230]],"face/blue/twitch":[[2,321,373,46,46,0.5,0,0,230,230],[2,0,76,69,69,0.74,0,0,230,230]],"face/green/blink":[[2,137,420,44,44,0.5,0,0,216,216],[2,131,146,64,64,0.74,0,0,216,216]],"face/green/calm":[[2,92,420,44,44,0.5,0,0,216,216],[2,66,146,64,64,0.74,0,0,216,216]],"face/green/tell":[[2,182,420,44,44,0.5,0,0,216,216],[2,196,146,64,64,0.74,0,0,216,216]],"face/green/twitch":[[2,227,420,44,44,0.5,0,0,216,216],[2,261,146,64,64,0.74,0,0,216,216]],"face/red/blink":[[2,378,268,52,52,0.5,0,0,256,256],[1,523,885,76,76,0.74,0,0,256,256]],"face/red/calm":[[2,325,268,52,52,0.5,0,0,256,256],[1,446,885,76,76,0.74,0,0,256,256]],"face/red/tell":[[2,431,268,52,52,0.5,0,0,256,256],[1,600,885,76,76,0.74,0,0,256,256]],"face/red/twitch":[[2,484,268,52,52,0.5,0,0,256,256],[1,677,885,76,76,0.74,0,0,256,256]],"mark/hard":[[2,0,539,24,24,0.18,-165,-152,325,320],[2,877,465,34,34,0.26,-165,-152,325,320],[2,865,373,45,44,0.34,-165,-152,325,320],[1,0,257,120,118,0.92,-165,-152,325,320]],"mark/nothing":[[2,124,539,24,23,0.18,-110,-163,326,318],[2,982,465,34,34,0.26,-110,-163,326,318],[2,0,420,45,44,0.34,-110,-163,326,318],[1,242,257,120,118,0.92,-110,-163,326,318]],"mark/scratch":[[2,935,504,24,24,0.18,-166,-178,326,326],[2,772,465,34,34,0.26,-166,-178,326,326],[2,481,373,45,45,0.34,-166,-178,326,326],[1,346,135,120,120,0.92,-166,-178,326,326]],"mark/sea":[[2,50,539,24,24,0.18,-166,-163,326,319],[2,947,465,34,34,0.26,-166,-163,326,319],[2,957,373,45,44,0.34,-166,-163,326,319],[1,121,257,120,118,0.92,-166,-163,326,319]],"mark/soft":[[2,985,504,24,24,0.18,-109,-152,325,320],[2,842,465,34,34,0.26,-109,-152,325,320],[2,819,373,45,44,0.34,-109,-152,325,320],[1,858,135,120,118,0.92,-109,-152,325,320]],"mark/still":[[2,910,504,24,24,0.18,-110,-178,326,326],[2,737,465,34,34,0.26,-110,-178,326,326],[2,435,373,45,45,0.34,-110,-178,326,326],[1,225,135,120,120,0.92,-110,-178,326,326]],"mark/stink":[[2,149,539,24,23,0.18,-220,-163,327,318],[2,0,504,34,34,0.26,-220,-163,327,318],[2,46,420,45,44,0.34,-220,-163,327,318],[1,736,135,121,118,0.92,-220,-163,327,318]],"mark/wet":[[2,25,539,24,24,0.18,-221,-152,327,320],[2,912,465,34,34,0.26,-221,-152,327,320],[2,911,373,45,44,0.34,-221,-152,327,320],[1,614,135,121,118,0.92,-221,-152,327,320]],"mark/wobble":[[2,960,504,24,24,0.18,-219,-178,327,326],[2,807,465,34,34,0.26,-219,-178,327,326],[2,527,373,45,45,0.34,-219,-178,327,326],[1,103,135,121,120,0.92,-219,-178,327,326]],"paw/blue/hold-left":[[1,856,376,94,111,1.0,-144,-135,233,277]],"paw/blue/hold-right":[[1,0,489,93,111,1.0,-77,-135,231,277]],"paw/blue/knock":[[1,135,376,101,112,1.0,-143,-97,251,279]],"paw/blue/left":[[1,731,489,87,107,1.0,-100,-84,216,266]],"paw/blue/pinch":[[1,455,257,92,116,1.0,-102,-108,228,290]],"paw/blue/point":[[1,0,135,102,121,1.0,-119,-160,254,302]],"paw/blue/push":[[1,100,0,99,133,1.0,-129,-190,246,332]],"paw/blue/right":[[1,819,489,87,107,1.0,-86,-84,217,266]],"paw/green/hold-left":[[1,439,376,94,112,1.0,-144,-135,233,278]],"paw/green/hold-right":[[1,534,376,92,112,1.0,-76,-135,230,278]],"paw/green/knock":[[1,338,376,100,112,1.0,-142,-97,250,279]],"paw/green/left":[[1,0,601,87,106,1.0,-100,-83,216,265]],"paw/green/pinch":[[1,363,257,91,117,1.0,-102,-109,227,291]],"paw/green/point":[[1,638,0,102,122,1.0,-119,-160,254,303]],"paw/green/push":[[1,0,0,99,134,1.0,-130,-190,247,333]],"paw/green/right":[[1,642,489,88,107,1.0,-87,-84,219,266]],"paw/red/hold-left":[[1,761,376,94,111,1.0,-144,-135,233,277]],"paw/red/hold-right":[[1,94,489,92,111,1.0,-76,-135,230,277]],"paw/red/knock":[[1,237,376,100,112,1.0,-142,-97,250,280]],"paw/red/left":[[1,907,489,87,106,1.0,-100,-83,216,265]],"paw/red/pinch":[[1,548,257,91,116,1.0,-102,-108,227,290]],"paw/red/point":[[1,535,0,102,122,1.0,-119,-160,255,303]],"paw/red/push":[[0,905,839,99,134,1.0,-130,-190,247,333]],"paw/red/right":[[1,553,489,88,107,1.0,-87,-83,219,266]],"thing/bone":[[2,75,539,48,23,0.36,-170,-93,331,159],[2,511,504,63,30,0.47,-170,-93,331,159],[2,371,420,88,42,0.66,-170,-93,331,159],[2,537,268,105,51,0.79,-170,-93,331,159],[2,211,76,140,67,1.05,-170,-93,331,159]],"thing/boot":[[2,947,420,46,39,0.36,-151,-120,319,266],[2,708,268,60,51,0.47,-151,-120,319,266],[2,456,0,85,71,0.66,-151,-120,319,266],[1,804,708,101,85,0.79,-151,-120,319,266],[1,0,376,134,112,1.05,-151,-120,319,266]],"thing/can":[[2,433,465,37,37,0.36,-141,-138,255,250],[2,895,322,48,47,0.47,-141,-138,255,250],[2,529,76,68,66,0.66,-141,-138,255,250],[1,852,801,81,79,0.79,-141,-138,255,250],[1,240,601,108,105,1.05,-141,-138,255,250]],"thing/clock":[[2,322,420,48,43,0.36,-166,-130,328,293],[2,640,211,62,56,0.47,-166,-130,328,293],[1,0,885,87,78,0.66,-166,-130,328,293],[1,835,601,104,93,0.79,-166,-130,328,293],[1,301,0,138,124,1.05,-166,-130,328,293]],"thing/crab":[[2,654,420,50,41,0.36,-167,-140,346,282],[2,336,322,60,49,0.43,-167,-140,346,282],[2,813,211,66,54,0.47,-167,-140,346,282],[1,911,885,92,75,0.66,-167,-140,346,282],[1,101,801,99,81,0.71,-167,-140,346,282],[1,294,708,110,90,0.79,-167,-140,346,282],[1,467,135,146,119,1.05,-167,-140,346,282]],"thing/duck":[[2,648,465,36,35,0.36,-123,-104,245,242],[2,132,373,47,46,0.47,-123,-104,245,242],[2,0,146,65,64,0.66,-123,-104,245,242],[1,167,885,78,77,0.79,-123,-104,245,242],[1,405,708,90,89,0.91,-123,-104,245,242],[1,349,601,103,102,1.05,-123,-104,245,242]],"thing/eel":[[2,389,465,43,37,0.36,-130,-155,298,254],[2,511,420,49,42,0.41,-130,-155,298,254],[2,564,322,57,48,0.47,-130,-155,298,254],[2,263,268,61,52,0.51,-130,-155,298,254],[2,131,76,79,68,0.66,-130,-155,298,254],[1,201,801,95,81,0.79,-130,-155,298,254],[1,299,489,126,107,1.05,-130,-155,298,254]],"thing/frog":[[2,899,420,47,39,0.36,-167,-154,322,265],[2,875,268,61,50,0.47,-167,-154,322,265],[2,542,0,86,70,0.66,-167,-154,322,265],[1,906,708,102,84,0.79,-167,-154,322,265],[1,884,257,136,112,1.05,-167,-154,322,265]],"thing/koi":[[2,0,322,51,50,0.36,-184,-207,350,343],[2,844,76,66,65,0.47,-184,-207,350,343],[1,200,708,93,91,0.66,-184,-207,350,343],[1,187,489,111,109,0.79,-184,-207,350,343],[0,506,839,147,145,1.05,-184,-207,350,343]],"thing/lobster":[[2,680,322,42,48,0.33,-164,-217,316,363],[2,153,268,46,53,0.36,-164,-217,316,363],[2,70,76,60,69,0.47,-164,-217,316,363],[1,496,708,78,89,0.61,-164,-217,316,363],[1,750,601,84,96,0.66,-164,-217,316,363],[1,640,257,100,115,0.79,-164,-217,316,363],[0,128,839,133,153,1.05,-164,-217,316,363]],"thing/mouse":[[2,556,465,51,35,0.36,-180,-147,349,239],[2,368,373,66,45,0.47,-180,-147,349,239],[2,911,76,93,64,0.66,-180,-147,349,239],[1,246,885,111,76,0.79,-180,-147,349,239],[1,453,601,147,101,1.05,-180,-147,349,239]],"thing/octopus":[[2,344,465,44,37,0.36,-155,-122,300,253],[2,622,322,57,48,0.47,-155,-122,300,253],[2,200,268,62,52,0.51,-155,-122,300,253],[2,352,76,80,67,0.66,-155,-122,300,253],[1,541,801,95,80,0.79,-155,-122,300,253],[1,426,489,126,107,1.05,-155,-122,300,253]],"thing/oyster":[[2,561,420,48,42,0.36,-171,-140,327,287],[2,397,322,55,49,0.42,-171,-140,327,287],[2,880,211,62,54,0.47,-171,-140,327,287],[1,358,885,87,76,0.66,-171,-140,327,287],[1,95,708,104,91,0.79,-171,-140,327,287],[1,741,0,138,121,1.05,-171,-140,327,287]],"thing/puffer":[[2,0,465,46,38,0.36,-162,-141,316,262],[2,937,268,60,50,0.47,-162,-141,316,262],[2,629,0,84,70,0.66,-162,-141,316,262],[1,0,801,100,83,0.79,-162,-141,316,262],[1,627,376,133,111,1.05,-162,-141,316,262]],"thing/rat":[[2,291,465,52,37,0.36,-169,-137,358,250],[2,826,322,68,47,0.47,-169,-137,358,250],[2,433,76,95,66,0.66,-169,-137,358,250],[1,637,801,114,79,0.79,-169,-137,358,250],[1,88,601,151,105,1.05,-169,-137,358,250]],"thing/salmon":[[2,858,504,51,24,0.33,-170,-122,384,175],[2,702,504,56,26,0.36,-170,-122,384,175],[2,445,504,65,30,0.42,-170,-122,384,175],[2,332,504,73,33,0.47,-170,-122,384,175],[2,723,322,102,47,0.66,-170,-122,384,175],[2,737,146,122,56,0.79,-170,-122,384,175],[2,89,0,162,74,1.05,-170,-122,384,175]],"thing/sardine":[[2,279,539,50,22,0.36,-166,-69,346,149],[2,575,504,66,29,0.47,-166,-69,346,149],[2,756,420,92,40,0.66,-166,-69,346,149],[2,453,322,110,48,0.79,-166,-69,346,149],[2,388,146,146,63,1.05,-166,-69,346,149]],"thing/slime":[[2,685,465,51,34,0.36,-180,-129,352,230],[2,701,373,67,44,0.47,-180,-129,352,230],[2,535,146,93,61,0.66,-180,-129,352,230],[2,252,0,112,73,0.79,-180,-129,352,230],[1,601,601,148,97,1.05,-180,-129,352,230]],"thing/sock":[[2,610,420,43,42,0.36,-141,-140,295,288],[2,703,211,56,55,0.47,-141,-140,295,288],[1,88,885,78,77,0.66,-141,-140,295,288],[1,0,708,94,92,0.79,-141,-140,295,288],[1,880,0,124,121,1.05,-141,-140,295,288]],"thing/toycrab":[[2,849,420,49,39,0.36,-169,-154,338,270],[2,643,268,64,51,0.47,-169,-154,338,270],[2,365,0,90,72,0.66,-169,-154,338,270],[1,752,801,99,79,0.73,-169,-154,338,270],[1,696,708,107,86,0.79,-169,-154,338,270],[1,741,257,142,114,1.05,-169,-154,338,270]],"ui/arrow":[[2,47,465,29,38,0.34,-105,-139,211,276]],"ui/badge":[[2,35,504,34,34,0.28,-149,-154,295,300],[2,944,322,47,47,0.39,-149,-154,295,300]],"ui/banner":[[2,629,146,107,58,0.62,-217,-112,428,231]],"ui/bell":[[2,385,539,24,20,0.22,-134,-124,268,227]],"ui/bubble":[[2,714,0,96,69,0.67,-174,-117,357,256],[1,805,885,105,75,0.73,-174,-117,357,256],[1,575,708,120,87,0.84,-174,-117,357,256]],"ui/candle":[[1,754,885,50,76,0.42,-141,-237,292,451]],"ui/card":[[1,440,0,94,123,0.97,-120,-159,240,317],[1,200,0,100,132,1.04,-120,-159,240,317],[0,868,645,145,192,1.51,-120,-159,240,317],[0,257,0,173,229,1.8,-120,-159,240,317]],"ui/coin":[[2,431,539,18,17,0.2,-107,-112,214,212],[2,410,539,20,20,0.23,-107,-112,214,212],[2,330,539,22,22,0.25,-107,-112,214,212],[2,174,539,24,23,0.27,-107,-112,214,212],[2,832,504,25,25,0.29,-107,-112,214,212],[2,642,504,29,29,0.33,-107,-112,214,212]],"ui/cotton":[[2,272,420,49,43,0.55,-115,-99,220,195],[1,934,801,88,78,1.0,-115,-99,220,195]],"ui/crate":[[0,431,0,516,198,1.77,-368,-105,728,279]],"ui/cross":[[2,486,539,15,14,0.13,-144,-136,288,262],[2,450,539,17,15,0.14,-144,-136,288,262],[2,672,504,29,27,0.25,-144,-136,288,262],[2,608,465,39,35,0.33,-144,-136,288,262],[2,769,373,49,44,0.42,-144,-136,288,262]],"ui/crown":[[2,353,539,31,20,0.19,-201,-128,401,251],[2,759,504,41,26,0.25,-201,-128,401,251]],"ui/green":[[2,140,504,95,33,0.59,-199,-35,399,139],[2,77,465,106,37,0.66,-199,-35,399,139],[2,0,373,131,46,0.82,-199,-35,399,139],[2,52,322,141,49,0.88,-199,-35,399,139],[2,0,268,152,53,0.95,-199,-35,399,139]],"ui/knock":[[2,105,504,34,34,0.34,-127,-121,250,245],[2,822,268,52,51,0.52,-127,-121,250,245],[1,380,801,82,81,0.82,-127,-121,250,245]],"ui/lemon":[[2,471,465,49,36,0.52,-116,-87,233,172],[2,755,76,88,65,0.94,-116,-87,233,172]],"ui/menu":[[0,0,0,256,256,1.45,-219,-223,441,441]],"ui/mirror":[[2,502,539,10,14,0.13,-99,-142,189,264],[0,0,839,127,177,1.67,-99,-142,189,264]],"ui/musicbox":[[2,460,420,50,42,0.46,-133,-122,267,227],[2,0,0,88,75,0.82,-133,-122,267,227]],"ui/notebook":[[0,654,839,250,137,1.0,-313,-160,625,341]],"ui/plank":[[2,194,322,141,49,0.88,-199,-34,400,138]],"ui/red":[[2,236,504,95,33,0.59,-199,-35,400,139],[2,184,465,106,37,0.66,-199,-35,400,139],[2,573,373,127,44,0.79,-199,-35,400,139]],"ui/shake":[[2,70,504,34,34,0.34,-124,-121,248,245],[2,769,268,52,51,0.52,-124,-121,248,245],[1,297,801,82,81,0.82,-124,-121,248,245]],"ui/sniff":[[2,521,465,34,36,0.34,-124,-137,248,261],[2,760,211,52,55,0.52,-124,-137,248,261],[2,326,146,61,64,0.61,-124,-137,248,261],[1,463,801,77,81,0.77,-124,-137,248,261]],"ui/tag":[[2,598,76,156,65,1.0,-193,-85,390,162]],"ui/tick":[[2,513,539,16,13,0.13,-148,-125,296,241],[2,468,539,17,14,0.14,-148,-125,296,241],[2,801,504,30,25,0.25,-148,-125,296,241],[2,406,504,38,31,0.32,-148,-125,296,241],[2,705,420,50,41,0.42,-148,-125,296,241]],"ui/title":[[0,262,839,243,145,0.41,-739,-440,1480,880]]}}
 
+const worldArt = {"sheets":1,"pieces":{"boat/awning":[[0,336,379,512,16,1,0,0,1280.0,40.0]],"boat/lamp/0":[[0,128,379,85,30,1,0,0,212.5,75.0]],"boat/lantern":[[0,641,268,38,62,1,0,0,95.0,155.0]],"boat/post-left":[[0,19,0,16,267,1,0,0,40.0,667.5]],"boat/post-right":[[0,0,0,18,267,1,0,0,45.0,667.5]],"boat/rail":[[0,0,268,640,110,1,0,0,1600.0,275.0]],"boat/table":[[0,36,0,640,112,1,0,0,1600.0,280.0]],"bridge":[[0,680,268,219,54,1,0,0,547.5,135.0]],"house/0":[[0,267,379,68,28,1,0,0,170.0,70.0]],"house/1":[[0,214,379,52,30,1,0,0,130.0,75.0]],"stall/fish":[[0,900,268,63,41,1,0,0,157.5,102.5]],"stall/noodles":[[0,0,379,66,40,1,0,0,165.0,100.0]],"stall/tea":[[0,67,379,60,40,1,0,0,150.0,100.0]]}}
+
 const letterArt = {"sheets":2,"pieces":{"letter/!":[[1,109,233,6,12,8,0,0,15.0,30.0],[1,305,219,6,13,9,0,0,15.0,32.5],[1,296,204,7,14,10,0,0,17.5,35.0],[1,267,188,7,15,11,0,0,17.5,37.5],[1,204,171,8,16,12,0,0,20.0,40.0],[1,382,134,8,18,13,0,0,20.0,45.0],[1,352,134,9,18,14,0,0,22.5,45.0],[1,37,94,9,20,16,0,0,22.5,50.0],[1,270,49,10,22,18,0,0,25.0,55.0],[1,412,0,11,24,20,0,0,27.5,60.0],[0,475,451,12,26,22,0,0,30.0,65.0],[0,469,391,13,29,25,0,0,32.5,72.5],[0,330,327,15,32,28,0,0,37.5,80.0],[0,40,256,16,36,32,0,0,40.0,90.0],[0,107,138,19,42,38,0,0,47.5,105.0]],"letter/&":[[1,96,219,11,13,8,0,0,27.5,32.5],[1,65,204,12,14,9,0,0,30.0,35.0],[1,14,188,13,15,10,0,0,32.5,37.5],[1,428,153,14,16,11,0,0,35.0,40.0],[1,492,134,15,17,12,0,0,37.5,42.5],[1,329,115,16,18,13,0,0,40.0,45.0],[1,134,94,17,19,14,0,0,42.5,47.5],[1,307,49,20,21,16,0,0,50.0,52.5],[1,461,0,22,23,18,0,0,55.0,57.5],[0,18,478,24,25,20,0,0,60.0,62.5],[0,20,421,26,27,22,0,0,65.0,67.5],[0,390,327,29,30,25,0,0,72.5,75.0],[0,140,256,32,33,28,0,0,80.0,82.5],[0,219,138,37,37,32,0,0,92.5,92.5],[0,58,0,43,43,38,0,0,107.5,107.5]],"letter/'":[[1,135,233,4,12,8,0,0,10.0,30.0],[1,324,219,5,13,9,0,0,12.5,32.5],[1,332,204,5,14,10,0,0,12.5,35.0],[1,295,188,5,15,11,0,0,12.5,37.5],[1,236,171,5,16,12,0,0,12.5,40.0],[1,430,134,6,18,13,0,0,15.0,45.0],[1,437,134,6,18,14,0,0,15.0,45.0],[1,73,94,6,20,16,0,0,15.0,50.0],[1,299,49,7,22,18,0,0,17.5,55.0],[1,453,0,7,24,20,0,0,17.5,60.0],[0,9,478,8,26,22,0,0,20.0,65.0],[0,10,421,9,29,25,0,0,22.5,72.5],[0,370,327,9,32,28,0,0,22.5,80.0],[0,85,256,10,36,32,0,0,25.0,90.0],[0,157,138,12,42,38,0,0,30.0,105.0]],"letter/+":[[1,92,233,8,12,8,0,0,20.0,30.0],[1,279,219,9,13,9,0,0,22.5,32.5],[1,266,204,10,14,10,0,0,25.0,35.0],[1,215,188,11,15,11,0,0,27.5,37.5],[1,182,171,11,16,12,0,0,27.5,40.0],[1,305,134,12,18,13,0,0,30.0,45.0],[1,278,134,13,18,14,0,0,32.5,45.0],[1,493,72,14,20,16,0,0,35.0,50.0],[1,212,49,16,22,18,0,0,40.0,55.0],[1,350,0,17,24,20,0,0,42.5,60.0],[0,408,451,19,26,22,0,0,47.5,65.0],[0,394,391,21,29,25,0,0,52.5,72.5],[0,248,327,23,32,28,0,0,57.5,80.0],[0,457,219,26,36,32,0,0,65.0,90.0],[0,0,138,31,42,38,0,0,77.5,105.0]],"letter/,":[[1,326,204,5,14,8,0,0,12.5,35.0],[1,289,188,5,15,9,0,0,12.5,37.5],[1,142,153,6,17,10,0,0,15.0,42.5],[1,423,134,6,18,11,0,0,15.0,45.0],[1,311,94,6,19,12,0,0,15.0,47.5],[1,65,94,7,20,13,0,0,17.5,50.0],[1,33,72,7,21,14,0,0,17.5,52.5],[1,444,0,8,24,16,0,0,20.0,60.0],[0,0,478,8,26,18,0,0,20.0,65.0],[0,0,421,9,29,20,0,0,22.5,72.5],[0,380,327,9,31,22,0,0,22.5,77.5],[0,129,256,10,35,25,0,0,25.0,87.5],[0,207,138,11,38,28,0,0,27.5,95.0],[0,69,51,13,43,32,0,0,32.5,107.5],[0,0,0,14,50,38,0,0,35.0,125.0]],"letter/-":[[1,116,233,6,12,8,0,0,15.0,30.0],[1,297,219,7,13,9,0,0,17.5,32.5],[1,304,204,7,14,10,0,0,17.5,35.0],[1,258,188,8,15,11,0,0,20.0,37.5],[1,213,171,8,16,12,0,0,20.0,40.0],[1,362,134,9,18,13,0,0,22.5,45.0],[1,372,134,9,18,14,0,0,22.5,45.0],[1,26,94,10,20,16,0,0,25.0,50.0],[1,258,49,11,22,18,0,0,27.5,55.0],[1,399,0,12,24,20,0,0,30.0,60.0],[0,461,451,13,26,22,0,0,32.5,65.0],[0,453,391,15,29,25,0,0,37.5,72.5],[0,313,327,16,32,28,0,0,40.0,80.0],[0,21,256,18,36,32,0,0,45.0,90.0],[0,85,138,21,42,38,0,0,52.5,105.0]],"letter/.":[[1,123,233,5,12,8,0,0,12.5,30.0],[1,312,219,5,13,9,0,0,12.5,32.5],[1,312,204,6,14,10,0,0,15.0,35.0],[1,275,188,6,15,11,0,0,15.0,37.5],[1,222,171,6,16,12,0,0,15.0,40.0],[1,391,134,7,18,13,0,0,17.5,45.0],[1,399,134,7,18,14,0,0,17.5,45.0],[1,47,94,8,20,16,0,0,20.0,50.0],[1,281,49,8,22,18,0,0,20.0,55.0],[1,424,0,9,24,20,0,0,22.5,60.0],[0,488,451,9,26,22,0,0,22.5,65.0],[0,483,391,10,29,25,0,0,25.0,72.5],[0,346,327,11,32,28,0,0,27.5,80.0],[0,57,256,13,36,32,0,0,32.5,90.0],[0,127,138,14,42,38,0,0,35.0,105.0]],"letter/0":[[1,152,219,10,13,8,0,0,25.0,32.5],[1,126,204,11,14,9,0,0,27.5,35.0],[1,67,188,12,15,10,0,0,30.0,37.5],[1,0,171,13,16,11,0,0,32.5,40.0],[1,30,153,14,17,12,0,0,35.0,42.5],[1,458,115,15,18,13,0,0,37.5,45.0],[1,169,94,16,19,14,0,0,40.0,47.5],[1,388,49,18,21,16,0,0,45.0,52.5],[1,64,25,19,23,18,0,0,47.5,57.5],[0,137,478,21,25,20,0,0,52.5,62.5],[0,173,421,23,27,22,0,0,57.5,67.5],[0,27,360,26,30,25,0,0,65.0,75.0],[0,269,256,29,33,28,0,0,72.5,82.5],[0,365,138,33,37,32,0,0,82.5,92.5],[0,267,0,38,43,38,0,0,95.0,107.5]],"letter/1":[[1,83,233,8,12,8,0,0,20.0,30.0],[1,249,219,9,13,9,0,0,22.5,32.5],[1,277,204,9,14,10,0,0,22.5,35.0],[1,227,188,10,15,11,0,0,25.0,37.5],[1,158,171,11,16,12,0,0,27.5,40.0],[1,318,134,11,18,13,0,0,27.5,45.0],[1,292,134,12,18,14,0,0,30.0,45.0],[1,0,94,13,20,16,0,0,32.5,50.0],[1,229,49,15,22,18,0,0,37.5,55.0],[1,368,0,16,24,20,0,0,40.0,60.0],[0,428,451,17,26,22,0,0,42.5,65.0],[0,416,391,19,29,25,0,0,47.5,72.5],[0,272,327,21,32,28,0,0,52.5,80.0],[0,484,219,24,36,32,0,0,60.0,90.0],[0,32,138,28,42,38,0,0,70.0,105.0]],"letter/2":[[1,53,233,9,12,8,0,0,22.5,30.0],[1,163,219,10,13,9,0,0,25.0,32.5],[1,138,204,11,14,10,0,0,27.5,35.0],[1,80,188,12,15,11,0,0,30.0,37.5],[1,67,171,12,16,12,0,0,30.0,40.0],[1,208,134,13,18,13,0,0,32.5,45.0],[1,75,134,14,18,14,0,0,35.0,45.0],[1,427,72,16,20,16,0,0,40.0,50.0],[1,158,49,17,22,18,0,0,42.5,55.0],[1,290,0,19,24,20,0,0,47.5,60.0],[0,322,451,21,26,22,0,0,52.5,65.0],[0,322,391,23,29,25,0,0,57.5,72.5],[0,142,327,26,32,28,0,0,65.0,80.0],[0,339,219,29,36,32,0,0,72.5,90.0],[0,352,95,34,42,38,0,0,85.0,105.0]],"letter/3":[[1,259,219,9,13,8,0,0,22.5,32.5],[1,244,204,10,14,9,0,0,25.0,35.0],[1,238,188,10,15,10,0,0,25.0,37.5],[1,170,171,11,16,11,0,0,27.5,40.0],[1,129,153,12,17,12,0,0,30.0,42.5],[1,222,134,13,18,13,0,0,32.5,45.0],[1,281,94,14,19,14,0,0,35.0,47.5],[1,17,72,15,21,16,0,0,37.5,52.5],[1,201,25,17,23,18,0,0,42.5,57.5],[0,284,478,18,25,20,0,0,45.0,62.5],[0,333,421,20,27,22,0,0,50.0,67.5],[0,206,360,22,30,25,0,0,55.0,75.0],[0,0,293,25,33,28,0,0,62.5,82.5],[0,124,181,28,37,32,0,0,70.0,92.5],[0,35,51,33,43,38,0,0,82.5,107.5]],"letter/4":[[1,22,233,10,12,8,0,0,25.0,30.0],[1,84,219,11,13,9,0,0,27.5,32.5],[1,150,204,11,14,10,0,0,27.5,35.0],[1,93,188,12,15,11,0,0,30.0,37.5],[1,14,171,13,16,12,0,0,32.5,40.0],[1,90,134,14,18,13,0,0,35.0,45.0],[1,474,115,15,18,14,0,0,37.5,45.0],[1,392,72,17,20,16,0,0,42.5,50.0],[1,82,49,19,22,18,0,0,47.5,55.0],[1,229,0,20,24,20,0,0,50.0,60.0],[0,277,451,22,26,22,0,0,55.0,65.0],[0,248,391,25,29,25,0,0,62.5,72.5],[0,87,327,27,32,28,0,0,67.5,80.0],[0,277,219,31,36,32,0,0,77.5,90.0],[0,280,95,36,42,38,0,0,90.0,105.0]],"letter/5":[[1,269,219,9,13,8,0,0,22.5,32.5],[1,255,204,10,14,9,0,0,25.0,35.0],[1,155,188,11,15,10,0,0,27.5,37.5],[1,80,171,12,16,11,0,0,30.0,40.0],[1,73,153,13,17,12,0,0,32.5,42.5],[1,236,134,13,18,13,0,0,32.5,45.0],[1,296,94,14,19,14,0,0,35.0,47.5],[1,0,72,16,21,16,0,0,40.0,52.5],[1,182,25,18,23,18,0,0,45.0,57.5],[0,264,478,19,25,20,0,0,47.5,62.5],[0,311,421,21,27,22,0,0,52.5,67.5],[0,182,360,23,30,25,0,0,57.5,75.0],[0,468,256,26,33,28,0,0,65.0,82.5],[0,94,181,29,37,32,0,0,72.5,92.5],[0,0,51,34,43,38,0,0,85.0,107.5]],"letter/6":[[1,174,219,10,13,8,0,0,25.0,32.5],[1,162,204,11,14,9,0,0,27.5,35.0],[1,167,188,11,15,10,0,0,27.5,37.5],[1,93,171,12,16,11,0,0,30.0,40.0],[1,87,153,13,17,12,0,0,32.5,42.5],[1,105,134,14,18,13,0,0,35.0,45.0],[1,218,94,15,19,14,0,0,37.5,47.5],[1,425,49,17,21,16,0,0,42.5,52.5],[1,84,25,19,23,18,0,0,47.5,57.5],[0,201,478,20,25,20,0,0,50.0,62.5],[0,220,421,22,27,22,0,0,55.0,67.5],[0,54,360,25,30,25,0,0,62.5,75.0],[0,385,256,27,33,28,0,0,67.5,82.5],[0,432,138,31,37,32,0,0,77.5,92.5],[0,344,0,36,43,38,0,0,90.0,107.5]],"letter/7":[[1,63,233,9,12,8,0,0,22.5,30.0],[1,185,219,10,13,9,0,0,25.0,32.5],[1,174,204,11,14,10,0,0,27.5,35.0],[1,106,188,12,15,11,0,0,30.0,37.5],[1,106,171,12,16,12,0,0,30.0,40.0],[1,250,134,13,18,13,0,0,32.5,45.0],[1,120,134,14,18,14,0,0,35.0,45.0],[1,444,72,16,20,16,0,0,40.0,50.0],[1,176,49,17,22,18,0,0,42.5,55.0],[1,310,0,19,24,20,0,0,47.5,60.0],[0,344,451,21,26,22,0,0,52.5,65.0],[0,346,391,23,29,25,0,0,57.5,72.5],[0,169,327,26,32,28,0,0,65.0,80.0],[0,369,219,29,36,32,0,0,72.5,90.0],[0,387,95,34,42,38,0,0,85.0,105.0]],"letter/8":[[1,196,219,10,13,8,0,0,25.0,32.5],[1,186,204,11,14,9,0,0,27.5,35.0],[1,179,188,11,15,10,0,0,27.5,37.5],[1,119,171,12,16,11,0,0,30.0,40.0],[1,101,153,13,17,12,0,0,32.5,42.5],[1,135,134,14,18,13,0,0,35.0,45.0],[1,234,94,15,19,14,0,0,37.5,47.5],[1,443,49,17,21,16,0,0,42.5,52.5],[1,104,25,19,23,18,0,0,47.5,57.5],[0,222,478,20,25,20,0,0,50.0,62.5],[0,243,421,22,27,22,0,0,55.0,67.5],[0,80,360,25,30,25,0,0,62.5,75.0],[0,328,256,28,33,28,0,0,70.0,82.5],[0,464,138,31,37,32,0,0,77.5,92.5],[0,306,0,37,43,38,0,0,92.5,107.5]],"letter/9":[[1,207,219,10,13,8,0,0,25.0,32.5],[1,198,204,11,14,9,0,0,27.5,35.0],[1,191,188,11,15,10,0,0,27.5,37.5],[1,132,171,12,16,11,0,0,30.0,40.0],[1,115,153,13,17,12,0,0,32.5,42.5],[1,150,134,14,18,13,0,0,35.0,45.0],[1,250,94,15,19,14,0,0,37.5,47.5],[1,461,49,17,21,16,0,0,42.5,52.5],[1,124,25,19,23,18,0,0,47.5,57.5],[0,243,478,20,25,20,0,0,50.0,62.5],[0,266,421,22,27,22,0,0,55.0,67.5],[0,106,360,25,30,25,0,0,62.5,75.0],[0,413,256,27,33,28,0,0,67.5,82.5],[0,0,181,31,37,32,0,0,77.5,92.5],[0,381,0,36,43,38,0,0,90.0,107.5]],"letter/:":[[1,129,233,5,12,8,0,0,12.5,30.0],[1,318,219,5,13,9,0,0,12.5,32.5],[1,319,204,6,14,10,0,0,15.0,35.0],[1,282,188,6,15,11,0,0,15.0,37.5],[1,229,171,6,16,12,0,0,15.0,40.0],[1,407,134,7,18,13,0,0,17.5,45.0],[1,415,134,7,18,14,0,0,17.5,45.0],[1,56,94,8,20,16,0,0,20.0,50.0],[1,290,49,8,22,18,0,0,20.0,55.0],[1,434,0,9,24,20,0,0,22.5,60.0],[0,498,451,9,26,22,0,0,22.5,65.0],[0,494,391,10,29,25,0,0,25.0,72.5],[0,358,327,11,32,28,0,0,27.5,80.0],[0,71,256,13,36,32,0,0,32.5,90.0],[0,142,138,14,42,38,0,0,35.0,105.0]],"letter/?":[[1,73,233,9,12,8,0,0,22.5,30.0],[1,218,219,10,13,9,0,0,25.0,32.5],[1,210,204,11,14,10,0,0,27.5,35.0],[1,203,188,11,15,11,0,0,27.5,37.5],[1,145,171,12,16,12,0,0,30.0,40.0],[1,264,134,13,18,13,0,0,32.5,45.0],[1,165,134,14,18,14,0,0,35.0,45.0],[1,477,72,15,20,16,0,0,37.5,50.0],[1,194,49,17,22,18,0,0,42.5,55.0],[1,330,0,19,24,20,0,0,47.5,60.0],[0,387,451,20,26,22,0,0,50.0,65.0],[0,370,391,23,29,25,0,0,57.5,72.5],[0,222,327,25,32,28,0,0,62.5,80.0],[0,428,219,28,36,32,0,0,70.0,90.0],[0,456,95,33,42,38,0,0,82.5,105.0]],"letter/A":[[1,374,219,11,12,8,0,0,27.5,30.0],[1,386,204,12,13,9,0,0,30.0,32.5],[1,354,188,13,14,10,0,0,32.5,35.0],[1,300,171,14,15,11,0,0,35.0,37.5],[1,210,153,15,16,12,0,0,37.5,40.0],[1,108,115,16,18,13,0,0,40.0,45.0],[1,491,94,17,18,14,0,0,42.5,45.0],[1,161,72,19,20,16,0,0,47.5,50.0],[1,351,25,21,22,18,0,0,52.5,55.0],[0,449,478,23,24,20,0,0,57.5,60.0],[0,0,451,25,26,22,0,0,62.5,65.0],[0,405,360,28,29,25,0,0,70.0,72.5],[0,223,293,31,32,28,0,0,77.5,80.0],[0,374,181,36,36,32,0,0,90.0,90.0],[0,341,51,42,42,38,0,0,105.0,105.0]],"letter/B":[[1,470,219,10,12,8,0,0,25.0,30.0],[1,490,204,11,13,9,0,0,27.5,32.5],[1,466,188,12,14,10,0,0,30.0,35.0],[1,420,171,13,15,11,0,0,32.5,37.5],[1,338,153,14,16,12,0,0,35.0,40.0],[1,346,115,15,18,13,0,0,37.5,45.0],[1,125,115,16,18,14,0,0,40.0,45.0],[1,281,72,18,20,16,0,0,45.0,50.0],[1,483,25,20,22,18,0,0,50.0,55.0],[1,96,0,22,24,20,0,0,55.0,60.0],[0,156,451,24,26,22,0,0,60.0,65.0],[0,87,391,27,29,25,0,0,67.5,72.5],[0,415,293,30,32,28,0,0,75.0,80.0],[0,108,219,34,36,32,0,0,85.0,90.0],[0,84,95,40,42,38,0,0,100.0,105.0]],"letter/C":[[1,108,219,10,13,8,0,0,25.0,32.5],[1,78,204,11,14,9,0,0,27.5,35.0],[1,28,188,12,15,10,0,0,30.0,37.5],[1,443,153,13,16,11,0,0,32.5,40.0],[1,0,153,14,17,12,0,0,35.0,42.5],[1,362,115,15,18,13,0,0,37.5,45.0],[1,186,94,15,19,14,0,0,37.5,47.5],[1,407,49,17,21,16,0,0,42.5,52.5],[1,44,25,19,23,18,0,0,47.5,57.5],[0,115,478,21,25,20,0,0,52.5,62.5],[0,125,421,23,27,22,0,0,57.5,67.5],[0,0,360,26,30,25,0,0,65.0,75.0],[0,299,256,28,33,28,0,0,70.0,82.5],[0,399,138,32,37,32,0,0,80.0,92.5],[0,228,0,38,43,38,0,0,95.0,107.5]],"letter/D":[[1,386,219,11,12,8,0,0,27.5,30.0],[1,399,204,12,13,9,0,0,30.0,32.5],[1,368,188,13,14,10,0,0,32.5,35.0],[1,315,171,14,15,11,0,0,35.0,37.5],[1,226,153,15,16,12,0,0,37.5,40.0],[1,142,115,16,18,13,0,0,40.0,45.0],[1,0,115,17,18,14,0,0,42.5,45.0],[1,181,72,19,20,16,0,0,47.5,50.0],[1,373,25,21,22,18,0,0,52.5,55.0],[0,473,478,23,24,20,0,0,57.5,60.0],[0,26,451,25,26,22,0,0,62.5,65.0],[0,434,360,28,29,25,0,0,70.0,72.5],[0,255,293,31,32,28,0,0,77.5,80.0],[0,411,181,36,36,32,0,0,90.0,90.0],[0,384,51,42,42,38,0,0,105.0,105.0]],"letter/E":[[1,481,219,10,12,8,0,0,25.0,30.0],[1,0,219,11,13,9,0,0,27.5,32.5],[1,479,188,12,14,10,0,0,30.0,35.0],[1,434,171,13,15,11,0,0,32.5,37.5],[1,457,153,13,16,12,0,0,32.5,40.0],[1,490,115,14,18,13,0,0,35.0,45.0],[1,378,115,15,18,14,0,0,37.5,45.0],[1,338,72,17,20,16,0,0,42.5,50.0],[1,42,49,19,22,18,0,0,47.5,55.0],[1,142,0,21,24,20,0,0,52.5,60.0],[0,206,451,23,26,22,0,0,57.5,65.0],[0,170,391,25,29,25,0,0,62.5,72.5],[0,30,327,28,32,28,0,0,70.0,80.0],[0,212,219,32,36,32,0,0,80.0,90.0],[0,205,95,37,42,38,0,0,92.5,105.0]],"letter/F":[[1,33,233,9,12,8,0,0,22.5,30.0],[1,119,219,10,13,9,0,0,25.0,32.5],[1,90,204,11,14,10,0,0,27.5,35.0],[1,119,188,11,15,11,0,0,27.5,37.5],[1,28,171,12,16,12,0,0,30.0,40.0],[1,180,134,13,18,13,0,0,32.5,45.0],[1,0,134,14,18,14,0,0,35.0,45.0],[1,461,72,15,20,16,0,0,37.5,50.0],[1,140,49,17,22,18,0,0,42.5,55.0],[1,250,0,19,24,20,0,0,47.5,60.0],[0,366,451,20,26,22,0,0,50.0,65.0],[0,274,391,23,29,25,0,0,57.5,72.5],[0,196,327,25,32,28,0,0,62.5,80.0],[0,399,219,28,36,32,0,0,70.0,90.0],[0,422,95,33,42,38,0,0,82.5,105.0]],"letter/G":[[1,12,219,11,13,8,0,0,27.5,32.5],[1,492,188,12,14,9,0,0,30.0,35.0],[1,448,171,13,15,10,0,0,32.5,37.5],[1,353,153,14,16,11,0,0,35.0,40.0],[1,444,134,15,17,12,0,0,37.5,42.5],[1,159,115,16,18,13,0,0,40.0,45.0],[1,80,94,17,19,14,0,0,42.5,47.5],[1,328,49,19,21,16,0,0,47.5,52.5],[1,484,0,21,23,18,0,0,52.5,57.5],[0,43,478,23,25,20,0,0,57.5,62.5],[0,47,421,25,27,22,0,0,62.5,67.5],[0,420,327,28,30,25,0,0,70.0,75.0],[0,173,256,31,33,28,0,0,77.5,82.5],[0,257,138,35,37,32,0,0,87.5,92.5],[0,102,0,41,43,38,0,0,102.5,107.5]],"letter/H":[[1,398,219,11,12,8,0,0,27.5,30.0],[1,412,204,12,13,9,0,0,30.0,32.5],[1,382,188,13,14,10,0,0,32.5,35.0],[1,330,171,14,15,11,0,0,35.0,37.5],[1,242,153,15,16,12,0,0,37.5,40.0],[1,18,115,17,18,13,0,0,42.5,45.0],[1,434,94,18,18,14,0,0,45.0,45.0],[1,119,72,20,20,16,0,0,50.0,50.0],[1,305,25,22,22,18,0,0,55.0,55.0],[0,399,478,24,24,20,0,0,60.0,60.0],[0,458,421,26,26,22,0,0,65.0,65.0],[0,345,360,29,29,25,0,0,72.5,72.5],[0,155,293,33,32,28,0,0,82.5,80.0],[0,298,181,37,36,32,0,0,92.5,90.0],[0,253,51,43,42,38,0,0,107.5,105.0]],"letter/I":[[1,101,233,7,12,8,0,0,17.5,30.0],[1,289,219,7,13,9,0,0,17.5,32.5],[1,287,204,8,14,10,0,0,20.0,35.0],[1,249,188,8,15,11,0,0,20.0,37.5],[1,194,171,9,16,12,0,0,22.5,40.0],[1,330,134,10,18,13,0,0,25.0,45.0],[1,341,134,10,18,14,0,0,25.0,45.0],[1,14,94,11,20,16,0,0,27.5,50.0],[1,245,49,12,22,18,0,0,30.0,55.0],[1,385,0,13,24,20,0,0,32.5,60.0],[0,446,451,14,26,22,0,0,35.0,65.0],[0,436,391,16,29,25,0,0,40.0,72.5],[0,294,327,18,32,28,0,0,45.0,80.0],[0,0,256,20,36,32,0,0,50.0,90.0],[0,61,138,23,42,38,0,0,57.5,105.0]],"letter/J":[[1,229,219,9,13,8,0,0,22.5,32.5],[1,222,204,10,14,9,0,0,25.0,35.0],[1,131,188,11,15,10,0,0,27.5,37.5],[1,41,171,12,16,11,0,0,30.0,40.0],[1,45,153,13,17,12,0,0,32.5,42.5],[1,15,134,14,18,13,0,0,35.0,45.0],[1,266,94,14,19,14,0,0,35.0,47.5],[1,479,49,16,21,16,0,0,40.0,52.5],[1,144,25,18,23,18,0,0,45.0,57.5],[0,159,478,20,25,20,0,0,50.0,62.5],[0,289,421,21,27,22,0,0,52.5,67.5],[0,132,360,24,30,25,0,0,60.0,75.0],[0,441,256,26,33,28,0,0,65.0,82.5],[0,32,181,30,37,32,0,0,75.0,92.5],[0,418,0,35,43,38,0,0,87.5,107.5]],"letter/K":[[1,410,219,11,12,8,0,0,27.5,30.0],[1,425,204,12,13,9,0,0,30.0,32.5],[1,396,188,13,14,10,0,0,32.5,35.0],[1,345,171,14,15,11,0,0,35.0,37.5],[1,258,153,15,16,12,0,0,37.5,40.0],[1,176,115,16,18,13,0,0,40.0,45.0],[1,453,94,18,18,14,0,0,45.0,45.0],[1,140,72,20,20,16,0,0,50.0,50.0],[1,328,25,22,22,18,0,0,55.0,55.0],[0,424,478,24,24,20,0,0,60.0,60.0],[0,485,421,26,26,22,0,0,65.0,65.0],[0,375,360,29,29,25,0,0,72.5,72.5],[0,189,293,33,32,28,0,0,82.5,80.0],[0,336,181,37,36,32,0,0,92.5,90.0],[0,297,51,43,42,38,0,0,107.5,105.0]],"letter/L":[[1,43,233,9,12,8,0,0,22.5,30.0],[1,130,219,10,13,9,0,0,25.0,32.5],[1,102,204,11,14,10,0,0,27.5,35.0],[1,41,188,12,15,11,0,0,30.0,37.5],[1,471,153,13,16,12,0,0,32.5,40.0],[1,194,134,13,18,13,0,0,32.5,45.0],[1,30,134,14,18,14,0,0,35.0,45.0],[1,410,72,16,20,16,0,0,40.0,50.0],[1,102,49,18,22,18,0,0,45.0,55.0],[1,270,0,19,24,20,0,0,47.5,60.0],[0,300,451,21,26,22,0,0,52.5,65.0],[0,298,391,23,29,25,0,0,57.5,72.5],[0,115,327,26,32,28,0,0,65.0,80.0],[0,309,219,29,36,32,0,0,72.5,90.0],[0,317,95,34,42,38,0,0,85.0,105.0]],"letter/M":[[1,346,219,14,12,8,0,0,35.0,30.0],[1,338,204,16,13,9,0,0,40.0,32.5],[1,320,188,17,14,10,0,0,42.5,35.0],[1,263,171,19,15,11,0,0,47.5,37.5],[1,171,153,20,16,12,0,0,50.0,40.0],[1,391,94,22,18,13,0,0,55.0,45.0],[1,343,94,23,18,14,0,0,57.5,45.0],[1,69,72,26,20,16,0,0,65.0,50.0],[1,250,25,29,22,18,0,0,72.5,55.0],[0,338,478,32,24,20,0,0,80.0,60.0],[0,392,421,35,26,22,0,0,87.5,65.0],[0,271,360,39,29,25,0,0,97.5,72.5],[0,73,293,44,32,28,0,0,110.0,80.0],[0,206,181,49,36,32,0,0,122.5,90.0],[0,145,51,58,42,38,0,0,145.0,105.0]],"letter/N":[[1,361,219,12,12,8,0,0,30.0,30.0],[1,372,204,13,13,9,0,0,32.5,32.5],[1,338,188,15,14,10,0,0,37.5,35.0],[1,283,171,16,15,11,0,0,40.0,37.5],[1,192,153,17,16,12,0,0,42.5,40.0],[1,472,94,18,18,13,0,0,45.0,45.0],[1,414,94,19,18,14,0,0,47.5,45.0],[1,96,72,22,20,16,0,0,55.0,50.0],[1,280,25,24,22,18,0,0,60.0,55.0],[0,371,478,27,24,20,0,0,67.5,60.0],[0,428,421,29,26,22,0,0,72.5,65.0],[0,311,360,33,29,25,0,0,82.5,72.5],[0,118,293,36,32,28,0,0,90.0,80.0],[0,256,181,41,36,32,0,0,102.5,90.0],[0,204,51,48,42,38,0,0,120.0,105.0]],"letter/O":[[1,24,219,11,13,8,0,0,27.5,32.5],[1,0,204,12,14,9,0,0,30.0,35.0],[1,462,171,13,15,10,0,0,32.5,37.5],[1,368,153,14,16,11,0,0,35.0,40.0],[1,460,134,15,17,12,0,0,37.5,42.5],[1,193,115,16,18,13,0,0,40.0,45.0],[1,98,94,17,19,14,0,0,42.5,47.5],[1,348,49,19,21,16,0,0,47.5,52.5],[1,0,25,21,23,18,0,0,52.5,57.5],[0,67,478,23,25,20,0,0,57.5,62.5],[0,73,421,25,27,22,0,0,62.5,67.5],[0,449,327,28,30,25,0,0,70.0,75.0],[0,205,256,31,33,28,0,0,77.5,82.5],[0,293,138,35,37,32,0,0,87.5,92.5],[0,144,0,41,43,38,0,0,102.5,107.5]],"letter/P":[[1,492,219,10,12,8,0,0,25.0,30.0],[1,36,219,11,13,9,0,0,27.5,32.5],[1,13,204,12,14,10,0,0,30.0,35.0],[1,476,171,13,15,11,0,0,32.5,37.5],[1,383,153,14,16,12,0,0,35.0,40.0],[1,394,115,15,18,13,0,0,37.5,45.0],[1,210,115,16,18,14,0,0,40.0,45.0],[1,300,72,18,20,16,0,0,45.0,50.0],[1,0,49,20,22,18,0,0,50.0,55.0],[1,164,0,21,24,20,0,0,52.5,60.0],[0,230,451,23,26,22,0,0,57.5,65.0],[0,143,391,26,29,25,0,0,65.0,72.5],[0,477,293,29,32,28,0,0,72.5,80.0],[0,178,219,33,36,32,0,0,82.5,90.0],[0,166,95,38,42,38,0,0,95.0,105.0]],"letter/Q":[[1,48,219,11,13,8,0,0,27.5,32.5],[1,26,204,12,14,9,0,0,30.0,35.0],[1,485,153,13,16,10,0,0,32.5,40.0],[1,15,153,14,17,11,0,0,35.0,42.5],[1,410,115,15,18,12,0,0,37.5,45.0],[1,152,94,16,19,13,0,0,40.0,47.5],[1,356,72,17,20,14,0,0,42.5,50.0],[1,62,49,19,22,16,0,0,47.5,55.0],[1,186,0,21,24,18,0,0,52.5,60.0],[0,149,421,23,27,20,0,0,57.5,67.5],[0,196,391,25,29,22,0,0,62.5,72.5],[0,0,327,29,32,25,0,0,72.5,80.0],[0,96,256,32,35,28,0,0,80.0,87.5],[0,170,138,36,40,32,0,0,90.0,100.0],[0,15,0,42,46,38,0,0,105.0,115.0]],"letter/R":[[1,422,219,11,12,8,0,0,27.5,30.0],[1,438,204,12,13,9,0,0,30.0,32.5],[1,410,188,13,14,10,0,0,32.5,35.0],[1,360,171,14,15,11,0,0,35.0,37.5],[1,274,153,15,16,12,0,0,37.5,40.0],[1,227,115,16,18,13,0,0,40.0,45.0],[1,36,115,17,18,14,0,0,42.5,45.0],[1,201,72,19,20,16,0,0,47.5,50.0],[1,395,25,21,22,18,0,0,52.5,55.0],[1,0,0,23,24,20,0,0,57.5,60.0],[0,52,451,25,26,22,0,0,62.5,65.0],[0,463,360,28,29,25,0,0,70.0,72.5],[0,287,293,31,32,28,0,0,77.5,80.0],[0,448,181,35,36,32,0,0,87.5,90.0],[0,427,51,42,42,38,0,0,105.0,105.0]],"letter/S":[[1,239,219,9,13,8,0,0,22.5,32.5],[1,233,204,10,14,9,0,0,25.0,35.0],[1,143,188,11,15,10,0,0,27.5,37.5],[1,54,171,12,16,11,0,0,30.0,40.0],[1,59,153,13,17,12,0,0,32.5,42.5],[1,45,134,14,18,13,0,0,35.0,45.0],[1,202,94,15,19,14,0,0,37.5,47.5],[1,496,49,16,21,16,0,0,40.0,52.5],[1,163,25,18,23,18,0,0,45.0,57.5],[0,180,478,20,25,20,0,0,50.0,62.5],[0,197,421,22,27,22,0,0,55.0,67.5],[0,157,360,24,30,25,0,0,60.0,75.0],[0,357,256,27,33,28,0,0,67.5,82.5],[0,63,181,30,37,32,0,0,75.0,92.5],[0,454,0,35,43,38,0,0,87.5,107.5]],"letter/T":[[1,434,219,11,12,8,0,0,27.5,30.0],[1,451,204,12,13,9,0,0,30.0,32.5],[1,424,188,13,14,10,0,0,32.5,35.0],[1,375,171,14,15,11,0,0,35.0,37.5],[1,290,153,15,16,12,0,0,37.5,40.0],[1,244,115,16,18,13,0,0,40.0,45.0],[1,54,115,17,18,14,0,0,42.5,45.0],[1,221,72,19,20,16,0,0,47.5,50.0],[1,417,25,21,22,18,0,0,52.5,55.0],[1,24,0,23,24,20,0,0,57.5,60.0],[0,78,451,25,26,22,0,0,62.5,65.0],[0,0,391,28,29,25,0,0,70.0,72.5],[0,319,293,31,32,28,0,0,77.5,80.0],[0,0,219,35,36,32,0,0,87.5,90.0],[0,0,95,41,42,38,0,0,102.5,105.0]],"letter/U":[[1,60,219,11,13,8,0,0,27.5,32.5],[1,39,204,12,14,9,0,0,30.0,35.0],[1,490,171,13,15,10,0,0,32.5,37.5],[1,398,153,14,16,11,0,0,35.0,40.0],[1,476,134,15,17,12,0,0,37.5,42.5],[1,261,115,16,18,13,0,0,40.0,45.0],[1,116,94,17,19,14,0,0,42.5,47.5],[1,368,49,19,21,16,0,0,47.5,52.5],[1,22,25,21,23,18,0,0,52.5,57.5],[0,91,478,23,25,20,0,0,57.5,62.5],[0,99,421,25,27,22,0,0,62.5,67.5],[0,478,327,28,30,25,0,0,70.0,75.0],[0,237,256,31,33,28,0,0,77.5,82.5],[0,329,138,35,37,32,0,0,87.5,92.5],[0,186,0,41,43,38,0,0,102.5,107.5]],"letter/V":[[1,446,219,11,12,8,0,0,27.5,30.0],[1,464,204,12,13,9,0,0,30.0,32.5],[1,438,188,13,14,10,0,0,32.5,35.0],[1,390,171,14,15,11,0,0,35.0,37.5],[1,306,153,15,16,12,0,0,37.5,40.0],[1,278,115,16,18,13,0,0,40.0,45.0],[1,72,115,17,18,14,0,0,42.5,45.0],[1,241,72,19,20,16,0,0,47.5,50.0],[1,439,25,21,22,18,0,0,52.5,55.0],[1,48,0,23,24,20,0,0,57.5,60.0],[0,104,451,25,26,22,0,0,62.5,65.0],[0,29,391,28,29,25,0,0,70.0,72.5],[0,351,293,31,32,28,0,0,77.5,80.0],[0,36,219,35,36,32,0,0,87.5,90.0],[0,42,95,41,42,38,0,0,102.5,105.0]],"letter/W":[[1,330,219,15,12,8,0,0,37.5,30.0],[1,355,204,16,13,9,0,0,40.0,32.5],[1,301,188,18,14,10,0,0,45.0,35.0],[1,242,171,20,15,11,0,0,50.0,37.5],[1,149,153,21,16,12,0,0,52.5,40.0],[1,367,94,23,18,13,0,0,57.5,45.0],[1,318,94,24,18,14,0,0,60.0,45.0],[1,41,72,27,20,16,0,0,67.5,50.0],[1,219,25,30,22,18,0,0,75.0,55.0],[0,303,478,34,24,20,0,0,85.0,60.0],[0,354,421,37,26,22,0,0,92.5,65.0],[0,229,360,41,29,25,0,0,102.5,72.5],[0,26,293,46,32,28,0,0,115.0,80.0],[0,153,181,52,36,32,0,0,130.0,90.0],[0,83,51,61,42,38,0,0,152.5,105.0]],"letter/X":[[1,458,219,11,12,8,0,0,27.5,30.0],[1,477,204,12,13,9,0,0,30.0,32.5],[1,452,188,13,14,10,0,0,32.5,35.0],[1,405,171,14,15,11,0,0,35.0,37.5],[1,322,153,15,16,12,0,0,37.5,40.0],[1,295,115,16,18,13,0,0,40.0,45.0],[1,90,115,17,18,14,0,0,42.5,45.0],[1,261,72,19,20,16,0,0,47.5,50.0],[1,461,25,21,22,18,0,0,52.5,55.0],[1,72,0,23,24,20,0,0,57.5,60.0],[0,130,451,25,26,22,0,0,62.5,65.0],[0,58,391,28,29,25,0,0,70.0,72.5],[0,383,293,31,32,28,0,0,77.5,80.0],[0,72,219,35,36,32,0,0,87.5,90.0],[0,470,51,42,42,38,0,0,105.0,105.0]],"letter/Y":[[1,0,233,10,12,8,0,0,25.0,30.0],[1,72,219,11,13,9,0,0,27.5,32.5],[1,52,204,12,14,10,0,0,30.0,35.0],[1,0,188,13,15,11,0,0,32.5,37.5],[1,413,153,14,16,12,0,0,35.0,40.0],[1,426,115,15,18,13,0,0,37.5,45.0],[1,312,115,16,18,14,0,0,40.0,45.0],[1,319,72,18,20,16,0,0,45.0,50.0],[1,21,49,20,22,18,0,0,50.0,55.0],[1,119,0,22,24,20,0,0,55.0,60.0],[0,181,451,24,26,22,0,0,60.0,65.0],[0,115,391,27,29,25,0,0,67.5,72.5],[0,446,293,30,32,28,0,0,75.0,80.0],[0,143,219,34,36,32,0,0,85.0,90.0],[0,125,95,40,42,38,0,0,100.0,105.0]],"letter/Z":[[1,11,233,10,12,8,0,0,25.0,30.0],[1,141,219,10,13,9,0,0,25.0,32.5],[1,114,204,11,14,10,0,0,27.5,35.0],[1,54,188,12,15,11,0,0,30.0,37.5],[1,499,153,13,16,12,0,0,32.5,40.0],[1,60,134,14,18,13,0,0,35.0,45.0],[1,442,115,15,18,14,0,0,37.5,45.0],[1,374,72,17,20,16,0,0,42.5,50.0],[1,121,49,18,22,18,0,0,45.0,55.0],[1,208,0,20,24,20,0,0,50.0,60.0],[0,254,451,22,26,22,0,0,55.0,65.0],[0,222,391,25,29,25,0,0,62.5,72.5],[0,59,327,27,32,28,0,0,67.5,80.0],[0,245,219,31,36,32,0,0,77.5,90.0],[0,243,95,36,42,38,0,0,90.0,105.0]]},"widths":{"8":{"A":9,"B":9,"C":8,"D":9,"E":8,"F":7,"G":9,"H":9,"I":5,"J":8,"K":9,"L":8,"M":13,"N":10,"O":9,"P":8,"Q":9,"R":9,"S":8,"T":9,"U":9,"V":9,"W":13,"X":9,"Y":9,"Z":8,"0":8,"1":6,"2":7,"3":7,"4":8,"5":7,"6":8,"7":8,"8":8,"9":8,"!":4,"?":7,".":3,",":3,":":3,"'":3,"+":6,"-":5,"&":9," ":3},"9":{"A":10,"B":10,"C":9,"D":10,"E":9,"F":8,"G":10,"H":10,"I":6,"J":8,"K":10,"L":8,"M":14,"N":12,"O":10,"P":9,"Q":10,"R":10,"S":9,"T":10,"U":10,"V":10,"W":15,"X":10,"Y":10,"Z":9,"0":9,"1":7,"2":8,"3":8,"4":9,"5":8,"6":9,"7":8,"8":9,"9":9,"!":5,"?":8,".":3,",":3,":":3,"'":3,"+":7,"-":5,"&":10," ":4},"10":{"A":11,"B":11,"C":10,"D":11,"E":10,"F":9,"G":11,"H":11,"I":6,"J":9,"K":11,"L":9,"M":15,"N":13,"O":11,"P":10,"Q":11,"R":11,"S":9,"T":11,"U":11,"V":11,"W":16,"X":11,"Y":11,"Z":10,"0":10,"1":7,"2":9,"3":9,"4":10,"5":9,"6":10,"7":9,"8":10,"9":10,"!":5,"?":9,".":2,",":2,":":2,"'":3,"+":7,"-":6,"&":11," ":4},"11":{"A":12,"B":12,"C":11,"D":12,"E":11,"F":10,"G":12,"H":13,"I":7,"J":10,"K":13,"L":10,"M":17,"N":14,"O":12,"P":11,"Q":12,"R":12,"S":10,"T":12,"U":12,"V":12,"W":18,"X":12,"Y":12,"Z":11,"0":11,"1":8,"2":10,"3":10,"4":11,"5":10,"6":11,"7":10,"8":11,"9":11,"!":5,"?":10,".":3,",":3,":":3,"'":3,"+":8,"-":6,"&":12," ":5},"12":{"A":13,"B":13,"C":12,"D":13,"E":12,"F":10,"G":13,"H":14,"I":7,"J":11,"K":14,"L":11,"M":18,"N":15,"O":13,"P":12,"Q":13,"R":13,"S":11,"T":13,"U":13,"V":13,"W":19,"X":13,"Y":13,"Z":11,"0":12,"1":8,"2":11,"3":10,"4":11,"5":11,"6":12,"7":11,"8":12,"9":11,"!":6,"?":10,".":3,",":3,":":3,"'":4,"+":8,"-":5,"&":13," ":5},"13":{"A":14,"B":14,"C":13,"D":14,"E":13,"F":11,"G":14,"H":15,"I":8,"J":12,"K":15,"L":12,"M":20,"N":16,"O":14,"P":13,"Q":14,"R":14,"S":12,"T":14,"U":14,"V":14,"W":21,"X":14,"Y":14,"Z":12,"0":13,"1":9,"2":11,"3":11,"4":12,"5":12,"6":12,"7":12,"8":13,"9":12,"!":6,"?":11,".":3,",":3,":":3,"'":4,"+":9,"-":6,"&":14," ":5},"14":{"A":15,"B":15,"C":14,"D":15,"E":14,"F":12,"G":15,"H":16,"I":8,"J":13,"K":16,"L":13,"M":21,"N":18,"O":15,"P":14,"Q":15,"R":15,"S":13,"T":15,"U":15,"V":15,"W":23,"X":15,"Y":15,"Z":13,"0":14,"1":10,"2":12,"3":12,"4":13,"5":12,"6":13,"7":13,"8":13,"9":13,"!":7,"?":12,".":4,",":4,":":4,"'":4,"+":10,"-":6,"&":15," ":6},"16":{"A":17,"B":17,"C":15,"D":17,"E":15,"F":14,"G":17,"H":18,"I":9,"J":14,"K":18,"L":14,"M":24,"N":20,"O":17,"P":16,"Q":17,"R":17,"S":15,"T":17,"U":17,"V":17,"W":26,"X":17,"Y":17,"Z":15,"0":16,"1":11,"2":14,"3":14,"4":15,"5":14,"6":15,"7":14,"8":15,"9":15,"!":8,"?":14,".":4,",":4,":":4,"'":4,"+":11,"-":7,"&":17," ":7},"18":{"A":19,"B":19,"C":17,"D":19,"E":17,"F":15,"G":19,"H":20,"I":10,"J":16,"K":20,"L":16,"M":27,"N":22,"O":19,"P":18,"Q":19,"R":19,"S":16,"T":19,"U":19,"V":19,"W":29,"X":19,"Y":19,"Z":17,"0":18,"1":12,"2":16,"3":15,"4":17,"5":16,"6":17,"7":16,"8":17,"9":17,"!":8,"?":14,".":5,",":5,":":5,"'":4,"+":12,"-":8,"&":20," ":8},"20":{"A":21,"B":21,"C":19,"D":21,"E":19,"F":17,"G":21,"H":22,"I":11,"J":18,"K":22,"L":17,"M":30,"N":25,"O":21,"P":20,"Q":21,"R":21,"S":18,"T":21,"U":21,"V":21,"W":32,"X":21,"Y":21,"Z":18,"0":19,"1":14,"2":17,"3":16,"4":18,"5":16,"6":19,"7":17,"8":19,"9":18,"!":9,"?":16,".":5,",":5,":":5,"'":4,"+":14,"-":9,"&":21," ":8},"22":{"A":23,"B":22,"C":21,"D":22,"E":20,"F":18,"G":23,"H":23,"I":11,"J":19,"K":23,"L":18,"M":32,"N":26,"O":23,"P":20,"Q":23,"R":22,"S":20,"T":23,"U":23,"V":23,"W":35,"X":23,"Y":23,"Z":20,"0":21,"1":15,"2":19,"3":17,"4":20,"5":18,"6":20,"7":19,"8":21,"9":20,"!":9,"?":18,".":6,",":6,":":6,"'":5,"+":15,"-":10,"&":24," ":9},"25":{"A":27,"B":25,"C":24,"D":25,"E":22,"F":20,"G":26,"H":26,"I":13,"J":22,"K":26,"L":21,"M":36,"N":30,"O":26,"P":23,"Q":27,"R":25,"S":22,"T":26,"U":26,"V":26,"W":39,"X":26,"Y":26,"Z":23,"0":24,"1":17,"2":21,"3":20,"4":22,"5":20,"6":22,"7":22,"8":23,"9":23,"!":10,"?":20,".":6,",":6,":":6,"'":5,"+":17,"-":11,"&":27," ":10},"28":{"A":30,"B":27,"C":26,"D":28,"E":25,"F":22,"G":29,"H":30,"I":14,"J":24,"K":30,"L":23,"M":40,"N":33,"O":29,"P":26,"Q":30,"R":28,"S":25,"T":29,"U":28,"V":29,"W":44,"X":29,"Y":28,"Z":25,"0":27,"1":19,"2":24,"3":22,"4":24,"5":23,"6":25,"7":24,"8":26,"9":25,"!":12,"?":22,".":7,",":7,":":7,"'":6,"+":19,"-":13,"&":29," ":12},"32":{"A":34,"B":31,"C":29,"D":33,"E":29,"F":25,"G":32,"H":34,"I":16,"J":28,"K":34,"L":26,"M":46,"N":38,"O":32,"P":30,"Q":33,"R":32,"S":28,"T":31,"U":31,"V":33,"W":50,"X":32,"Y":32,"Z":28,"0":30,"1":20,"2":27,"3":25,"4":28,"5":26,"6":28,"7":27,"8":29,"9":29,"!":13,"?":25,".":7,",":7,":":7,"'":7,"+":21,"-":15,"&":33," ":13},"38":{"A":39,"B":37,"C":34,"D":39,"E":34,"F":30,"G":38,"H":40,"I":20,"J":32,"K":40,"L":31,"M":55,"N":45,"O":38,"P":35,"Q":39,"R":38,"S":33,"T":37,"U":37,"V":38,"W":58,"X":38,"Y":37,"Z":33,"0":35,"1":24,"2":31,"3":30,"4":33,"5":31,"6":33,"7":32,"8":35,"9":34,"!":16,"?":30,".":9,",":9,":":9,"'":8,"+":25,"-":16,"&":39," ":16}}}
 
 const softArt = {"sheets":1,"pieces":{"soft/spot":[0,0,0,128,128,0,0],"soft/puff":[0,130,0,128,128,0,0],"soft/rays":[0,260,0,128,128,0,0],"soft/ring":[0,390,0,81,27,0,0],"soft/drop":[0,473,0,9,27,0,0],"soft/petal":[0,484,0,24,18,0,0],"soft/dot":[0,0,130,8,8,0,0]}}
-
-const lampArt = {"alley":[[570,146,34,1,0.5,0.24,0],[665,164,28,1,0.5,0.24,0],[754,186,22,1,0.5,0.24,0],[824,196,17,1,0.5,0.24,0],[879,200,15,1,0.5,0.24,0],[970,204,15,1,0.5,0.24,0],[1015,204,16,1,0.5,0.24,0],[1071,198,20,1,0.5,0.24,0],[1136,178,27,1,0.5,0.24,0],[1311,269,38,1,0.5,0.24,0],[536,269,28,1,0.72,0.36,0],[1225,133,30,1,0.72,0.36,0],[1237,303,27,1,0.72,0.36,0],[1500,306,26,1,0.5,0.24,0],[374,380,24,1,0.5,0.24,0],[404,40,20,1,0.72,0.36,0],[1473,926,62,1,0.72,0.36,1]],"river":[[1035,141,95,1,0.7,0.5,2],[521,374,24,1,0.82,0.52,0],[568,461,26,1,0.82,0.52,0],[507,536,28,1,0.82,0.52,0],[91,443,26,1,0.82,0.52,0],[317,376,22,1,0.82,0.52,0],[829,370,22,1,0.82,0.52,0],[907,299,18,1,0.82,0.52,0],[982,560,28,1,0.82,0.52,0],[1168,434,30,1,0.82,0.52,0],[1302,293,18,1,0.82,0.52,0],[1441,477,30,1,0.82,0.52,0],[1504,437,26,1,0.82,0.52,0],[744,321,18,1,0.82,0.52,0],[50,238,28,1,0.72,0.36,0],[333,212,24,1,0.72,0.36,0],[1506,129,28,1,0.72,0.36,0],[1370,849,62,1,0.82,0.52,1]],"catfish":[[839,69,90,0.7,0.84,1,2],[57,325,44,1,0.5,0.24,0],[115,346,22,1,0.5,0.24,0],[180,386,48,1,0.5,0.24,0],[247,380,22,1,0.5,0.24,0],[1285,374,22,1,0.5,0.24,0],[1370,374,44,1,0.5,0.24,0],[1419,346,22,1,0.5,0.24,0],[1473,323,44,1,0.5,0.24,0],[354,135,18,1,0.72,0.36,0],[439,129,18,1,0.72,0.36,0],[289,146,18,1,0.5,0.24,0],[697,77,22,1,0.72,0.36,0],[1148,111,24,1,0.72,0.36,0],[1215,152,18,1,0.72,0.36,0],[1267,152,16,1,0.5,0.24,0],[1453,859,56,1,0.72,0.36,1],[158,966,40,1,0.72,0.36,1]]}
 
 const sounds = {"say0": [0.0, 0.13, -9.1], "say1": [0.18, 0.11, -9.5], "say2": [0.34, 0.16, -8.1], "say3": [0.55, 0.1, -9.5], "say4": [0.7, 0.19, -7.9], "meow": [0.94, 0.62, -7.5], "shout": [1.61, 0.55, -7.7], "hiss": [2.21, 0.55, -11.9], "yum": [2.81, 0.8, -5.9], "yuck": [3.66, 0.74, -11.0], "eek": [4.45, 0.34, -7.5], "laugh": [4.84, 0.765, -8.5], "gulp": [5.655, 0.3, -6.5], "sniff": [6.005, 0.44, -12.4], "shake": [6.495, 0.8, -11.3], "soft": [7.345, 0.72, -9.7], "hard": [8.115, 0.76, -13.4], "wet": [8.925, 0.88, -7.8], "nothing": [9.855, 0.5, -11.1], "sea": [10.405, 1.1, -12.4], "stink": [11.555, 0.82, -8.7], "knock": [12.425, 0.78, -9.5], "still": [13.255, 1.22, -9.1], "scratch": [14.525, 0.66, -16.5], "wobble": [15.235, 0.54, -11.2], "pick": [15.825, 0.22, -16.1], "card": [16.095, 0.1, -15.6], "ready": [16.245, 0.9, -10.1], "bell": [17.195, 1.1, -9.9], "slide": [18.345, 0.82, -10.3], "vote": [19.215, 0.18, -12.4], "stamp": [19.445, 0.24, -12.1], "drum": [19.735, 1.246, -14.0], "lid": [21.031, 1.4, -12.2], "truth": [22.481, 1.48, -11.0], "lie": [24.011, 1.34, -9.1], "coin": [25.401, 0.465, -10.5], "lost": [25.9159, 0.46, -7.0], "twitch": [26.4259, 0.3, -9.1], "calm": [26.7759, 0.78, -9.0], "tell": [27.6059, 0.42, -4.9], "round": [28.0759, 2.6, -10.3], "thunder": [30.7259, 3.2, -11.5], "swallow": [33.9759, 1.52, -7.0], "win": [35.5459, 2.3, -10.1], "lose": [37.8959, 2.38, -9.9], "tap": [40.3259, 0.07, -13.1]}
 
@@ -750,7 +750,7 @@ function matchWakeLock() {
 function makePaint(gl) {
   const programs = {}, sheets = {}, most = 600, stride = 20, data = new Float32Array(most * stride)
   const corners = gl.createBuffer(), instances = gl.createBuffer(), arrays = gl.createVertexArray(), plain = gl.createVertexArray()
-  let count = 0, sheet = null, view = [0, 0, 1536, 1024], width = 0, height = 0, scene, pane, glows, small, lit = 0, eye = null, outer = [2, 2]
+  let count = 0, sheet = null, view = [0, 0, 1536, 1024], width = 0, height = 0, scene, pane, mirror, glows, small, lit = 0, moment = 0, night = { before: [1, 1, 1], behind: [1, 1, 1] }, eye = null, outer = [2, 2]
   function program(name, vert, frag) {
     const p = gl.createProgram()
     for (const [type, source] of [[gl.VERTEX_SHADER, vert], [gl.FRAGMENT_SHADER, frag]]) {
@@ -769,7 +769,8 @@ function makePaint(gl) {
     programs[name] = { p, at }
   }
   program('sprite', 'sprite.vert', 'sprite.frag')
-  program('plate', 'full.vert', 'plate.frag')
+  program('sky', 'full.vert', 'sky.frag')
+  program('water', 'full.vert', 'water.frag')
   program('light', 'full.vert', 'light.frag')
   program('bright', 'full.vert', 'bright.frag')
   program('blur', 'full.vert', 'blur.frag')
@@ -800,12 +801,12 @@ function makePaint(gl) {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
     return { texture, frame, w, h, free() { gl.deleteTexture(texture); gl.deleteFramebuffer(frame) } }
   }
-  // Three small pictures in one go: how much light, from where, and its colour.
-  function lights(w, h) {
-    const parts = [target(w, h), target(w, h), target(w, h)], frame = gl.createFramebuffer()
+  // Two pictures painted in one go.
+  function pair(w, h) {
+    const parts = [target(w, h), target(w, h)], frame = gl.createFramebuffer()
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
     parts.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t.texture, 0))
-    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2])
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
     return { parts, frame, w, h, free() { for (const t of parts) t.free(); gl.deleteFramebuffer(frame) } }
   }
   // Until a sheet's relief is there, everything on it is flat.
@@ -819,14 +820,16 @@ function makePaint(gl) {
   function resize(w, h, outW, outH) {
     outer = [outW, outH]
     if (w === width && h === height) return
-    if (scene) for (const t of [scene, pane, small, ...glows]) t.free()
+    if (scene) for (const t of [scene, pane, mirror, small, ...glows]) t.free()
     width = w
     height = h
-    scene = target(w, h)
+    // The world, and what shines in it.
+    scene = pair(w, h)
     pane = target(w, h)
+    mirror = target(w, h)
     const part = n => [Math.max(2, Math.ceil(w / n)), Math.max(2, Math.ceil(h / n))]
-    glows = [target(...part(4)), target(...part(4)), target(...part(12)), target(...part(12))]
-    small = lights(...part(8))
+    glows = [target(...part(2)), target(...part(2)), target(...part(6)), target(...part(6))]
+    small = pair(...part(5))
   }
   function addSheet(name, image, { smooth = true, pixels = false } = {}) {
     sheets[name] && gl.deleteTexture(sheets[name].texture)
@@ -893,7 +896,7 @@ function makePaint(gl) {
     data[i] = a * sw; data[i + 1] = b * sw; data[i + 2] = c * sh; data[i + 3] = d * sh
     data[i + 4] = x; data[i + 5] = y; data[i + 6] = o?.alpha ?? 1; data[i + 7] = o?.add ? 1 : 0
     data[i + 8] = sx / from.w; data[i + 9] = sy / from.h; data[i + 10] = sw / from.w; data[i + 11] = sh / from.h
-    data[i + 12] = tint ? tint[0] : 1; data[i + 13] = tint ? tint[1] : 1; data[i + 14] = tint ? tint[2] : 1; data[i + 15] = lit && !o?.add && !o?.plain ? 1 + (o?.gloss || 0) : 0
+    data[i + 12] = tint ? tint[0] : 1; data[i + 13] = tint ? tint[1] : 1; data[i + 14] = tint ? tint[2] : 1; data[i + 15] = o?.lamp ? .75 : !lit || o?.add || o?.plain ? 0 : lit < 1 ? o?.mirror ? 3 : lit : 1 + (o?.gloss || 0)
     data[i + 16] = wash ? wash[0] : 0; data[i + 17] = wash ? wash[1] : 0; data[i + 18] = wash ? wash[2] : 0; data[i + 19] = wash ? wash[3] : 0
   }
 
@@ -902,46 +905,77 @@ function makePaint(gl) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, scene.frame)
     gl.viewport(0, 0, width, height)
   }
-  const shone = at => ['times', 'way', 'shine'].forEach((key, i) => { if (at[key]) bind(3 + i, small.parts[i].texture, at[key]) })
+  const shone = at => {
+    bind(3, small.parts[0].texture, at.times)
+    bind(4, small.parts[1].texture, at.way)
+    gl.uniform3f(at.before, ...night.before)
+    gl.uniform3f(at.behind, ...night.behind)
+    gl.uniform1f(at.time, moment)
+  }
+  const inScene = () => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, scene.frame)
+    gl.viewport(0, 0, width, height)
+  }
   // From here on everything stands in this light, until the glass.
   function shed(light, time) {
     flush()
+    moment = time
+    night = light
     const at = use('light')
     gl.disable(gl.BLEND)
     gl.bindFramebuffer(gl.FRAMEBUFFER, small.frame)
     gl.viewport(0, 0, small.w, small.h)
     gl.uniform4f(at.view, ...view)
-    gl.uniform1f(at.time, time)
     gl.uniform1i(at.count, light.count)
-    gl.uniform1i(at.also, light.also)
     gl.uniform4fv(at['lamps[0]'], light.lamps)
     gl.uniform4fv(at['glow[0]'], light.glow)
-    gl.uniform4fv(at['more[0]'], light.more)
-    gl.uniform4fv(at['tone[0]'], light.tone)
-    gl.uniform3f(at.ambient, ...light.ambient)
     gl.uniform4f(at.bolt, ...light.bolt)
     whole()
-    gl.bindFramebuffer(gl.FRAMEBUFFER, scene.frame)
-    gl.viewport(0, 0, width, height)
-    lit = 1
+    inScene()
   }
-  function plate(names, o) {
-    flush()
-    const at = use('plate')
-    gl.disable(gl.BLEND)
+  function numbers(at, o) {
     gl.uniform4f(at.view, ...view)
-    for (const key of ['time', 'rain', 'change', 'wind', 'breath', 'mist']) gl.uniform1f(at[key], o[key] || 0)
-    gl.uniform2f(at.cam, ...(o.cam || [0, 0]))
-    gl.uniform3f(at.haze, ...(o.haze || [0, 0, 0]))
-    bind(0, sheets[names.plate].texture, at.plate)
-    bind(1, (sheets[names.other] || sheets[names.plate]).texture, at.other)
-    bind(2, sheets[names.life].texture, at.life)
-    bind(1 + 5, (sheets[names.plate + '-depth'] || { texture: flat }).texture, at.depth)
-    shone(at)
-    whole()
-    glow()
+    for (const key in o) {
+      const v = o[key], where = at[key] || at[key + '[0]']
+      if (!where) continue
+      if (typeof v === 'number') gl.uniform1f(where, v)
+      else if (Array.isArray(v[0])) gl.uniform3fv(where, v.flat())
+      else gl['uniform' + v.length + 'fv'](where, v)
+    }
   }
-  // The lamps of the painting glow, also over whoever stands in front of them.
+  function sky(o) {
+    flush()
+    const at = use('sky')
+    gl.disable(gl.BLEND)
+    numbers(at, o)
+    whole()
+  }
+  // The water shows whatever has been painted so far, upside down.
+  function water(o) {
+    flush()
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, scene.frame)
+    gl.readBuffer(gl.COLOR_ATTACHMENT0)
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, mirror.texture)
+    gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height)
+    inScene()
+    const at = use('water')
+    gl.disable(gl.BLEND)
+    numbers(at, o)
+    bind(0, mirror.texture, at.mirror)
+    whole()
+  }
+  // Out there it's farther away and darker than at our table.
+  const back = work => {
+    const was = lit
+    flush()
+    lit = .5
+    work()
+    flush()
+    lit = was
+  }
+  const front = () => { flush(); lit = 1 }
+  // Whatever shines glows a little into the dark.
   function glow() {
     const pass = (name, to, from, way) => {
       const at = use(name)
@@ -951,15 +985,13 @@ function makePaint(gl) {
       if (way) gl.uniform2f(at.way, way[0] / from.w, way[1] / from.h)
       whole()
     }
-    pass('bright', glows[0], scene)
+    pass('bright', glows[0], scene.parts[1])
     pass('blur', glows[1], glows[0], [1, 0])
     pass('blur', glows[0], glows[1], [0, 1])
-    pass('blur', glows[3], glows[0], [2.4, 0])
-    pass('blur', glows[2], glows[3], [0, 1.2])
-    pass('blur', glows[3], glows[2], [1.2, 0])
-    pass('blur', glows[2], glows[3], [0, 1.2])
-    gl.bindFramebuffer(gl.FRAMEBUFFER, scene.frame)
-    gl.viewport(0, 0, width, height)
+    pass('blur', glows[3], glows[0], [1.6, 0])
+    pass('blur', glows[2], glows[3], [0, 1])
+    pass('blur', glows[3], glows[2], [1, 0])
+    pass('blur', glows[2], glows[3], [0, 1])
   }
   // What the last step needs to know about the world.
   function light(o) {
@@ -980,10 +1012,11 @@ function makePaint(gl) {
   function finish() {
     flush()
     gl.disable(gl.BLEND)
+    glow()
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.viewport(0, 0, ...outer)
     const at = use('last'), { focus, flash, lens, view: v } = eye
-    bind(0, scene.texture, at.scene)
+    bind(0, scene.parts[0].texture, at.scene)
     bind(1, glows[0].texture, at.near)
     bind(2, glows[2].texture, at.far)
     bind(3, pane.texture, at.pane)
@@ -996,7 +1029,7 @@ function makePaint(gl) {
     gl.uniform1f(at.bloom, eye.bloom || 0)
     whole()
   }
-  return { shed, plain(work) { flush(); const was = lit; lit = 0; work(); lit = was }, resize, addSheet, dropSheet, begin, plate, quad, light, onGlass, finish, flush, has: name => !!sheets[name] }
+  return { shed, sky, water, back, front, resize, addSheet, dropSheet, begin, quad, light, onGlass, finish, flush, has: name => !!sheets[name] }
 }
 
 
@@ -1007,7 +1040,7 @@ const grid = 2.5
 function makePen(paint) {
   const books = { common: {} }
   let place = 'alley', wanted = null
-  const pen = { put, say, wide, find, add, missing: new Set(), set place(name) { place = name }, get place() { return place }, set also(name) { wanted = name } }
+  const pen = { put, say, wide, find, has: name => books[place]?.[name] || books.common[name] || books.world?.[name] || null, add, missing: new Set(), set place(name) { place = name }, get place() { return place }, set also(name) { wanted = name } }
   // A piece comes in every size the game shows it in: v holds the pictures, w
   // and h say how big it is in units. Older sheets have just one picture.
   function add(book, file, { pieces }) {
@@ -1023,7 +1056,7 @@ function makePen(paint) {
       }
     }
   }
-  function find(name) { return books[place]?.[name] || books.common[name] || books[wanted]?.[name] || (pen.missing.add(name), null) }
+  function find(name) { return books[place]?.[name] || books.common[name] || books[wanted]?.[name] || books.world?.[name] || (pen.missing.add(name), null) }
   function nearest(list, size) {
     let best = list[0], off = 9
     for (const v of list) {
@@ -1188,9 +1221,9 @@ function makeControls(canvas) {
 // stands comes from the paintings, so nothing moves away from its place.
 const placeNames = ['alley', 'river', 'catfish']
 const tables = {
-  alley: { edge: 753, cats: ['kitten', 'ginger', 'black'], dishes: [[276, 806], [740, 798], [1262, 806]], rain: 1, front: [768, 1006], gloss: 1, wet: .26 },
-  river: { edge: 755, cats: ['tabby', 'white', 'lady'], dishes: [[291, 780], [758, 782], [1231, 782]], rain: 0, front: [752, 1006], gloss: .12, wet: .1 },
-  catfish: { edge: 767, cats: ['tiny', 'sailor', 'siamese'], dishes: [[326, 797], [722, 799], [1180, 799]], rain: 0, front: [722, 1014], gloss: .8, wet: .13 }
+  alley: { edge: 753, cats: ['kitten', 'ginger', 'black'], dishes: [[276, 806], [740, 798], [1262, 806]], rain: 1, front: [768, 1006], gloss: 1 },
+  river: { edge: 755, cats: ['tabby', 'white', 'lady'], dishes: [[291, 780], [758, 782], [1231, 782]], rain: 0, front: [752, 1006], gloss: .12 },
+  catfish: { edge: 767, cats: ['tiny', 'sailor', 'siamese'], dishes: [[326, 797], [722, 799], [1180, 799]], rain: 0, front: [722, 1014], gloss: .8 }
 }
 const sides = ['left', 'middle', 'right']
 // How people look to each other: the cream cat, the grey one, the ginger one.
@@ -1334,7 +1367,6 @@ function makeTable(pen, game) {
     if (mood === 'yuck' || mood === 'tell') x += 1.6 * Math.sin(clock * 38)
     // Where the body meets the table it's a little darker.
     pen.put('soft/spot', x, tableNow().edge + 12, { sx: p.w * k / 104, sy: .42, tint: [0, 0, 0], alpha: .4 })
-    if (tableNow().wet > .2) pen.put(name + '/' + frame, x, tableNow().edge - 2, { ax: (middle - p.ox) / p.w, ay: 1, scale: k, sy: -.3 * sy, alpha: .13 })
     pen.put(name + '/' + frame, x, floor + (p.oy + p.h - base.oy - base.h) * k, { ax: (middle - p.ox) / p.w, ay: 1, scale: k, sy, sx: 1 + .05 * pop, lean, turn })
     if (isDark(s) && c.blink > 0) eyes(here, 1 + .05 * pop, sy, lean)
   }
@@ -1382,8 +1414,6 @@ function makeTable(pen, game) {
     const thing = mine && s.phase === PACK ? s.cats[id].ice[s.cats[id].pick] : s.dish.thing
     const [sx, sy] = table.light?.shadow(x, y - 60) || [0, 0]
     pen.put('soft/spot', x + sx * k, y + (sy - 12) * k, { sx: 3.5 * k, sy: .62 * k, tint: [0, 0, 0], alpha: .62 })
-    // Its mirror image on the wet table.
-    if (!mine && !open) pen.put('dish/' + kind, x, y - 3, { ay: 1, scale: k, sy: -.34, alpha: tableNow().wet })
     if (act && active && s.phase === JUDGE && !mine) {
       const age = clock - act.at
       if (act.k === SOUND && age < .9) {
@@ -1467,20 +1497,6 @@ function makeTable(pen, game) {
 
   // The landlord of the last table: he blinks, frowns at liars, and in the end
   // his mouth opens.
-  function drawFish(s) {
-    const lay = (name, alpha) => {
-      const p = alpha > .01 && pen.find('fish/' + name)
-      // It sways with the painting behind it.
-      const [cx, cy] = table.light?.cam || [0, 0]
-      if (p) pen.put('fish/' + name, p.ox - .3 * cx, p.oy - .3 * cy - Math.floor(3.6 * Math.sin(clock * .9) + .5), { ax: 0, ay: 0, alpha })
-    }
-    const eaten = clock - table.gulp, wide = table.gulp && eaten < 3 ? Math.min(1, eaten * 5, (3 - eaten) * 4) : 0
-    lay('angry', table.omen * (1 - wide))
-    if (clock % 6.3 < .16 && !wide && table.omen < .1) lay('blink', 1)
-    lay('open', wide)
-  }
-
-  // When the lamps are out, somebody has put a candle between the dishes.
   function lone() {
     const k = clamp((table.light?.gone || 0) * 2.4 - .5, 0, 1), { dishes } = tableNow()
     table.candle = k ? [(dishes[1][0] + dishes[2][0]) / 2 + 6, dishes[1][1] + 6] : null
@@ -1492,7 +1508,6 @@ function makeTable(pen, game) {
   }
   function draw(s) {
     table.golds.length = 0
-    if (pen.place === 'catfish') drawFish(s)
     table.air?.behind()
     for (let id = 0; id < seats; id++) if (id !== game.seat) drawCat(s, id)
     if (game.phase === 'title') return table.air?.before()
@@ -1534,26 +1549,9 @@ function makeAir(pen, table) {
   const any = (a, b) => a + (b - a) * Math.random()
 
   const makers = {
-    alley(n) {
-      const wild = table.rainy
-      if (n % 2 === 0 || wild > 1.5) add({ kind: 'ring', x: any(120, 1420), y: any(775, 1010), life: .5, front: true })
-      if (n % 3 === 0) add({ kind: 'ring', x: any(430, 1060), y: any(470, 740), life: .45, small: true })
-      if (n % 7 === 0) add({ kind: 'drop', x: [38, 122, 257, 374, 523, 625, 1192, 1411, 1465][Math.floor(any(0, 9))], y: any(60, 130), life: 1.1, front: true })
-      if (n % 5 === 0) add({ kind: 'steam', x: any(320, 390), y: any(300, 330), life: 2.6, tint: [.95, .82, .7] })
-      if (n % 13 === 0) add({ kind: 'steam', x: any(230, 330), y: 850, life: 1.6, tint: [.9, .85, .8], front: true, small: true })
-    },
-    river(n) {
-      if (n % 11 === 0) add({ kind: 'petal', x: any(-40, 1200), y: any(-20, 60), life: 9, front: Math.random() < .5 })
-      if (n % 26 === 0) add({ kind: 'mist', x: any(-200, 1300), y: any(180, 330), life: 11, tint: [1, .86, .84] })
-      if (n % 17 === 0) add({ kind: 'steam', x: any(255, 300), y: 850, life: 1.7, tint: [1, .95, .9], front: true, small: true })
-      if (n % 8 === 0) add({ kind: 'glint', x: any(20, 1516), y: any(240, 500), life: .8 })
-    },
-    catfish(n) {
-      if (n % 9 === 0) add({ kind: 'fly', x: any(20, 1516), y: any(180, 740), life: any(4, 8), front: Math.random() < .35 })
-      if (n % 24 === 0) add({ kind: 'mist', x: any(-200, 1300), y: any(430, 540), life: 12, tint: [.42, .56, .66] })
-      if (n % 16 === 0) add({ kind: 'steam', x: Math.random() < .5 ? 486 : 1204, y: any(24, 50), life: 3, tint: [.62, .66, .74] })
-      if (n % 9 === 4) add({ kind: 'glint', x: any(560, 960), y: any(505, 640), life: .8 })
-    }
+    alley() {},
+    river(n) { if (n % 14 === 0) add({ kind: 'petal', x: any(-40, 1200), y: any(-20, 60), life: 9, front: Math.random() < .35 }) },
+    catfish(n) { if (n % 11 === 0) add({ kind: 'fly', x: any(20, 1516), y: any(180, 640), life: any(4, 8), front: Math.random() < .3 }) }
   }
   let count = 0
   function update(seconds) {
@@ -1588,106 +1586,334 @@ function makeAir(pen, table) {
 }
 
 
-// All the light there is. The paintings show every lamp burning quietly. Here
-// is how each one burns right now, and what else shines: lightning, an open
-// lid, fireflies. Everything in the shaders is compared with the painting, so a
-// quiet moment looks exactly like it.
-function makeLight(table, air) {
-  const most = 24, extra = 12
-  const light = {
-    update, shadow, lamps: new Float32Array(most * 4), glow: new Float32Array(most * 4), more: new Float32Array(extra * 4), tone: new Float32Array(extra * 4),
-    count: 0, also: 0, rumble: () => {}, ambient: [1, 1, 1], bolt: [.72, .9, 1.25, 0], cam: [0, 0], wind: 0, haze: [0, 0, 0], mist: 0, gone: 0
+// The night market the boat glides through. Nothing here is a painting:
+// houses and stalls come by, no two rides are the same, cats walk along the
+// quay, boats pass, the water mirrors it all, and every lamp gives light.
+const shore = 292, rail = 505
+const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+const scenes = {
+  // The canal through the rainy town.
+  alley: {
+    sky: ['#1f2647', '#27345b', '#30436e', '#3b5480'].map(rgb), deep: ['#22355a', '#1d2c4e', '#182341'].map(rgb), bright: rgb('#c9d4ee'), stars: 0, streaks: 1,
+    before: [.78, .76, .92], dark: [.2, .22, .34], haze: rgb('#2b3b64'), speed: 34, rain: 1, far: 'far/town', quay: rgb('#1b2145'), edge: rgb('#344270'), front: rgb('#12152e')
+  },
+  // The lotus river at blue hour.
+  river: {
+    sky: ['#263063', '#4a4a86', '#8c6596', '#dd9a92'].map(rgb), deep: ['#5b5685', '#3b4573', '#29365f'].map(rgb), bright: rgb('#ffd9b8'), stars: .5, streaks: 1,
+    before: [.86, .8, .92], dark: [.24, .2, .32], haze: rgb('#5d5a8c'), speed: 26, rain: 0, far: 'far/hills', quay: rgb('#2a2f56'), edge: rgb('#4c4f80'), front: rgb('#1a1e3d')
+  },
+  // The wide lake under the moon, where he lives.
+  catfish: {
+    sky: ['#1a2044', '#21264a', '#2c3c68', '#3a5680'].map(rgb), deep: ['#20506c', '#1b3f5f', '#16304f'].map(rgb), bright: rgb('#7fa9c9'), stars: 1, streaks: .8,
+    before: [.74, .8, .92], dark: [.18, .24, .32], haze: rgb('#27456a'), speed: 20, rain: 0, far: 'far/reeds', moon: [300, 150, 104, 1]
   }
-  // The colour of the night when the lamps are out, and of the mist.
-  const nights = {
-    alley: { dark: [.19, .22, .33], haze: [.20, .22, .36], mist: .36 },
-    river: { dark: [.27, .21, .28], haze: [.86, .66, .66], mist: .26 },
-    catfish: { dark: [.17, .23, .28], haze: [.16, .27, .33], mist: .42 }
+}
+const stalls = ['noodles', 'fish', 'lanterns', 'tea', 'fruit', 'masks']
+
+function makeWorld(pen, paint, game, table) {
+  const world = { update, back, front, lamps: [], place: '', under: 0, out: 0, rock: 0, swing: 0, lantern: [128, 136], gust: 0, before: [1, 1, 1], behind: [1, 1, 1], flash: 0 }
+  let clock = 0, gone = 0, scene = scenes.alley, seed = 1, L = 0, R = 1536, T = 0, B = 1024
+  let rear = [], bank = [], folk = [], swim = [], drops = [], rings = [], tunnel = null, nextFolk = 0, nextSwim = 2, nextRaid = 26, spin = 0, wind = 0, blow = -9, lit = 1
+  const chance = () => (seed = seed * 48271 % 2147483647) / 2147483647, any = (a, b) => a + (b - a) * chance(), one = list => list[Math.floor(chance() * list.length)]
+  const has = name => !!pen.has(name), far = .3, mid = .62
+
+  function enter(place) {
+    world.place = place
+    scene = scenes[place]
+    seed = 1 + Math.floor(Math.random() * 1e6)
+    rear = []
+    bank = []
+    folk = []
+    swim = []
+    tunnel = null
+    gone = 0
+    fill()
+    for (let i = 0; i < 5; i++) stroll(any(L, R) + gone * mid)
   }
-  let clock = 0, name = '', order = [], gust = -9, next = 5, way = 1, far = 9, side = 0
-  function move(to) {
-    name = to
-    const lamps = lampArt[name] || []
-    light.count = lamps.length
-    lamps.forEach(([x, y, size, r, g, b, kind], i) => {
-      const reach = kind === 2 ? 620 : 90 + 5.2 * size
-      light.lamps.set([x, y, reach * reach, kind === 2 ? .9 : Math.min(2.3, size / 15)], i * 4)
-      light.glow.set([r, g, b, 1], i * 4)
-    })
-    // They go out one after another, the farthest first.
-    order = lamps.map((l, i) => i).sort((a, b) => lamps[a][2] - lamps[b][2])
-    order = lamps.map((_, i) => order.indexOf(i) / lamps.length)
+  // New houses and stalls join on the right before anybody can see them.
+  function fill() {
+    const next = (list, share, make) => {
+      let end = list.length ? list[list.length - 1].x + list[list.length - 1].w : L - 260
+      while (end - gone * share < R + 300) {
+        const o = make(end)
+        list.push(o)
+        end = o.x + o.w
+      }
+      while (list.length && list[0].x + list[0].w - gone * share < L - 300) list.shift()
+    }
+    if (scene.quay) {
+      next(rear, far, end => {
+        const n = Math.floor(chance() * 6), p = pen.has('house/' + n)
+        return { name: 'house/' + n, x: end + any(-30, 40), w: p ? p.w : 240, y: shore - 26 - any(0, 16), seed: chance() * 99 }
+      })
+      next(bank, mid, end => {
+        const bridge = bank.length > 2 && chance() < .16 && has('bridge') && !bank.slice(-4).some(o => o.name === 'bridge')
+        const name = bridge ? 'bridge' : 'stall/' + one(stalls.filter(s => !bank.slice(-3).some(o => o.name === 'stall/' + s))), p = pen.has(name)
+        return { name, x: end + (bridge ? 40 : any(50, 230)), w: p ? p.w : 200, h: p ? p.h : 120, bridge, seed: chance() * 99 }
+      })
+    }
   }
-  function update(seconds, place, dark) {
-    if (place !== name) move(place)
-    if (!lampArt[name]) return
+  const kinds = ['red', 'old', 'child', 'monger', 'lady', 'friends']
+  function stroll(x) {
+    const who = one(kinds)
+    if (!scene.quay || !has('folk/' + who + '/0')) return
+    folk.push({ who, x, v: (chance() < .5 ? -1 : 1) * any(20, 38) * (who === 'old' ? .6 : 1), step: any(0, 9), stay: 0, bob: 0 })
+  }
+
+  function update(seconds, glass, place, s, playing) {
+    [L, T] = glass
+    R = L + glass[2]
+    B = T + glass[3]
+    if (place !== world.place) enter(place)
     clock += seconds
-    light.gone = clamp(light.gone + seconds * (dark ? .75 : -1.2), 0, 1)
-    // Every now and then a gust of wind runs through the picture.
-    const rough = Math.max(0, table.rainy - 1)
-    if (clock > next) {
-      gust = clock
-      way = Math.random() < .7 ? 1 : -1
-      next = clock + (rough ? 3 : 7) + 6 * Math.random()
+    const news = playing ? newsNow(s) : 0, dark = news === DARK && s.phase !== TALLY && s.phase !== REVEAL
+    // Choppy water makes everybody hiccup.
+    world.rock += ((news === HICCUPS ? 1 : 0) - world.rock) * Math.min(1, seconds * 1.2)
+    if (clock > blow + 9) blow = clock + any(0, 5)
+    const t = clock - blow
+    wind = (t > 0 && t < 2.6 ? Math.sin(t / 2.6 * Math.PI) ** 2 : 0) + Math.max(0, table.rainy - 1) * .5
+    world.gust = wind
+    // The lantern hangs on a rope and swings with the boat.
+    const push = .5 * Math.sin(clock * 1.05) * (.16 + .9 * world.rock) + .9 * wind + (tunnel ? .3 : 0)
+    spin += ((push - world.swing) * 9 - spin * .7) * seconds
+    world.swing += spin * seconds
+    world.lantern = [128 + 132 * Math.sin(world.swing), T + 6 + 132 * Math.cos(world.swing)]
+    gone += seconds * scene.speed * (tunnel ? 1.6 : 1)
+    fill()
+
+    // A stone bridge: it comes from the right and stays above us as long as it has to.
+    if (dark && !tunnel) tunnel = { from: R + 40, to: null }
+    if (tunnel) {
+      tunnel.from = Math.max(L - 400, tunnel.from - seconds * 620)
+      if (!dark) tunnel.to = tunnel.to == null ? R + 40 : tunnel.to - seconds * 620
+      if (tunnel.to != null && tunnel.to < L - 200) tunnel = null
     }
-    const blow = x => {
-      const t = (clock - gust) - (way > 0 ? x : 1536 - x) / 1150 - .15
-      return t < -.4 || t > 1.6 ? 0 : Math.exp(-t * t * 22) - .42 * Math.exp(-(t - .55) * (t - .55) * 16)
+    const cover = tunnel ? clamp((Math.min(R, tunnel.to ?? R) - Math.max(L, tunnel.from)) / (R - L), 0, 1) : 0
+    world.under = cover
+    // In the draught below the bridge the lantern goes out.
+    lit = clamp(lit + seconds * (cover > .55 ? -3 : 1.4), 0, 1)
+    world.out = 1 - lit
+
+    if (clock > nextFolk && folk.length < 7) {
+      stroll(chance() < .5 ? R + 60 + gone * mid : L - 60 + gone * mid)
+      nextFolk = clock + any(1.5, 5)
     }
-    const windy = clamp((clock - gust) / .3, 0, 1) * clamp(2.1 - (clock - gust), 0, 1)
-    light.wind = rough * .5 + .75 * windy
-    lampArt[name].forEach(([x, , size, , , , kind], i) => {
-      const b = i * 2.4
-      let burn = 1 + .09 * Math.sin(clock * 2.3 + b) + .06 * Math.sin(clock * 5.9 + b * 2) + .05 * Math.sin(clock * 11.3 + b * 3) - .62 * blow(x)
-      if (kind === 2) burn = 1 + .05 * Math.sin(clock * .5)
-      // Before a lamp goes out it struggles.
-      const out = clamp((light.gone * 1.35 - order[i]) / .3, 0, 1)
-      if (kind === 1) burn = lerp(burn, .72 + 1.6 * (burn - 1), light.gone)
-      else if (kind === 2) burn *= 1 - .75 * light.gone
-      else if (out > 0) burn *= out < .55 ? (Math.sin(clock * 47 + b) > -.2 ? 1 : .3) : (1 - out) / .45
-      light.glow[i * 4 + 3] = Math.max(0, burn)
+    if (clock > nextRaid && scene.quay && has('folk/thief/0')) {
+      const way = chance() < .5 ? 1 : -1, x = (way > 0 ? L - 60 : R + 60) + gone * mid
+      folk.push({ who: 'thief', x, v: way * 150, step: 0, stay: 0, fast: true }, { who: 'guard', x: x - way * 130, v: way * 147, step: 0, stay: 0, fast: true })
+      nextRaid = clock + any(30, 60)
+    }
+    for (let i = folk.length; i--;) {
+      const f = folk[i], at = f.x - gone * mid
+      if (f.stay > 0) f.stay -= seconds
+      else {
+        f.x += f.v * seconds
+        f.step += Math.abs(f.v) * seconds / (f.fast ? 26 : 15)
+        // Now and then somebody stops to see what there is to eat.
+        const stall = !f.fast && bank.find(o => !o.bridge && Math.abs(o.x + o.w / 2 - f.x) < 4)
+        if (stall && chance() < .5) f.stay = any(2, 6)
+      }
+      if (at < L - 220 || at > R + 220) folk.splice(i, 1)
+    }
+
+    if (clock > nextSwim && swim.length < 5) {
+      launch()
+      nextSwim = clock + any(3, 8)
+    }
+    for (let i = swim.length; i--;) {
+      const o = swim[i]
+      o.x += (o.v - scene.speed * o.share) * seconds
+      o.age += seconds
+      if (o.x < L - 420 || o.x > R + 420 || o.life && o.age > o.life) swim.splice(i, 1)
+    }
+
+    // Rain is made of drops, and where one lands there's a ring.
+    const wet = scene.rain * table.rainy
+    const want = Math.round(34 * wet)
+    while (drops.length < want) drops.push({ x: any(L - 80, R + 260), y: any(T - 200, shore), near: chance() < .45, land: any(shore + 6, rail - 14) })
+    while (drops.length > want) drops.pop()
+    for (const d of drops) {
+      const v = d.near ? 1150 : 760
+      d.y += v * seconds
+      d.x -= v * seconds * (.05 + .22 * wind)
+      const end = d.near ? d.land : shore - 20
+      if (d.y > end) {
+        if (d.near && rings.length < 40) rings.push({ x: d.x, y: d.land, age: 0 })
+        d.y = T - 30 - any(0, 240)
+        d.x = any(L - 40, R + 300)
+        d.land = shore + (rail - 14 - shore) * chance() ** .8
+      }
+    }
+    for (let i = rings.length; i--;) if ((rings[i].age += seconds) > .55) rings.splice(i, 1)
+    shine()
+  }
+  function launch() {
+    const y = any(shore + 40, shore + 120), near = (y - shore) / (rail - shore)
+    const pick = chance(), boats = ['lamp', 'crates', 'children', 'rowers'].filter(n => has('boat/' + n + '/0'))
+    const add = o => swim.push({ age: 0, share: .7 + .6 * near, y, v: 0, x: R + 200, ...o })
+    if (pick < .5 && boats.length && !swim.some(o => o.kind === 'boat')) {
+      const left = chance() < .6
+      return add({ kind: 'boat', who: one(boats), v: left ? -any(10, 30) : scene.speed + any(16, 34), x: left ? R + 220 : L - 220, y: any(shore + 44, shore + 96) })
+    }
+    if (pick < .72 && has('hop/0')) return add({ kind: 'hop', x: any(L + 100, R - 100), life: .95, way: chance() < .5 })
+    if (pick < .86 && has('duck/0')) return add({ kind: 'duck', v: -any(4, 16) })
+    if (has('float')) add({ kind: 'float', v: 0 })
+  }
+
+  // Every lamp out there, and ours.
+  function shine() {
+    const { lamps } = world, open = x => !tunnel || x < tunnel.from || tunnel.to != null && x > tunnel.to ? 1 : 0
+    lamps.length = 0
+    const flicker = i => 1 + .07 * Math.sin(clock * 2.7 + i * 2.4) + .05 * Math.sin(clock * 7.1 + i * 5)
+    const [lx, ly] = world.lantern
+    lamps.push([lx, ly, 640, .95 * lit * flicker(0), 1, .74, .42])
+    for (const o of bank) {
+      const x = o.x - gone * mid + o.w / 2
+      if (x < L - 200 || x > R + 200) continue
+      lamps.push([x, shore - 60, 190, (o.bridge ? .3 : .55) * open(x) * flicker(o.seed), 1, .62, .32])
+    }
+    for (const o of swim) if (o.kind === 'boat' && o.who === 'lamp' || o.kind === 'float') lamps.push([o.x + (o.kind === 'boat' ? 60 : 0), o.y - 40, 170, .5 * open(o.x) * flicker(o.y), 1, .66, .36])
+    if (scene.moon) lamps.push([scene.moon[0], scene.moon[1], 900, .3 * (1 - world.under), .7, .86, 1])
+    const c = world.under, tone = (a, b) => a.map((v, i) => lerp(v, b[i], c))
+    world.before = tone(scene.before, scene.dark)
+    world.behind = tone([1, 1, 1], [.42, .46, .6])
+  }
+
+  // From here on it's drawing. First everything beyond our boat.
+  function back(flash) {
+    const bob = grid * Math.round(1.1 * Math.sin(clock * .9) + 4.4 * world.rock * Math.sin(clock * 2.6)), line = shore + bob
+    paint.sky({ sky: scene.sky, bright: scene.bright, time: clock, line, stars: scene.stars, flash: flash * .7, streaks: scene.streaks, moon: scene.moon || [0, 0, 1, 0] })
+    paint.back(() => {
+      if (scene.moon) pen.has('moon') && pen.put('moon', scene.moon[0], scene.moon[1] + bob, { lamp: true })
+      strip(scene.far, gone * .1, line - 4)
+      if (scene.quay) {
+        for (const o of rear) pen.put(o.name, o.x - gone * far, o.y + bob, { ax: 0, ay: 1 })
+        band(line - 38, line - 12, scene.quay)
+        band(line - 40, line - 37, scene.edge)
+        for (const d of drops) if (!d.near) streak(d)
+        for (const o of bank) pen.put(o.name, o.x - gone * mid, line - (o.bridge ? 0 : 30), { ax: 0, ay: 1 })
+        for (const f of folk) if (!f.fast) person(f, line - 24)
+        band(line - 14, line, scene.front)
+        for (const f of folk) if (f.fast) person(f, line - 14)
+      }
+      if (world.place === 'catfish') giant(line)
     })
-    const night = nights[name], calm = 1 + .025 * Math.sin(clock * .43) + .02 * Math.sin(clock * .9 + 2), g = smooth(light.gone)
-    light.ambient = night.dark.map(v => lerp(calm, v, g))
-    light.haze = night.haze
-    light.mist = night.mist * (1 + .5 * rough)
-    // Far away there's a thunderstorm in the alley, and in the rain it's here.
-    if (name === 'alley' && clock > far + 12) {
+    paint.water({ deep: scene.deep, time: clock, line, low: rail + 60, rough: world.rock + .5 * wind, calm: 1, wake: gone })
+    paint.back(() => {
+      for (const o of [...swim].sort((a, b) => a.y - b.y)) afloat(o, bob)
+      for (const r of rings) pen.put('soft/ring', r.x, r.y + bob, { scale: (.3 + .9 * r.age / .55) * (.35 + .65 * (r.y - shore) / (rail - shore)), alpha: .5 * (1 - r.age / .55) })
+      if (tunnel) stones()
+      else for (const d of drops) if (d.near) streak(d)
+    })
+    paint.front()
+    pen.put('boat/rail', 768, rail - 28, { ay: 0 })
+    pen.put('boat/table', 768, B + 2, { ay: 1 })
+  }
+  const band = (a, b, tint) => pen.put('soft/dot', (L + R) / 2, (a + b) / 2, { sx: (R - L + 20) / 8, sy: (b - a) / 8, tint })
+  const streak = d => pen.put('soft/dot', d.x, d.y, { sx: 2.5 / 8, sy: (d.near ? 30 : 17) / 8, tint: d.near ? [.62, .74, .92] : [.42, .52, .74], alpha: d.near ? .55 : .45 })
+  function strip(name, shift, y) {
+    const p = name && pen.has(name)
+    if (!p) return
+    for (let x = L - (shift % p.w + p.w) % p.w; x < R; x += p.w) pen.put(name, x, y, { ax: 0, ay: 1 })
+  }
+  function person(f, y) {
+    const frame = f.stay > 0 ? 1 : Math.floor(f.step) % 4
+    pen.put('folk/' + f.who + '/' + frame, f.x - gone * mid, y, { ay: 1, flip: f.v < 0 })
+  }
+  function afloat(o, bob) {
+    const y = o.y + bob + grid * Math.round(.8 * Math.sin(clock * 1.7 + o.y)), flip = o.kind === 'boat' ? o.v - scene.speed * o.share > 0 : o.way || false
+    let name = '', lift = 0
+    if (o.kind === 'boat') name = 'boat/' + o.who + '/' + (Math.sin(clock * 2.1 + o.y) > 0 ? 0 : 1)
+    if (o.kind === 'duck') name = 'duck/' + (Math.floor(clock * 3) % 2)
+    if (o.kind === 'float') name = 'float'
+    if (o.kind === 'hop') {
+      const t = o.age / o.life
+      if (t > .82) return void pen.put('splash/' + Math.min(2, Math.floor((t - .82) / .06)), o.x + (o.way ? -60 : 60), y, { ay: 1 })
+      name = 'hop/' + (t < .3 ? 0 : t < .52 ? 1 : 2)
+      lift = 92 * Math.sin(t / .82 * Math.PI)
+      o.dx = (o.way ? -60 : 60) * t / .82
+      if (t < .12) pen.put('splash/' + Math.floor(t / .04), o.x, y, { ay: 1 })
+    }
+    pen.put(name, o.x + (o.dx || 0), y + 2, { ay: 1, sy: -.8, flip, mirror: true, alpha: .4 })
+    pen.put(name, o.x + (o.dx || 0), y - lift, { ay: 1, flip })
+  }
+  function stones() {
+    const a = pen.has('tunnel/left'), m = pen.has('tunnel/middle'), z = pen.has('tunnel/right'), top = T + 30
+    if (!m) return
+    const to = tunnel.to ?? R + 400
+    for (let x = tunnel.from + (a?.w || 0); x < Math.min(R, to - (z?.w || 0)) + 5; x += m.w) if (x + m.w > L) pen.put('tunnel/middle', x, top, { ax: 0, ay: 0 })
+    if (a) pen.put('tunnel/left', tunnel.from, top, { ax: 0, ay: 0 })
+    if (z && tunnel.to != null) pen.put('tunnel/right', to - z.w, top, { ax: 0, ay: 0 })
+  }
+  // The giant catfish. He keeps up with us, looks at whoever talks, frowns
+  // when he smells a lie, and comes up when he's hungry.
+  function giant(line) {
+    if (!has('giant/body')) return
+    const eaten = clock - table.gulp, wide = table.gulp && eaten < 3 ? Math.min(1, eaten * 5, (3 - eaten) * 4) : 0
+    const x = 770 + 34 * Math.sin(clock * .21), y = line + 26 + 7 * Math.sin(clock * .8) - 60 * wide, look = 9 * (-(table.leaning || 0))
+    pen.put('giant/body', x, y, { ay: 1 })
+    const eye = clock % 5.7 < .15 ? 'shut' : table.omen > .4 && !wide ? 'angry' : 'open'
+    pen.put('giant/eyes-' + eye, x, y - 118, {})
+    if (eye !== 'shut') pen.put('giant/pupils', x + look, y - 118, {})
+    if (wide > .1) pen.put('giant/mouth', x, y - 40, { scale: wide })
+  }
+  // Last, what hangs above the table, in front of the cats.
+  function front() {
+    pen.put('boat/post-left', L, T, { ax: 0, ay: 0 })
+    pen.put('boat/post-right', R, T, { ax: 1, ay: 0 })
+    pen.put('boat/awning', 768, T - 4, { ay: 0 })
+    const [x, y] = world.lantern
+    pen.put('boat/lantern', x, y, { ay: .5, turn: -world.swing, ...(lit > .5 ? { lamp: true } : {}), tint: lit > .5 ? null : [.5, .46, .55] })
+  }
+  return world
+}
+
+
+// Collects all the light there is, twenty-four lamps at most, the strongest
+// first: our lantern, the stalls that glide past, a candle, an open lid,
+// fireflies, lightning.
+function makeLight(table, air, world) {
+  const most = 24
+  const light = { update, shadow, lamps: new Float32Array(most * 4), glow: new Float32Array(most * 4), count: 0, bolt: [.72, .9, 1.25, 0], before: [1, 1, 1], behind: [1, 1, 1], gone: 0, rumble: () => {} }
+  let clock = 0, far = 6
+  function update(seconds) {
+    clock += seconds
+    light.gone = world.out
+    light.before = world.before
+    light.behind = world.behind
+    const list = [...world.lamps]
+    for (const g of table.golds) list.push(g)
+    if (table.candle) list.push([table.candle[0], table.candle[1] - 160, 430, light.gone * (1.1 + .1 * Math.sin(clock * 9.1) + .08 * Math.sin(clock * 23.7)), 1, .66, .32])
+    for (const b of air.bits) if (b.shine > .05) list.push([b.px, b.py, 92, 1.1 * b.shine, .62, 1, .3])
+    list.sort((a, b) => b[3] * b[2] - a[3] * a[2])
+    light.count = Math.min(most, list.length)
+    for (let i = 0; i < light.count; i++) {
+      const [x, y, reach, strong, r, g, b] = list[i]
+      light.lamps.set([x, y, reach * reach, strong], i * 4)
+      light.glow.set([r, g, b, 1], i * 4)
+    }
+    // Far away there's a thunderstorm over the town, and in the rain it's here.
+    const town = world.place === 'alley'
+    if (town && clock > far + 12) {
       far = clock + 9 * Math.random()
       light.rumble(far - clock + 1.6)
     }
-    const t = clock - far, sheet = name === 'alley' && t > 0 && t < .55 ? Math.max(0, Math.sin(t * 24)) * (1 - t / .55) * .3 : 0
-    light.bolt[3] = Math.max(sheet, air.flash * .95)
-    more()
-    side += ((table.leaning || 0) - side) * Math.min(1, seconds * 1.6)
-    light.cam = [13 * Math.sin(clock * .27) + 11 * side, 5 * Math.sin(clock * .37 + 1)]
-  }
-  function more() {
-    let n = 0
-    const add = (x, y, reach, strong, r, g, b) => {
-      if (n === extra || strong < .02) return
-      light.more.set([x, y, reach * reach, strong], n * 4)
-      light.tone.set([r, g, b, 1], n++ * 4)
-    }
-    for (const g of table.golds) add(...g)
-    // Somebody lit a candle.
-    if (table.candle) add(table.candle[0], table.candle[1] - 160, 430, light.gone * (1.5 + .1 * Math.sin(clock * 9.1) + .08 * Math.sin(clock * 23.7)), 1, .66, .32)
-    for (const b of air.bits) if (b.shine > .05) add(b.px, b.py, 92, 1.1 * b.shine, .62, 1, .3)
-    light.also = n
+    const t = clock - far, sheet = town && t > 0 && t < .55 ? Math.max(0, Math.sin(t * 24)) * (1 - t / .55) * .3 : 0
+    light.flash = Math.max(sheet, air.flash) * (1 - world.under)
+    light.bolt[3] = Math.max(sheet, air.flash * .95) * (1 - .8 * world.under)
   }
   // A shadow falls away from the light. How far, at this spot?
   function shadow(x, y) {
     let sx = 0, sy = 0
-    for (let i = 0; i < light.count + light.also; i++) {
-      const from = i < light.count ? light.lamps : light.more, k = (i < light.count ? i : i - light.count) * 4
-      const dx = from[k] - x, dy = from[k + 1] - y, r = dx * dx + dy * dy, w = from[k + 3] / (1 + r / from[k + 2]) ** 2 * (i < light.count ? light.glow[k + 3] : 1) / Math.sqrt(r + 2500)
+    for (let k = 0; k < light.count * 4; k += 4) {
+      const dx = light.lamps[k] - x, dy = light.lamps[k + 1] - y, r = dx * dx + dy * dy, w = light.lamps[k + 3] / (1 + r / light.lamps[k + 2]) ** 2 / Math.sqrt(r + 2500)
       sx -= dx * w
       sy -= dy * w
     }
     sx += light.bolt[3]
     sy += 1.8 * light.bolt[3]
     const long = 1 + Math.hypot(sx, sy)
-    return [sx / long * 34, sy / long * 20]
+    return [sx / long * 60, sy / long * 30]
   }
   return light
 }
@@ -3602,13 +3828,13 @@ let veil = 0, clock = 0, last = null, repaint = true, upright = false, waiting =
 const game = makeGame(controls, { start: () => { table.reset(); showPlace() }, over: won => audio.over(won), quiet: () => audio.quiet(), clock: () => clock })
 const table = makeTable(pen, game), panels = makePanels(pen, controls, game, table, paint), audio = makeAudio(game, table)
 const room = game.room = makeRoom(game, game.inputs, audio)
-const air = table.air = makeAir(pen, table), light = table.light = makeLight(table, air)
+const air = table.air = makeAir(pen, table), world = makeWorld(pen, paint, game, table), light = table.light = makeLight(table, air, world)
 light.rumble = wait => audio.play('thunder', -34, .8, .5, wait)
 const pads = makeGamepads(controls, game, () => audio.unlock())
 controls.did = t => { if (typeof t.what !== 'number' && t.what !== 'none') audio.play('tap', -22) }
 
 // Only the place we're at is in memory, the next one is fetched beforehand.
-const filesOf = name => ['art/' + name + '.webp', 'art/' + name + '-life.png', 'art/' + name + '-depth.webp', ...Array.from({ length: placeArt[name].sheets }, (_, i) => 'pix/' + name + '-' + i + '.webp')]
+const filesOf = name => Array.from({ length: placeArt[name].sheets }, (_, i) => 'pix/' + name + '-' + i + '.webp')
 const sheetOf = file => file.replace(/\.\w+$/, '').replace(/^art\//, '')
 
 // Which way every pixel faces comes later. Until then the light falls on it as
@@ -3668,7 +3894,7 @@ async function goThere() {
   repaint = true
 }
 async function common() {
-  const files = [['pix/common', commonArt], ['pix/letters', letterArt], ['art/soft', softArt]].flatMap(([name, { sheets }]) => Array.from({ length: sheets }, (_, i) => name + '-' + i + '.webp'))
+  const files = [['pix/common', commonArt], ['pix/world', worldArt], ['pix/letters', letterArt], ['art/soft', softArt]].flatMap(([name, { sheets }]) => Array.from({ length: sheets }, (_, i) => name + '-' + i + '.webp'))
   const images = await Promise.all(files.map(picture))
   files.forEach((f, i) => paint.addSheet(sheetOf(f), images[i], { pixels: f.startsWith('pix') }))
   bringRelief(files.filter(f => f.includes('common')).map(sheetOf))
@@ -3676,6 +3902,7 @@ async function common() {
 for (const name in placeArt) pen.add(name, 'pix/' + name, placeArt[name])
 pen.add('common', 'pix/common', commonArt)
 pen.also = 'alley'
+pen.add('world', 'pix/world', worldArt)
 pen.add('common', 'pix/letters', letterArt)
 pen.add('common', 'soft', softArt)
 await Promise.all([common(), showPlace()])
@@ -3769,20 +3996,21 @@ function hear(s, e) {
 function draw(seconds) {
   const { s } = game, name = loaded, [fx, fy] = table.front(), zoom = table.zoom
   if (!name) return
-  const w = glass[2] / zoom, h = glass[3] / zoom, world = [lerp(glass[0], fx - w / 2, zoom > 1 ? 1 : 0), lerp(glass[1], clamp(fy - 210 - h / 2, glass[1], glass[1] + glass[3] - h), zoom > 1 ? 1 : 0), w, h]
-  world[0] = clamp(world[0], glass[0], glass[0] + glass[2] - w) + grid * Math.round(3 * table.shake * Math.sin(clock * 71))
-  world[1] += grid * Math.round(2 * table.shake * Math.sin(clock * 93))
-  const dark = newsNow(s) === DARK && game.phase === 'play' && s.phase !== TALLY && s.phase !== REVEAL
-  light.update(seconds, name, dark)
+  const w = glass[2] / zoom, h = glass[3] / zoom, lens = [lerp(glass[0], fx - w / 2, zoom > 1 ? 1 : 0), lerp(glass[1], clamp(fy - 210 - h / 2, glass[1], glass[1] + glass[3] - h), zoom > 1 ? 1 : 0), w, h]
+  lens[0] = clamp(lens[0], glass[0], glass[0] + glass[2] - w) + grid * Math.round(3 * table.shake * Math.sin(clock * 71))
+  lens[1] += grid * Math.round(2 * table.shake * Math.sin(clock * 93))
+  world.update(seconds, glass, name, s, game.phase === 'play')
+  light.update(seconds)
   table.shade = light.gone
   paint.begin(glass)
   paint.shed(light, clock)
-  paint.plate({ plate: name, life: name + '-life', other: name + '-other' }, { time: clock, rain: tables[name].rain * table.rainy, breath: name === 'catfish' ? 1 : 0, wind: light.wind, mist: light.mist, haze: light.haze, cam: light.cam })
+  world.back(light.flash)
   table.draw(s)
-  paint.light({ bloom: 1, lens: world, focus: { x: fx, y: fy - 150, size: 330 * (glass[3] / 1024), dark: table.dark }, flash: [1, .95, .8, Math.max(table.flash * .5, air.flash * .2)] })
+  world.front()
+  paint.light({ bloom: 1, lens, focus: { x: fx, y: fy - 150, size: 330 * (glass[3] / 1024), dark: table.dark }, flash: [1, .95, .8, table.flash * .5] })
   paint.onGlass(glass)
   controls.begin()
-  panels.set(glass, world, safe)
+  panels.set(glass, lens, safe)
   panels.draw(s, clock, seconds)
   controls.focusPad()
   // It gets dark for a moment while we walk to the next place.

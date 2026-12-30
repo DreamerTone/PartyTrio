@@ -5,7 +5,7 @@ const grid = 2.5
 function makePen(paint) {
   const books = { common: {} }
   let place = 'alley', wanted = null
-  const pen = { put, say, wide, find, add, missing: new Set(), set place(name) { place = name }, get place() { return place }, set also(name) { wanted = name } }
+  const pen = { put, say, wide, find, has: name => books[place]?.[name] || books.common[name] || books.world?.[name] || null, add, missing: new Set(), set place(name) { place = name }, get place() { return place }, set also(name) { wanted = name } }
   // A piece comes in every size the game shows it in: v holds the pictures, w
   // and h say how big it is in units. Older sheets have just one picture.
   function add(book, file, { pieces }) {
@@ -21,7 +21,7 @@ function makePen(paint) {
       }
     }
   }
-  function find(name) { return books[place]?.[name] || books.common[name] || books[wanted]?.[name] || (pen.missing.add(name), null) }
+  function find(name) { return books[place]?.[name] || books.common[name] || books[wanted]?.[name] || books.world?.[name] || (pen.missing.add(name), null) }
   function nearest(list, size) {
     let best = list[0], off = 9
     for (const v of list) {

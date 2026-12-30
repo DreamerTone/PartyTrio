@@ -1,43 +1,64 @@
 #version 300 es
 precision highp float;
-uniform sampler2D sheet, relief, times, way, shine;
+uniform sampler2D sheet, relief, times, way;
 uniform vec2 size;
+uniform vec3 before, behind; // how dark it is where no lamp reaches: at our table, and out there
+uniform float time;
 in vec2 uv;
 flat in vec4 vTint, vWash, vAxes;
 flat in float vLit;
-out vec4 color;
+layout(location=0) out vec4 color;
+layout(location=1) out vec4 gleam;
+const int dots[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+// What shines by itself: warm and bright, like a lamp or a lit window.
+float shining(vec3 c) { return smoothstep(.72, .96, c.r) * smoothstep(1.12, 1.45, c.r / max(c.b, .01)); }
 void main() {
-  vec4 c = texture(sheet, uv);
+  ivec2 b = ivec2(gl_FragCoord.xy) & 3;
+  float grain = (float(dots[b.x + 4 * b.y]) + .5) / 16.;
+  vec2 from = uv;
+  // Three and more: the mirror image of something that swims.
+  if (vLit >= 3.) {
+    float row = floor(gl_FragCoord.y * .5);
+    from.x += floor(1.6 * sin(row * 1.7 + time * 2.4) + .5) / float(textureSize(sheet, 0).x);
+    if (fract(sin(row * 12.9 + floor(time * 3.)) * 43758.5) > .72) discard;
+  }
+  vec4 c = texture(sheet, from);
   c.rgb *= vTint.rgb;
-  // Whatever stands in the world gets the light of the place it's at. Two
-  // hundredths more than one: metal, the lamps slide over it.
-  // Sheets are premultiplied. No light can survive in a transparent margin.
-  if (vLit > 0. && c.a > 0.) {
-    vec2 q = gl_FragCoord.xy / size, n = textureLod(relief, uv, 0.).rg * 2. - 1.;
-    vec3 k = textureLod(times, q, 0.).rgb, lamp = textureLod(shine, q, 0.).rgb * 4.;
-    vec4 from = textureLod(way, q, 0.) * 2. - 1.;
-    k *= k * 4.;
-    n = n.x * vAxes.xy + n.y * vAxes.zw;
-    // More light from the left lights the left cheek. A lamp that's gone leaves it dark.
-    k *= clamp(1. + 3. * dot(n, from.zw), .15, 2.2);
-    float grey = dot(c.rgb, vec3(.3, .55, .15)), slope = length(n), strong = length(from.xy);
+  bool lamp = vLit > .7 && vLit < .8, back = vLit > 0. && vLit < .7 || vLit >= 3.;
+  vec3 more = vec3(0.);
+  if (vLit > 0. && c.a > 0. && !lamp) {
+    vec2 q = gl_FragCoord.xy / size;
+    vec3 l = textureLod(times, q, 0.).rgb;
+    vec2 d = textureLod(way, q, 0.).rg * 2. - 1.;
+    l *= l * 4.;
+    vec3 k;
+    if (back) k = mix(behind + l * .6, vec3(1.), .8 * shining(c.rgb));
+    else {
+      vec2 n = textureLod(relief, uv, 0.).rg * 2. - 1.;
+      n = n.x * vAxes.xy + n.y * vAxes.zw;
+      float strong = length(d), slope = length(n), facing = dot(n, d) / max(.001, strong);
+      k = before + l * (1. + .95 * facing);
+      // Five or six steps of light, like shading done by hand.
+      float m = max(k.r, max(k.g, k.b));
+      k *= (floor(m * 7. + mix(.5, grain, .8)) + .15) / 7. / max(m, .001);
+      float grey = dot(c.rgb, vec3(.3, .55, .15)), edge = max(0., facing) / max(.001, slope);
+      more = l * (.08 * c.a + .5 * grey) * step(.72, slope) * step(.62, edge) * strong * .5;
+      // Metal: the lamps slide over it.
+      if (vLit > 1.) {
+        vec2 e = n - d / max(.001, strong) * .5;
+        more += l * c.a * (vLit - 1.) * step(dot(e, e), .035) * .42;
+      }
+    }
     vec3 was = c.rgb;
     c.rgb *= k;
-    // An edge that faces a light catches it.
-    float facing = max(0., dot(n, from.xy)) / max(.001, strong * slope);
-    c.rgb += lamp * (.12 * c.a + .5 * grey) * smoothstep(.62, .96, slope) * facing * facing * strong * .42;
-    if (vLit > 1.) {
-      vec2 e = n - from.xy / max(.001, strong) * .5;
-      c.rgb += lamp * c.a * (vLit - 1.) * exp(-dot(e, e) * 24.) * .2;
-    }
-    // Whatever gets brighter keeps its drawing instead of turning white.
-    c.rgb -= max(c.rgb - was, 0.) * (was / max(c.a, .001));
-    // Leave some of the painted contrast even at the peak of a flash.
-    c.rgb = min(c.rgb, mix(was, vec3(c.a), .68));
+    c.rgb -= max(c.rgb - was, 0.) * (was / max(c.a, .001)) * .8;
+    c.rgb = min(c.rgb + more, c.a);
   }
+  float bright = lamp ? smoothstep(.55, .9, max(c.r, c.g)) : back ? shining(c.rgb) * .55 : 0.;
   // Two more in the last number means: only add light.
   float add = step(1.5, vWash.a), k = vWash.a - 2. * add;
   c.rgb = mix(c.rgb, vWash.rgb * c.a, k);
   c *= vTint.a;
   color = vec4(c.rgb, c.a * (1. - add));
+  gleam = vec4(c.rgb * bright, c.a * (1. - add));
 }

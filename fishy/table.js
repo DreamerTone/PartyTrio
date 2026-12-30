@@ -2,9 +2,9 @@
 // stands comes from the paintings, so nothing moves away from its place.
 const placeNames = ['alley', 'river', 'catfish']
 const tables = {
-  alley: { edge: 753, cats: ['kitten', 'ginger', 'black'], dishes: [[276, 806], [740, 798], [1262, 806]], rain: 1, front: [768, 1006], gloss: 1, wet: .26 },
-  river: { edge: 755, cats: ['tabby', 'white', 'lady'], dishes: [[291, 780], [758, 782], [1231, 782]], rain: 0, front: [752, 1006], gloss: .12, wet: .1 },
-  catfish: { edge: 767, cats: ['tiny', 'sailor', 'siamese'], dishes: [[326, 797], [722, 799], [1180, 799]], rain: 0, front: [722, 1014], gloss: .8, wet: .13 }
+  alley: { edge: 753, cats: ['kitten', 'ginger', 'black'], dishes: [[276, 806], [740, 798], [1262, 806]], rain: 1, front: [768, 1006], gloss: 1 },
+  river: { edge: 755, cats: ['tabby', 'white', 'lady'], dishes: [[291, 780], [758, 782], [1231, 782]], rain: 0, front: [752, 1006], gloss: .12 },
+  catfish: { edge: 767, cats: ['tiny', 'sailor', 'siamese'], dishes: [[326, 797], [722, 799], [1180, 799]], rain: 0, front: [722, 1014], gloss: .8 }
 }
 const sides = ['left', 'middle', 'right']
 // How people look to each other: the cream cat, the grey one, the ginger one.
@@ -148,7 +148,6 @@ function makeTable(pen, game) {
     if (mood === 'yuck' || mood === 'tell') x += 1.6 * Math.sin(clock * 38)
     // Where the body meets the table it's a little darker.
     pen.put('soft/spot', x, tableNow().edge + 12, { sx: p.w * k / 104, sy: .42, tint: [0, 0, 0], alpha: .4 })
-    if (tableNow().wet > .2) pen.put(name + '/' + frame, x, tableNow().edge - 2, { ax: (middle - p.ox) / p.w, ay: 1, scale: k, sy: -.3 * sy, alpha: .13 })
     pen.put(name + '/' + frame, x, floor + (p.oy + p.h - base.oy - base.h) * k, { ax: (middle - p.ox) / p.w, ay: 1, scale: k, sy, sx: 1 + .05 * pop, lean, turn })
     if (isDark(s) && c.blink > 0) eyes(here, 1 + .05 * pop, sy, lean)
   }
@@ -196,8 +195,6 @@ function makeTable(pen, game) {
     const thing = mine && s.phase === PACK ? s.cats[id].ice[s.cats[id].pick] : s.dish.thing
     const [sx, sy] = table.light?.shadow(x, y - 60) || [0, 0]
     pen.put('soft/spot', x + sx * k, y + (sy - 12) * k, { sx: 3.5 * k, sy: .62 * k, tint: [0, 0, 0], alpha: .62 })
-    // Its mirror image on the wet table.
-    if (!mine && !open) pen.put('dish/' + kind, x, y - 3, { ay: 1, scale: k, sy: -.34, alpha: tableNow().wet })
     if (act && active && s.phase === JUDGE && !mine) {
       const age = clock - act.at
       if (act.k === SOUND && age < .9) {
@@ -281,20 +278,6 @@ function makeTable(pen, game) {
 
   // The landlord of the last table: he blinks, frowns at liars, and in the end
   // his mouth opens.
-  function drawFish(s) {
-    const lay = (name, alpha) => {
-      const p = alpha > .01 && pen.find('fish/' + name)
-      // It sways with the painting behind it.
-      const [cx, cy] = table.light?.cam || [0, 0]
-      if (p) pen.put('fish/' + name, p.ox - .3 * cx, p.oy - .3 * cy - Math.floor(3.6 * Math.sin(clock * .9) + .5), { ax: 0, ay: 0, alpha })
-    }
-    const eaten = clock - table.gulp, wide = table.gulp && eaten < 3 ? Math.min(1, eaten * 5, (3 - eaten) * 4) : 0
-    lay('angry', table.omen * (1 - wide))
-    if (clock % 6.3 < .16 && !wide && table.omen < .1) lay('blink', 1)
-    lay('open', wide)
-  }
-
-  // When the lamps are out, somebody has put a candle between the dishes.
   function lone() {
     const k = clamp((table.light?.gone || 0) * 2.4 - .5, 0, 1), { dishes } = tableNow()
     table.candle = k ? [(dishes[1][0] + dishes[2][0]) / 2 + 6, dishes[1][1] + 6] : null
@@ -306,7 +289,6 @@ function makeTable(pen, game) {
   }
   function draw(s) {
     table.golds.length = 0
-    if (pen.place === 'catfish') drawFish(s)
     table.air?.behind()
     for (let id = 0; id < seats; id++) if (id !== game.seat) drawCat(s, id)
     if (game.phase === 'title') return table.air?.before()

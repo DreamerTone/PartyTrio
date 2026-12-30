@@ -1,0 +1,281 @@
+// The night market the boat glides through. Nothing here is a painting:
+// houses and stalls come by, no two rides are the same, cats walk along the
+// quay, boats pass, the water mirrors it all, and every lamp gives light.
+const shore = 292, rail = 505
+const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+const scenes = {
+  // The canal through the rainy town.
+  alley: {
+    sky: ['#1f2647', '#27345b', '#30436e', '#3b5480'].map(rgb), deep: ['#22355a', '#1d2c4e', '#182341'].map(rgb), bright: rgb('#c9d4ee'), stars: 0, streaks: 1,
+    before: [.78, .76, .92], dark: [.2, .22, .34], haze: rgb('#2b3b64'), speed: 34, rain: 1, far: 'far/town', quay: rgb('#1b2145'), edge: rgb('#344270'), front: rgb('#12152e')
+  },
+  // The lotus river at blue hour.
+  river: {
+    sky: ['#263063', '#4a4a86', '#8c6596', '#dd9a92'].map(rgb), deep: ['#5b5685', '#3b4573', '#29365f'].map(rgb), bright: rgb('#ffd9b8'), stars: .5, streaks: 1,
+    before: [.86, .8, .92], dark: [.24, .2, .32], haze: rgb('#5d5a8c'), speed: 26, rain: 0, far: 'far/hills', quay: rgb('#2a2f56'), edge: rgb('#4c4f80'), front: rgb('#1a1e3d')
+  },
+  // The wide lake under the moon, where he lives.
+  catfish: {
+    sky: ['#1a2044', '#21264a', '#2c3c68', '#3a5680'].map(rgb), deep: ['#20506c', '#1b3f5f', '#16304f'].map(rgb), bright: rgb('#7fa9c9'), stars: 1, streaks: .8,
+    before: [.74, .8, .92], dark: [.18, .24, .32], haze: rgb('#27456a'), speed: 20, rain: 0, far: 'far/reeds', moon: [300, 150, 104, 1]
+  }
+}
+const stalls = ['noodles', 'fish', 'lanterns', 'tea', 'fruit', 'masks']
+
+function makeWorld(pen, paint, game, table) {
+  const world = { update, back, front, lamps: [], place: '', under: 0, out: 0, rock: 0, swing: 0, lantern: [128, 136], gust: 0, before: [1, 1, 1], behind: [1, 1, 1], flash: 0 }
+  let clock = 0, gone = 0, scene = scenes.alley, seed = 1, L = 0, R = 1536, T = 0, B = 1024
+  let rear = [], bank = [], folk = [], swim = [], drops = [], rings = [], tunnel = null, nextFolk = 0, nextSwim = 2, nextRaid = 26, spin = 0, wind = 0, blow = -9, lit = 1
+  const chance = () => (seed = seed * 48271 % 2147483647) / 2147483647, any = (a, b) => a + (b - a) * chance(), one = list => list[Math.floor(chance() * list.length)]
+  const has = name => !!pen.has(name), far = .3, mid = .62
+
+  function enter(place) {
+    world.place = place
+    scene = scenes[place]
+    seed = 1 + Math.floor(Math.random() * 1e6)
+    rear = []
+    bank = []
+    folk = []
+    swim = []
+    tunnel = null
+    gone = 0
+    fill()
+    for (let i = 0; i < 5; i++) stroll(any(L, R) + gone * mid)
+  }
+  // New houses and stalls join on the right before anybody can see them.
+  function fill() {
+    const next = (list, share, make) => {
+      let end = list.length ? list[list.length - 1].x + list[list.length - 1].w : L - 260
+      while (end - gone * share < R + 300) {
+        const o = make(end)
+        list.push(o)
+        end = o.x + o.w
+      }
+      while (list.length && list[0].x + list[0].w - gone * share < L - 300) list.shift()
+    }
+    if (scene.quay) {
+      next(rear, far, end => {
+        const n = Math.floor(chance() * 6), p = pen.has('house/' + n)
+        return { name: 'house/' + n, x: end + any(-30, 40), w: p ? p.w : 240, y: shore - 26 - any(0, 16), seed: chance() * 99 }
+      })
+      next(bank, mid, end => {
+        const bridge = bank.length > 2 && chance() < .16 && has('bridge') && !bank.slice(-4).some(o => o.name === 'bridge')
+        const name = bridge ? 'bridge' : 'stall/' + one(stalls.filter(s => !bank.slice(-3).some(o => o.name === 'stall/' + s))), p = pen.has(name)
+        return { name, x: end + (bridge ? 40 : any(50, 230)), w: p ? p.w : 200, h: p ? p.h : 120, bridge, seed: chance() * 99 }
+      })
+    }
+  }
+  const kinds = ['red', 'old', 'child', 'monger', 'lady', 'friends']
+  function stroll(x) {
+    const who = one(kinds)
+    if (!scene.quay || !has('folk/' + who + '/0')) return
+    folk.push({ who, x, v: (chance() < .5 ? -1 : 1) * any(20, 38) * (who === 'old' ? .6 : 1), step: any(0, 9), stay: 0, bob: 0 })
+  }
+
+  function update(seconds, glass, place, s, playing) {
+    [L, T] = glass
+    R = L + glass[2]
+    B = T + glass[3]
+    if (place !== world.place) enter(place)
+    clock += seconds
+    const news = playing ? newsNow(s) : 0, dark = news === DARK && s.phase !== TALLY && s.phase !== REVEAL
+    // Choppy water makes everybody hiccup.
+    world.rock += ((news === HICCUPS ? 1 : 0) - world.rock) * Math.min(1, seconds * 1.2)
+    if (clock > blow + 9) blow = clock + any(0, 5)
+    const t = clock - blow
+    wind = (t > 0 && t < 2.6 ? Math.sin(t / 2.6 * Math.PI) ** 2 : 0) + Math.max(0, table.rainy - 1) * .5
+    world.gust = wind
+    // The lantern hangs on a rope and swings with the boat.
+    const push = .5 * Math.sin(clock * 1.05) * (.16 + .9 * world.rock) + .9 * wind + (tunnel ? .3 : 0)
+    spin += ((push - world.swing) * 9 - spin * .7) * seconds
+    world.swing += spin * seconds
+    world.lantern = [128 + 132 * Math.sin(world.swing), T + 6 + 132 * Math.cos(world.swing)]
+    gone += seconds * scene.speed * (tunnel ? 1.6 : 1)
+    fill()
+
+    // A stone bridge: it comes from the right and stays above us as long as it has to.
+    if (dark && !tunnel) tunnel = { from: R + 40, to: null }
+    if (tunnel) {
+      tunnel.from = Math.max(L - 400, tunnel.from - seconds * 620)
+      if (!dark) tunnel.to = tunnel.to == null ? R + 40 : tunnel.to - seconds * 620
+      if (tunnel.to != null && tunnel.to < L - 200) tunnel = null
+    }
+    const cover = tunnel ? clamp((Math.min(R, tunnel.to ?? R) - Math.max(L, tunnel.from)) / (R - L), 0, 1) : 0
+    world.under = cover
+    // In the draught below the bridge the lantern goes out.
+    lit = clamp(lit + seconds * (cover > .55 ? -3 : 1.4), 0, 1)
+    world.out = 1 - lit
+
+    if (clock > nextFolk && folk.length < 7) {
+      stroll(chance() < .5 ? R + 60 + gone * mid : L - 60 + gone * mid)
+      nextFolk = clock + any(1.5, 5)
+    }
+    if (clock > nextRaid && scene.quay && has('folk/thief/0')) {
+      const way = chance() < .5 ? 1 : -1, x = (way > 0 ? L - 60 : R + 60) + gone * mid
+      folk.push({ who: 'thief', x, v: way * 150, step: 0, stay: 0, fast: true }, { who: 'guard', x: x - way * 130, v: way * 147, step: 0, stay: 0, fast: true })
+      nextRaid = clock + any(30, 60)
+    }
+    for (let i = folk.length; i--;) {
+      const f = folk[i], at = f.x - gone * mid
+      if (f.stay > 0) f.stay -= seconds
+      else {
+        f.x += f.v * seconds
+        f.step += Math.abs(f.v) * seconds / (f.fast ? 26 : 15)
+        // Now and then somebody stops to see what there is to eat.
+        const stall = !f.fast && bank.find(o => !o.bridge && Math.abs(o.x + o.w / 2 - f.x) < 4)
+        if (stall && chance() < .5) f.stay = any(2, 6)
+      }
+      if (at < L - 220 || at > R + 220) folk.splice(i, 1)
+    }
+
+    if (clock > nextSwim && swim.length < 5) {
+      launch()
+      nextSwim = clock + any(3, 8)
+    }
+    for (let i = swim.length; i--;) {
+      const o = swim[i]
+      o.x += (o.v - scene.speed * o.share) * seconds
+      o.age += seconds
+      if (o.x < L - 420 || o.x > R + 420 || o.life && o.age > o.life) swim.splice(i, 1)
+    }
+
+    // Rain is made of drops, and where one lands there's a ring.
+    const wet = scene.rain * table.rainy
+    const want = Math.round(34 * wet)
+    while (drops.length < want) drops.push({ x: any(L - 80, R + 260), y: any(T - 200, shore), near: chance() < .45, land: any(shore + 6, rail - 14) })
+    while (drops.length > want) drops.pop()
+    for (const d of drops) {
+      const v = d.near ? 1150 : 760
+      d.y += v * seconds
+      d.x -= v * seconds * (.05 + .22 * wind)
+      const end = d.near ? d.land : shore - 20
+      if (d.y > end) {
+        if (d.near && rings.length < 40) rings.push({ x: d.x, y: d.land, age: 0 })
+        d.y = T - 30 - any(0, 240)
+        d.x = any(L - 40, R + 300)
+        d.land = shore + (rail - 14 - shore) * chance() ** .8
+      }
+    }
+    for (let i = rings.length; i--;) if ((rings[i].age += seconds) > .55) rings.splice(i, 1)
+    shine()
+  }
+  function launch() {
+    const y = any(shore + 40, shore + 120), near = (y - shore) / (rail - shore)
+    const pick = chance(), boats = ['lamp', 'crates', 'children', 'rowers'].filter(n => has('boat/' + n + '/0'))
+    const add = o => swim.push({ age: 0, share: .7 + .6 * near, y, v: 0, x: R + 200, ...o })
+    if (pick < .5 && boats.length && !swim.some(o => o.kind === 'boat')) {
+      const left = chance() < .6
+      return add({ kind: 'boat', who: one(boats), v: left ? -any(10, 30) : scene.speed + any(16, 34), x: left ? R + 220 : L - 220, y: any(shore + 44, shore + 96) })
+    }
+    if (pick < .72 && has('hop/0')) return add({ kind: 'hop', x: any(L + 100, R - 100), life: .95, way: chance() < .5 })
+    if (pick < .86 && has('duck/0')) return add({ kind: 'duck', v: -any(4, 16) })
+    if (has('float')) add({ kind: 'float', v: 0 })
+  }
+
+  // Every lamp out there, and ours.
+  function shine() {
+    const { lamps } = world, open = x => !tunnel || x < tunnel.from || tunnel.to != null && x > tunnel.to ? 1 : 0
+    lamps.length = 0
+    const flicker = i => 1 + .07 * Math.sin(clock * 2.7 + i * 2.4) + .05 * Math.sin(clock * 7.1 + i * 5)
+    const [lx, ly] = world.lantern
+    lamps.push([lx, ly, 640, .95 * lit * flicker(0), 1, .74, .42])
+    for (const o of bank) {
+      const x = o.x - gone * mid + o.w / 2
+      if (x < L - 200 || x > R + 200) continue
+      lamps.push([x, shore - 60, 190, (o.bridge ? .3 : .55) * open(x) * flicker(o.seed), 1, .62, .32])
+    }
+    for (const o of swim) if (o.kind === 'boat' && o.who === 'lamp' || o.kind === 'float') lamps.push([o.x + (o.kind === 'boat' ? 60 : 0), o.y - 40, 170, .5 * open(o.x) * flicker(o.y), 1, .66, .36])
+    if (scene.moon) lamps.push([scene.moon[0], scene.moon[1], 900, .3 * (1 - world.under), .7, .86, 1])
+    const c = world.under, tone = (a, b) => a.map((v, i) => lerp(v, b[i], c))
+    world.before = tone(scene.before, scene.dark)
+    world.behind = tone([1, 1, 1], [.42, .46, .6])
+  }
+
+  // From here on it's drawing. First everything beyond our boat.
+  function back(flash) {
+    const bob = grid * Math.round(1.1 * Math.sin(clock * .9) + 4.4 * world.rock * Math.sin(clock * 2.6)), line = shore + bob
+    paint.sky({ sky: scene.sky, bright: scene.bright, time: clock, line, stars: scene.stars, flash: flash * .7, streaks: scene.streaks, moon: scene.moon || [0, 0, 1, 0] })
+    paint.back(() => {
+      if (scene.moon) pen.has('moon') && pen.put('moon', scene.moon[0], scene.moon[1] + bob, { lamp: true })
+      strip(scene.far, gone * .1, line - 4)
+      if (scene.quay) {
+        for (const o of rear) pen.put(o.name, o.x - gone * far, o.y + bob, { ax: 0, ay: 1 })
+        band(line - 38, line - 12, scene.quay)
+        band(line - 40, line - 37, scene.edge)
+        for (const d of drops) if (!d.near) streak(d)
+        for (const o of bank) pen.put(o.name, o.x - gone * mid, line - (o.bridge ? 0 : 30), { ax: 0, ay: 1 })
+        for (const f of folk) if (!f.fast) person(f, line - 24)
+        band(line - 14, line, scene.front)
+        for (const f of folk) if (f.fast) person(f, line - 14)
+      }
+      if (world.place === 'catfish') giant(line)
+    })
+    paint.water({ deep: scene.deep, time: clock, line, low: rail + 60, rough: world.rock + .5 * wind, calm: 1, wake: gone })
+    paint.back(() => {
+      for (const o of [...swim].sort((a, b) => a.y - b.y)) afloat(o, bob)
+      for (const r of rings) pen.put('soft/ring', r.x, r.y + bob, { scale: (.3 + .9 * r.age / .55) * (.35 + .65 * (r.y - shore) / (rail - shore)), alpha: .5 * (1 - r.age / .55) })
+      if (tunnel) stones()
+      else for (const d of drops) if (d.near) streak(d)
+    })
+    paint.front()
+    pen.put('boat/rail', 768, rail - 28, { ay: 0 })
+    pen.put('boat/table', 768, B + 2, { ay: 1 })
+  }
+  const band = (a, b, tint) => pen.put('soft/dot', (L + R) / 2, (a + b) / 2, { sx: (R - L + 20) / 8, sy: (b - a) / 8, tint })
+  const streak = d => pen.put('soft/dot', d.x, d.y, { sx: 2.5 / 8, sy: (d.near ? 30 : 17) / 8, tint: d.near ? [.62, .74, .92] : [.42, .52, .74], alpha: d.near ? .55 : .45 })
+  function strip(name, shift, y) {
+    const p = name && pen.has(name)
+    if (!p) return
+    for (let x = L - (shift % p.w + p.w) % p.w; x < R; x += p.w) pen.put(name, x, y, { ax: 0, ay: 1 })
+  }
+  function person(f, y) {
+    const frame = f.stay > 0 ? 1 : Math.floor(f.step) % 4
+    pen.put('folk/' + f.who + '/' + frame, f.x - gone * mid, y, { ay: 1, flip: f.v < 0 })
+  }
+  function afloat(o, bob) {
+    const y = o.y + bob + grid * Math.round(.8 * Math.sin(clock * 1.7 + o.y)), flip = o.kind === 'boat' ? o.v - scene.speed * o.share > 0 : o.way || false
+    let name = '', lift = 0
+    if (o.kind === 'boat') name = 'boat/' + o.who + '/' + (Math.sin(clock * 2.1 + o.y) > 0 ? 0 : 1)
+    if (o.kind === 'duck') name = 'duck/' + (Math.floor(clock * 3) % 2)
+    if (o.kind === 'float') name = 'float'
+    if (o.kind === 'hop') {
+      const t = o.age / o.life
+      if (t > .82) return void pen.put('splash/' + Math.min(2, Math.floor((t - .82) / .06)), o.x + (o.way ? -60 : 60), y, { ay: 1 })
+      name = 'hop/' + (t < .3 ? 0 : t < .52 ? 1 : 2)
+      lift = 92 * Math.sin(t / .82 * Math.PI)
+      o.dx = (o.way ? -60 : 60) * t / .82
+      if (t < .12) pen.put('splash/' + Math.floor(t / .04), o.x, y, { ay: 1 })
+    }
+    pen.put(name, o.x + (o.dx || 0), y + 2, { ay: 1, sy: -.8, flip, mirror: true, alpha: .4 })
+    pen.put(name, o.x + (o.dx || 0), y - lift, { ay: 1, flip })
+  }
+  function stones() {
+    const a = pen.has('tunnel/left'), m = pen.has('tunnel/middle'), z = pen.has('tunnel/right'), top = T + 30
+    if (!m) return
+    const to = tunnel.to ?? R + 400
+    for (let x = tunnel.from + (a?.w || 0); x < Math.min(R, to - (z?.w || 0)) + 5; x += m.w) if (x + m.w > L) pen.put('tunnel/middle', x, top, { ax: 0, ay: 0 })
+    if (a) pen.put('tunnel/left', tunnel.from, top, { ax: 0, ay: 0 })
+    if (z && tunnel.to != null) pen.put('tunnel/right', to - z.w, top, { ax: 0, ay: 0 })
+  }
+  // The giant catfish. He keeps up with us, looks at whoever talks, frowns
+  // when he smells a lie, and comes up when he's hungry.
+  function giant(line) {
+    if (!has('giant/body')) return
+    const eaten = clock - table.gulp, wide = table.gulp && eaten < 3 ? Math.min(1, eaten * 5, (3 - eaten) * 4) : 0
+    const x = 770 + 34 * Math.sin(clock * .21), y = line + 26 + 7 * Math.sin(clock * .8) - 60 * wide, look = 9 * (-(table.leaning || 0))
+    pen.put('giant/body', x, y, { ay: 1 })
+    const eye = clock % 5.7 < .15 ? 'shut' : table.omen > .4 && !wide ? 'angry' : 'open'
+    pen.put('giant/eyes-' + eye, x, y - 118, {})
+    if (eye !== 'shut') pen.put('giant/pupils', x + look, y - 118, {})
+    if (wide > .1) pen.put('giant/mouth', x, y - 40, { scale: wide })
+  }
+  // Last, what hangs above the table, in front of the cats.
+  function front() {
+    pen.put('boat/post-left', L, T, { ax: 0, ay: 0 })
+    pen.put('boat/post-right', R, T, { ax: 1, ay: 0 })
+    pen.put('boat/awning', 768, T - 4, { ay: 0 })
+    const [x, y] = world.lantern
+    pen.put('boat/lantern', x, y, { ay: .5, turn: -world.swing, ...(lit > .5 ? { lamp: true } : {}), tint: lit > .5 ? null : [.5, .46, .55] })
+  }
+  return world
+}

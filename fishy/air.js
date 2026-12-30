@@ -8,26 +8,9 @@ function makeAir(pen, table) {
   const any = (a, b) => a + (b - a) * Math.random()
 
   const makers = {
-    alley(n) {
-      const wild = table.rainy
-      if (n % 2 === 0 || wild > 1.5) add({ kind: 'ring', x: any(120, 1420), y: any(775, 1010), life: .5, front: true })
-      if (n % 3 === 0) add({ kind: 'ring', x: any(430, 1060), y: any(470, 740), life: .45, small: true })
-      if (n % 7 === 0) add({ kind: 'drop', x: [38, 122, 257, 374, 523, 625, 1192, 1411, 1465][Math.floor(any(0, 9))], y: any(60, 130), life: 1.1, front: true })
-      if (n % 5 === 0) add({ kind: 'steam', x: any(320, 390), y: any(300, 330), life: 2.6, tint: [.95, .82, .7] })
-      if (n % 13 === 0) add({ kind: 'steam', x: any(230, 330), y: 850, life: 1.6, tint: [.9, .85, .8], front: true, small: true })
-    },
-    river(n) {
-      if (n % 11 === 0) add({ kind: 'petal', x: any(-40, 1200), y: any(-20, 60), life: 9, front: Math.random() < .5 })
-      if (n % 26 === 0) add({ kind: 'mist', x: any(-200, 1300), y: any(180, 330), life: 11, tint: [1, .86, .84] })
-      if (n % 17 === 0) add({ kind: 'steam', x: any(255, 300), y: 850, life: 1.7, tint: [1, .95, .9], front: true, small: true })
-      if (n % 8 === 0) add({ kind: 'glint', x: any(20, 1516), y: any(240, 500), life: .8 })
-    },
-    catfish(n) {
-      if (n % 9 === 0) add({ kind: 'fly', x: any(20, 1516), y: any(180, 740), life: any(4, 8), front: Math.random() < .35 })
-      if (n % 24 === 0) add({ kind: 'mist', x: any(-200, 1300), y: any(430, 540), life: 12, tint: [.42, .56, .66] })
-      if (n % 16 === 0) add({ kind: 'steam', x: Math.random() < .5 ? 486 : 1204, y: any(24, 50), life: 3, tint: [.62, .66, .74] })
-      if (n % 9 === 4) add({ kind: 'glint', x: any(560, 960), y: any(505, 640), life: .8 })
-    }
+    alley() {},
+    river(n) { if (n % 14 === 0) add({ kind: 'petal', x: any(-40, 1200), y: any(-20, 60), life: 9, front: Math.random() < .35 }) },
+    catfish(n) { if (n % 11 === 0) add({ kind: 'fly', x: any(20, 1516), y: any(180, 640), life: any(4, 8), front: Math.random() < .3 }) }
   }
   let count = 0
   function update(seconds) {

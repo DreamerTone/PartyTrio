@@ -26,13 +26,13 @@ let veil = 0, clock = 0, last = null, repaint = true, upright = false, waiting =
 const game = makeGame(controls, { start: () => { table.reset(); showPlace() }, over: won => audio.over(won), quiet: () => audio.quiet(), clock: () => clock })
 const table = makeTable(pen, game), panels = makePanels(pen, controls, game, table, paint), audio = makeAudio(game, table)
 const room = game.room = makeRoom(game, game.inputs, audio)
-const air = table.air = makeAir(pen, table), light = table.light = makeLight(table, air)
+const air = table.air = makeAir(pen, table), world = makeWorld(pen, paint, game, table), light = table.light = makeLight(table, air, world)
 light.rumble = wait => audio.play('thunder', -34, .8, .5, wait)
 const pads = makeGamepads(controls, game, () => audio.unlock())
 controls.did = t => { if (typeof t.what !== 'number' && t.what !== 'none') audio.play('tap', -22) }
 
 // Only the place we're at is in memory, the next one is fetched beforehand.
-const filesOf = name => ['art/' + name + '.webp', 'art/' + name + '-life.png', 'art/' + name + '-depth.webp', ...Array.from({ length: placeArt[name].sheets }, (_, i) => 'pix/' + name + '-' + i + '.webp')]
+const filesOf = name => Array.from({ length: placeArt[name].sheets }, (_, i) => 'pix/' + name + '-' + i + '.webp')
 const sheetOf = file => file.replace(/\.\w+$/, '').replace(/^art\//, '')
 
 // Which way every pixel faces comes later. Until then the light falls on it as
@@ -92,7 +92,7 @@ async function goThere() {
   repaint = true
 }
 async function common() {
-  const files = [['pix/common', commonArt], ['pix/letters', letterArt], ['art/soft', softArt]].flatMap(([name, { sheets }]) => Array.from({ length: sheets }, (_, i) => name + '-' + i + '.webp'))
+  const files = [['pix/common', commonArt], ['pix/world', worldArt], ['pix/letters', letterArt], ['art/soft', softArt]].flatMap(([name, { sheets }]) => Array.from({ length: sheets }, (_, i) => name + '-' + i + '.webp'))
   const images = await Promise.all(files.map(picture))
   files.forEach((f, i) => paint.addSheet(sheetOf(f), images[i], { pixels: f.startsWith('pix') }))
   bringRelief(files.filter(f => f.includes('common')).map(sheetOf))
@@ -100,6 +100,7 @@ async function common() {
 for (const name in placeArt) pen.add(name, 'pix/' + name, placeArt[name])
 pen.add('common', 'pix/common', commonArt)
 pen.also = 'alley'
+pen.add('world', 'pix/world', worldArt)
 pen.add('common', 'pix/letters', letterArt)
 pen.add('common', 'soft', softArt)
 await Promise.all([common(), showPlace()])
@@ -193,20 +194,21 @@ function hear(s, e) {
 function draw(seconds) {
   const { s } = game, name = loaded, [fx, fy] = table.front(), zoom = table.zoom
   if (!name) return
-  const w = glass[2] / zoom, h = glass[3] / zoom, world = [lerp(glass[0], fx - w / 2, zoom > 1 ? 1 : 0), lerp(glass[1], clamp(fy - 210 - h / 2, glass[1], glass[1] + glass[3] - h), zoom > 1 ? 1 : 0), w, h]
-  world[0] = clamp(world[0], glass[0], glass[0] + glass[2] - w) + grid * Math.round(3 * table.shake * Math.sin(clock * 71))
-  world[1] += grid * Math.round(2 * table.shake * Math.sin(clock * 93))
-  const dark = newsNow(s) === DARK && game.phase === 'play' && s.phase !== TALLY && s.phase !== REVEAL
-  light.update(seconds, name, dark)
+  const w = glass[2] / zoom, h = glass[3] / zoom, lens = [lerp(glass[0], fx - w / 2, zoom > 1 ? 1 : 0), lerp(glass[1], clamp(fy - 210 - h / 2, glass[1], glass[1] + glass[3] - h), zoom > 1 ? 1 : 0), w, h]
+  lens[0] = clamp(lens[0], glass[0], glass[0] + glass[2] - w) + grid * Math.round(3 * table.shake * Math.sin(clock * 71))
+  lens[1] += grid * Math.round(2 * table.shake * Math.sin(clock * 93))
+  world.update(seconds, glass, name, s, game.phase === 'play')
+  light.update(seconds)
   table.shade = light.gone
   paint.begin(glass)
   paint.shed(light, clock)
-  paint.plate({ plate: name, life: name + '-life', other: name + '-other' }, { time: clock, rain: tables[name].rain * table.rainy, breath: name === 'catfish' ? 1 : 0, wind: light.wind, mist: light.mist, haze: light.haze, cam: light.cam })
+  world.back(light.flash)
   table.draw(s)
-  paint.light({ bloom: 1, lens: world, focus: { x: fx, y: fy - 150, size: 330 * (glass[3] / 1024), dark: table.dark }, flash: [1, .95, .8, Math.max(table.flash * .5, air.flash * .2)] })
+  world.front()
+  paint.light({ bloom: 1, lens, focus: { x: fx, y: fy - 150, size: 330 * (glass[3] / 1024), dark: table.dark }, flash: [1, .95, .8, table.flash * .5] })
   paint.onGlass(glass)
   controls.begin()
-  panels.set(glass, world, safe)
+  panels.set(glass, lens, safe)
   panels.draw(s, clock, seconds)
   controls.focusPad()
   // It gets dark for a moment while we walk to the next place.

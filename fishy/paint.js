@@ -3,7 +3,7 @@
 function makePaint(gl) {
   const programs = {}, sheets = {}, most = 600, stride = 20, data = new Float32Array(most * stride)
   const corners = gl.createBuffer(), instances = gl.createBuffer(), arrays = gl.createVertexArray(), plain = gl.createVertexArray()
-  let count = 0, sheet = null, view = [0, 0, 1536, 1024], width = 0, height = 0, scene, pane, glows, small, lit = 0, eye = null, outer = [2, 2]
+  let count = 0, sheet = null, view = [0, 0, 1536, 1024], width = 0, height = 0, scene, pane, mirror, glows, small, lit = 0, moment = 0, night = { before: [1, 1, 1], behind: [1, 1, 1] }, eye = null, outer = [2, 2]
   function program(name, vert, frag) {
     const p = gl.createProgram()
     for (const [type, source] of [[gl.VERTEX_SHADER, vert], [gl.FRAGMENT_SHADER, frag]]) {
@@ -22,7 +22,8 @@ function makePaint(gl) {
     programs[name] = { p, at }
   }
   program('sprite', 'sprite.vert', 'sprite.frag')
-  program('plate', 'full.vert', 'plate.frag')
+  program('sky', 'full.vert', 'sky.frag')
+  program('water', 'full.vert', 'water.frag')
   program('light', 'full.vert', 'light.frag')
   program('bright', 'full.vert', 'bright.frag')
   program('blur', 'full.vert', 'blur.frag')
@@ -53,12 +54,12 @@ function makePaint(gl) {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
     return { texture, frame, w, h, free() { gl.deleteTexture(texture); gl.deleteFramebuffer(frame) } }
   }
-  // Three small pictures in one go: how much light, from where, and its colour.
-  function lights(w, h) {
-    const parts = [target(w, h), target(w, h), target(w, h)], frame = gl.createFramebuffer()
+  // Two pictures painted in one go.
+  function pair(w, h) {
+    const parts = [target(w, h), target(w, h)], frame = gl.createFramebuffer()
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
     parts.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t.texture, 0))
-    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2])
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
     return { parts, frame, w, h, free() { for (const t of parts) t.free(); gl.deleteFramebuffer(frame) } }
   }
   // Until a sheet's relief is there, everything on it is flat.
@@ -72,14 +73,16 @@ function makePaint(gl) {
   function resize(w, h, outW, outH) {
     outer = [outW, outH]
     if (w === width && h === height) return
-    if (scene) for (const t of [scene, pane, small, ...glows]) t.free()
+    if (scene) for (const t of [scene, pane, mirror, small, ...glows]) t.free()
     width = w
     height = h
-    scene = target(w, h)
+    // The world, and what shines in it.
+    scene = pair(w, h)
     pane = target(w, h)
+    mirror = target(w, h)
     const part = n => [Math.max(2, Math.ceil(w / n)), Math.max(2, Math.ceil(h / n))]
-    glows = [target(...part(4)), target(...part(4)), target(...part(12)), target(...part(12))]
-    small = lights(...part(8))
+    glows = [target(...part(2)), target(...part(2)), target(...part(6)), target(...part(6))]
+    small = pair(...part(5))
   }
   function addSheet(name, image, { smooth = true, pixels = false } = {}) {
     sheets[name] && gl.deleteTexture(sheets[name].texture)
@@ -146,7 +149,7 @@ function makePaint(gl) {
     data[i] = a * sw; data[i + 1] = b * sw; data[i + 2] = c * sh; data[i + 3] = d * sh
     data[i + 4] = x; data[i + 5] = y; data[i + 6] = o?.alpha ?? 1; data[i + 7] = o?.add ? 1 : 0
     data[i + 8] = sx / from.w; data[i + 9] = sy / from.h; data[i + 10] = sw / from.w; data[i + 11] = sh / from.h
-    data[i + 12] = tint ? tint[0] : 1; data[i + 13] = tint ? tint[1] : 1; data[i + 14] = tint ? tint[2] : 1; data[i + 15] = lit && !o?.add && !o?.plain ? 1 + (o?.gloss || 0) : 0
+    data[i + 12] = tint ? tint[0] : 1; data[i + 13] = tint ? tint[1] : 1; data[i + 14] = tint ? tint[2] : 1; data[i + 15] = o?.lamp ? .75 : !lit || o?.add || o?.plain ? 0 : lit < 1 ? o?.mirror ? 3 : lit : 1 + (o?.gloss || 0)
     data[i + 16] = wash ? wash[0] : 0; data[i + 17] = wash ? wash[1] : 0; data[i + 18] = wash ? wash[2] : 0; data[i + 19] = wash ? wash[3] : 0
   }
 
@@ -155,46 +158,77 @@ function makePaint(gl) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, scene.frame)
     gl.viewport(0, 0, width, height)
   }
-  const shone = at => ['times', 'way', 'shine'].forEach((key, i) => { if (at[key]) bind(3 + i, small.parts[i].texture, at[key]) })
+  const shone = at => {
+    bind(3, small.parts[0].texture, at.times)
+    bind(4, small.parts[1].texture, at.way)
+    gl.uniform3f(at.before, ...night.before)
+    gl.uniform3f(at.behind, ...night.behind)
+    gl.uniform1f(at.time, moment)
+  }
+  const inScene = () => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, scene.frame)
+    gl.viewport(0, 0, width, height)
+  }
   // From here on everything stands in this light, until the glass.
   function shed(light, time) {
     flush()
+    moment = time
+    night = light
     const at = use('light')
     gl.disable(gl.BLEND)
     gl.bindFramebuffer(gl.FRAMEBUFFER, small.frame)
     gl.viewport(0, 0, small.w, small.h)
     gl.uniform4f(at.view, ...view)
-    gl.uniform1f(at.time, time)
     gl.uniform1i(at.count, light.count)
-    gl.uniform1i(at.also, light.also)
     gl.uniform4fv(at['lamps[0]'], light.lamps)
     gl.uniform4fv(at['glow[0]'], light.glow)
-    gl.uniform4fv(at['more[0]'], light.more)
-    gl.uniform4fv(at['tone[0]'], light.tone)
-    gl.uniform3f(at.ambient, ...light.ambient)
     gl.uniform4f(at.bolt, ...light.bolt)
     whole()
-    gl.bindFramebuffer(gl.FRAMEBUFFER, scene.frame)
-    gl.viewport(0, 0, width, height)
-    lit = 1
+    inScene()
   }
-  function plate(names, o) {
-    flush()
-    const at = use('plate')
-    gl.disable(gl.BLEND)
+  function numbers(at, o) {
     gl.uniform4f(at.view, ...view)
-    for (const key of ['time', 'rain', 'change', 'wind', 'breath', 'mist']) gl.uniform1f(at[key], o[key] || 0)
-    gl.uniform2f(at.cam, ...(o.cam || [0, 0]))
-    gl.uniform3f(at.haze, ...(o.haze || [0, 0, 0]))
-    bind(0, sheets[names.plate].texture, at.plate)
-    bind(1, (sheets[names.other] || sheets[names.plate]).texture, at.other)
-    bind(2, sheets[names.life].texture, at.life)
-    bind(1 + 5, (sheets[names.plate + '-depth'] || { texture: flat }).texture, at.depth)
-    shone(at)
-    whole()
-    glow()
+    for (const key in o) {
+      const v = o[key], where = at[key] || at[key + '[0]']
+      if (!where) continue
+      if (typeof v === 'number') gl.uniform1f(where, v)
+      else if (Array.isArray(v[0])) gl.uniform3fv(where, v.flat())
+      else gl['uniform' + v.length + 'fv'](where, v)
+    }
   }
-  // The lamps of the painting glow, also over whoever stands in front of them.
+  function sky(o) {
+    flush()
+    const at = use('sky')
+    gl.disable(gl.BLEND)
+    numbers(at, o)
+    whole()
+  }
+  // The water shows whatever has been painted so far, upside down.
+  function water(o) {
+    flush()
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, scene.frame)
+    gl.readBuffer(gl.COLOR_ATTACHMENT0)
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, mirror.texture)
+    gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height)
+    inScene()
+    const at = use('water')
+    gl.disable(gl.BLEND)
+    numbers(at, o)
+    bind(0, mirror.texture, at.mirror)
+    whole()
+  }
+  // Out there it's farther away and darker than at our table.
+  const back = work => {
+    const was = lit
+    flush()
+    lit = .5
+    work()
+    flush()
+    lit = was
+  }
+  const front = () => { flush(); lit = 1 }
+  // Whatever shines glows a little into the dark.
   function glow() {
     const pass = (name, to, from, way) => {
       const at = use(name)
@@ -204,15 +238,13 @@ function makePaint(gl) {
       if (way) gl.uniform2f(at.way, way[0] / from.w, way[1] / from.h)
       whole()
     }
-    pass('bright', glows[0], scene)
+    pass('bright', glows[0], scene.parts[1])
     pass('blur', glows[1], glows[0], [1, 0])
     pass('blur', glows[0], glows[1], [0, 1])
-    pass('blur', glows[3], glows[0], [2.4, 0])
-    pass('blur', glows[2], glows[3], [0, 1.2])
-    pass('blur', glows[3], glows[2], [1.2, 0])
-    pass('blur', glows[2], glows[3], [0, 1.2])
-    gl.bindFramebuffer(gl.FRAMEBUFFER, scene.frame)
-    gl.viewport(0, 0, width, height)
+    pass('blur', glows[3], glows[0], [1.6, 0])
+    pass('blur', glows[2], glows[3], [0, 1])
+    pass('blur', glows[3], glows[2], [1, 0])
+    pass('blur', glows[2], glows[3], [0, 1])
   }
   // What the last step needs to know about the world.
   function light(o) {
@@ -233,10 +265,11 @@ function makePaint(gl) {
   function finish() {
     flush()
     gl.disable(gl.BLEND)
+    glow()
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.viewport(0, 0, ...outer)
     const at = use('last'), { focus, flash, lens, view: v } = eye
-    bind(0, scene.texture, at.scene)
+    bind(0, scene.parts[0].texture, at.scene)
     bind(1, glows[0].texture, at.near)
     bind(2, glows[2].texture, at.far)
     bind(3, pane.texture, at.pane)
@@ -249,5 +282,5 @@ function makePaint(gl) {
     gl.uniform1f(at.bloom, eye.bloom || 0)
     whole()
   }
-  return { shed, plain(work) { flush(); const was = lit; lit = 0; work(); lit = was }, resize, addSheet, dropSheet, begin, plate, quad, light, onGlass, finish, flush, has: name => !!sheets[name] }
+  return { shed, sky, water, back, front, resize, addSheet, dropSheet, begin, quad, light, onGlass, finish, flush, has: name => !!sheets[name] }
 }
