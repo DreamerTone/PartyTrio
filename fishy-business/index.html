@@ -11,15 +11,66 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Fishy Business">
   <style>
+    @font-face {
+      font-family: 'Press Start 2P';
+      src: url('../game/vendor/press-start-2p.woff2') format('woff2');
+    }
+    #invite {
+      position: absolute;
+      box-sizing: border-box;
+      appearance: none;
+      border-radius: 0;
+      border: solid #ffbd69;
+      background: #2b1626;
+      text-align: center;
+      color: #fff1c8;
+      font-family: 'Press Start 2P';
+      font-size: 16px;
+      width: 240px;
+      height: 48px;
+      border-width: 2px;
+      transform-origin: top left;
+      padding: 0;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    #invite::placeholder { opacity: 1; color: #fff1c8 }
+    #invite:focus { border-color: #61ffff; outline: none }
+    html, body, canvas {
+      position: fixed;
+      inset: 0;
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      touch-action: none;
+      overscroll-behavior: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      background: #140d10;
+    }
+    body {
+      box-sizing: border-box;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
     html, body { margin: 0; height: 100%; overflow: hidden; background: #140d10; touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none }
     body { position: fixed; inset: 0; box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
     canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
     #loading { position: absolute; inset: 0; background: #140d10; transition: opacity .35s }
     #loading.done { opacity: 0 }
+    #turn { position: absolute; inset: 0; display: none; place-items: center; background: #140d10f2; color: #fff1c8; font: 20px/1.8 'Press Start 2P', monospace; text-align: center }
+    .upright #turn { display: grid }
+    .upright #invite { display: none }
   </style>
 </head>
 <body>
   <canvas></canvas>
+  <input hidden id="invite" type="text" placeholder="ENTER CODE" aria-label="Enter a friend's six-character code"
+    autocomplete="off" autocapitalize="characters" spellcheck="false" autocorrect="off" enterkeyhint="go">
+  <div id="turn">Turn me<br>sideways</div>
   <div id="loading"></div>
   <script type="module">
 const artFolder = "../fishy/art/"
@@ -28,7 +79,7 @@ const shaders = {"blur.frag":"#version 300 es\nprecision highp float;\nuniform s
 
 const placeArt = {alley: {"sheets":3,"edges":[0,430,1043,1536],"pieces":{"ginger/liar":[0,0,0,588,480,442,274],"ginger/cats":[0,590,0,584,477,446,277],"ginger/tell":[0,1176,0,583,477,446,277],"ginger/yum":[0,0,482,584,477,446,277],"ginger/win":[0,586,482,584,477,446,277],"ginger/sell":[0,1172,482,582,476,446,278],"ginger/yuck":[0,0,961,583,475,446,279],"ginger/talk":[0,585,961,582,474,446,280],"ginger/think":[0,1169,961,588,471,444,283],"ginger/calm":[0,0,1438,588,467,444,290],"ginger/blink":[0,590,1438,588,467,444,290],"black/cats":[0,1180,1438,416,457,1056,297],"black/sell":[0,1598,1438,419,457,1052,297],"black/yum":[1,0,0,415,457,1056,297],"black/win":[1,417,0,414,457,1057,297],"black/tell":[1,833,0,417,456,1055,298],"black/yuck":[1,1252,0,417,456,1055,298],"black/talk":[1,0,459,418,455,1052,299],"black/liar":[1,420,459,419,454,1053,300],"black/think":[1,841,459,418,452,1055,302],"black/calm":[1,1261,459,417,442,1056,312],"black/blink":[1,0,916,418,442,1055,312],"ginger/caught":[1,420,916,584,439,446,315],"black/caught":[1,1006,916,415,393,1056,361],"kitten/liar":[1,1423,916,375,374,34,380],"kitten/calm":[1,0,1360,373,358,34,399],"kitten/blink":[1,375,1360,373,358,34,399],"kitten/cats":[1,750,1360,381,346,34,408],"kitten/yum":[1,1133,1360,381,346,35,408],"kitten/sell":[1,1516,1360,380,345,34,409],"kitten/win":[2,0,0,386,345,34,409],"kitten/yuck":[2,388,0,381,344,34,410],"kitten/talk":[2,771,0,381,343,33,411],"kitten/think":[2,1154,0,393,335,33,419],"kitten/tell":[2,1549,0,382,333,35,420],"kitten/caught":[2,0,347,375,322,33,432],"dish/middle":[2,377,347,387,206,-181,-75],"dish/right":[2,766,347,344,197,-153,-66],"lid/middle":[2,1112,347,356,196,-167,-168],"dish/mine":[2,1470,347,329,192,-169,-59],"dish/left":[2,0,671,341,188,-160,-56],"lid/right":[2,343,671,314,185,-140,-160],"lid/mine":[2,659,671,302,182,-156,-155],"lid/left":[2,963,671,311,178,-146,-153],"plate/mine":[2,1276,671,312,80,-159,-25],"plate/left":[2,1590,671,329,79,-152,-25],"plate/right":[2,0,861,330,78,-144,-25],"plate/middle":[2,332,861,364,77,-167,-25]}}, river: {"sheets":0,"pieces":{}}, catfish: {"sheets":0,"pieces":{}}}
 
-const commonArt = {"sheets":3,"pieces":{"mark/nothing":[0,0,0,326,652,-110,-163],"mark/sea":[0,328,0,326,652,-166,-163],"mark/stink":[0,656,0,328,652,-220,-163],"cream/calm":[0,986,0,539,482,-268,-249],"cream/blink":[0,0,654,540,482,-268,-250],"cream/sell":[0,542,654,539,482,-268,-249],"cream/tell":[0,1083,654,540,482,-268,-249],"cream/caught":[0,0,1138,539,482,-269,-249],"cream/twitch":[0,541,1138,540,482,-268,-249],"cream/yum":[0,1083,1138,539,481,-268,-249],"cream/yuck":[1,0,0,538,481,-268,-249],"cream/win":[1,540,0,540,481,-268,-249],"cream/talk":[1,1082,0,540,481,-269,-249],"cream/think":[1,0,483,539,480,-268,-248],"cream/liar":[1,541,483,538,480,-268,-248],"ui/candle":[1,1081,483,292,451,-141,-237],"ui/menu":[1,1375,483,441,441,-219,-223],"thing/lobster":[1,0,965,316,363,-164,-217],"thing/koi":[1,318,965,350,343,-184,-207],"ui/notebook":[1,670,965,625,341,-313,-160],"paw/red/push":[1,1297,965,247,333,-130,-190],"paw/green/push":[1,1546,965,247,333,-130,-190],"paw/blue/push":[1,1795,965,246,332,-129,-190],"mark/soft":[1,0,1330,325,320,-109,-152],"mark/hard":[1,327,1330,325,320,-165,-152],"mark/wet":[1,654,1330,327,320,-221,-152],"paw/red/point":[1,983,1330,255,303,-119,-160],"paw/green/point":[1,1240,1330,254,303,-119,-160],"paw/blue/point":[1,1496,1330,254,302,-119,-160],"thing/clock":[1,0,1652,328,293,-166,-130],"paw/green/pinch":[1,330,1652,227,291,-102,-109],"paw/red/pinch":[1,559,1652,227,290,-102,-108],"paw/blue/pinch":[1,788,1652,228,290,-102,-108],"thing/sock":[1,1018,1652,295,288,-141,-140],"thing/oyster":[1,1315,1652,327,287,-171,-140],"thing/crab":[1,1644,1652,346,282,-167,-140],"paw/red/knock":[2,0,0,250,280,-142,-97],"paw/blue/knock":[2,252,0,251,279,-143,-97],"paw/green/knock":[2,505,0,250,279,-142,-97],"ui/crate":[2,757,0,728,279,-368,-105],"paw/green/hold-left":[2,1487,0,233,278,-144,-135],"paw/green/hold-right":[2,1722,0,230,278,-76,-135],"paw/red/hold-left":[2,0,282,233,277,-144,-135],"paw/red/hold-right":[2,235,282,230,277,-76,-135],"paw/blue/hold-left":[2,467,282,233,277,-144,-135],"paw/blue/hold-right":[2,702,282,231,277,-77,-135],"thing/toycrab":[2,935,282,338,270,-169,-154],"thing/boot":[2,1275,282,319,266,-151,-120],"paw/red/right":[2,1596,282,219,266,-87,-83],"paw/blue/left":[2,1817,282,216,266,-100,-84],"paw/blue/right":[2,0,561,217,266,-86,-84],"paw/green/right":[2,219,561,219,266,-87,-84],"thing/frog":[2,440,561,322,265,-167,-154],"paw/red/left":[2,764,561,216,265,-100,-83],"paw/green/left":[2,982,561,216,265,-100,-83],"ui/mirror":[2,1200,561,189,264,-99,-142],"thing/puffer":[2,1391,561,316,262,-162,-141],"ui/sniff":[2,1709,561,248,261,-124,-137],"face/red/calm":[2,0,829,256,256,0,0],"face/red/blink":[2,258,829,256,256,0,0],"face/red/tell":[2,516,829,256,256,0,0],"face/red/twitch":[2,774,829,256,256,0,0],"thing/eel":[2,1032,829,298,254,-130,-155],"thing/octopus":[2,1332,829,300,253,-155,-122],"thing/rat":[2,1634,829,358,250,-169,-137],"thing/can":[2,0,1087,255,250,-141,-138],"ui/shake":[2,257,1087,248,245,-124,-121],"ui/knock":[2,507,1087,250,245,-127,-121],"thing/duck":[2,759,1087,245,242,-123,-104],"thing/mouse":[2,1006,1087,349,239,-180,-147],"ui/green":[2,1357,1087,399,232,-199,-128],"ui/red":[2,0,1339,400,232,-199,-128],"ui/plank":[2,402,1339,400,232,-199,-128],"thing/slime":[2,804,1339,352,230,-180,-129],"face/blue/calm":[2,1158,1339,230,230,0,0],"face/blue/blink":[2,1390,1339,230,230,0,0],"face/blue/tell":[2,1622,1339,230,230,0,0],"face/blue/twitch":[2,0,1573,230,230,0,0],"ui/musicbox":[2,232,1573,267,227,-133,-122],"ui/bell":[2,501,1573,268,227,-134,-124],"face/green/calm":[2,771,1573,216,216,0,0],"face/green/blink":[2,989,1573,216,216,0,0],"face/green/tell":[2,1207,1573,216,216,0,0],"face/green/twitch":[2,1425,1573,216,216,0,0],"ui/coin":[2,1643,1573,214,212,-107,-112],"ui/cotton":[2,0,1805,220,195,-115,-99],"thing/salmon":[2,222,1805,384,175,-170,-122],"ui/lemon":[2,608,1805,233,172,-116,-87],"thing/bone":[2,843,1805,331,159,-170,-93],"thing/sardine":[2,1176,1805,346,149,-166,-69]}}
+const commonArt = {"sheets":4,"pieces":{"ui/title":[0,0,0,1480,880,-739,-440],"cream/calm":[0,1482,0,539,482,-268,-249],"cream/blink":[0,0,882,540,482,-268,-250],"cream/sell":[0,542,882,539,482,-268,-249],"cream/tell":[0,1083,882,540,482,-268,-249],"cream/caught":[0,0,1366,539,482,-269,-249],"cream/twitch":[0,541,1366,540,482,-268,-249],"cream/yum":[0,1083,1366,539,481,-268,-249],"cream/yuck":[1,0,0,538,481,-268,-249],"cream/win":[1,540,0,540,481,-268,-249],"cream/talk":[1,1082,0,540,481,-269,-249],"cream/think":[1,0,483,539,480,-268,-248],"cream/liar":[1,541,483,538,480,-268,-248],"ui/candle":[1,1081,483,292,451,-141,-237],"ui/menu":[1,1375,483,441,441,-219,-223],"thing/lobster":[1,0,965,316,363,-164,-217],"thing/koi":[1,318,965,350,343,-184,-207],"ui/notebook":[1,670,965,625,341,-313,-160],"paw/red/push":[1,1297,965,247,333,-130,-190],"paw/green/push":[1,1546,965,247,333,-130,-190],"paw/blue/push":[1,1795,965,246,332,-129,-190],"mark/still":[1,0,1330,326,326,-110,-178],"mark/scratch":[1,328,1330,326,326,-166,-178],"mark/wobble":[1,656,1330,327,326,-219,-178],"mark/soft":[1,985,1330,325,320,-109,-152],"mark/hard":[1,1312,1330,325,320,-165,-152],"mark/wet":[1,1639,1330,327,320,-221,-152],"mark/sea":[1,0,1658,326,319,-166,-163],"mark/nothing":[1,328,1658,326,318,-110,-163],"mark/stink":[1,656,1658,327,318,-220,-163],"ui/card":[1,985,1658,240,317,-120,-159],"paw/red/point":[1,1227,1658,255,303,-119,-160],"paw/green/point":[1,1484,1658,254,303,-119,-160],"paw/blue/point":[1,1740,1658,254,302,-119,-160],"ui/badge":[2,0,0,295,300,-149,-154],"thing/clock":[2,297,0,328,293,-166,-130],"paw/green/pinch":[2,627,0,227,291,-102,-109],"paw/red/pinch":[2,856,0,227,290,-102,-108],"paw/blue/pinch":[2,1085,0,228,290,-102,-108],"thing/sock":[2,1315,0,295,288,-141,-140],"thing/oyster":[2,1612,0,327,287,-171,-140],"thing/crab":[2,0,302,346,282,-167,-140],"paw/red/knock":[2,348,302,250,280,-142,-97],"paw/blue/knock":[2,600,302,251,279,-143,-97],"paw/green/knock":[2,853,302,250,279,-142,-97],"ui/crate":[2,1105,302,728,279,-368,-105],"paw/green/hold-left":[2,0,586,233,278,-144,-135],"paw/green/hold-right":[2,235,586,230,278,-76,-135],"paw/red/hold-left":[2,467,586,233,277,-144,-135],"paw/red/hold-right":[2,702,586,230,277,-76,-135],"paw/blue/hold-left":[2,934,586,233,277,-144,-135],"paw/blue/hold-right":[2,1169,586,231,277,-77,-135],"ui/arrow":[2,1402,586,211,276,-105,-139],"thing/toycrab":[2,1615,586,338,270,-169,-154],"thing/boot":[2,0,866,319,266,-151,-120],"paw/red/right":[2,321,866,219,266,-87,-83],"paw/blue/left":[2,542,866,216,266,-100,-84],"paw/blue/right":[2,760,866,217,266,-86,-84],"paw/green/right":[2,979,866,219,266,-87,-84],"thing/frog":[2,1200,866,322,265,-167,-154],"paw/red/left":[2,1524,866,216,265,-100,-83],"paw/green/left":[2,1742,866,216,265,-100,-83],"ui/mirror":[2,0,1134,189,264,-99,-142],"thing/puffer":[2,191,1134,316,262,-162,-141],"ui/cross":[2,509,1134,288,262,-144,-136],"ui/sniff":[2,799,1134,248,261,-124,-137],"ui/bubble":[2,1049,1134,357,256,-174,-117],"face/red/calm":[2,1408,1134,256,256,0,0],"face/red/blink":[2,1666,1134,256,256,0,0],"face/red/tell":[2,0,1400,256,256,0,0],"face/red/twitch":[2,258,1400,256,256,0,0],"thing/eel":[2,516,1400,298,254,-130,-155],"thing/octopus":[2,816,1400,300,253,-155,-122],"ui/crown":[2,1118,1400,401,251,-201,-128],"thing/rat":[2,1521,1400,358,250,-169,-137],"thing/can":[2,0,1658,255,250,-141,-138],"ui/shake":[2,257,1658,248,245,-124,-121],"ui/knock":[2,507,1658,250,245,-127,-121],"thing/duck":[2,759,1658,245,242,-123,-104],"ui/tick":[2,1006,1658,296,241,-148,-125],"thing/mouse":[2,1304,1658,349,239,-180,-147],"ui/banner":[3,0,0,428,231,-217,-112],"thing/slime":[3,430,0,352,230,-180,-129],"face/blue/calm":[3,784,0,230,230,0,0],"face/blue/blink":[3,1016,0,230,230,0,0],"face/blue/tell":[3,1248,0,230,230,0,0],"face/blue/twitch":[3,1480,0,230,230,0,0],"ui/musicbox":[3,1712,0,267,227,-133,-122],"ui/bell":[3,0,233,268,227,-134,-124],"face/green/calm":[3,270,233,216,216,0,0],"face/green/blink":[3,488,233,216,216,0,0],"face/green/tell":[3,706,233,216,216,0,0],"face/green/twitch":[3,924,233,216,216,0,0],"ui/coin":[3,1142,233,214,212,-107,-112],"ui/cotton":[3,1358,233,220,195,-115,-99],"thing/salmon":[3,1580,233,384,175,-170,-122],"ui/lemon":[3,0,462,233,172,-116,-87],"ui/tag":[3,235,462,390,162,-193,-85],"thing/bone":[3,627,462,331,159,-170,-93],"thing/sardine":[3,960,462,346,149,-166,-69],"ui/green":[3,1308,462,399,139,-199,-35],"ui/red":[3,0,636,400,139,-199,-35],"ui/plank":[3,402,636,400,138,-199,-34]}}
 
 const letterArt = {"sheets":1,"pieces":{"letter/l/A":[0,0,0,72,84,0,0],"letter/l/B":[0,74,0,69,84,0,0],"letter/l/C":[0,145,0,63,84,0,0],"letter/l/D":[0,210,0,72,84,0,0],"letter/l/E":[0,284,0,63,84,0,0],"letter/l/F":[0,349,0,57,84,0,0],"letter/l/G":[0,408,0,69,84,0,0],"letter/l/H":[0,479,0,72,84,0,0],"letter/l/I":[0,553,0,42,84,0,0],"letter/l/J":[0,597,0,60,84,0,0],"letter/l/K":[0,659,0,72,84,0,0],"letter/l/L":[0,733,0,60,84,0,0],"letter/l/M":[0,795,0,96,84,0,0],"letter/l/N":[0,893,0,81,84,0,0],"letter/l/O":[0,0,86,69,84,0,0],"letter/l/P":[0,71,86,66,84,0,0],"letter/l/Q":[0,139,86,72,84,0,0],"letter/l/R":[0,213,86,69,84,0,0],"letter/l/S":[0,284,86,60,84,0,0],"letter/l/T":[0,346,86,69,84,0,0],"letter/l/U":[0,417,86,69,84,0,0],"letter/l/V":[0,488,86,69,84,0,0],"letter/l/W":[0,559,86,102,84,0,0],"letter/l/X":[0,663,86,69,84,0,0],"letter/l/Y":[0,734,86,69,84,0,0],"letter/l/Z":[0,805,86,63,84,0,0],"letter/l/0":[0,870,86,66,84,0,0],"letter/l/1":[0,938,86,48,84,0,0],"letter/l/2":[0,0,172,60,84,0,0],"letter/l/3":[0,62,172,57,84,0,0],"letter/l/4":[0,121,172,63,84,0,0],"letter/l/5":[0,186,172,60,84,0,0],"letter/l/6":[0,248,172,63,84,0,0],"letter/l/7":[0,313,172,60,84,0,0],"letter/l/8":[0,375,172,63,84,0,0],"letter/l/9":[0,440,172,63,84,0,0],"letter/l/!":[0,505,172,36,84,0,0],"letter/l/?":[0,543,172,57,84,0,0],"letter/l/.":[0,602,172,30,84,0,0],"letter/l/,":[0,634,172,30,84,0,0],"letter/l/:":[0,666,172,30,84,0,0],"letter/l/'":[0,698,172,24,84,0,0],"letter/l/+":[0,724,172,54,84,0,0],"letter/l/-":[0,780,172,39,84,0,0],"letter/l/&":[0,821,172,72,84,0,0],"letter/m/A":[0,895,172,48,60,0,0],"letter/m/B":[0,945,172,45,60,0,0],"letter/m/C":[0,0,258,42,60,0,0],"letter/m/D":[0,44,258,45,60,0,0],"letter/m/E":[0,91,258,42,60,0,0],"letter/m/F":[0,135,258,39,60,0,0],"letter/m/G":[0,176,258,45,60,0,0],"letter/m/H":[0,223,258,48,60,0,0],"letter/m/I":[0,273,258,30,60,0,0],"letter/m/J":[0,305,258,39,60,0,0],"letter/m/K":[0,346,258,48,60,0,0],"letter/m/L":[0,396,258,39,60,0,0],"letter/m/M":[0,437,258,63,60,0,0],"letter/m/N":[0,502,258,54,60,0,0],"letter/m/O":[0,558,258,45,60,0,0],"letter/m/P":[0,605,258,45,60,0,0],"letter/m/Q":[0,652,258,48,60,0,0],"letter/m/R":[0,702,258,45,60,0,0],"letter/m/S":[0,749,258,42,60,0,0],"letter/m/T":[0,793,258,45,60,0,0],"letter/m/U":[0,840,258,45,60,0,0],"letter/m/V":[0,887,258,45,60,0,0],"letter/m/W":[0,934,258,66,60,0,0],"letter/m/X":[0,0,320,45,60,0,0],"letter/m/Y":[0,47,320,45,60,0,0],"letter/m/Z":[0,94,320,42,60,0,0],"letter/m/0":[0,138,320,42,60,0,0],"letter/m/1":[0,182,320,33,60,0,0],"letter/m/2":[0,217,320,39,60,0,0],"letter/m/3":[0,258,320,39,60,0,0],"letter/m/4":[0,299,320,42,60,0,0],"letter/m/5":[0,343,320,39,60,0,0],"letter/m/6":[0,384,320,42,60,0,0],"letter/m/7":[0,428,320,39,60,0,0],"letter/m/8":[0,469,320,42,60,0,0],"letter/m/9":[0,513,320,42,60,0,0],"letter/m/!":[0,557,320,27,60,0,0],"letter/m/?":[0,586,320,39,60,0,0],"letter/m/.":[0,627,320,21,60,0,0],"letter/m/,":[0,650,320,21,60,0,0],"letter/m/:":[0,673,320,21,60,0,0],"letter/m/'":[0,696,320,18,60,0,0],"letter/m/+":[0,716,320,36,60,0,0],"letter/m/-":[0,754,320,27,60,0,0],"letter/m/&":[0,783,320,48,60,0,0],"letter/s/A":[0,833,320,36,51,0,0],"letter/s/B":[0,871,320,36,51,0,0],"letter/s/C":[0,909,320,33,51,0,0],"letter/s/D":[0,944,320,36,51,0,0],"letter/s/E":[0,982,320,33,51,0,0],"letter/s/F":[0,0,382,30,51,0,0],"letter/s/G":[0,32,382,36,51,0,0],"letter/s/H":[0,70,382,39,51,0,0],"letter/s/I":[0,111,382,24,51,0,0],"letter/s/J":[0,137,382,33,51,0,0],"letter/s/K":[0,172,382,39,51,0,0],"letter/s/L":[0,213,382,33,51,0,0],"letter/s/M":[0,248,382,48,51,0,0],"letter/s/N":[0,298,382,42,51,0,0],"letter/s/O":[0,342,382,36,51,0,0],"letter/s/P":[0,380,382,36,51,0,0],"letter/s/Q":[0,418,382,36,51,0,0],"letter/s/R":[0,456,382,36,51,0,0],"letter/s/S":[0,494,382,33,51,0,0],"letter/s/T":[0,529,382,36,51,0,0],"letter/s/U":[0,567,382,36,51,0,0],"letter/s/V":[0,605,382,36,51,0,0],"letter/s/W":[0,643,382,51,51,0,0],"letter/s/X":[0,696,382,36,51,0,0],"letter/s/Y":[0,734,382,36,51,0,0],"letter/s/Z":[0,772,382,33,51,0,0],"letter/s/0":[0,807,382,33,51,0,0],"letter/s/1":[0,842,382,27,51,0,0],"letter/s/2":[0,871,382,33,51,0,0],"letter/s/3":[0,906,382,30,51,0,0],"letter/s/4":[0,938,382,33,51,0,0],"letter/s/5":[0,973,382,33,51,0,0],"letter/s/6":[0,0,435,33,51,0,0],"letter/s/7":[0,35,435,33,51,0,0],"letter/s/8":[0,70,435,33,51,0,0],"letter/s/9":[0,105,435,33,51,0,0],"letter/s/!":[0,140,435,21,51,0,0],"letter/s/?":[0,163,435,30,51,0,0],"letter/s/.":[0,195,435,18,51,0,0],"letter/s/,":[0,215,435,18,51,0,0],"letter/s/:":[0,235,435,18,51,0,0],"letter/s/'":[0,255,435,18,51,0,0],"letter/s/+":[0,275,435,30,51,0,0],"letter/s/-":[0,307,435,24,51,0,0],"letter/s/&":[0,333,435,39,51,0,0]},"widths":{"s":{"A":30,"B":30,"C":27,"D":30,"E":27,"F":24,"G":30,"H":30,"I":18,"J":24,"K":30,"L":24,"M":42,"N":33,"O":30,"P":27,"Q":30,"R":30,"S":27,"T":30,"U":30,"V":30,"W":42,"X":30,"Y":30,"Z":27,"0":27,"1":21,"2":24,"3":24,"4":27,"5":24,"6":27,"7":24,"8":27,"9":27,"!":15,"?":21,".":6,",":6,":":6,"'":6,"+":18,"-":12,"&":30," ":15,"high":30},"m":{"A":39,"B":36,"C":36,"D":36,"E":33,"F":30,"G":39,"H":39,"I":18,"J":33,"K":39,"L":30,"M":51,"N":42,"O":39,"P":33,"Q":39,"R":36,"S":33,"T":39,"U":39,"V":39,"W":57,"X":39,"Y":39,"Z":33,"0":36,"1":27,"2":33,"3":27,"4":33,"5":30,"6":36,"7":33,"8":36,"9":33,"!":15,"?":30,".":9,",":9,":":9,"'":9,"+":24,"-":18,"&":39," ":18,"high":39},"l":{"A":60,"B":57,"C":54,"D":60,"E":54,"F":48,"G":60,"H":63,"I":30,"J":48,"K":63,"L":48,"M":84,"N":69,"O":60,"P":54,"Q":60,"R":60,"S":54,"T":57,"U":57,"V":60,"W":90,"X":60,"Y":57,"Z":51,"0":54,"1":36,"2":48,"3":48,"4":51,"5":48,"6":51,"7":51,"8":57,"9":54,"!":24,"?":48,".":15,",":15,":":15,"'":12,"+":42,"-":27,"&":60," ":30,"high":63}}}
 
@@ -1013,8 +1064,8 @@ function makeTable(pen, game) {
     if (e.type === 'lid') table.flash = .5
     if (e.type === 'tell') cats[e.by].pop = clock
     if (e.type === 'pay' && e.value) {
-      const [x, y] = headOf(e.by)
-      notes.push({ x, y, at: clock, text: (e.value > 0 ? '+' : '') + e.value, good: e.value > 0 })
+      const [x, y] = headOf(e.by), body = pen.find(who(e.by) + '/calm')
+      notes.push({ x, y: y + (e.by === game.seat || !body ? 0 : body.h * .66), at: clock, text: (e.value > 0 ? '+' : '') + e.value, good: e.value > 0 })
       const [fx, fy] = front(), many = Math.min(9, Math.abs(e.value))
       for (let i = 0; i < many; i++) coins.push({ at: clock + i * .05, from: e.value > 0 ? [fx, fy - 140] : [x, y + 60], to: e.value > 0 ? [x, y + 60] : [fx, fy - 140], spin: Math.random() * 6 })
     }
@@ -1145,7 +1196,7 @@ function makeTable(pen, game) {
     if (open || peek || packing) {
       const jump = open ? bounce(age / .35) : 1, hop = open ? 26 * Math.abs(Math.sin(clock * 5)) * Math.max(0, 1 - age / 1.6) : 0
       if (open) pen.put('soft/rays', x, y - 130, { scale: 7 * ease(age / .3), turn: clock * .25, tint: s.dish.lie ? [.5, .9, .3] : [1, .8, .4], alpha: .5, add: true })
-      drawThing(thing, x, y - 34 * k - hop, { scale: (peek ? .66 : .98) * jump * k * .92 })
+      drawThing(thing, x, y - 34 * k - hop, { scale: (peek ? .66 : packing ? .74 : .98) * jump * k * .92 })
     }
     if (packing) return
     if (open) {
@@ -1216,7 +1267,7 @@ const placeText = ['The alley in the rain', 'The quiet river', 'The giant catfis
 const placeRule = ['', 'Here everybody hears what you find out', 'If he frowns, it might be a lie']
 const toolNames = ['shake', 'sniff', 'knock']
 
-function makePanels(pen, controls, game, table) {
+function makePanels(pen, controls, game, table, paint) {
   let glass = [0, 0, 1536, 1024], world = glass, L = 0, R = 1536, T = 0, B = 1024, clock = 0, seconds = 0
   const shown = {}
   const panels = { draw, set, banner: '' }
@@ -1346,15 +1397,15 @@ function makePanels(pen, controls, game, table) {
     const middle = (L + R) / 2
     if (c.ready) return
     if (c.pick < 0) {
-      const p = pen.find('ui/crate'), w = Math.min(1240, R - L - 30), up = ease(age('crate') / .4), y = B - 158 + 380 * (1 - up)
-      if (p) pen.put('ui/crate', middle, B + 46 + 380 * (1 - up), { ay: 1, scale: w / p.w })
+      const p = pen.find('ui/crate'), w = Math.min(1290, R - L - 10), up = ease(age('crate') / .4), high = p ? p.h * w / p.w : 330, y = B + 20 - high * .69 + 480 * (1 - up)
+      if (p) pen.put('ui/crate', middle, B + 20 + 480 * (1 - up), { ay: 1, scale: w / p.w })
       else box(middle, y, w, 330, [.45, .28, .16], .95)
       for (let i = 0; i < 4; i++) {
-        const x = middle + (i - 1.5) * w * .222, thing = c.ice[i], name = 'thing/' + things[thing].name, k = controls.button('pick' + i, x, y, w * .215, 290, hand.pick, i)
+        const x = middle + (i - 1.5) * w * .206, thing = c.ice[i], name = 'thing/' + things[thing].name, k = controls.button('pick' + i, x, y + 20, w * .2, 360, hand.pick, i)
         const hop = bounce((age('crate') - .2 - .07 * i) / .3)
-        pen.put('soft/spot', x, y + 88, { sx: 1.9, sy: .5, tint: [.05, .1, .2], alpha: .5 })
-        pen.put(name, x, y + 96, { ay: 1, scale: k * hop * fit(name, w * .2, 210) })
-        if (isFish(thing)) price(x + w * .075, y - 96, priceOf(s, thing), thing === s.wish)
+        pen.put('soft/spot', x, y + 26, { sx: 1.9, sy: .5, tint: [.05, .1, .2], alpha: .6 })
+        pen.put(name, x, y + 36, { ay: 1, scale: k * hop * fit(name, w * .19, 220) })
+        if (isFish(thing)) price(x, y + 84, priceOf(s, thing), thing === s.wish)
       }
       return
     }
@@ -1426,7 +1477,7 @@ function makePanels(pen, controls, game, table) {
     }
     for (const n of table.notes) {
       const t = table.clock - n.at, [x, y] = over(n.x, n.y)
-      pen.say(n.text, x, Math.max(T + 210, y + 40) - 60 * ease(t), 'l', { scale: bounce(t / .25) * .9, alpha: 1 - smooth((t - 1.4) / .5), tint: n.good ? [.62, 1, .5] : [1, .42, .34] })
+      pen.say(n.text, x, y - 60 * ease(t), 'l', { scale: bounce(t / .25) * .9, alpha: 1 - smooth((t - 1.4) / .5), tint: n.good ? [.62, 1, .5] : [1, .42, .34] })
     }
   }
 
@@ -1457,10 +1508,41 @@ function makePanels(pen, controls, game, table) {
     if (s.phase === TALLY) banner(lastRound(s) ? table.gulp && table.clock - table.gulp < 3 ? 'The worst liar gets swallowed!' : 'The night is over' : 'Next round!')
   }
 
+  // The board with the code: scan it, read it out, or type a friend's code.
+  let printed = null
+  function lobby() {
+    const room = game.room
+    if (!room.status) return room.entry()
+    const x = R - 196, y = T + 330, k = bounce(age('lobby') / .4)
+    if (!room.connected) {
+      room.entry()
+      return pen.say(room.line, (L + R) / 2, B - 220, 'm')
+    }
+    const p = pen.find('ui/menu')
+    if (p) pen.put('ui/menu', x, y - 600 * (1 - k), { scale: 372 / p.w })
+    else box(x, y, 360, 420, [.96, .9, .76], .97)
+    if (room.qr && printed !== room.qr) {
+      printed = room.qr
+      paint.addSheet('qr-0', printed)
+      pen.add('common', 'qr', { pieces: { 'qr/code': [0, 0, 0, printed.width, printed.height, 0, 0] } })
+    }
+    if (room.qr) pen.put('qr/code', x, y - 14 - 600 * (1 - k), { scale: 232 / printed.width })
+    pen.say(room.code, x, y + 134 - 600 * (1 - k), 'm', { scale: 1.1 })
+    pen.say(room.line, x, y + 228, 's', { scale: .62 })
+    if (room.canType) room.entry(x, y + 282)
+    else room.entry()
+    room.people.forEach((on, i) => {
+      const fx = L + 110, fy = T + 130 + i * 190, face = 'face/' + cuffs[i] + '/calm'
+      pen.put(face, fx, fy, { scale: fit(face, 160), tint: on ? null : [.2, .18, .24] })
+      if (i === room.seat) pen.say('You', fx, fy + 86, 's')
+    })
+  }
+
   function title(s) {
     const middle = (L + R) / 2, t = game.age, p = pen.find('ui/title')
     if (p) pen.put('ui/title', middle, T + 10 - 500 * (1 - bounce(t / .6)), { ay: 0, scale: Math.min(1.02, (B - T) * .47 / p.h, (R - L) * .62 / p.w), turn: .012 * Math.sin(clock * 1.1) })
     else pen.say('Fishy Business', middle, T + 170, 'l', { scale: 1.6 })
+    lobby()
     const y = B - 104
     for (const [i, b] of game.buttons().entries()) {
       const n = game.buttons().length, x = middle + (i - (n - 1) / 2) * 372
@@ -1689,29 +1771,916 @@ function makeAudio(game, table) {
 }
 
 
+// Each hand belongs to exactly one tick. The host can rewind a whole second
+// for late taps. Keep enough extra history for the corrected view to arrive.
+const syncSpan = 96
+const syncLate = 60
+
+function copyNight(from, to) {
+  for (const key in from) {
+    const value = from[key]
+    if (key === 'events') continue
+    if (value && typeof value === 'object') copyNight(value, to[key])
+    else to[key] = value
+  }
+  return to
+}
+
+// Browsers round sines differently in the last digits. That's not a difference.
+function sameNight(a, b) {
+  for (const key in a) {
+    const x = a[key], y = b[key]
+    if (key === 'events') continue
+    if (x && typeof x === 'object') {
+      if (!sameNight(x, y)) return false
+    } else if (typeof x === 'number' ? !(Math.abs(x - y) < 1e-5) : x !== y) return false
+  }
+  return true
+}
+
+function makeSync(seat, hosting = seat === 0) {
+  const state = newNight()
+  const saves = Array.from({ length: syncSpan }, () => newNight())
+  const lanes = [0, 1, 2].map(() => ({ taps: new Map(), heard: 0, tail: 0 }))
+  const pending = new Map()
+  const played = Array.from({ length: syncSpan }, () => []), orders = [], offsets = []
+  const samples = [0, 0, 0]
+  const sorted = [], quiet = []
+  const ascending = (a, b) => a - b
+  let offset, confirmed
+  let dirty = Infinity, clock = 0, waited = 0, newest = 0
+  const sync = {
+    state, seat, match: 0, over: false,
+    begin, take, due, step, replay, hear, speak
+  }
+
+  // A new match, or the first look at one that's already going.
+  function begin(match, night) {
+    sync.match = match
+    sync.over = false
+    copyNight(night, state)
+    for (const lane of lanes) {
+      lane.taps.clear()
+      lane.tail = lane.heard = state.tick
+    }
+    pending.clear()
+    confirmed = state.tick
+    for (const frame of played) frame.length = 0
+    orders.length = 0
+    dirty = Infinity
+    clock = newest = state.tick
+    friends.length = offsets.length = 0
+    waited = 0
+  }
+
+  // Seat changes are replayable too. Discard future taps from the old owner.
+  function take(id, person) {
+    const tick = state.tick + 1
+    if (person) friends[id] = undefined
+    orders.push({ tick, id, person })
+    while (orders[0].tick <= state.tick - syncSpan) orders.shift()
+    const lane = lanes[id]
+    lane.tail = lane.heard = state.tick
+    for (const t of lane.taps.keys()) if (t > state.tick) lane.taps.delete(t)
+  }
+
+  // How many ticks this frame owes. Friends lean towards the host's clock, so
+  // when the host's night slows down for a moment, theirs does too.
+  function due(seconds, now) {
+    if (state.winner >= 0) {
+      waited += seconds
+      if (hosting && (settled() === state.tick || waited > syncLate / second)) sync.over = true
+      clock = state.tick
+      return 0
+    }
+    waited = 0
+    clock += seconds * second
+    if (!hosting && offsets.length) {
+      const goal = offset + now * .24
+      const error = goal - clock
+      clock += Math.abs(error) > 20 ? error : error * Math.min(1, seconds * 8)
+    }
+    return clamp(Math.floor(clock) - state.tick, 0, 20)
+  }
+
+  function step(input, others) {
+    const tick = state.tick + 1
+    press(seat, tick, input)
+    if (hosting && !seat && others) {
+      for (let id = 1; id < 3; id++) if (others[id]) press(id, tick, others[id].sample())
+    }
+    if (!hosting && input) pending.set(tick, input)
+    return advance(quiet)
+  }
+
+  function press(id, tick, input) {
+    const lane = lanes[id]
+    if (input) lane.taps.set(tick, input)
+    lane.heard = tick
+  }
+
+  function advance(news) {
+    copyNight(state, saves[state.tick % syncSpan])
+    const tick = state.tick + 1
+    for (const o of orders) if (o.tick === tick) setPerson(state, o.id, o.person)
+    for (let i = 0; i < lanes.length; i++) {
+      const taps = lanes[i].taps
+      taps.delete(tick - syncSpan)
+      samples[i] = state.people[i] ? taps.get(tick) ?? 0 : 0
+    }
+    // Each event is already a fresh object. Most ticks have none at all.
+    const frame = played[tick % syncSpan]
+    if (tick > newest) {
+      newest = tick
+      frame.length = 0
+    }
+    let occurrence = 0
+    for (const e of stepNight(state, samples)) {
+      // Multiple layers can land at once. Preserve even identical occurrences
+      // within a tick, and only suppress those we already showed on a replay.
+      const key = [e.type, e.id, e.by, e.value].join('|')
+      const seen = frame.indexOf(key, occurrence)
+      if (seen >= 0) {
+        frame[seen] = frame[occurrence]
+        frame[occurrence++] = key
+        continue
+      }
+      frame.splice(occurrence++, 0, key)
+      if (news === quiet) news = []
+      news.push(e)
+    }
+    return news
+  }
+
+  function replay() {
+    if (dirty > state.tick) return quiet
+    const save = saves[(dirty - 1) % syncSpan], until = state.tick
+    const from = dirty - 1
+    dirty = Infinity
+    if (save.tick !== from) return quiet
+    let news = quiet
+    copyNight(save, state)
+    while (state.tick < until && state.winner < 0) news = advance(news)
+    return news
+  }
+
+  // A packet contains ordered tick, hand pairs. Hearing a tick acknowledges
+  // every earlier tick, including empty ones. Older packets are duplicates.
+  function accept(id, last, pairs) {
+    const lane = lanes[id]
+    if (last <= lane.heard || sync.over) return
+    for (let i = 0; i < pairs.length; i += 2) {
+      let tick = pairs[i]
+      const value = pairs[i + 1]
+      if (tick <= lane.heard || tick <= confirmed) continue
+      if (hosting && tick <= state.tick - syncLate) {
+        // After a long stall only intermediate pointer positions may expire.
+        tick = state.tick + 1
+      }
+      // A delayed take and its newer drop must stay in that order.
+      tick = Math.max(tick, lane.tail + 1)
+      lane.tail = tick
+      lane.taps.set(tick, value)
+      if (tick <= state.tick) dirty = Math.min(dirty, tick)
+    }
+    lane.heard = last
+  }
+
+  // The last tick no friend can still change.
+  function settled() {
+    let tick = state.tick
+    for (let id = 0; id < 3; id++) if (id !== seat && state.people[id] && !(seat && id === 0)) tick = Math.min(tick, lanes[id].heard)
+    return Math.max(tick, state.tick - syncLate)
+  }
+
+  function settle(truth, final) {
+    const tick = truth.tick
+    if (!final && tick < confirmed) return
+    confirmed = tick
+    if (final || tick >= state.tick || tick <= state.tick - syncSpan) {
+      copyNight(truth, state)
+      if (tick > newest) {
+        for (const frame of played) frame.length = 0
+        newest = tick
+      }
+      clock = Math.max(clock, tick)
+      for (const lane of lanes) lane.heard = Math.max(lane.heard, tick)
+      dirty = Infinity
+      return
+    }
+    const mine = saves[tick % syncSpan]
+    if (sameNight(truth, mine)) {
+      if (dirty <= tick) dirty = tick + 1
+      return
+    }
+    copyNight(truth, mine)
+    dirty = tick + 1
+  }
+
+  // `now` is performance.now(). `from` is the friend's seat when hosting.
+  function hear(packet, now, from) {
+    if (hosting) {
+      const friend = friends[from] ??= {}
+      friend.stamp = packet.c
+      friend.at = now
+      friend.match = packet.n
+      if (packet.n === sync.match) accept(from, packet.h, packet.b)
+      return
+    }
+    if (packet.n !== sync.match) {
+      if (!packet.s) return
+      begin(packet.n, packet.s)
+      offsets.length = 0
+    } else if (packet.s && (packet.c != null || packet.o)) {
+      // Repeat the initial save until a reply arrives, but never let those
+      // duplicates overwrite taps the new player has already made.
+      settle(packet.s, packet.o)
+    }
+    if (packet.c != null) {
+      const trip = Math.max(0, now - packet.c - packet.w)
+      offsets.push(packet.t + trip * .12 - now * .24)
+      if (offsets.length > 9) offsets.shift()
+      sorted.length = offsets.length
+      for (let i = 0; i < offsets.length; i++) sorted[i] = offsets[i]
+      offset = sorted.sort(ascending)[sorted.length >> 1]
+    }
+    for (const t of pending.keys()) if (t <= packet.h[seat]) pending.delete(t)
+    for (let id = 0; id < 3; id++) if (id !== seat) accept(id, packet.h[id], packet.b[id])
+    if (packet.o) sync.over = true
+  }
+
+  const friends = []
+  function recent(lane, last) {
+    const pairs = []
+    for (const [tick, value] of lane.taps) if (tick <= last && tick > last - syncSpan) pairs.push(tick, value)
+    return pairs
+  }
+
+  // What to send, once a frame: the host to every friend, a friend to the host.
+  function speak(now, to, packet = {}) {
+    packet.n = sync.match
+    packet.t = state.tick
+    if (!hosting) {
+      packet.c = now
+      // Repeat unacknowledged actions across packet loss. Bound a single
+      // packet without acknowledging the unsent tail of a long drag.
+      packet.b = []
+      packet.h = state.tick
+      for (const [tick, value] of pending) {
+        if (tick > state.tick) break
+        if (packet.b.length === 2 * syncSpan) { packet.h = tick - 1; break }
+        packet.b.push(tick, value)
+      }
+      return packet
+    }
+    const friend = friends[to] ??= {}
+    packet.c = friend.stamp
+    packet.w = now - friend.at
+    packet.o = sync.over
+    packet.h ??= []
+    packet.b ??= []
+    for (let i = 0; i < lanes.length; i++) {
+      packet.h[i] = Math.min(lanes[i].heard, state.tick)
+      packet.b[i] = i !== to && state.people[i] ? recent(lanes[i], packet.h[i]) : []
+    }
+    friend.packets = (friend.packets ?? 0) + 1
+    if (friend.match !== sync.match || sync.over || friend.packets % 6 === 0) {
+      // Start a joining device at the present, with control of its own cook.
+      const tick = friend.match === sync.match ? settled() : state.tick
+      packet.s = tick === state.tick || sync.over ? state : saves[tick % syncSpan]
+    } else if (packet.s) packet.s = undefined
+    return packet
+  }
+
+  return sync
+}
+
+
+// Lobby, PeerJS and the boundary between untrusted JSON and the shared table.
+// Neither vendor is loaded until FRIENDS or a six-character invitation.
+function makeRoom(game, inputs, audio) {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+  const prefix = 'partytrio-fishy-v1-', version = 1
+  const room = {
+    status: '', seat: 0, people: inputs.map(Boolean), sync: null, qr: null, drop: 0,
+    press, frame, local, available, entry, interrupt,
+    get waiting() { return !!cover && host() },
+    get canType() { return host() && !guests.some(Boolean) },
+    get connected() { return room.status === 'host' || room.status === 'friend' },
+    get code() { return code },
+    get line() {
+      if (!room.connected) return room.status && { finding: 'Looking for your friends', lost: 'Nobody there. Try again', full: 'This table is full' }[room.status]
+      return performance.now() < copiedUntil ? 'Link copied' : 'Send them this code'
+    }
+  }
+  let peer, upstream, code, token, url, timer, nextTry, deadline, copiedUntil
+  let cover, catchingUp = false
+  let round, lastHost, lastPacket, lastSent, showing = false, registered = false
+  const links = new Set(), guests = [null, null, null]
+  const returning = new Map()
+  const initial = newNight()
+  const now = () => performance.now()
+  // Skip B/8, G/6, S/5 and Z/2 lookalikes in print as well as I, O, 1 and 0.
+  const printed = alphabet.replace(/[BGSZ]/g, '')
+  const random = n => Array.from(crypto.getRandomValues(new Uint32Array(n)), b => printed[b % printed.length]).join('')
+  const valid = (s, n) => typeof s === 'string' && s.length === n && [...s].every(c => alphabet.includes(c))
+  const host = () => room.status === 'host'
+  const playing = () => game.phase === 'play'
+  const address = () => location.href.split('#')[0]
+
+  // The printed code, a scan, and a pasted share link all use the same id.
+  const field = document.querySelector('#invite')
+  let fieldX, fieldY, fieldUnit
+  function entry(x, y) {
+    if (x == null || inputs[0].paused) {
+      if (!field.hidden) {
+        field.blur()
+        field.hidden = true
+        field.value = ''
+      }
+      return
+    }
+    const { unit, x: left, y: top } = inputs[0]
+    x += left
+    y += top
+    if (field.hidden || x !== fieldX || y !== fieldY || unit !== fieldUnit) {
+      fieldX = x
+      fieldY = y
+      fieldUnit = unit
+      // Leave the native editor at 16 CSS pixels to avoid iOS zoom on focus.
+      const scale = Math.max(unit / 2, .58)
+      Object.assign(field.style, { left: x * unit - 120 * scale + 'px', top: y * unit - 24 * scale + 'px',
+        transform: 'scale(' + scale + ')' })
+      field.hidden = false
+    }
+  }
+  field.addEventListener('input', () => {
+    if (!room.canType || playing()) return
+    const id = field.value.split('#').pop().toUpperCase().replace(/[\s-]/g, '')
+    field.value = [...id].filter(c => alphabet.includes(c)).join('').slice(0, 6)
+    if (field.value.length === 6 && field.value !== code) open(field.value, false)
+  })
+  field.addEventListener('keydown', e => {
+    if (e.key === 'Escape' || e.key === 'Enter') field.blur()
+  })
+
+  function available(id) {
+    return !id || (!room.seat && (!room.status || (host() && !guests[id])))
+  }
+  function local(id, active) {
+    if (!available(id)) return
+    if (host()) take(id, active)
+    else if (playing()) setPerson(game.s, id, active)
+  }
+  function take(id, active) {
+    if (room.people[id] === active) return
+    room.people[id] = active
+    if (playing()) room.sync.take(id, active)
+    if (active) audio.play('ready', -24, 1.3)
+    roster()
+  }
+  function roster() {
+    for (const link of guests) if (link) send(link, 'roster', {
+      id: link.id, people: room.people, ...round
+    })
+  }
+  function start() {
+    if (playing() || (game.phase === 'over' && game.age < 1.6)) return
+    entry()
+    if (host()) {
+      game.start(room.sync, room.people)
+      round = { n: room.sync.match, again: game.again }
+      roster()
+      for (const link of guests) if (link) link.heard = now()
+    } else {
+      room.seat = 0
+      game.start(null, inputs.map(Boolean))
+    }
+  }
+  function press(name) {
+    if (playing()) return
+    if (name === 'x') close()
+    else if (name === 'friends' && !room.status) open(random(6), true)
+    else if (name === 'share' && room.connected) share()
+    else if (name === 'play' || name === 'again') {
+      if (room.status === 'friend') send(upstream, 'play', { n: room.sync.match })
+      else if (!room.status || host()) start()
+    }
+  }
+
+  async function share() {
+    const link = url
+    try {
+      if (navigator.share) return await navigator.share({ text: 'Fishy Business · ' + code, url: link })
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(link)
+      else {
+        const field = document.createElement('textarea')
+        field.style.cssText = 'position:fixed;opacity:0'
+        field.value = link
+        document.body.append(field)
+        try {
+          field.select()
+          if (!document.execCommand('copy')) return
+        } finally { field.remove() }
+      }
+      if (link === url) copiedUntil = now() + 2000
+    } catch { /* Cancelled share or clipboard access denied. */ }
+  }
+  // The code as squares for the camera. The panels draw everything else.
+  async function print(link) {
+    const sheet = document.createElement('canvas')
+    try {
+      const { default: qrcode } = await import('../game/vendor/qrcode.mjs')
+      const qr = qrcode(0, 'L')
+      qr.addData(link)
+      qr.make()
+      const n = qr.getModuleCount(), ctx = sheet.getContext('2d')
+      sheet.width = sheet.height = (n + 6) * 8
+      ctx.fillStyle = '#fff4da'
+      ctx.fillRect(0, 0, sheet.width, sheet.height)
+      ctx.fillStyle = '#22121c'
+      for (let row = 0; row < n; row++) for (let col = 0; col < n; col++) if (qr.isDark(row, col)) ctx.fillRect((col + 3) * 8, (row + 3) * 8, 8, 8)
+    } catch { return /* Sharing and typing still work without it. */ }
+    if (link !== url) return
+    room.qr = sheet
+    room.printed = code
+  }
+
+  function close(message = '') {
+    cover = null
+    catchingUp = false
+    entry()
+    const seat = room.seat
+    room.status = message
+    clearInterval(timer)
+    for (const link of links) drop(link)
+    const old = peer
+    peer = upstream = room.sync = room.qr = code = url = null
+    old?.destroy()
+    guests.fill(null)
+    returning.clear()
+    room.seat = 0
+    room.people = inputs.map(Boolean)
+    if (message) timer = setTimeout(() => close(), message === 'full' ? 3000 : 4000)
+    if (playing() && seat) {
+      // Keep the exact night, including the friend's own color and score.
+      room.seat = seat
+      room.offline = [null, null, null]
+      room.offline[seat] = inputs[0]
+      for (let i = 0; i < 3; i++) setPerson(game.s, i, i === seat)
+    }
+    if (location.hash) history.replaceState(null, '', address())
+  }
+  function open(id, hosting) {
+    close()
+    code = id
+    registered = false
+    token = hosting ? random(16) : pass(id)
+    url = address() + '#' + code
+    history.replaceState(null, '', url)
+    room.status = hosting ? 'host' : 'finding'
+    room.people = hosting ? inputs.map(Boolean) : [true, false, false]
+    room.sync = hosting ? makeSync(0) : null
+    round = { n: 0, again: false }
+    nextTry = copiedUntil = lastSent = 0
+    deadline = now() + 120000
+    if (hosting) print(url)
+    timer = setInterval(check, 250)
+    check()
+  }
+  // Reloading the page brings a friend back to the same seat.
+  function pass(id) {
+    try {
+      const [room, saved] = (sessionStorage.getItem('fishy-pass') || '').split(' ')
+      if (room === id && valid(saved, 16)) return saved
+      const fresh = random(16)
+      sessionStorage.setItem('fishy-pass', id + ' ' + fresh)
+      return fresh
+    } catch { return random(16) }
+  }
+  function invitation() {
+    const id = location.hash.slice(1)
+    if (valid(id, 6) && !playing() && id !== code) open(id, false)
+    else if (!id && room.status && !playing()) close()
+  }
+  window.addEventListener('hashchange', invitation)
+  window.addEventListener('pageshow', check)
+  window.addEventListener('pagehide', e => {
+    if (!e.persisted && upstream) send(upstream, 'leave')
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) check()
+  })
+
+  async function connect(session) {
+    try {
+      if (!window.Peer) await import('../game/vendor/peerjs.min.js')
+      if (token !== session || !code) return
+      if (!peer || peer.destroyed) {
+        // PeerJS brings its own helpers for finding a way between two homes.
+        // One more, and its relay over TCP, get through stricter routers.
+        const { iceServers, ...rest } = window.peerjs.util.defaultConfig
+        const config = { ...rest, iceServers: [...iceServers, { urls: 'stun:stun.cloudflare.com:3478' }, {
+          urls: ['turn:eu-0.turn.peerjs.com:3478?transport=tcp', 'turn:us-0.turn.peerjs.com:3478?transport=tcp'],
+          username: 'peerjs', credential: 'peerjsp'
+        }] }
+        const p = peer = host() ? new Peer(prefix + code, { config }) : new Peer({ config })
+        p.on('connection', conn => {
+          if (peer === p && host()) attach(conn)
+          else if (peer === p && cover?.lead === room.seat && cover.other === conn.peer &&
+            cover.key === conn.metadata?.key && !cover.link) attach(conn, true)
+          else conn.close()
+        })
+        p.on('open', () => {
+          if (p !== peer) return
+          registered = true
+          if (!host() && !upstream) dial()
+        })
+        p.on('error', error => {
+          if (p !== peer) return
+          if (error.type === 'unavailable-id' && host() && !registered && !links.size && !room.sync.match) {
+            open(random(6), true)
+          }
+        })
+      } else if (peer.disconnected) peer.reconnect()
+      else if (peer.open && !host() && !upstream) dial()
+    } catch { /* Try again on the next two-second beat. */ }
+  }
+  function dial() {
+    try {
+      attach(peer.connect(prefix + code, { reliable: true, serialization: 'json' }))
+    } catch { /* Signaling may have gone away during the call. */ }
+  }
+  function attach(conn, temporary = false) {
+    if (!conn) return
+    const link = { conn, heard: now(), id: null, finished: 0, temporary }
+    if (temporary) {
+      link.id = 3 - room.seat
+      cover.link = link
+    }
+    links.add(link)
+    conn.on('close', () => drop(link))
+    conn.on('error', () => drop(link))
+    conn.on('data', msg => { if (!temporary && links.has(link) && msg?.v === version) message(link, msg) })
+    conn.on('open', () => {
+      if (!links.has(link)) return
+      try {
+        const channel = link.channel = conn.peerConnection.createDataChannel('fishy', {
+          negotiated: true, id: 77, ordered: false, maxRetransmits: 0
+        })
+        channel.onmessage = e => receive(link, e.data)
+        channel.onclose = channel.onerror = () => drop(link)
+        if (temporary && cover?.lead === room.seat) room.sync.take(link.id, true)
+        if (!host() && !temporary) send(link, 'hello', { token })
+      } catch { drop(link) }
+    })
+  }
+  function drop(link) {
+    if (!links.delete(link)) return
+    if (cover?.link === link) {
+      cover.link = null
+      if (cover.lead === room.seat && playing()) room.sync.take(link.id, false)
+    }
+    if (upstream === link) upstream = null
+    if (guests[link.id] === link) {
+      guests[link.id] = null
+      if (host()) {
+        returning.set(link.token, { seat: link.id, until: now() + (link.away || cover ? 120000 : 3000) })
+        take(link.id, false)
+      }
+    }
+    link.channel?.close()
+    link.conn.close()
+  }
+  function send(link, type, fields) {
+    if (!link?.conn.open) return
+    try { link.conn.send({ v: version, type, ...fields }) }
+    catch { drop(link) }
+  }
+  function message(link, m) {
+    if (!link.channel) return
+    if (host()) {
+      if (m.type === 'hello' && !link.id && valid(m.token, 16)) {
+        // The same friend on a fresh connection takes his own place back.
+        const old = guests.find(g => g?.token === m.token)
+        if (old) drop(old)
+        const was = returning.get(m.token)
+        const seats = was?.seat === 2 ? [2, 1] : [1, 2]
+        // A device that died without a goodbye can't hold its place for long.
+        const quiet = i => guests[i] && now() - guests[i].heard > 2500
+        const id = seats.find(i => !inputs[i] && !guests[i]) ?? seats.find(quiet)
+        if (guests[id]) drop(guests[id])
+        if (!id) {
+          // Somebody may just have dropped out, so look again before saying no.
+          link.asked = (link.asked ?? 0) + 1
+          if (link.asked < 7) setTimeout(() => { if (links.has(link)) message(link, m) }, 500)
+          else {
+            send(link, 'full')
+            setTimeout(() => drop(link), 1000)
+          }
+          return
+        }
+        guests[id] = link
+        returning.delete(m.token)
+        Object.assign(link, { id, token: m.token, heard: now() })
+        take(id, true)
+      }
+      if (!link.id) return
+      if (m.type === 'away' || m.type === 'back') {
+        link.away = m.type === 'away'
+        link.heard = now()
+        take(link.id, !link.away)
+        return
+      }
+      if (m.type === 'covered' && cover?.lead === link.id && cover.until && m.key === cover.key &&
+          m.n === round.n && snapshot(m.s, m.s?.tick, false)) return finishCover(m.s)
+      if (m.type === 'leave') return drop(link)
+      if (m.type === 'play' && m.n === room.sync.match) start()
+      if (m.type === 'done' && m.n === room.sync.match && room.sync.over) link.finished = m.n
+      if (m.type === 'here' && !playing()) {
+        link.heard = now()
+        take(link.id, true)
+      }
+      return
+    }
+    if (upstream && upstream !== link) return
+    if (m.type === 'full' && !upstream && !playing()) return close('full')
+    if (m.type === 'here' && upstream && !playing()) lastHost = now()
+    if (link === upstream && m.n === round.n && valid(m.key, 16) && (m.type === 'cover' || m.type === 'home')) {
+      if (!snapshot(m.s, m.s?.tick, false)) return
+      if (m.type === 'cover') {
+        if (cover || !playing() || ![1, 2].includes(m.lead) ||
+            (m.other != null && (typeof m.other !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(m.other)))) return
+        cover = { key: m.key, lead: m.lead, other: m.other, dial: 0 }
+        // The cats play for whoever is away.
+        setPerson(m.s, 0, false)
+        resumeNight(m.s, room.seat === m.lead)
+      } else if (m.key === cover?.key) {
+        if (cover.link) drop(cover.link)
+        cover = null
+        resumeNight(m.s, false)
+      }
+      catchingUp = false
+      return
+    }
+    if (link === upstream && m.type === 'return' && cover?.lead === room.seat && m.key === cover.key) {
+      send(upstream, 'covered', { n: round.n, key: cover.key, s: save() })
+      return
+    }
+    if (m.type !== 'roster' || ![1, 2].includes(m.id) || !trio(m.people, boolean) || !m.people[0] ||
+        !count(m.n) || !boolean(m.again)) return
+    if (!upstream) {
+      if (playing() && (m.id !== room.seat || m.n !== room.sync.match)) return drop(link)
+      upstream = link
+      link.id = 0
+      room.status = 'friend'
+      room.seat = m.id
+      if (!playing()) room.sync = makeSync(m.id)
+      lastPacket = -1
+      print(url)
+      for (const other of links) if (other !== link) drop(other)
+    }
+    if (room.seat !== m.id || m.n < room.sync.match) return
+    lastHost = now()
+    round = { n: m.n, again: m.again }
+    for (const id of [1, 2]) {
+      if (m.people[id] && !room.people[id]) audio.play('ready', -24, 1.3)
+    }
+    room.people = m.people
+  }
+
+  // A sleeping phone cannot be relied on to run even a background timer.
+  // Give one present friend the table for this round. The two guests
+  // use a direct channel while the original host is away. No seats change.
+  const save = () => ({ ...game.s, events: noEvents })
+  function resumeNight(state, leading) {
+    const sync = room.sync = makeSync(room.seat, leading)
+    sync.begin(round.n, state)
+    game.s = sync.state
+    lastPacket = -1
+    lastHost = now()
+  }
+
+  function interrupt(away) {
+    if (!room.connected || !room.sync?.match) return
+    if (!host()) {
+      if (!away) {
+        lastHost = now()
+        catchingUp = !cover
+        nextTry = 0
+      }
+      send(upstream, away ? 'away' : 'back')
+      return
+    }
+    if (away && !cover && playing()) {
+      const active = guests.filter(link => link && !link.away && room.people[link.id])
+      if (!active.length) return
+      cover = { lead: active[0].id, key: random(16) }
+      for (const link of active) {
+        const other = active.find(l => l !== link)
+        send(link, 'cover', { ...cover, n: round.n, s: save(), other: other?.conn.peer })
+      }
+    } else if (!away && cover) {
+      cover.until = now() + 4000
+      cover.ask = 0
+      check()
+    }
+  }
+  function finishCover(state) {
+    const key = cover.key
+    cover = null
+    setPerson(state, 0, true)
+    resumeNight(state, true)
+    for (const link of guests) if (link) {
+      link.heard = now()
+      send(link, 'home', { key, s: save(), n: round.n })
+    }
+    for (const id of [1, 2]) room.sync.take(id, room.people[id])
+  }
+
+  function check() {
+    if (!code || (playing() && inputs[0].paused)) return
+    const time = now()
+    if (cover && host()) {
+      if (time >= cover.until) finishCover(game.s)
+      else if (time >= cover.ask) {
+        send(guests[cover.lead], 'return', { key: cover.key })
+        cover.ask = time + 500
+      }
+      return
+    }
+    if (cover && cover.other && cover.lead !== room.seat && !cover.link && time >= cover.dial) {
+      cover.dial = time + 1000
+      try {
+        attach(peer.connect(cover.other, { reliable: true, serialization: 'json', metadata: { key: cover.key } }), true)
+      } catch { /* Retry while the temporary host is reachable. */ }
+    }
+    for (const [key, seat] of returning) if (time >= seat.until) returning.delete(key)
+    for (const link of links) {
+      if (link.id == null && time - link.heard > 12000) drop(link)
+      else if (host() && link.id && time - link.heard > 1000) take(link.id, false)
+      if (link.id != null && !playing()) send(link, 'here')
+    }
+    if (!cover && room.status === 'friend' && time - lastHost > (catchingUp ? 12000 : 3000)) {
+      if (playing()) return close()
+      if (upstream) drop(upstream)
+      room.status = 'finding'
+      deadline = time + 120000
+    }
+    if (room.status === 'finding' && time >= deadline) return close('lost')
+    if (time >= nextTry && (!peer?.open || peer.disconnected || (!host() && !upstream))) {
+      nextTry = time + 2000
+      connect(token)
+    }
+  }
+
+  function frame(seconds) {
+    const visible = room.qr && room.connected &&
+      (game.phase === 'title' || (game.phase === 'over' && game.age >= 1.6))
+    if (!visible || !showing) room.drop = 0
+    showing = !!visible
+    if (visible && room.drop < .48) {
+      room.drop += seconds
+      if (room.drop >= .48) audio.play('slide', -22)
+    }
+    const sync = room.sync
+    if (!room.connected || !sync?.match) return
+    const time = now()
+    if (sync.over && time - lastSent < 250) return
+    lastSent = time
+    if (cover) {
+      if (cover.link) transmit(cover.link, sync, time)
+    } else if (host()) {
+      for (const link of guests) if (link && !link.away) transmit(link, sync, time)
+    } else transmit(upstream, sync, time)
+  }
+
+  // JSON is sent immediately. Keep one envelope per channel and leave local
+  // sounds and effects out of the host's correction.
+  const noEvents = []
+  function transmit(link, sync, time) {
+    const ch = link?.channel
+    if (ch?.readyState !== 'open' || ch.bufferedAmount > 20000) return
+    if (sync.over && ((!host() && cover?.lead !== room.seat) || link.finished === sync.match)) return
+    const p = sync.speak(time, link.id, link.packet ??= { v: version })
+    if (p.s) {
+      p.s = Object.assign(link.snapshot ??= {}, p.s)
+      p.s.events = noEvents
+    }
+    try { ch.send(JSON.stringify(p)) }
+    catch { drop(link) }
+  }
+  function receive(link, data) {
+    if (!links.has(link) || link.id == null || typeof data !== 'string' || data.length > 32768) return
+    let p
+    try { p = JSON.parse(data) } catch { return }
+    const sync = room.sync, time = now()
+    if (p?.v !== version || p.n !== round.n || !p.n || !count(p.t)) return
+    if (inputs[0].paused || link.away || (cover && link !== cover.link)) return
+    if (host() || cover?.lead === room.seat) {
+      if (sync.over || !stamp(p.c) || !count(p.h) || p.h > p.t || !hands(p.b, p.h) || p.t > sync.state.tick + 60) return
+      link.heard = time
+      if (host()) take(link.id, true)
+      sync.hear(p, time, link.id)
+      return
+    }
+    const first = sync.match !== p.n
+    if (link !== (cover?.link ?? upstream) || (!first && (sync.over || (p.t < lastPacket && !p.o))) ||
+        !trio(p.h, h => count(h) && h <= p.t) || !trio(p.b, (row, i) => hands(row, p.h[i])) || !boolean(p.o) ||
+        (p.c != null && (!stamp(p.c) || !stamp(p.w))) ||
+        ((first || p.o || p.t > sync.state.tick + 60) && !p.s) ||
+        (p.s !== undefined && !snapshot(p.s, p.t, p.o))) return
+    if (catchingUp && !first) {
+      if (!p.s) return
+      sync.begin(p.n, p.s)
+    }
+    catchingUp = false
+    lastPacket = p.t
+    lastHost = time
+    sync.hear(p, time)
+    if (first) game.join(sync, round.again)
+    if (sync.over) send(upstream, 'done', { n: p.n })
+  }
+
+  // A remote save must have exactly the fields and array sizes of a night.
+  const boolean = x => typeof x === 'boolean'
+  const count = x => Number.isInteger(x) && x >= 0 && x < 1e7
+  const trio = (x, test) => Array.isArray(x) && x.length === 3 && x.every(test)
+  const stamp = x => Number.isFinite(x) && x >= 0 && x < 1e12
+  // A strictly increasing list of tick, packed hand pairs. Nothing is
+  // encoded for an idle tick, including during a long gap between taps.
+  function hands(row, last) {
+    if (!Array.isArray(row) || row.length % 2 || row.length > 2 * syncSpan) return false
+    for (let i = 0; i < row.length; i += 2) {
+      const tick = row[i], n = row[i + 1]
+      if (!count(tick) || tick <= (i ? row[i - 2] : 0) || tick > last ||
+          !Number.isInteger(n) || n <= 0 || n >= 2 ** 27) return false
+      const { what, which } = unpackHand(n)
+      if (!what || what > hand.go || which >= [0, 4, 3, 6, 1, 3, 3, 1, 1][what]) return false
+    }
+    return true
+  }
+  function shape(x, model) {
+    if (typeof model === 'number') return Number.isFinite(x) && Math.abs(x) <= 4294967296
+    if (typeof model !== 'object') return typeof x === typeof model
+    if (Array.isArray(model)) {
+      if (!Array.isArray(x) || model.length !== x.length) return false
+      for (let i = 0; i < model.length; i++) if (!shape(x[i], model[i])) return false
+      return true
+    }
+    if (!x || typeof x !== 'object' || Array.isArray(x)) return false
+    for (const key in x) if (!Object.hasOwn(model, key)) return false
+    for (const key in model) if (!Object.hasOwn(x, key) || !shape(x[key], model[key])) return false
+    return true
+  }
+  const within = (x, low, high) => Number.isInteger(x) && x >= low && x <= high
+  function snapshot(s, tick, over) {
+    if (!shape(s, initial) || !count(s.tick) || s.tick > tick || s.tick < tick - syncLate ||
+        (!s.people[0] && !(cover && s.people[cover.lead])) || !within(s.winner, -1, 3) || (over && (s.tick !== tick || s.winner < 0)) ||
+        !within(s.phase, PACK, TALLY) || !count(s.clock) || !within(s.round, 0, rounds - 1) || !within(s.turn, 0, seats) || !within(s.seller, -1, 3) ||
+        !within(s.place, 0, 2) || !within(s.night, 1, 999) || !s.menu.every(f => within(f, -1, fishes - 1)) || !within(s.wish, -1, fishes - 1)) return false
+    const thing = t => within(t, 0, things.length - 1), sign = v => within(v, -1, 2), { dish } = s
+    return thing(dish.thing) && within(dish.claim, 0, fishes - 1) && within(dish.trick, -1, 2) && dish.signs.every(sign) && count(dish.price) &&
+      s.cats.every((c, i) => c.id === i && c.ice.every(thing) && within(c.pick, -1, 3) && within(c.trick, -1, 2) && within(c.claim, -1, fishes - 1) &&
+        within(c.vote, 0, 2) && c.seen.every(sign) && count(c.coins) && c.tools.every(n => within(n, 0, 1)))
+  }
+  invitation()
+  return room
+}
+
+
 // Title, playing, the night is over. Empty seats belong to the cats.
 function makeGame(controls, hooks) {
   const saved = (key, value) => { try { return +localStorage.getItem('fishy-' + key) || value } catch { return value } }
   const save = (key, value) => { try { localStorage.setItem('fishy-' + key, value) } catch { /* Private window. */ } }
+  // Everybody keeps his own secrets, so there's one player to a screen.
   const inputs = [controls, null, null]
   const game = {
-    phase: 'title', age: 0, s: null, inputs, seat: 0, room: null, unlocked: saved('night', 1), night: 1, ease: saved('ease', 0),
-    start, begin, update, press, change, buttons
+    phase: 'title', age: 0, s: null, inputs, room: null, unlocked: saved('night', 1), night: 1, ease: saved('ease', 0),
+    start, join, update, press, buttons, get seat() { return game.room?.seat ?? 0 }
   }
+  // With friends every night is at another place.
+  const together = [2, 5, 8, 3, 6, 9]
   let spare = 0
   game.night = game.unlocked
+  const friends = () => game.room?.connected
   function buttons() {
-    if (game.phase === 'title') return [{ name: 'play', piece: 'ui/green', text: 'Play' }, ...(game.room ? [{ name: 'friends', piece: 'ui/plank', text: 'Friends' }] : [])]
-    const won = game.s.winner === game.seat
-    return [{ name: 'home', piece: 'ui/plank', text: 'Home' }, { name: 'next', piece: 'ui/green', text: won ? 'Next night' : 'Try again' }]
+    const leave = { name: 'x', piece: 'ui/plank', text: 'Leave' }
+    if (game.phase === 'title') {
+      if (friends()) return [{ name: 'play', piece: 'ui/green', text: 'Play' }, { name: 'share', piece: 'ui/plank', text: 'Share' }, leave]
+      return game.room?.status ? [leave] : [{ name: 'play', piece: 'ui/green', text: 'Play' }, { name: 'friends', piece: 'ui/plank', text: 'Friends' }]
+    }
+    if (friends()) return [leave, { name: 'next', piece: 'ui/green', text: 'Next place' }]
+    return [{ name: 'home', piece: 'ui/plank', text: 'Home' }, { name: 'next', piece: 'ui/green', text: game.s.winner === game.seat ? 'Next night' : 'Try again' }]
   }
-  // Behind the title the cats sit in their alley and wait.
   const demo = () => newNight(Math.floor(Math.random() * 4e9), [true, false, false], game.night, 0)
-  function start() {
-    game.s = newNight(Math.floor(Math.random() * 4e9), [true, false, false], game.night, game.ease)
-    begin()
+  function start(sync, people = [true, false, false]) {
+    const next = newNight(Math.floor(Math.random() * 4e9), people, sync ? together[sync.match % together.length] : game.night, sync ? 0 : game.ease)
+    if (sync) sync.begin(sync.match + 1, next)
+    join(sync, false, next)
   }
-  function begin() {
+  function join(sync, again, local) {
+    game.s = sync ? sync.state : local
     change('play')
     hooks.start()
   }
@@ -1721,8 +2690,9 @@ function makeGame(controls, hooks) {
     controls.reset()
   }
   function press(name) {
-    if (name === 'play' || name === 'next') return start()
-    if (name === 'home') {
+    if (name === 'play' || name === 'next') return game.room.press(name === 'play' ? 'play' : 'again')
+    if (name === 'home' || (name === 'x' && game.phase === 'over')) {
+      if (name === 'x') game.room.press('x')
       game.s = demo()
       change('title')
       return hooks.start()
@@ -1731,28 +2701,41 @@ function makeGame(controls, hooks) {
     if (name === 'later' && game.night < game.unlocked) game.night++
     if (name === 'earlier' || name === 'later') {
       game.s = demo()
-      hooks.start()
+      return hooks.start()
     }
+    game.room.press(name)
   }
   function finish() {
     const won = game.s.winner === game.seat
-    if (won) {
-      game.night = game.s.night + 1
-      if (game.night > game.unlocked) save('night', game.unlocked = game.night)
+    if (!friends()) {
+      if (won) {
+        game.night = game.s.night + 1
+        if (game.night > game.unlocked) save('night', game.unlocked = game.night)
+      }
+      save('ease', game.ease = clamp(game.ease + (won ? -.25 : .35), 0, 1))
     }
-    save('ease', game.ease = clamp(game.ease + (won ? -.25 : .35), 0, 1))
     change('over')
     hooks.over(won)
   }
   function update(seconds, hear) {
     game.age += seconds
     if (game.phase !== 'play') return
-    spare += seconds
-    while (spare >= dt) {
-      spare -= dt
-      for (const e of stepNight(game.s, [controls.sample(), 0, 0])) hear(game.s, e)
-      if (game.s.winner >= 0) return finish()
+    const sync = game.room.sync
+    let steps
+    if (sync) {
+      for (const e of sync.replay()) hear(game.s, e)
+      steps = sync.due(seconds, performance.now())
+    } else {
+      spare += seconds
+      steps = Math.floor(spare / dt)
+      spare -= steps * dt
     }
+    for (let i = 0; i < steps && game.s.winner < 0; i++) {
+      const hands = [0, 0, 0]
+      hands[game.seat] = controls.sample()
+      for (const e of sync ? sync.step(hands[game.seat], inputs) : stepNight(game.s, hands)) hear(game.s, e)
+    }
+    if (game.s.winner >= 0 && (!sync || sync.over)) finish()
   }
   controls.act = press
   game.s = demo()
@@ -1781,7 +2764,8 @@ let paint = makePaint(gl)
 const pen = makePen(paint), controls = makeControls(canvas), stayAwake = matchWakeLock()
 let clock = 0, last = null, repaint = true, upright = false, waiting = false, safe = { left: 12, right: 12, top: 8, bottom: 8 }, glass = [0, 0, 1536, 1024], loaded = null, loading = null
 const game = makeGame(controls, { start: () => { table.reset(); showPlace() }, over: won => audio.over(won) })
-const table = makeTable(pen, game), panels = makePanels(pen, controls, game, table), audio = makeAudio(game, table)
+const table = makeTable(pen, game), panels = makePanels(pen, controls, game, table, paint), audio = makeAudio(game, table)
+const room = game.room = makeRoom(game, game.inputs, audio)
 controls.did = t => { if (typeof t.what !== 'number' && t.what !== 'none') audio.play('tap', -22) }
 
 // Only the place we're at is in memory, the next one is fetched beforehand.
@@ -1813,18 +2797,24 @@ pen.add('common', 'letters', letterArt)
 pen.add('common', 'soft', softArt)
 await Promise.all([common(), showPlace()])
 
+let ready = false
 function interrupt() {
+  if (!ready) return
   last = null
   waiting ||= game.phase === 'play'
   controls.paused = true
   controls.reset()
   audio.pause(true)
   stayAwake(false)
+  room.entry()
+  room.interrupt(true)
 }
 function restore() {
+  if (!ready) return
   if (document.hidden || upright || gl.isContextLost()) return
   last = null
   controls.paused = false
+  room.interrupt(false)
   audio.pause(false)
   repaint = true
 }
@@ -1847,11 +2837,13 @@ function resize() {
   safe = { left: Math.max(12, inset('Left')), right: Math.max(12, inset('Right')), top: Math.max(8, inset('Top')), bottom: Math.max(8, inset('Bottom') * .5) }
   controls.view = glass
   controls.rect = { left: 0, top: 0, unit }
+  Object.assign(controls, { unit, x: -x, y: -y })
   upright = h > w
   document.body.classList.toggle('upright', upright)
   upright || document.hidden ? interrupt() : restore()
   repaint = true
 }
+ready = true
 resize()
 new ResizeObserver(resize).observe(document.body)
 document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false })
@@ -1885,7 +2877,8 @@ function frame(ms) {
   clock += seconds
   controls.tick(seconds)
   // A night only begins once its place is there.
-  if (!controls.paused && loaded === placeNames[game.s.place]) game.update(seconds, hear)
+  if (!controls.paused && !room.waiting && loaded === placeNames[game.s.place]) game.update(seconds, hear)
+  if (!controls.paused) room.frame(seconds)
   table.update(game.s, seconds)
   audio.update(game.s, seconds, clock)
   stayAwake(game.phase === 'play' && !controls.paused)

@@ -19,7 +19,8 @@ let paint = makePaint(gl)
 const pen = makePen(paint), controls = makeControls(canvas), stayAwake = matchWakeLock()
 let clock = 0, last = null, repaint = true, upright = false, waiting = false, safe = { left: 12, right: 12, top: 8, bottom: 8 }, glass = [0, 0, 1536, 1024], loaded = null, loading = null
 const game = makeGame(controls, { start: () => { table.reset(); showPlace() }, over: won => audio.over(won) })
-const table = makeTable(pen, game), panels = makePanels(pen, controls, game, table), audio = makeAudio(game, table)
+const table = makeTable(pen, game), panels = makePanels(pen, controls, game, table, paint), audio = makeAudio(game, table)
+const room = game.room = makeRoom(game, game.inputs, audio)
 controls.did = t => { if (typeof t.what !== 'number' && t.what !== 'none') audio.play('tap', -22) }
 
 // Only the place we're at is in memory, the next one is fetched beforehand.
@@ -51,18 +52,24 @@ pen.add('common', 'letters', letterArt)
 pen.add('common', 'soft', softArt)
 await Promise.all([common(), showPlace()])
 
+let ready = false
 function interrupt() {
+  if (!ready) return
   last = null
   waiting ||= game.phase === 'play'
   controls.paused = true
   controls.reset()
   audio.pause(true)
   stayAwake(false)
+  room.entry()
+  room.interrupt(true)
 }
 function restore() {
+  if (!ready) return
   if (document.hidden || upright || gl.isContextLost()) return
   last = null
   controls.paused = false
+  room.interrupt(false)
   audio.pause(false)
   repaint = true
 }
@@ -85,11 +92,13 @@ function resize() {
   safe = { left: Math.max(12, inset('Left')), right: Math.max(12, inset('Right')), top: Math.max(8, inset('Top')), bottom: Math.max(8, inset('Bottom') * .5) }
   controls.view = glass
   controls.rect = { left: 0, top: 0, unit }
+  Object.assign(controls, { unit, x: -x, y: -y })
   upright = h > w
   document.body.classList.toggle('upright', upright)
   upright || document.hidden ? interrupt() : restore()
   repaint = true
 }
+ready = true
 resize()
 new ResizeObserver(resize).observe(document.body)
 document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false })
@@ -123,7 +132,8 @@ function frame(ms) {
   clock += seconds
   controls.tick(seconds)
   // A night only begins once its place is there.
-  if (!controls.paused && loaded === placeNames[game.s.place]) game.update(seconds, hear)
+  if (!controls.paused && !room.waiting && loaded === placeNames[game.s.place]) game.update(seconds, hear)
+  if (!controls.paused) room.frame(seconds)
   table.update(game.s, seconds)
   audio.update(game.s, seconds, clock)
   stayAwake(game.phase === 'play' && !controls.paused)

@@ -81,13 +81,13 @@ function makeSync(seat, hosting = seat === 0) {
       return 0
     }
     waited = 0
-    clock += seconds * 240
+    clock += seconds * second
     if (!hosting && offsets.length) {
       const goal = offset + now * .24
       const error = goal - clock
-      clock += Math.abs(error) > 72 ? error : error * Math.min(1, seconds * 8)
+      clock += Math.abs(error) > 20 ? error : error * Math.min(1, seconds * 8)
     }
-    return clamp(Math.floor(clock) - state.tick, 0, 72)
+    return clamp(Math.floor(clock) - state.tick, 0, 20)
   }
 
   function step(input, others) {
@@ -162,7 +162,6 @@ function makeSync(seat, hosting = seat === 0) {
       if (tick <= lane.heard || tick <= confirmed) continue
       if (hosting && tick <= state.tick - syncLate) {
         // After a long stall only intermediate pointer positions may expire.
-        if ((value & 15) === hand.move) continue
         tick = state.tick + 1
       }
       // A delayed take and its newer drop must stay in that order.

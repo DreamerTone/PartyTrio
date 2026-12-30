@@ -49,8 +49,8 @@ function makeTable(pen, game) {
     if (e.type === 'lid') table.flash = .5
     if (e.type === 'tell') cats[e.by].pop = clock
     if (e.type === 'pay' && e.value) {
-      const [x, y] = headOf(e.by)
-      notes.push({ x, y, at: clock, text: (e.value > 0 ? '+' : '') + e.value, good: e.value > 0 })
+      const [x, y] = headOf(e.by), body = pen.find(who(e.by) + '/calm')
+      notes.push({ x, y: y + (e.by === game.seat || !body ? 0 : body.h * .66), at: clock, text: (e.value > 0 ? '+' : '') + e.value, good: e.value > 0 })
       const [fx, fy] = front(), many = Math.min(9, Math.abs(e.value))
       for (let i = 0; i < many; i++) coins.push({ at: clock + i * .05, from: e.value > 0 ? [fx, fy - 140] : [x, y + 60], to: e.value > 0 ? [x, y + 60] : [fx, fy - 140], spin: Math.random() * 6 })
     }

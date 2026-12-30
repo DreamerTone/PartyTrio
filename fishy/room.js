@@ -12,7 +12,7 @@ function makeRoom(game, inputs, audio) {
     get code() { return code },
     get line() {
       if (!room.connected) return room.status && { finding: 'Looking for your friends', lost: 'Nobody there. Try again', full: 'This table is full' }[room.status]
-      return performance.now() < copiedUntil ? 'Link copied' : 'Send the code to your friends'
+      return performance.now() < copiedUntil ? 'Link copied' : 'Send them this code'
     }
   }
   let peer, upstream, code, token, url, timer, nextTry, deadline, copiedUntil
@@ -520,7 +520,7 @@ function makeRoom(game, inputs, audio) {
     if (p?.v !== version || p.n !== round.n || !p.n || !count(p.t)) return
     if (inputs[0].paused || link.away || (cover && link !== cover.link)) return
     if (host() || cover?.lead === room.seat) {
-      if (sync.over || !stamp(p.c) || !count(p.h) || p.h > p.t || !hands(p.b, p.h) || p.t > sync.state.tick + 120) return
+      if (sync.over || !stamp(p.c) || !count(p.h) || p.h > p.t || !hands(p.b, p.h) || p.t > sync.state.tick + 60) return
       link.heard = time
       if (host()) take(link.id, true)
       sync.hear(p, time, link.id)
@@ -530,7 +530,7 @@ function makeRoom(game, inputs, audio) {
     if (link !== (cover?.link ?? upstream) || (!first && (sync.over || (p.t < lastPacket && !p.o))) ||
         !trio(p.h, h => count(h) && h <= p.t) || !trio(p.b, (row, i) => hands(row, p.h[i])) || !boolean(p.o) ||
         (p.c != null && (!stamp(p.c) || !stamp(p.w))) ||
-        ((first || p.o || p.t > sync.state.tick + 240) && !p.s) ||
+        ((first || p.o || p.t > sync.state.tick + 60) && !p.s) ||
         (p.s !== undefined && !snapshot(p.s, p.t, p.o))) return
     if (catchingUp && !first) {
       if (!p.s) return

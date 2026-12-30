@@ -186,6 +186,7 @@ def common():
     for k in ('green', 'red', 'plank'):
         if 'ui/' + k in pieces: p, x, y = pieces['ui/' + k]; wide = (p[..., 3] > 0).sum(1); top = int(np.flatnonzero(wide > wide.max() * .6)[0]); pieces['ui/' + k] = trim(p[top:], x, y + top)
     pieces.update({'ui/' + k: v for k, v in cells('ui/board', 2, 2, ('crate', 'menu', 'candle', 'notebook')).items()})
+    pieces.update({'ui/' + k: v for k, v in cells('ui/more', 3, 3, ('bubble', 'card', 'banner', 'tag', 'tick', 'cross', 'arrow', 'crown', 'badge'), 2).items()})
     pieces.update({'ui/' + k: v for k, v in cells('ui/title', 1, 1, ('title',)).items()})
     # The face in the mirror: a round cut-out of the head.
     here = lambda mood, name: (lambda a: None if a is None else a)(pieces.get('cream/' + mood) if name == 'cream' else heads.get(name + '/' + mood))

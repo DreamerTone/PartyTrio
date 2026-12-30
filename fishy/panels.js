@@ -11,7 +11,7 @@ const placeText = ['The alley in the rain', 'The quiet river', 'The giant catfis
 const placeRule = ['', 'Here everybody hears what you find out', 'If he frowns, it might be a lie']
 const toolNames = ['shake', 'sniff', 'knock']
 
-function makePanels(pen, controls, game, table) {
+function makePanels(pen, controls, game, table, paint) {
   let glass = [0, 0, 1536, 1024], world = glass, L = 0, R = 1536, T = 0, B = 1024, clock = 0, seconds = 0
   const shown = {}
   const panels = { draw, set, banner: '' }
@@ -221,7 +221,7 @@ function makePanels(pen, controls, game, table) {
     }
     for (const n of table.notes) {
       const t = table.clock - n.at, [x, y] = over(n.x, n.y)
-      pen.say(n.text, x, Math.max(T + 330, y + 200) - 60 * ease(t), 'l', { scale: bounce(t / .25) * .9, alpha: 1 - smooth((t - 1.4) / .5), tint: n.good ? [.62, 1, .5] : [1, .42, .34] })
+      pen.say(n.text, x, y - 60 * ease(t), 'l', { scale: bounce(t / .25) * .9, alpha: 1 - smooth((t - 1.4) / .5), tint: n.good ? [.62, 1, .5] : [1, .42, .34] })
     }
   }
 
@@ -252,10 +252,41 @@ function makePanels(pen, controls, game, table) {
     if (s.phase === TALLY) banner(lastRound(s) ? table.gulp && table.clock - table.gulp < 3 ? 'The worst liar gets swallowed!' : 'The night is over' : 'Next round!')
   }
 
+  // The board with the code: scan it, read it out, or type a friend's code.
+  let printed = null
+  function lobby() {
+    const room = game.room
+    if (!room.status) return room.entry()
+    const x = R - 196, y = T + 330, k = bounce(age('lobby') / .4)
+    if (!room.connected) {
+      room.entry()
+      return pen.say(room.line, (L + R) / 2, B - 220, 'm')
+    }
+    const p = pen.find('ui/menu')
+    if (p) pen.put('ui/menu', x, y - 600 * (1 - k), { scale: 372 / p.w })
+    else box(x, y, 360, 420, [.96, .9, .76], .97)
+    if (room.qr && printed !== room.qr) {
+      printed = room.qr
+      paint.addSheet('qr-0', printed)
+      pen.add('common', 'qr', { pieces: { 'qr/code': [0, 0, 0, printed.width, printed.height, 0, 0] } })
+    }
+    if (room.qr) pen.put('qr/code', x, y - 14 - 600 * (1 - k), { scale: 232 / printed.width })
+    pen.say(room.code, x, y + 134 - 600 * (1 - k), 'm', { scale: 1.1 })
+    pen.say(room.line, x, y + 228, 's', { scale: .62 })
+    if (room.canType) room.entry(x, y + 282)
+    else room.entry()
+    room.people.forEach((on, i) => {
+      const fx = L + 110, fy = T + 130 + i * 190, face = 'face/' + cuffs[i] + '/calm'
+      pen.put(face, fx, fy, { scale: fit(face, 160), tint: on ? null : [.2, .18, .24] })
+      if (i === room.seat) pen.say('You', fx, fy + 86, 's')
+    })
+  }
+
   function title(s) {
     const middle = (L + R) / 2, t = game.age, p = pen.find('ui/title')
     if (p) pen.put('ui/title', middle, T + 10 - 500 * (1 - bounce(t / .6)), { ay: 0, scale: Math.min(1.02, (B - T) * .47 / p.h, (R - L) * .62 / p.w), turn: .012 * Math.sin(clock * 1.1) })
     else pen.say('Fishy Business', middle, T + 170, 'l', { scale: 1.6 })
+    lobby()
     const y = B - 104
     for (const [i, b] of game.buttons().entries()) {
       const n = game.buttons().length, x = middle + (i - (n - 1) / 2) * 372
