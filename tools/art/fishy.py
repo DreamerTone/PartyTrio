@@ -190,9 +190,12 @@ def soft():
     Y, X = np.mgrid[:128, :128]; d = np.hypot(X - 63.5, Y - 63.5) / 64; white = np.ones((128, 128, 3), np.float32) * 255
     spot = np.clip(1 - d, 0, 1) ** 2; n = nd.gaussian_filter(np.random.default_rng(3).random((128, 128)), 7); n = (n - n.min()) / (n.max() - n.min())
     puff = np.round(np.clip(1.5 * (1 - d) - .6 * n, 0, 1) * 4) / 4 * np.clip(6 * (1 - d), 0, 1)
+    y, x = np.mgrid[:9, :27]; r = np.hypot((x - 13) / 13, (y - 4) / 4); ring = np.zeros((9, 27, 4), np.float32); ring[(r < 1.06) & (r > .72)] = (214, 228, 244, 255); ring = ring.repeat(3, 0).repeat(3, 1)
+    drop = np.zeros((9, 3, 4), np.float32); drop[:, 1] = (196, 216, 240, 200); drop[5:, :] = (226, 238, 252, 255); drop[8, (0, 2)] = 0; drop = drop.repeat(3, 0).repeat(3, 1)
+    petal = np.zeros((6, 8, 4), np.float32); y, x = np.mgrid[:6, :8]; m = np.hypot((x - 3.5) / 4, (y - 2.5) / 2.6) < 1; petal[m] = (255, 170, 196, 255); petal[m & (y < 2)] = (255, 214, 226, 255); petal[m & (y > 3)] = (222, 112, 150, 255); petal = petal.repeat(3, 0).repeat(3, 1)
     a = np.arctan2(Y - 63.5, X - 63.5); rays = (np.sin(a * 11 + .6 * np.sin(a * 3)) > .1) * np.clip(1 - d, 0, 1) ** 1.3 * np.clip(d * 5, 0, 1)
 
-    info, n = pack({'soft/spot': (np.dstack([white, spot * 255]), 0, 0), 'soft/puff': (np.dstack([white, puff * 255]), 0, 0), 'soft/rays': (np.dstack([white, rays * 255]), 0, 0), 'soft/dot': (np.ones((8, 8, 4), np.float32) * 255, 0, 0)}, 'soft', 512, 100)
+    info, n = pack({'soft/spot': (np.dstack([white, spot * 255]), 0, 0), 'soft/puff': (np.dstack([white, puff * 255]), 0, 0), 'soft/rays': (np.dstack([white, rays * 255]), 0, 0), 'soft/dot': (np.ones((8, 8, 4), np.float32) * 255, 0, 0), 'soft/ring': (ring, 0, 0), 'soft/drop': (drop, 0, 0), 'soft/petal': (petal, 0, 0)}, 'soft', 512, 100)
     json.dump({'sheets': n, 'pieces': info}, open(OUT + 'soft.json', 'w'), separators=(',', ':'))
 
 def common():

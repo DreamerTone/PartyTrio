@@ -275,8 +275,10 @@ function makeTable(pen, game) {
 
   function draw(s) {
     if (pen.place === 'catfish') drawFish(s)
+    table.air?.behind()
     for (let id = 0; id < seats; id++) if (id !== game.seat) drawCat(s, id)
-    if (game.phase === 'title') return
+    if (game.phase === 'title') return table.air?.before()
+    table.air?.before()
     for (let id = 0; id < seats; id++) if (id !== game.seat && id !== s.seller) drawDish(s, id)
     if (s.seller >= 0 && s.seller !== game.seat) drawDish(s, s.seller)
     drawDish(s, game.seat)

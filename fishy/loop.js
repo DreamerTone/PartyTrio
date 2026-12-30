@@ -21,6 +21,7 @@ let shade = 0, veil = 0, clock = 0, last = null, repaint = true, upright = false
 const game = makeGame(controls, { start: () => { table.reset(); showPlace() }, over: won => audio.over(won), clock: () => clock })
 const table = makeTable(pen, game), panels = makePanels(pen, controls, game, table, paint), audio = makeAudio(game, table)
 const room = game.room = makeRoom(game, game.inputs, audio)
+const air = table.air = makeAir(pen, table)
 const pads = makeGamepads(controls, game, () => audio.unlock())
 controls.did = t => { if (typeof t.what !== 'number' && t.what !== 'none') audio.play('tap', -22) }
 
@@ -127,6 +128,7 @@ document.addEventListener('gesturestart', e => e.preventDefault(), { passive: fa
 
 function hear(s, e) {
   table.hear(s, e)
+  if (e.type === 'round' && e.id === RAIN) air.thunder()
   audio.hear(s, e)
   if (e.type === 'lid' && e.by !== game.seat && !personAt(s, e.by)) game.watch(table.who(e.by), s.dish)
 }
@@ -141,7 +143,7 @@ function draw(seconds) {
   paint.begin(world)
   paint.plate({ plate: name, life: name + '-life', other: name + '-other' }, { time: clock, rain: tables[name].rain * table.rainy, breath: name === 'catfish' ? 1 : 0, shade, wind: Math.max(0, table.rainy - 1) * .5 })
   table.draw(s)
-  paint.light({ bloom: 1, focus: { x: fx, y: fy - 150, size: 330 * (glass[3] / 1024), dark: table.dark }, flash: [1, .95, .8, table.flash * .5] })
+  paint.light({ bloom: 1, focus: { x: fx, y: fy - 150, size: 330 * (glass[3] / 1024), dark: table.dark }, flash: [1, .95, .8, Math.max(table.flash * .5, air.flash * .55)] })
   paint.onGlass(glass)
   controls.begin()
   panels.set(glass, world, safe)
@@ -165,6 +167,7 @@ function frame(ms) {
   if (!controls.paused && !room.waiting && loaded === placeNames[game.s.place]) game.update(seconds, hear)
   if (!controls.paused) room.frame(seconds)
   table.update(game.s, seconds)
+  air.update(seconds)
   audio.update(game.s, seconds, clock)
   stayAwake(game.phase === 'play' && !controls.paused)
   repaint = false
