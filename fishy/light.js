@@ -28,8 +28,8 @@ function makeLight(table, air, world) {
       light.rumble(far - clock + 1.6)
     }
     const t = clock - far, sheet = town && t > 0 && t < .55 ? Math.max(0, Math.sin(t * 24)) * (1 - t / .55) * .3 : 0
-    light.flash = Math.max(sheet, air.flash) * (1 - world.under)
-    light.bolt[3] = Math.max(sheet, air.flash * .95) * (1 - .8 * world.under)
+    light.flash = Math.max(sheet, air.flash)
+    light.bolt[3] = Math.max(sheet, air.flash * .95)
   }
   // A shadow falls away from the light. How far, at this spot?
   function shadow(x, y) {

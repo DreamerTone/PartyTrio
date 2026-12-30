@@ -152,62 +152,47 @@ def things(path, join=9, least=60):
         else: rows.append((mid, t[0].shape[0], [t]))
     return [sorted(r[2], key=lambda t: t[1]) for r in rows]
 def put(out, key, q, f, k=20, line=False, sr=16): p, _ = clean(q, f, k, sr, line, calm=2.5); out[key] = [(p, 1, 0, 0, p.shape[1] * G, p.shape[0] * G)]
-def folk(out):
-    for sheet, names in (('folk-a', ('red', 'old', 'child', 'monger')), ('folk-b', ('lady', 'friends', 'thief', 'guard'))):
-        rows = things(NEW + f'parts/{sheet}.png')
-        for who, row in zip(names, rows):
-            # All four steps on one floor and around one middle, so nobody jitters.
+CALM = ROOT + '/docs/look/fishy-business/calm/'
+def twice(q):
+    """Twice as big, with clean slopes instead of stairs."""
+    e = np.pad(q, ((1, 1), (1, 1), (0, 0)), mode='edge').astype(int); c, up, down, left, right = e[1:-1, 1:-1], e[:-2, 1:-1], e[2:, 1:-1], e[1:-1, :-2], e[1:-1, 2:]
+    same = lambda u, v: (u == v).all(2, keepdims=True); plain = same(up, down) | same(left, right); o = np.zeros((q.shape[0] * 2, q.shape[1] * 2, 4), int)
+    for (y, x), (u, v) in {(0, 0): (left, up), (0, 1): (up, right), (1, 0): (left, down), (1, 1): (down, right)}.items(): o[y::2, x::2] = np.where(~plain & same(u, v), u, c)
+    return o.astype(np.uint8)
+def regrid(q, at=(0, 0), k=30, z=3, line=False):
+    """From the painter's pixels (z big) to the game's (2.5 big), without uneven rows. Gives the picture and where it lies."""
+    small, (x, y) = clean(q, z, k, 14, False, at, calm=1.5); big = twice(twice(small)); f = G * 4 / z
+    p, (u, v) = clean(big, f, k, 6, line, (x * 4, y * 4), calm=1.5)
+    return p, u * G, v * G
+def named(path, places, join=4, least=40):
+    """Cuts a sheet apart. places: name -> somewhere inside the thing it belongs to."""
+    found = [t for r in things(path, join, least) for t in r]; out = {}
+    for key, (x, y) in places.items():
+        t = min(found, key=lambda t: max(t[1] - x, 0, x - t[1] - t[0].shape[1]) + max(t[2] - y, 0, y - t[2] - t[0].shape[0])); out[key] = t
+    return out
+# What moves, and where it is in his pictures. Looked up by hand on the sheets.
+HANG = {'alley': {}}
+CAST = {'alley': {}}
+def scene(place, out):
+    folder = CALM + place + '/'
+    if os.path.exists(folder + 'still.png'):
+        a = np.asarray(Image.open(folder + 'still.png').convert('RGB')); q = np.dstack([a, np.full(a.shape[:2], 255, np.uint8)]); p, x, y = regrid(q, k=72); out[place + '/still'] = [(p, 1, x, y, p.shape[1] * G, p.shape[0] * G)]
+    if os.path.exists(folder + 'hanging.png'):
+        for key, (q, x, y) in named(folder + 'hanging.png', HANG[place]).items(): p, x, y = regrid(q, (x, y), 18); out[f'{place}/hang/{key}'] = [(p, 1, x, y, p.shape[1] * G, p.shape[0] * G)]
+    for i in range(3):
+        if not os.path.exists(folder + f'cats-{i + 1}.png'): continue
+        for key, (q, x, y) in named(folder + f'cats-{i + 1}.png', CAST[place]).items(): p, x, y = regrid(q, (x, y), 20); out[f'{place}/cast/{key}/{i}'] = [(p, 1, x, y, p.shape[1] * G, p.shape[0] * G)]
+    if os.path.exists(folder + 'walkers.png'):
+        for who, row in zip(('back0', 'back1', 'back2', 'front0', 'front1', 'front2'), things(folder + 'walkers.png')):
             high = max(p.shape[0] for p, *_ in row); wide = max(p.shape[1] for p, *_ in row)
-            for i, (p, x, y) in enumerate(row[:4]): c = np.zeros((high, wide, 4), np.uint8); c[high - p.shape[0]:, :p.shape[1]] = p; put(out, f'folk/{who}/{i}', c, 8, 16)
-def boat(out):
-    awning, lantern, *_ = [None] * 3; found = [t[0] for r in things(NEW + 'parts/boat.png') for t in r]
-    wide = [p for p in found if p.shape[1] > 1200]; tall = [p for p in found if p.shape[0] > 600]; lantern = [p for p in found if p.shape[1] < 200 and p.shape[0] < 300][0]
-    awning, board, table = sorted(wide, key=lambda p: p.shape[0])[0], max(wide, key=lambda p: p.shape[0]), sorted(wide, key=lambda p: p.shape[0])[1]
-    put(out, 'boat/awning', awning, 3, 12); put(out, 'boat/post', tall[0], 3, 8); put(out, 'boat/lantern', lantern, 3, 18)
-    # Board and table are the same from left to right, so they fit every screen. The light on them is live.
-    def column(q, x, high): c = q[:, x:x + 24, :3]; ys = ((np.arange(high) + .5) * len(c) / high).astype(int); return np.median(c, 1)[ys].astype(np.uint8)
-    top = np.flatnonzero(board[:, 700, 3] > 0)[0]
-    for key, col in (('boat/board', column(board[top:], 700, 106)), ('boat/table', column(table, 760, 110))): p = np.zeros((len(col), 16, 4), np.uint8); p[..., :3] = col[:, None]; p[..., 3] = 255; out[key] = [(p, 1, 0, 0, 16 * G, len(col) * G)]
-    x = np.flatnonzero(board[2, :, 3] > 0); x = x[x < 200]; put(out, 'boat/stake', board[:, x[0]:x[-1] + 1], 3, 8)
-def houses(out):
-    """Plain houses. Where their windows are goes along, so the game can put them on and off."""
-    panes = {}
-    for i, (q, *_) in enumerate(t for r in things(NEW + 'parts/houses.png') for t in r):
-        put(out, f'house/{i}', q, 3, 14); p = out[f'house/{i}'][0][0].astype(int); warm = (p[..., 3] > 0) & (p[..., 0] > 110) & (p[..., 0] > p[..., 2] * 1.5); lab, n = nd.label(warm, np.ones((3, 3)))
-        panes[f'house/{i}'] = [[b[1].start, b[0].start, b[1].stop - b[1].start, b[0].stop - b[0].start] for b in nd.find_objects(lab) if (b[1].stop - b[1].start) * (b[0].stop - b[0].start) >= 6]
-    return panes
-def stalls(out):
-    for name, (q, *_) in zip(('noodles', 'fish', 'lanterns', 'tea', 'fruit', 'masks'), (t for r in things(NEW + 'parts/stalls.png') for t in r)): put(out, 'stall/' + name, q, 3, 18)
-def tunnel(out):
-    for name, (q, *_) in zip(('left', 'middle', 'right'), sorted((t for r in things(NEW + 'parts/tunnel.png', 3) for t in r), key=lambda t: t[1])): put(out, 'tunnel/' + name, q, 3, 12)
-def boats(out):
-    for name, row in zip(('lamp', 'crates', 'children', 'rowers'), things(NEW + 'parts/boats.png', 6)):
-        for i, (q, *_) in enumerate(row[:2]): put(out, f'boat/{name}/{i}', q, 3, 14)
-def giant(out):
-    t = [p for r in things(NEW + 'parts/catfish.png', 4) for p in r]; body = max(t, key=lambda p: p[0].shape[1]); right = sorted([p for p in t if p[1] > 1000], key=lambda p: (p[2] + p[0].shape[0] / 2, p[1]))
-    put(out, 'giant/body', body[0], 3, 24)
-    for name, pair in zip(('open', 'pupil', 'shut', 'angry'), (right[0:2], right[2:4], right[4:6], right[6:8])):
-        for side, (q, *_) in zip('lr', sorted(pair, key=lambda p: p[1])): put(out, f'giant/{name}-{side}', q, 3, 10)
-    low = [p for p in t if p[1] < 1000 and p is not body]; whiskers = sorted([p for p in low if p[2] < 600], key=lambda p: p[1]); rest = sorted([p for p in low if p[2] >= 600], key=lambda p: p[1])
-    for side, (q, *_) in zip('lr', whiskers): put(out, f'giant/whisker-{side}', q, 3, 6)
-    put(out, 'giant/mouth', rest[0][0], 3, 14); put(out, 'giant/tail', rest[1][0], 3, 10)
-def lake(out):
-    r = things(NEW + 'parts/lake.png', 5, 30); names = [['moon', 'reed/0', 'reed/1', 'reed/2'], ['lotus/0', 'lotus/1', 'lotus/2'], ['float', 'post'], ['pads/0', 'pads/1', 'pads/2'], ['hop/0', 'hop/1', 'hop/2', 'duck/0', 'duck/1'], ['splash/0', 'splash/1', 'splash/2']]
-    for row, keys in zip(r, names):
-        for key, (q, *_) in zip(keys, row): put(out, key, q, 3, 10)
-def far(out):
-    for name, r in zip(('town', 'hills', 'reeds'), things(NEW + 'parts/far.png', 3)):
-        q = max(r, key=lambda t: t[0].shape[1])[0]; put(out, 'far/' + name, q, 3, 5)
-def river(out):
-    path = NEW + 'parts/river.png'
-    if not os.path.exists(path): return
-    names = json.load(open(NEW + 'parts/river.json'))    # looked at and named by hand: name -> somewhere inside it
-    found = [t for r in things(path, 4, 30) for t in r]
-    for key, (x, y) in names.items():
-        q = min(found, key=lambda t: max(t[1] - x, 0, x - t[1] - t[0].shape[1]) + max(t[2] - y, 0, y - t[2] - t[0].shape[0]))[0]; put(out, 'river/' + key, q, 3, 14)
+            for i, (p, *_) in enumerate(row[:4]):
+                c = np.zeros((high, wide, 4), np.uint8); c[high - p.shape[0]:, (wide - p.shape[1]) // 2:(wide - p.shape[1]) // 2 + p.shape[1]] = p
+                # Near the table they're as big as in the painting, at the end of the street tiny. Every size is drawn anew.
+                tall = 190.; out[f'{place}/walk/{who}/{i}'] = [(clean(c, high / (tall * s / G), 16, 16, False, calm=2.5)[0], s, 0, 0, wide * tall / high, tall) for s in (.26, .3, .35, .41, .48, .56, .66, .78, .9, 1.)]
 def world():
-    out = {}; boat(out); folk(out); panes = houses(out); stalls(out); tunnel(out); boats(out); giant(out); lake(out); far(out); river(out); put(out, 'bridge', things(NEW + 'parts/bridge.png', 4)[0][0][0], 3, 8); pack(out, 'world')
-    j = json.load(open(OUT + 'world.json')); j['panes'] = panes; json.dump(j, open(OUT + 'world.json', 'w'), separators=(',', ':'))
+    out = {}
+    for place in ('alley', 'river', 'catfish'): scene(place, out)
+    pack(out, 'world') if out else None
 def reliefs():
     """Which way every pixel faces, for the live light. Cats and paws go on where the table or the screen cuts them off."""
     for name in ('alley', 'river', 'catfish', 'common'):

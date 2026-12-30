@@ -22,8 +22,7 @@ function makePaint(gl) {
     programs[name] = { p, at }
   }
   program('sprite', 'sprite.vert', 'sprite.frag')
-  program('sky', 'full.vert', 'sky.frag')
-  program('water', 'full.vert', 'water.frag')
+  program('wet', 'full.vert', 'wet.frag')
   program('light', 'full.vert', 'light.frag')
   program('bright', 'full.vert', 'bright.frag')
   program('blur', 'full.vert', 'blur.frag')
@@ -196,26 +195,26 @@ function makePaint(gl) {
       else gl['uniform' + v.length + 'fv'](where, v)
     }
   }
-  function sky(o) {
+  // Wet stone and wet wood show whatever shines so far. It's only light on top.
+  function wet(o) {
     flush()
-    const at = use('sky')
-    gl.disable(gl.BLEND)
-    numbers(at, o)
-    whole()
-  }
-  // The water shows whatever has been painted so far, upside down.
-  function water(o) {
-    flush()
+    const mask = sheets[o.mask]
+    if (!mask) return
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, scene.frame)
-    gl.readBuffer(gl.COLOR_ATTACHMENT0)
+    gl.readBuffer(gl.COLOR_ATTACHMENT1)
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_2D, mirror.texture)
     gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height)
+    gl.readBuffer(gl.COLOR_ATTACHMENT0)
     inScene()
-    const at = use('water')
-    gl.disable(gl.BLEND)
-    numbers(at, o)
+    const at = use('wet')
+    gl.enable(gl.BLEND)
+    gl.blendFunc(gl.ONE, gl.ONE)
+    gl.uniform4f(at.view, ...view)
+    gl.uniform1f(at.time, o.time)
+    gl.uniform1f(at.rough, o.rough)
     bind(0, mirror.texture, at.mirror)
+    bind(1, mask.texture, at.mask)
     whole()
   }
   // Out there it's farther away and darker than at our table.
@@ -282,5 +281,5 @@ function makePaint(gl) {
     gl.uniform1f(at.bloom, eye.bloom || 0)
     whole()
   }
-  return { shed, sky, water, back, front, resize, addSheet, dropSheet, begin, quad, light, onGlass, finish, flush, has: name => !!sheets[name] }
+  return { shed, wet, back, front, resize, addSheet, dropSheet, begin, quad, light, onGlass, finish, flush, has: name => !!sheets[name] }
 }
