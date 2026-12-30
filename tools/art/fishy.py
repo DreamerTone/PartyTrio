@@ -99,6 +99,7 @@ def place(name):
     q, _ = plate(painting, empty)
     os.makedirs(OUT, exist_ok=True)
     Image.fromarray(q.round().clip(0, 255).astype(np.uint8)).save(f'{OUT}{name}.webp', quality=93, method=6)
+    life(name, q)
     print(name, 'plate', os.path.getsize(f'{OUT}{name}.webp') // 1024, 'KB')
     # Where each cat sits: three big bodies from left to right.
     c0 = cut(base); lab, n = nd.label(c0[..., 3] > 0); size = nd.sum(c0[..., 3] > 0, lab, range(1, n + 1)); big = np.argsort(-size)[:3]
@@ -121,6 +122,56 @@ def place(name):
     info, n = pack(pieces, name + '-cats')
     json.dump({'sheets': n, 'edges': edges, 'pieces': info}, open(f'{OUT}{name}.json', 'w'), separators=(',', ':'))
 
+def ellipse(x, y, rx, ry): Y, X = np.mgrid[:256, :384]; return np.clip(1.6 * (1 - ((X * 4 + 2 - x) / rx) ** 2 - ((Y * 4 + 2 - y) / ry) ** 2), 0, 1)
+def area(points):
+    from PIL import ImageDraw
+    m = Image.new('L', (384, 256)); ImageDraw.Draw(m).polygon([(x / 4, y / 4) for x, y in points], fill=255); return nd.gaussian_filter(np.asarray(m) / 255., 3)
+# What hangs and sways (x, y, half width, half height, how much), and where water and wet stones mirror the light.
+LIFE = {
+    'alley': dict(sway=[(573, 150, 46, 74, 1), (671, 172, 38, 60, .9), (756, 192, 32, 48, .8), (824, 196, 26, 38, .7), (879, 200, 24, 34, .6), (969, 208, 22, 32, .6), (1015, 204, 24, 34, .6), (1070, 200, 30, 44, .7), (1136, 184, 36, 56, .85), (1311, 280, 46, 74, 1), (905, 92, 250, 90, .55), (52, 230, 30, 90, .7), (98, 230, 26, 90, .8), (142, 230, 26, 90, .7), (187, 230, 26, 90, .8), (222, 230, 26, 90, .7), (1490, 390, 56, 110, .5), (390, 160, 80, 44, .35)],
+                  water=[([(470, 372), (985, 372), (1190, 752), (330, 752)], 1), ([(110, 762), (1400, 762), (1400, 1024), (110, 1024)], .35)]),
+    'river': dict(sway=[], water=[]), 'catfish': dict(sway=[], water=[]),
+}
+def life(name, q):
+    """A small picture that says what moves: red sways, green is the rhythm, blue is water, alpha is light."""
+    small = np.asarray(Image.fromarray(q.round().clip(0, 255).astype(np.uint8)).resize((384, 256), Image.BOX)).astype(np.float32); r, g, b = small[..., 0], small[..., 1], small[..., 2]
+    sway, beat, water = np.zeros((256, 384)), np.zeros((256, 384)), np.zeros((256, 384))
+    Y, X = np.mgrid[:256, :384]; beat = (np.floor(X / 26) * .37 + np.floor(Y / 26) * .61) % 1
+    for i, (x, y, rx, ry, k) in enumerate(LIFE[name]['sway']):
+        m = ellipse(x, y, rx, ry) * k; beat = np.where(m > sway, (i * .381) % 1, beat); sway = np.maximum(sway, m)
+    for points, k in LIFE[name]['water']: water = np.maximum(water, area(points) * k)
+    lamp = nd.gaussian_filter(np.clip((r - 150) / 80, 0, 1) * np.clip((r - b - 40) / 90, 0, 1), 1.2)
+    out = np.dstack([sway, nd.uniform_filter(beat, 1), water, np.maximum(lamp, 1 / 255)])
+    Image.fromarray((out * 255).round().clip(0, 255).astype(np.uint8), 'RGBA').save(f'{OUT}{name}-life.png', optimize=True)
+
+FONT = ROOT + '/tools/art/fonts/alfa-slab-one.ttf'
+SIGNS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?.,:'+-&"
+def letters():
+    """Letters like the ones on the signs: drawn small, then three times as big, with a dark rim."""
+    from PIL import ImageFont, ImageDraw
+    pieces, widths = {}, {}
+    for tag, size, z in (('s', 11, 3), ('m', 15, 3), ('l', 25, 3)):
+        f = ImageFont.truetype(FONT, size * 8); top = f.getbbox('H')[1]; low = f.getbbox('H')[3]; widths[tag] = {}
+        for ch in SIGNS:
+            x0, y0, x1, y1 = f.getbbox(ch); w = int(np.ceil((x1 - x0) / 8)) + 1; h = int(np.ceil((low - top) / 8)) + 5
+            im = Image.new('L', (w * 8, h * 8)); ImageDraw.Draw(im).text((-x0 + 2, -top + 8), ch, font=f, fill=255)
+            m = np.asarray(im.resize((w, h), Image.BOX)) > 118; m = np.pad(m, ((1, 2), (1, 1)))
+            rim = nd.binary_dilation(m, np.ones((3, 3))); rim |= np.roll(rim, 1, 0); shade = np.roll(m, 1, 0) & ~m
+            q = np.zeros((*m.shape, 4), np.float32); q[rim] = (26, 18, 24, 255); q[shade] = (150, 104, 70, 255); q[m] = (255, 244, 218, 255); hi = m & ~np.roll(m, 1, 0); q[hi] = (255, 255, 246, 255)
+            pieces[f'letter/{tag}/{ch}'] = (q.repeat(z, 0).repeat(z, 1), 0, 0); widths[tag][ch] = int(m.any(0).sum() + 1) * z
+        widths[tag][' '] = round(size * .42) * z; widths[tag]['high'] = (int(np.ceil((low - top) / 8)) + 1) * z
+    info, n = pack(pieces, 'letters', 1024, 96); json.dump({'sheets': n, 'pieces': info, 'widths': widths}, open(OUT + 'letters.json', 'w'), separators=(',', ':'))
+
+def soft():
+    """Light, shadow and smoke: a round spot, a puff, rays."""
+    Y, X = np.mgrid[:128, :128]; d = np.hypot(X - 63.5, Y - 63.5) / 64; white = np.ones((128, 128, 3), np.float32) * 255
+    spot = np.clip(1 - d, 0, 1) ** 2; n = nd.gaussian_filter(np.random.default_rng(3).random((128, 128)), 7); n = (n - n.min()) / (n.max() - n.min())
+    puff = np.round(np.clip(1.5 * (1 - d) - .6 * n, 0, 1) * 4) / 4 * np.clip(6 * (1 - d), 0, 1)
+    a = np.arctan2(Y - 63.5, X - 63.5); rays = (np.sin(a * 11 + .6 * np.sin(a * 3)) > .1) * np.clip(1 - d, 0, 1) ** 1.3 * np.clip(d * 5, 0, 1)
+
+    info, n = pack({'soft/spot': (np.dstack([white, spot * 255]), 0, 0), 'soft/puff': (np.dstack([white, puff * 255]), 0, 0), 'soft/rays': (np.dstack([white, rays * 255]), 0, 0), 'soft/dot': (np.ones((8, 8, 4), np.float32) * 255, 0, 0)}, 'soft', 512, 100)
+    json.dump({'sheets': n, 'pieces': info}, open(OUT + 'soft.json', 'w'), separators=(',', ':'))
+
 def common():
     pieces = {}
     pieces.update({'thing/' + k: v for k, v in cells('things/fish', 4, 2, ('sardine', 'crab', 'octopus', 'oyster', 'salmon', 'eel', 'lobster', 'koi')).items()})
@@ -138,5 +189,5 @@ def common():
     json.dump({'sheets': n, 'pieces': info}, open(OUT + 'common.json', 'w'), separators=(',', ':'))
 
 if __name__ == '__main__':
-    todo = sys.argv[1:] or [*PLACES, 'common']
-    for t in todo: common() if t == 'common' else place(t)
+    todo = sys.argv[1:] or [*PLACES, 'common', 'letters', 'soft']
+    for t in todo: {'common': common, 'letters': letters, 'soft': soft}.get(t, lambda: place(t))()
