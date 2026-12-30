@@ -16,7 +16,7 @@ function makeControls(canvas) {
     const since = state.pressed[name] ?? 9, hover = state.mode === 'point' && state.over === name || state.mode === 'pad' && state.focus === name
     return (since < .16 ? .93 : 1) * (hover ? 1.05 : 1)
   }
-  const find = name => state.targets.find(t => t.name === name) || state.last.find(t => t.name === name)
+  function find(name) { return state.targets.find(t => t.name === name) || state.last.find(t => t.name === name) }
   function press(target) {
     if (!target) return false
     state.pressed[target.name] = 0
@@ -26,8 +26,8 @@ function makeControls(canvas) {
     else state.act(target.what, target.which)
     return true
   }
-  const send = (what, which = 0) => { row.push(packHand(what, which)) }
-  const sample = () => row.shift() ?? 0
+  function send(what, which = 0) { row.push(packHand(what, which)) }
+  function sample() { return row.shift() ?? 0 }
   function reset() {
     row.length = 0
     fingers.clear()
@@ -76,7 +76,7 @@ function makeControls(canvas) {
     }
     if (found) state.focus = found.name
   }
-  const enter = () => press(find(state.focus))
+  function enter() { return press(find(state.focus)) }
   addEventListener('keydown', e => {
     if (state.paused || e.target.tagName === 'INPUT') return
     const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]

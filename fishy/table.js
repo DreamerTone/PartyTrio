@@ -16,11 +16,11 @@ function makeTable(pen, game) {
   const puffs = [], coins = [], notes = []
   let clock = 0, act = null, knocks = 0
   const table = { update, hear, draw, front, slotOf, headOf, tableNow, reset, get act() { return act }, get clock() { return clock }, coins, notes, zoom: 1, dark: 0, flash: 0, rainy: 1, omen: 0, gulp: 0 }
-  const tableNow = () => tables[placeNames[game.s.place]]
+  function tableNow() { return tables[placeNames[game.s.place]] }
   // Whoever sits in our own seat's place is seat 0, everybody else stays put.
-  const slotOf = id => id === 3 ? 2 : id === 0 ? game.seat - 1 : id - 1
+  function slotOf(id) { return id === 3 ? 2 : id === 0 ? game.seat - 1 : id - 1 }
   const who = id => id < 3 && (game.s.people[id] || id === 0) ? guestsOf[id] : tableNow().cats[slotOf(id)]
-  const front = () => tableNow().front
+  function front() { return tableNow().front }
   function reset() {
     puffs.length = coins.length = notes.length = 0
     act = null
@@ -86,7 +86,7 @@ function makeTable(pen, game) {
   }
   const puff = (x, y, tint, scale = 1, life = 1.4) => puffs.push({ x, y, tint, scale, life, age: 0, way: (Math.random() - .5) * 60, turn: Math.random() * 6 })
 
-  const headOf = id => {
+  function headOf(id) {
     if (id === game.seat) return [front()[0], front()[1] - 210]
     const p = pen.find(who(id) + '/calm')
     return p ? [p.ox + p.w / 2, p.oy] : [0, 0]

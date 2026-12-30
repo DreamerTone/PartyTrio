@@ -31,5 +31,6 @@ void main() {
     c += drop * vec3(.42, .5, .6) * (.30 + .16 * i);
   }
   c *= (1. - shade) * (1. - .55 * smoothstep(0., 210., out_));
-  color = vec4(c, 1);
+  // Lamps and their mirror images say in alpha how much they glow.
+  color = vec4(c, l.a);
 }

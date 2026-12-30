@@ -11,7 +11,7 @@ function makePen(paint) {
       books[book][name] = { sheet: file + '-' + n, x, y, w, h, ox, oy }
     }
   }
-  const find = name => books[place]?.[name] || books.common[name] || books[wanted]?.[name] || (pen.missing.add(name), null)
+  function find(name) { return books[place]?.[name] || books.common[name] || books[wanted]?.[name] || (pen.missing.add(name), null) }
   // x, y is where the anchor (ax, ay) of the picture lands: 0 left or top, 1
   // right or bottom. `lean` pushes the top to one side, for swaying bodies.
   function put(name, x, y, o = {}) {
@@ -26,7 +26,7 @@ function makePen(paint) {
   function wide(text, size = 'm') {
     const { widths } = letterArt, w = widths[size]
     let n = 0
-    for (const ch of text) n += w[ch] ?? w[' ']
+    for (const ch of String(text).toUpperCase()) n += w[ch] ?? w[' ']
     return n
   }
   // `align`: 0 starts at x, .5 is centred, 1 ends at x. y is the middle.

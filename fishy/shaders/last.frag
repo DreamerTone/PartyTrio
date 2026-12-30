@@ -12,7 +12,7 @@ void main() {
   vec3 c = texture(scene, p).rgb;
   vec2 away = (at - focus.xy) * vec2(size.x / size.y, 1.);
   c *= 1. - focus.w * smoothstep(focus.z, focus.z * 2.4, length(away));
-  c += (texture(near, p).rgb * .5 + texture(far, p).rgb * .6) * bloom;
+  c += (texture(near, p).rgb * .32 + texture(far, p).rgb * .75) * bloom;
   vec2 v = at - .5;
   c *= 1. - .5 * smoothstep(.25, .95, dot(v, v) * 1.9);
   c = mix(c, flash.rgb, flash.a);

@@ -46,7 +46,7 @@ function makePanels(pen, controls, game, table) {
 
   function banner(text, o = {}) {
     if (!text) return
-    const t = bounce(age('banner' + text) / .35), size = pen.wide(text.toUpperCase(), 'm') > glass[2] * .62 ? 's' : 'm', w = pen.wide(text.toUpperCase(), size) + 150, x = (L + R) / 2, y = T + 62 - 150 * (1 - t)
+    const t = bounce(age('banner' + text) / .35), size = pen.wide(text, 'm') > glass[2] * .62 ? 's' : 'm', w = pen.wide(text, size) + 150, x = (L + R) / 2, y = T + 62 - 150 * (1 - t)
     const cloth = pen.find('ui/banner')
     if (cloth) pen.put('ui/banner', x, y, { sx: Math.max(.5, w / (cloth.w * .86)), sy: .62 })
     else box(x, y, w - 60, 78, [.5, .1, .12], .92)

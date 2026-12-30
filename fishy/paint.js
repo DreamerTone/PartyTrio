@@ -133,11 +133,10 @@ function makePaint(gl) {
     bind(1, (sheets[names.other] || sheets[names.plate]).texture, at.other)
     bind(2, sheets[names.life].texture, at.life)
     whole()
+    glow()
   }
-  // The light comes last: what's bright glows, and the eye goes to one spot.
-  function light(o) {
-    flush()
-    gl.disable(gl.BLEND)
+  // The lamps of the painting glow, also over whoever stands in front of them.
+  function glow() {
     const pass = (name, to, from, way) => {
       const at = use(name)
       gl.bindFramebuffer(gl.FRAMEBUFFER, to.frame)
@@ -146,15 +145,20 @@ function makePaint(gl) {
       if (way) gl.uniform2f(at.way, way[0] / from.w, way[1] / from.h)
       whole()
     }
-    if (o.bloom) {
-      pass('bright', glows[0], scene)
-      pass('blur', glows[1], glows[0], [1, 0])
-      pass('blur', glows[0], glows[1], [0, 1])
-      pass('blur', glows[3], glows[0], [2.4, 0])
-      pass('blur', glows[2], glows[3], [0, 1.2])
-      pass('blur', glows[3], glows[2], [1.2, 0])
-      pass('blur', glows[2], glows[3], [0, 1.2])
-    }
+    pass('bright', glows[0], scene)
+    pass('blur', glows[1], glows[0], [1, 0])
+    pass('blur', glows[0], glows[1], [0, 1])
+    pass('blur', glows[3], glows[0], [2.4, 0])
+    pass('blur', glows[2], glows[3], [0, 1.2])
+    pass('blur', glows[3], glows[2], [1.2, 0])
+    pass('blur', glows[2], glows[3], [0, 1.2])
+    gl.bindFramebuffer(gl.FRAMEBUFFER, scene.frame)
+    gl.viewport(0, 0, width, height)
+  }
+  // Last of all the eye goes to one spot.
+  function light(o) {
+    flush()
+    gl.disable(gl.BLEND)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.viewport(0, 0, width, height)
     const at = use('last'), { focus, flash } = o
