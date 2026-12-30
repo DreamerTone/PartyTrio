@@ -4,7 +4,9 @@ The world pieces are perfect, every one of them. First finish what's left of Job
 
 Next to your calm world the lids and signs from the old version still look overloaded: scales on every lid, grain on every board. "Less detail everywhere", the owner said. In your first picture the golden lid is right: plain gold, one big fish, one wave. Everything should be like that.
 
-In `docs/look/fishy-business/new/calm/` lie six guides. Paint over them, one after the other:
+**First one more sheet for the river**, `parts/river.png`, because your lotus river is so beautiful. Same rules as the other sheets, things exactly as in `4-boat-river.png`: the red gate; the temple with its lit windows; a small wooden pier with a tiny fishing hut and one lit window; a stone lantern, lit; three groups of dark pine trees; four willow branches hanging down from above, short and long, with leaves; a low dark strip of land over the full width that can be repeated sideways, with a few tufts of grass. If you're already in the middle of a guide, finish that one first.
+
+Then the calmer surfaces. In `docs/look/fishy-business/new/calm/` lie six guides. Paint over them, one after the other:
 
 - `signs-guide.png` → `signs.png`
 - `boards-guide.png` → `boards.png`

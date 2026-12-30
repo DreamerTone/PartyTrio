@@ -199,7 +199,7 @@ def far(out):
     for name, r in zip(('town', 'hills', 'reeds'), things(NEW + 'parts/far.png', 3)):
         q = max(r, key=lambda t: t[0].shape[1])[0]; put(out, 'far/' + name, q, 3, 5)
 def world():
-    out = {}; boat(out); folk(out); panes = houses(out); stalls(out); tunnel(out); boats(out); giant(out); lake(out); far(out); pack(out, 'world')
+    out = {}; boat(out); folk(out); panes = houses(out); stalls(out); tunnel(out); boats(out); giant(out); lake(out); far(out); put(out, 'bridge', things(NEW + 'parts/bridge.png', 4)[0][0][0], 3, 8); pack(out, 'world')
     j = json.load(open(OUT + 'world.json')); j['panes'] = panes; json.dump(j, open(OUT + 'world.json', 'w'), separators=(',', ':'))
 def reliefs():
     """Which way every pixel faces, for the live light. Cats and paws go on where the table or the screen cuts them off."""
