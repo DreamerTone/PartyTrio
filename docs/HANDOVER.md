@@ -21,9 +21,8 @@ The owner played the assembly kitchen: "everything small and still hard to see e
 6. **The whole tortoise** is seen in the title, in the morning (day board, presents, guests hopping on), at supper and when it's over. In between the picture zooms in.
 
 - [ ] Paint the big pieces (Job 26).
-- [ ] Rules for stations (`stack/rules/stations.js`), the close-up (`stack/closeup.js`), hands for it (Claude).
-- [ ] Friends: every one his station, rooms tested again.
-- [ ] Feel, sound, sizes, speed.
+- [x] Rules for stations (`stack/rules/stations.js`), the close-up (`stack/closeup.js`), hands for it. Live.
+- [ ] Friends tested again, feel, sound, sizes, speed (Job 27, `docs/jobs/27.md`).
 - [ ] Live, then the page with every piece (`docs/jobs/22.md`).
 
 ## The new kitchen (30 December, the rules in here still hold, the view has changed)
