@@ -209,7 +209,9 @@ def wet(place, a):
         near = np.maximum(abs(X - 900) / 900, (Y - 325) / 430).clip(0, 1); far = 1 - .74 * near ** .8
         top = (r > 110) & (Y < 100); lab, n = nd.label(nd.binary_dilation(top, iterations=2)); ours = np.isin(lab, np.unique(lab[0])[1:]); far[nd.binary_erosion(ours, iterations=1, border_value=1)] = 0
     else: near = np.maximum(((Y - 240) / 500).clip(0, 1) ** .7, ((abs(X - 860) - 300) / 640).clip(0, 1) * (.75 if place == 'river' else .2)); far = 1 - .76 * near
-    if place == 'catfish': far *= .8
+    if place == 'catfish':
+        # He's close and huge. We always see his face clearly.
+        far *= .8; him = nd.binary_dilation(keyed(CALM + 'catfish/fish.png')[..., 3] > 0, iterations=5) & (abs(X - 768) < 560); far[him] = .3
     far[Y > edge] = 0; m[..., 2] = far * 255
     Image.fromarray(m).resize((614, 410), Image.NEAREST).save(f'{OUT}{place}-wet.png', optimize=True); print(place, 'wet', round(float(street.mean()) * 100), '%', round(float(table.mean()) * 100), '%')
 def scene(place, out):
