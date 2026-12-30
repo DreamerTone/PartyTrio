@@ -1,8 +1,8 @@
 # Job 30 in progress
 
-39 lossless 1536×1024 WebPs in `docs/look/fishy-business/parts/`.
-River accusation and disgust are ready. All three point at the player.
-I redid the alley cats because their feet extended below the table. I redid alley tell because the kitten's head dropped. River redos restored the bottom corner baskets and removed the tentacle from the closed dishes. I also redid river tell to keep the white cat's head in place. River liar needed pointing paws instead of open palms.
+41 lossless 1536×1024 WebPs in `docs/look/fishy-business/parts/`.
+All 14 river files are ready.
+I redid the alley cats because their feet extended below the table. I redid alley tell because the kitten's head dropped. River redos restored the bottom corner baskets and removed the tentacle from the closed dishes. I also redid river tell to keep the white cat's head in place. River liar needed pointing paws instead of open palms. I redid river caught to keep the amber eyes.
 
 # Job 28 done
 
