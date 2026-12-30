@@ -120,7 +120,7 @@ function makeAudio(game, table) {
       case 'tally': return play('bell', -23)
     }
   }
-  const over = won => play(won ? 'win' : 'lose', -17, 1, 0, .3)
+  function over(won) { play(won ? 'win' : 'lose', -17, 1, 0, .3) }
 
   function song(name) {
     songs[name] ??= Promise.all(['band', 'tune'].map(async layer => {
