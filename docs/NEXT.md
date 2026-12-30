@@ -1,41 +1,31 @@
-# Job 13: the walking shack and its desert
+# Job 14: the fox and the tortoise
 
-The food is delicious, thank you. And the owner has chosen: **the tortoise**, `docs/look/stack-shack/3-tortoise-b.png`. That picture is the target for everything from now on. Its colours, its materials, its light and its level of detail are exactly right.
+The walking shack is wonderful, every post sits exactly where the game needs it. Now the two stars. Pictures only, no code, same rules as before: use your image tool, open the guide first, push after every finished picture and list the finished ones in `docs/REPLY.md`.
 
-In the game the tortoise really walks, so the desert has to move behind it. That's why we need the place in separate pieces. Pictures only again, no code. Push after every finished picture, so Claude can start on it while you paint the next one, and write into `docs/REPLY.md` which ones are done.
+For every picture: copy each pose, spot, size and outline of its guide exactly. Real pixel art with the same pixel size as the guide, crisp edges, thick dark outline, plain bright daylight from the top left, no glow. Flat pure magenta (#FF00FF) behind everything, right up to the outline, no ground, no shadow, no lines, no words. Nothing touches anything else or the edge. If something doesn't match the guide, paint it again, up to three tries, and keep the best.
 
-Use your image tool, not code. Open the guide and `3-tortoise-b.png` first, and attach both to every request.
+## The fox
 
-## 1. `docs/look/stack-shack/place/painted-shack.png`
+Attach `docs/look/stack-shack/3-tortoise-b.png` to all six. He's one of the desert foxes in that picture: warm orange fur with real fur texture, cream muzzle, belly and tail tip, huge ears that are pink inside, dark brown paws, a white kitchen apron tied at the back, a red neckerchief. His eyes are the big white cartoon eyes of the guide, not the small dots from the picture. He's cheeky, quick and a little bit in panic.
 
-Repaint `guide-shack.png`. It's a rough collage of the shack in the owner's picture, moved around so the game fits into it. Turn it into one clean, finished picture, as if it had always been built this way.
+1. `docs/look/stack-shack/fox/painted-run.png` from `guide-run.png`: he runs, eight steps. Paint this one first and get him perfect. He's the model for the other five, so attach it to each of them.
+2. `painted-carry.png` from `guide-carry.png`: the same run with both arms up, holding something heavy above his head. The hands are empty in the picture.
+3. `painted-stand.png` from `guide-stand.png`: standing and breathing. Top row hands free, bottom row arms up.
+4. `painted-jump.png` from `guide-jump.png`: crouching, going up, floating, falling. Top row hands free, bottom row arms up.
+5. `painted-acts.png` from `guide-acts.png`: winding up a throw, letting go, reaching up, bending down, then two cheering poses and two very sad ones with hanging ears.
+6. `painted-fun.png` from `guide-fun.png`: catching something, two poses where the thing above his head is about to fall, a shocked one, slipping on his back, sitting there dizzy with crossed eyes, clapping, and pointing.
 
-- Keep every part exactly where it is and exactly as big as it is: posts, floor, loft, roof line, brass hood, shelf, lanterns, rugs, end post. The floor and the loft stay perfectly level. The game puts foxes and burgers on these exact spots.
-- From the left: a tall post with an empty round hub on top for a windmill wheel, two nets full of supplies hanging on it, and a small wooden hatch with a dark opening. Then the cut-open kitchen: dark boards in the gable, a brass lantern, flour sacks in the loft, a rug hanging over the loft's edge, a wide brass hood, turquoise tiles, a shelf with pots, garlic and chili hanging above it. Over it a wooden gable with rope and a striped coral and cream cloth roof with two patches. Then an open space with nothing in it, a post wrapped in rope, a string of five paper lanterns, and an end post with an iron pulley.
-- The floor is a level deck of weathered planks with a thick front beam. On it lie a round carved wooden mat on the far left and three small rugs on the right, flat on the planks.
-- No stove, no fire, no wheel on the hub, no foxes, no guests, no burger, no smoke. Those come separately. The wall under the hood stays empty.
-- Everything that's magenta in the guide stays flat pure magenta (#FF00FF), also the open spaces between the posts.
+## The tortoise
 
-## 2. `docs/look/stack-shack/place/painted-ranges.png`
+Attach `3-tortoise-b.png` to all three. It's that old, kind, giant tortoise.
 
-Repaint `guide-ranges.png`: two rows of mountains that scroll by slowly. The upper row is far away, flat-topped mountains in pale blue and lilac haze, low contrast. The lower row is closer: layered red and orange rock with steps, cracks and warm light from the top left, and one big natural arch you can look through. Both rows run from edge to edge and stand on one level base line. Magenta above, between, below and inside the arch. No outline around them, no plants, no sky.
+7. `docs/look/stack-shack/tortoise/painted-body.png` from `guide-body.png`. On top the whole body without head and legs: the patterned shell with moss, small cacti with pink flowers, straps with buckles, a rolled blanket, a pot, a net and a crate, and below it the wrinkled belly. Everything ends in a closed outline, also where head and legs would be. Below it three loose pieces: a straight piece of wrinkled neck, the bend where the neck leaves the body, and the small tail.
+8. `docs/look/stack-shack/tortoise/painted-heads.png` from `guide-heads.png`: the head looks back over its shoulder, eight moods. Calm, eyes closed, mouth wide open to catch food, chewing happily with a full cheek, disgusted with its tongue out, looking away, hungry with a drop of drool, scared. Brown eyes like in the picture. The eight necks are identical.
+9. `docs/look/stack-shack/tortoise/painted-legs.png` from `guide-legs.png`. Top row: four heads on a straight neck, hungry, mouth wide open, happily chewing, and grumpy. Bottom row: four legs like pillars with stony scales and big toenails. The first two are close to us and light, the last two are in the shade and dark.
 
-## 3. `docs/look/stack-shack/place/painted-things.png`
+## Two more pieces for the place
 
-Repaint `guide-things.png`: single things that pass by in the desert. Top row: three tall cacti, a big rock arch, a balancing rock, two palm trees. Middle row: four red rocks, three bushes, three round cacti with pink flowers. Bottom row: five giant ribs of something ancient, an animal skull with horns, a dead tree, a signpost with two empty boards, two small bushes with yellow flowers, an old clay pot with a turquoise band, a small rock. Same spots, same sizes, thick dark outlines like the cacti in the front of the owner's picture. Each one stands on its own on magenta, with a level bottom edge and no shadow.
-
-## 4. `docs/look/stack-shack/place/painted-clouds.png`
-
-Repaint `guide-clouds.png`: thirteen separate clouds in warm cream with soft peach undersides and flat bottoms, exactly like the clouds in the owner's picture. No outline, no sky, only magenta between them. Nothing touches.
-
-## 5. `docs/look/stack-shack/place/painted-floor.png`
-
-No guide for this one, 1536 by 1024. Only the desert ground, filling the whole picture edge to edge, seen at a low angle like the ground in the owner's picture: far away at the top, close to us at the bottom. Pale peach sand, fine and quiet at the top, and richer towards the bottom with wide ripples, dry cracks, darker bands of red earth, pebbles and tiny grains. Everything lies flat. No rocks, no plants, no mountains, no sky, no shadows of anything, nothing that stands up. It will scroll sideways, so the left and right edge should look alike and no single spot should stand out.
-
-## For all five
-
-- Real, fine pixel art, one pixel size, crisp edges, plain bright daylight from the top left. The lamps are off. The game adds sunset, night and every glow.
-- No words, no letters, no frame.
-- Compare with the guide. If parts moved, changed size or got lost, paint it again, up to three tries, and keep the best.
+10. `docs/look/stack-shack/place/painted-cloth.png` from `guide-cloth.png`. The roof as one single piece of thick striped cloth, coral and cream, with soft folds, a fringe at the bottom, two sewn-on patches, tied to a wooden beam. No gaps between the stripes. Below it the windmill wheel seen straight from the front with eight cream sails on wooden spars, and two iron hooks. Attach `painted-shack.png`, it belongs on top of that.
+11. `docs/look/stack-shack/place/painted-ranges-2.png` from `guide-ranges-2.png`: a second stretch of the same two mountain rows as `painted-ranges.png`, with three thin stone towers this time. Attach the first one. Both get joined into one long strip, so the style, the colours, the light and the height of the ground must be the same.
 
 Then keep checking for the next job every 10 minutes.
