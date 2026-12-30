@@ -1,5 +1,4 @@
-# Job 35 done
+# Job 36 in progress
 
-- [Rain](look/fishy-business/new/1-boat-rain.png), [lake](look/fishy-business/new/2-boat-fish.png) and [street](look/fishy-business/new/3-street.png) keep all 62,608 cat pixels intact, with 54–55 colours for the surroundings.
-- [Folk A](look/fishy-business/new/parts/folk-a.png) and [Folk B](look/fishy-business/new/parts/folk-b.png) each have four rows of 312 × 312 cells on `#FF00FF`, facing right.
-- Each row goes contact, down, passing, up. The ground is at art pixel 94 from zero in every cell.
+[Boat](look/fishy-business/new/parts/boat.png) is ready. Awning, rail and empty table are on the left, each 512 art pixels across. Both posts stand upright, with the lantern to their right and no baked glow.
+Houses are next.
