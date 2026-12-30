@@ -12,7 +12,7 @@ add=lambda p,q:(p[0]+q[0],p[1]+q[1])
 def limb(a,b,l1,l2,bend):
     dx,dy=b[0]-a[0],b[1]-a[1]; D=max(.1,min(math.hypot(dx,dy),l1+l2-.05)); t=math.atan2(dy,dx); q=math.acos(max(-1,min(1,(l1*l1+D*D-l2*l2)/(2*l1*D))))
     k=(a[0]+l1*math.cos(t+bend*q),a[1]+l1*math.sin(t+bend*q)); e=(a[0]+D*math.cos(t),a[1]+D*math.sin(t)); return k,e
-def cook(pad,kind='mouse',cap='red',x=0,dy=0,lean=0,sq=(1,1),head=(0,0,0),near=(9,14),far=(13,16),nb=-1,fb=-1,nleg=(-4,0,0),fleg=(4,0,0),bends=(1,1),look=(1.2,0),mouth=0,mood=None,tail=0,reach=11.5,hold=None,ears=0):
+def cook(pad,kind='mouse',cap='red',x=0,dy=0,lean=0,sq=(1,1),head=(0,0,0),near=(9,14),far=(13,16),nb=-1,fb=-1,nleg=(-4,0,0),fleg=(4,0,0),bends=(1,1),look=(1.2,0),mouth=0,mood=None,tail=0,reach=11.5,hold=None,ears=0,tool=None):
     K=KIND[kind]; fur,dark,pale=K['fur'],K['dark'],K['pale']; far_c=tuple(int(v*.78) for v in fur); C,CD=CAPS[cap]
     B=(x,11+dy); g=lambda p:rot((B[0]+p[0]*sq[0],B[1]+p[1]*sq[1]),-lean,B)
     N=g((1.5,12)); H=(N[0]+2+head[0],N[1]+9.5+head[1]); hr=-lean*.35-head[2]; h=lambda p:rot((H[0]+p[0],H[1]+p[1]),hr,H)
@@ -68,6 +68,9 @@ def cook(pad,kind='mouse',cap='red',x=0,dy=0,lean=0,sq=(1,1),head=(0,0,0),near=(
     if K['hat']=='scarf':
         w=tail*.5; e1=[g(p) for p in spline([(-3,13),(-10,14.6+w),(-19,12.6+w),(-22,8.4+w),(-13,8.6+w),(-4,9.6)],8)]; e2=[g(p) for p in spline([(-1,11),(-7,8+w),(-13,3+w),(-7,3.4+w),(1,8)],7)]; sc=[g(p) for p in spline([(-5.6,10.4),(-5,14),(1,15),(7.4,13.2),(8.6,9.4),(4,6),(0,8.4)],8)]; pad.group([(e2,CD),(e1,C),(sc,C)])
     arm(g((-3.4,8.6)),(x+near[0],near[1]),nb,fur,True)
+    if tool is not None:    # the spatula in the near paw: a wooden handle and a wide steel blade
+        a=math.radians(tool); u=(math.cos(a),math.sin(a)); v=(-u[1],u[0]); H0=(x+near[0],near[1]); at=lambda d,k:(H0[0]+u[0]*d+v[0]*k,H0[1]+u[1]*d+v[1]*k)
+        pad.group([(capsule(at(-3,0),at(10,0),1.,1.),(150,86,48)),([at(9,-3.6),at(9,3.6),at(18,4.6),at(18,-4.6)],(226,232,238))],.9); [pad.line(at(11,k),at(16,k),.8,(120,130,146)) for k in (-1.8,1.8)]; pad.fill(ell(*H0,2.6,2.4),(252,190,104))
     if hold: w,yy=hold; pad.group([([(x-w/2,yy),(x+w/2,yy),(x+w/2-3,yy+3.4),(x-w/2+3,yy+3.4)],(232,236,240))],1.0)
 CW,CH,OX,OY=84,94,42,84
 def sheet(poses,name,kind,cap='red'):

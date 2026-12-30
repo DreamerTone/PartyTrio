@@ -8,6 +8,34 @@ From then on the lines in `AGENTS.md` about stopping after a job, leaving `main`
 
 **The bar:** the owner should not notice the change. Slow and beautiful beats fast. One point at a time, and it isn't done until you have looked at it in the running game.
 
+
+## The new kitchen (30 December, this comes before everything else in here)
+
+The owner tried the finished version on his iPad and said: too difficult to get around and to get the ingredients, keep the assets and everything, make it more like assembly in the restaurant games he likes. So the world, the pictures, the light, the sound, the days, the guests, the weather and playing together stay. How you play is new.
+
+**The one rule: make the burger look like the picture in the guest's bubble.** Everything works by tapping. Dragging is the neater way.
+
+1. **Trays.** At the bottom of the screen lies one long tray with up to ten foods, each always in the same place: raw things on the left, the top bun on the far right. A tap throws the food onto your burger, quick but a little crooked. Dragging holds it at the finger, a dotted line shows where it will land, letting go drops it exactly there.
+2. **Grill.** Tapping something raw puts it on the next free place on the grill. The needle under it runs through pink, green and black. Tap in the green: a patty flips the first time and is done the second time, bacon and egg are done after one side. Done food flies onto your burger. Black food can only be thrown away, or served to the vulture.
+3. **Guests.** Three places, each with his own plate right in front. The burger is built there and eaten there, nobody carries anything. The lamp over your guest is lit. Tap another guest or plate to make him yours.
+4. **A wrong piece:** the guest shakes his head and the piece blinks. Tap the burger and the top piece flies into the tortoise's mouth.
+5. **Top bun on, burger right: served.** Three medals pop up: how fast, how well grilled, how neat. They decide the coins.
+6. **Towers wobble** with every step of the tortoise. A crooked one leans further and further and creaks. Tap it and a fox pushes it straight.
+7. **Hearts.** A guest who waited too long leaves and takes a heart. Three hearts gone, it's over.
+8. **Evening.** The tortoise stops, turns round and is hungry. Tap foods and they fly into its mouth, but only while it's open. Its bubble shows a wish that counts three times. Full in time: a heart comes back. Not full: tomorrow it stomps.
+9. **Morning.** Tap one of three presents. They all change something you feel: another place on the grill, toothpicks that hold a tower, a net that catches what falls, a drum that keeps guests patient, a baby tortoise that eats wrong pieces by itself, a heart.
+10. **Every day something new:** two new foods, a new kind of guest with his own quirk, wind that blows falling food aside, rocks, a thunderstorm, the bird that steals the top piece until somebody taps it away.
+11. **Friends.** Everybody taps in the same kitchen. Each has his own colour, his own fox and his own guest, and they share the grill. Alone, the three foxes do whatever you tap: one at the grill, one at the plates, one in between.
+12. The foxes only act out what's tapped. They're never in the way and nothing ever waits for them.
+
+- [ ] Paint `fox/painted-work.png` and `ui/painted-serve.png` (Job 23).
+- [ ] The new rules in `stack/rules/`, played by simulated people until they're good (Claude).
+- [ ] Everything on the screen: trays, dragging, gauges, plates in front of the guests, medals, foxes that act out what's tapped, the arrow for beginners.
+- [ ] Hands: touch with several fingers, mouse, pencil, keys, controllers. The packets for friends.
+- [ ] Sound for every new thing you do.
+- [ ] Sizes, speed, playing it like a stranger, all tests.
+- [ ] Live, then the page with every piece (`docs/jobs/22.md`).
+
 ## The round trip for every change
 
 1. Pictures: `python3 tools/art/pack.py` (needs numpy, scipy, pillow). It takes every `docs/look/stack-shack/*/painted-*.png`, puts it back on true pixels, cuts it up, works out which way each pixel faces for the lights and writes `stack/art/atlas.png`, `relief.png` and `atlas.json`. Where a painting is missing, its guide stands in. `python3 tools/art/show.py out.png fox0/ head/` shows any pieces with their names.

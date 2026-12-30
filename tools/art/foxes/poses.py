@@ -40,7 +40,15 @@ fun=[dict(near=(-12,46),far=(16,46),nb=1,fb=-1,dy=7,nleg=(-6,4,-40),fleg=(6,5,-3
      dict(dy=-6,lean=-62,near=(-22,3),far=(-10,16),nb=1,fb=-1,nleg=(14,1,20),fleg=(18,3,40),mood='dizzy',head=(0,0,20),ears=60),             # sits
      dict(near=(12,22),far=(15,24),nb=-1,fb=-1,mood='happy',mouth=1.6,look=(0,0)),                                                    # claps
      dict(near=(-9,10),far=(14,34),nb=1,fb=-1,look=(1.4,.8),mouth=1.6)]                                                              # points over there
+work=[dict(near=(17,12),far=(9,15),nb=-1,fb=-1,lean=15,head=(1,-1.4,2),tool=-14,nleg=(-7,0,0),fleg=(6,0,0),mouth=.8,ears=10),          # the spatula slides under
+      dict(near=(16,35),far=(11,17),nb=-1,fb=-1,lean=-6,dy=1.2,tool=66,mouth=2.6,nleg=(-5,.6,-18),fleg=(6,0,0),tail=5,ears=20,head=(0,0,-6)),      # up it goes
+      dict(near=(19,22),far=(9,16),nb=-1,fb=-1,lean=2,tool=4,mouth=1.4,nleg=(-6,0,0),fleg=(6,0,0),head=(0,0,-8)),                       # waits for it below
+      dict(near=(20,30),far=(21,21),nb=-1,fb=-1,lean=17,nleg=(-13,.8,-24),fleg=(3,0,0),mouth=0,ears=36,head=(0,-1,4)),                     # pushes a leaning tower back
+      dict(near=(18,28),far=(19,19),nb=-1,fb=-1,lean=24,dy=-1.6,nleg=(-15,1.2,-30),fleg=(4,0,0),mouth=1.8,ears=44,head=(0,-1.6,8),tail=-3),
+      dict(near=(21,19),far=(16,24),nb=1,fb=-1,lean=-8,nleg=(-6,0,0),fleg=(8,0,0),mouth=2,tail=4,ears=6,head=(0,1,0)),                       # there you go
+      dict(near=(10,31),far=(8,10),nb=-1,fb=-1,lean=-4,nleg=(-5,0,0),fleg=(5,0,0),mouth=1.2,ears=30,head=(0,-1,6),tail=-2),                 # phew
+      dict(near=(10,17),far=(4,15),nb=-1,fb=1,lean=-2,nleg=(-5,0,0),fleg=(6,.4,22),mouth=0,ears=4,tail=1)]                                  # waits with folded arms and taps his foot
 if __name__=='__main__':
     import sys; kind=sys.argv[1] if len(sys.argv)>1 else 'mouse'
-    A=[sheet(p,f'{kind}-{n}',kind) for n,p in (('run',run(False)),('carry',run(True)),('stand',stand+holdstand),('jump',jump+holdjump),('acts',acts),('fun',fun))]
-    s=Image.new('RGB',(A[0].width*2,A[0].height*3)); [s.paste(a,((i%2)*a.width,(i//2)*a.height)) for i,a in enumerate(A)]; s.resize((s.width//2,s.height//2),Image.NEAREST).save(f'{kind}-all.png'); print(s.size)
+    A=[sheet(p,f'{kind}-{n}',kind) for n,p in (('run',run(False)),('carry',run(True)),('stand',stand+holdstand),('jump',jump+holdjump),('acts',acts),('fun',fun),('work',work))]
+    s=Image.new('RGB',(A[0].width*2,A[0].height*4)); [s.paste(a,((i%2)*a.width,(i//2)*a.height)) for i,a in enumerate(A)]; s.resize((s.width//2,s.height//2),Image.NEAREST).save(f'{kind}-all.png'); print(s.size)
