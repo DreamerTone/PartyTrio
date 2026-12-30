@@ -2,11 +2,11 @@
 
 Fry Fight is the first game. PLAY starts a match with three gulls. People can take over from bots on the same screen or join from a room. AGAIN starts a new match. Gold fries beneath the boxes count wins until reload.
 
-The owner wants detailed pixel art, few controls and almost no words. The old collection had too many games at once and confusing controls. Use the stills in `docs/look/` for comparison. Keep the neon glow, clean water around the posts and a big storm finish.
+The owner wants detailed pixel art, few controls and almost no words. The old collection had too many games at once and confusing controls. The owner called Fry Fight perfect. Every new game keeps its pixel craft and level of detail and gets new colours and a new theme. Use the stills in `docs/look/` for comparison. Keep the neon glow, clean water around the posts and a big storm finish.
 
 ## What the next game can share
 
-- Run `node game/build.mjs` after editing `game/`. It inlines the scripts, shaders, layout, sound cues and loading box in the root `index.html`. Serve the repo under `/PartyTrio/`. Claude reviews `fry-fight` and merges to `main` for GitHub Pages.
+- Run `node game/build.mjs` after editing `game/`. It inlines the scripts, shaders, layout, sound cues and loading box in the root `index.html`. Serve the repo under `/PartyTrio/`. Claude reviews `stack-shack` and merges to `main` for GitHub Pages.
 - `page.html` and `manifest.webmanifest` set up Safari, Home Screen icons and landscape display. Update the title, description and `art/share.png` for link previews.
 - `evening.js` loads the art in parallel. Each eighth decoded advances `ui/loading.png` one frame. Each failed picture gets two retries 700 ms apart. The first painted frame dismisses the box and starts music loading.
 - `resize` fits the 640 × 427 world to whole physical pixels. Short screens follow the local gull. Wide screens mirror scenery at the sides. `controls.bounds` gives the safe area in art pixels for `board.js` and touch targets.
