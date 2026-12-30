@@ -204,13 +204,15 @@ def close():                # everything the close-up needs, two or three times 
     def grow(n,k,to): im,ax,ay,o=pieces[n]; add(to,(thrice if k==3 else twice)(im),ax*k+k//2,ay*k)
     for sheet,names,cols,ch,oy in (('foods-1',G.FOODS1,3,66,58),('foods-2',G.FOODS2,2,82,72)):
         if have(sheet):
-            for i,part,im,ax,ay in frames('big',sheet,cols,-(-len(names)//cols),190,ch,95,oy,k=80)[0]: add('big/'+names[i],im,ax,ay)
+            for i,part,im,ax,ay in frames('big',sheet,cols,-(-len(names)//cols),190,ch,95,oy,k=80)[0]:
+                if i<len(names): add('big/'+names[i],im,ax,ay)
         else:
             for n in names: grow('food/'+n,3,'big/'+n)
         for n in names: grow('food/'+n,2,'mid/'+n)
     for g in G.GUESTS:
         if have('guest-'+g):
-            for i,part,im,ax,ay in frames('big','guest-'+g,3,3,160,152,80,144,k=64)[0]: add(f'mid/{g}/{G.MOODS[i]}',im,ax,ay)
+            for i,part,im,ax,ay in frames('big','guest-'+g,3,3,160,152,80,144,k=64)[0]:
+                if i<len(G.MOODS): add(f'mid/{g}/{G.MOODS[i]}',im,ax,ay)
         else:
             for m in G.MOODS: grow(f'{g}/{m}',2,f'mid/{g}/{m}')
     for sheet,names in G.FOXES.items():
