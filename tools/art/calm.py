@@ -322,5 +322,22 @@ def reliefs():
                     up = nd.gaussian_filter(far * np.sqrt(np.maximum(0, 1 - (1 - d) ** 2)), .9); inside = nd.gaussian_filter(a.astype(float), 2) + 1e-3; up = up + 9 * nd.gaussian_filter(lum * a, 2) / inside
                     dy, dx = np.gradient(up); v = np.dstack([-dx, -dy, np.full(dx.shape, .8)]); v /= np.linalg.norm(v, axis=2, keepdims=True); out[y:y + h, x:x + w] = v[3:3 + h, 3:3 + w, :2]
             rgb = np.dstack([out * .5 + .5, np.full((*out.shape[:2], 1), .5)]); Image.fromarray((rgb * 255).round().clip(0, 255).astype(np.uint8)).save(f'{OUT}{name}-{n}-relief.webp', quality=88, method=6); print(name, n, 'relief', os.path.getsize(f'{OUT}{name}-{n}-relief.webp') // 1024, 'KB')
+def loading():
+    """While it loads: somebody peeks out from under the golden lid. 8 frames in the game's own pixels."""
+    info = json.load(open(OUT + 'alley.json'))['pieces']; W, H = 110, 96
+    def small(key): n, x, y, w, h, *_ = min(info[key], key=lambda p: p[5]); return Image.open(f'{OUT}alley-{n}.webp').convert('RGBA').crop((x, y, x + w, y + h))
+    plate, lid = small('plate/middle'), small('lid/middle'); strip = Image.new('RGBA', (W * 8, H)); left = (W - lid.width) // 2; low = H - 13
+    for i in range(8):
+        f = Image.new('RGBA', (W, H)); a = 15 * np.sin(i / 8 * np.pi) ** 2; f.alpha_composite(plate, ((W - plate.width) // 2, H - plate.height - 1)); big = Image.new('RGBA', (W, H)); big.alpha_composite(lid, (left, low - lid.height))
+        turned = np.asarray(big.resize((W * 5, H * 5), Image.NEAREST).rotate(a, Image.NEAREST, center=((left + 3) * 5, low * 5)))[2::5, 2::5] if a > .1 else np.asarray(big)
+        if a > 3:
+            # Dark below the lid, and two eyes in it.
+            y1 = low - 1; dark = np.zeros((H, W, 4), np.uint8)
+            for x in range(left + 8, left + lid.width - 8): up = int((x - left - 3) * np.tan(np.radians(a))); dark[max(0, y1 - up):y1 + 3, x] = (18, 12, 18, 255)
+            open_ = max(1, round(a / 4))
+            for x in (62, 78): dark[y1 - 3 - open_:y1 - 3 + open_, x - 4:x + 5] = (255, 214, 60, 255); dark[y1 - 3 - open_:y1 - 3 + open_, x - 1:x + 1] = (18, 12, 18, 255); dark[[y1 - 3 - open_, y1 - 4 + open_], x - 4] = dark[[y1 - 3 - open_, y1 - 4 + open_], x + 4] = (18, 12, 18, 255)
+            f.alpha_composite(Image.fromarray(dark))
+        f.alpha_composite(Image.fromarray(turned)); strip.alpha_composite(f, (i * W, 0))
+    strip.save(ART + 'loading.webp', lossless=True, quality=100, method=6); print('loading', os.path.getsize(ART + 'loading.webp') // 1024, 'KB'); return strip
 if __name__ == '__main__':
-    for t in sys.argv[1:] or ['cats', 'common', 'letters', 'reliefs']: {'cats': cats, 'common': common, 'letters': letters, 'reliefs': reliefs, 'world': world, 'guides': guides}[t]()
+    for t in sys.argv[1:] or ['cats', 'common', 'letters', 'reliefs']: {'cats': cats, 'common': common, 'letters': letters, 'reliefs': reliefs, 'world': world, 'guides': guides, 'loading': loading}[t]()
