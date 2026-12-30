@@ -1,3 +1,3 @@
 # Job 39 in progress
 
-[Catfish · fish-right](look/fishy-business/calm/catfish/fish-right.png) — All six faces now share one outline, one village and the same whiskers.
+[Catfish · fins](look/fishy-business/calm/catfish/fins.png) — Three pieces lie below the waterline. Use the submerged body and each fin separately.
