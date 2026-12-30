@@ -23,7 +23,7 @@ void main() {
     float s = (p.y - poles[i].y) / poles[i].w;
     if (s < 0. || s > 1.) continue;
     float d = (p.x + push - poles[i].x) / (poles[i].z * (.7 + .6 * s));
-    float v = exp(-1.7 * d * d) * smoothstep(0., .16, s) * (1. - s * s) * hues[i].a * (street ? 1.3 : 1.);
+    float v = exp(-1.7 * d * d) * smoothstep(0., .3, s) * (1. - s) * (1. + s) * hues[i].a * (street ? 1.3 : 1.);
     c += v * mix(hues[i].rgb * vec3(.82, .3, .3), hues[i].rgb, smoothstep(.2, .85, v));
   }
   // Hardly there: slow ripples, never the same twice.
