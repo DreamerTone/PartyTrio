@@ -1,3 +1,3 @@
 # Job 39 in progress
 
-[Catfish · floating](look/fishy-business/calm/catfish/floating.png) — 20 pieces include four clumps of reeds. The bottom-right lotus goes on the table in front of the lantern.
+[Catfish · cats-1](look/fishy-business/calm/catfish/cats-1.png) — Seven stationary villagers include two on the bridge. Leave room for the moving carriers when choosing which to show.
