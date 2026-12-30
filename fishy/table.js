@@ -284,7 +284,7 @@ function makeTable(pen, game) {
       const p = alpha > .01 && pen.find('fish/' + name)
       // It sways with the painting behind it.
       const [cx, cy] = table.light?.cam || [0, 0]
-      if (p) pen.put('fish/' + name, p.ox - .28 * cx, p.oy - .28 * cy - Math.floor(3.6 * Math.sin(clock * .9) + .5), { ax: 0, ay: 0, alpha })
+      if (p) pen.put('fish/' + name, p.ox - .3 * cx, p.oy - .3 * cy - Math.floor(3.6 * Math.sin(clock * .9) + .5), { ax: 0, ay: 0, alpha })
     }
     const eaten = clock - table.gulp, wide = table.gulp && eaten < 3 ? Math.min(1, eaten * 5, (3 - eaten) * 4) : 0
     lay('angry', table.omen * (1 - wide))

@@ -191,12 +191,12 @@ def depth(name):
     if a is None:
         Y, X = np.mgrid[:H, :W].astype(np.float32); far = np.clip((Y - 200) / 560, 0, 1); side = np.abs(X / W - .5) * 2
         d = np.where(Y > 756, .8 + .2 * (Y - 756) / 268, .08 + .4 * far + .34 * side ** 2)
-    else: d = a.mean(2) / 255; d = d / max(.5, np.percentile(d[1000:], 50)); d = nd.median_filter(d, 5)
+    else: d = a.mean(2) / 255; d = d / max(.5, np.percentile(d[1000:], 50)); d = nd.median_filter(d, 3)
     if name in WHOLE:
         info = json.load(open(f'{OUT}{name}.json'))['pieces'][WHOLE[name]]; n, x, y, w, h, ox, oy = info
         m = np.zeros((H, W)); sheet = np.asarray(Image.open(f'{OUT}{name}-cats-{n}.webp').convert('RGBA'))[y:y + h, x:x + w, 3]; m[oy:oy + h, ox:ox + w] = (sheet > 20)[:H - oy, :W - ox]
         m = nd.binary_dilation(m > 0, iterations=10); k = np.clip(nd.gaussian_filter(m.astype(np.float32), 8) * 1.7, 0, 1); d = d * (1 - k) + .46 * k
-    d = nd.gaussian_filter(np.clip(d, 0, 1), 1.4)
+    d = nd.gaussian_filter(np.clip(d, 0, 1), .8)
     Image.fromarray((d * 255).round().astype(np.uint8)).resize((W // 2, H // 2), Image.BOX).save(f'{OUT}{name}-depth.webp', quality=90, method=6); print(name, 'depth', 'guessed' if a is None else 'painted', os.path.getsize(f'{OUT}{name}-depth.webp') // 1024, 'KB')
 
 def relief(piece, cut_off=False):
@@ -226,6 +226,7 @@ def reliefs():
             im.save(f'{OUT}{book}-{n}-relief.webp', quality=88, method=6); print(book, n, im.size, os.path.getsize(f'{OUT}{book}-{n}-relief.webp') // 1024, 'KB')
 
 def light():
+    if sys.argv[2:] == ['depth']: return [depth(name) for name in PLACES]
     json.dump({name: [[x, y, size, *colour, *(kind or [0])] for x, y, size, colour, *kind in LAMPS[name]] for name in LAMPS}, open(OUT + 'lamps.json', 'w'), separators=(',', ':'))
     for name in PLACES: depth(name)
     reliefs()
@@ -330,4 +331,4 @@ def extras():
 
 if __name__ == '__main__':
     todo = sys.argv[1:] or [*PLACES, 'common', 'letters', 'soft', 'light', 'extras']
-    for t in todo: {'common': common, 'letters': letters, 'soft': soft, 'light': light, 'extras': extras}.get(t, lambda: place(t))()
+    for t in todo[:1] if todo[-1] == 'depth' else todo: {'common': common, 'letters': letters, 'soft': soft, 'light': light, 'extras': extras}.get(t, lambda: place(t))()

@@ -70,7 +70,7 @@ function makeLight(table, air) {
     light.bolt[3] = Math.max(sheet, air.flash * .95)
     more()
     side += ((table.leaning || 0) - side) * Math.min(1, seconds * 1.6)
-    light.cam = [9 * Math.sin(clock * .23) + 7 * side, 4 * Math.sin(clock * .31 + 1)]
+    light.cam = [13 * Math.sin(clock * .27) + 11 * side, 5 * Math.sin(clock * .37 + 1)]
   }
   function more() {
     let n = 0

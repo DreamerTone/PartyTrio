@@ -3,7 +3,7 @@ precision highp float;
 // The painting behind the cats. A second small picture says what moves in it:
 // red sways, green is the rhythm, blue is water and wet stone, alpha is light.
 // A third one says how far away everything is: 1 is right in front of us.
-uniform sampler2D plate, other, life, depth, times, shine;
+uniform sampler2D plate, other, life, depth, times, way, shine;
 uniform vec4 view;
 uniform vec3 haze;
 uniform vec2 cam;
@@ -22,9 +22,9 @@ void main() {
   // The cats stay where they are. What's behind them slides one way when we
   // sway, what's in front of them the other way.
   float z = texture(depth, p / size).r;
-  p -= cam * (z - .74);
+  p -= cam * (z - .76);
   z = texture(depth, p / size).r;
-  p = from - cam * (z - .74);
+  p = from - cam * (z - .76);
   // Beyond the edges of the painting it goes on as in a mirror, only darker.
   float out_ = max(0., max(-from.x, from.x - size.x));
   p.x = p.x < 0. ? -p.x : p.x > size.x ? 2. * size.x - p.x : p.x;
@@ -41,7 +41,13 @@ void main() {
   if (change > 0.) c = mix(c, texture(other, q).rgb, change);
   vec3 k = texture(times, uv).rgb, lamp = texture(shine, uv).rgb * 4.;
   k *= k * 4.;
-  vec3 lit = c * k;
+  // Whatever stands out has an edge, and the edge that faces a light catches it.
+  vec2 e = vec2(texture(depth, (p + vec2(3., 0.)) / size).r - texture(depth, (p - vec2(3., 0.)) / size).r, texture(depth, (p + vec2(0., 3.)) / size).r - texture(depth, (p - vec2(0., 3.)) / size).r) * -5.;
+  e /= max(1., length(e));
+  vec4 now = texture(way, uv) * 2. - 1.;
+  float grey = dot(c, vec3(.3, .55, .15)), facing = max(0., dot(e, now.xy));
+  k *= clamp(1. + 2.4 * dot(e, now.zw), .4, 2.);
+  vec3 lit = c * k + lamp * (.04 + .4 * grey) * facing * facing * .5;
   c = mix(lit, c + (lit - c) * (1. - c), step(c, lit));
   // Mist hangs in the distance, and the lamps shine into it.
   float far = 1. - z;
