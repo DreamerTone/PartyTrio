@@ -287,10 +287,15 @@ function makeTable(pen, game) {
     }
     if (act && clock - act.at < 1.5 && s.phase === JUDGE) {
       const age = clock - act.at, [fx, fy] = front(), k = bounce((age - .55) / .25)
-      if (k > 0) pen.put(markName(act.k, act.sign), fx, fy - 330 - 24 * ease(age - .5), { scale: 1.1 * k, alpha: 1 - smooth((age - 1.25) / .25) })
+      if (k > 0) {
+        const alpha = 1 - smooth((age - 1.25) / .25), y = fy - 350 - 24 * ease(age - .5)
+        pen.put(markName(act.k, act.sign), fx, y, { scale: .92 * k, alpha })
+        pen.say(markWords[act.k][act.sign], fx, y + 158 * k, 'm', { scale: k * 1.1, alpha })
+      }
     }
   }
   return table
 }
 const markNames = [['soft', 'hard', 'wet'], ['nothing', 'sea', 'stink'], ['still', 'scratch', 'wobble']]
+const markWords = [['It sounds soft', 'It sounds hard', 'It sounds wet'], ['It smells of nothing', 'It smells of the sea', 'It stinks!'], ['Nothing moves', 'Something scratches', 'It wobbles!']]
 const markName = (k, sign) => 'mark/' + markNames[k][sign]
