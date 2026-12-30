@@ -54,6 +54,8 @@ If a game can't pass all eight, it isn't finished, however pretty it is.
 ## What Claude learned the hard way
 
 - **The picture the owner picked is the law.** Twice a sketch made in code drifted away from it: the tortoise got a snake's neck and pillars for legs, the foxes got round heads and big white eyes. The owner saw it at once. Before you sketch anything, open the picked picture, enlarge the part, and copy its shapes. If it can be cut out of the picture, cut it out (`tools/art/turtle_.py`).
+- **Big and close up.** Stack Shack was thrown over twice on his first evening with it. First you ran and jumped around for ingredients: too hard to get around. Then you tapped, but everything was still small: "I want it to feel like papas pizzeria." With his own big screen, the burger huge in the middle and everybody at his own station he wrote: "i love this, this is a lot better." So for every new game: what you're working on fills the screen, things you tap are at least as big as a thumb, nobody has to learn how to move before the fun starts, and with friends everybody has his own job and his own screen.
+- Show him a sketch of how the screen will look before you build it. It takes five minutes and saves a night.
 - A guide decides everything. The painter copies it exactly, mistakes included. Most bad paintings were bad guides.
 - Play before you believe. `people.mjs` and `stuck.mjs` found helpers that stood still forever, although everything looked fine in pictures.
 - Pictures lie about movement. Take three in a row when something moves.
