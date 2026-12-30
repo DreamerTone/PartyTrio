@@ -1,4 +1,5 @@
 # Job 36 in progress
 
-[Boat](look/fishy-business/new/parts/boat.png) and [houses](look/fishy-business/new/parts/houses.png) are ready. The houses run left to right in two rows of three.
-Stalls are next.
+Boat, houses and [stalls](look/fishy-business/new/parts/stalls.png) are ready.
+The first row sells noodles, fish and lanterns. The second sells tea, fruit and cat masks.
+The tunnel is next.
