@@ -158,8 +158,10 @@ def houses(out):
     return panes
 def stalls(out):
     for name, (q, *_) in zip(('noodles', 'fish', 'lanterns', 'tea', 'fruit', 'masks'), (t for r in things(NEW + 'parts/stalls.png') for t in r)): put(out, 'stall/' + name, q, 3, 18)
+def tunnel(out):
+    for name, (q, *_) in zip(('left', 'middle', 'right'), sorted((t for r in things(NEW + 'parts/tunnel.png', 3) for t in r), key=lambda t: t[1])): put(out, 'tunnel/' + name, q, 3, 12)
 def world():
-    out = {}; boat(out); folk(out); panes = houses(out); stalls(out); pack(out, 'world')
+    out = {}; boat(out); folk(out); panes = houses(out); stalls(out); tunnel(out); pack(out, 'world')
     j = json.load(open(OUT + 'world.json')); j['panes'] = panes; json.dump(j, open(OUT + 'world.json', 'w'), separators=(',', ':'))
 def reliefs():
     """Which way every pixel faces, for the live light. Cats and paws go on where the table or the screen cuts them off."""

@@ -88,7 +88,7 @@ function makeWorld(pen, paint, game, table) {
     wind = (t > 0 && t < 2.6 ? Math.sin(t / 2.6 * Math.PI) ** 2 : 0) + Math.max(0, table.rainy - 1) * .5
     world.gust = wind
     // The lantern hangs on a rope and swings with the boat.
-    const push = .5 * Math.sin(clock * 1.05) * (.16 + .9 * world.rock) + .9 * wind + (tunnel ? .3 : 0)
+    const push = .5 * Math.sin(clock * 1.05) * (.2 + .9 * world.rock) + .34 * wind * (1 + .25 * Math.sin(clock * 5.3))
     spin += ((push - world.swing) * 9 - spin * .7) * seconds
     world.swing += spin * seconds
     // On the title it hangs beside the sign, at the table between the two cats on the left.
@@ -266,13 +266,15 @@ function makeWorld(pen, paint, game, table) {
     pen.put(name, o.x + (o.dx || 0), y + 2, { ay: 1, sy: -.8, flip, mirror: true, alpha: .4 })
     pen.put(name, o.x + (o.dx || 0), y - lift, { ay: 1, flip })
   }
+  // The bridge from below: big stones, an arch on either side, one iron ring.
   function stones() {
-    const a = pen.has('tunnel/left'), m = pen.has('tunnel/middle'), z = pen.has('tunnel/right'), top = T + 30
+    const m = pen.has('tunnel/middle'), a = pen.has('tunnel/left'), z = pen.has('tunnel/right')
     if (!m) return
-    const to = tunnel.to ?? R + 400
-    for (let x = tunnel.from + (a?.w || 0); x < Math.min(R, to - (z?.w || 0)) + 5; x += m.w) if (x + m.w > L) pen.put('tunnel/middle', x, top, { ax: 0, ay: 0 })
-    if (a) pen.put('tunnel/left', tunnel.from, top, { ax: 0, ay: 0 })
-    if (z && tunnel.to != null) pen.put('tunnel/right', to - z.w, top, { ax: 0, ay: 0 })
+    const from = grid * Math.round(tunnel.from / grid), to = grid * Math.round((tunnel.to ?? R + 900) / grid), top = rail - 12 - m.h
+    for (let x = from; x < Math.min(R, to); x += m.w) if (x + m.w > L) for (let y = top - m.h; y > T - m.h; y -= m.h) pen.put('tunnel/middle', Math.min(x, to - m.w), y, { ax: 0, ay: 0 })
+    for (let x = from + a.w; x < Math.min(R, to - z.w); x += m.w) if (x + m.w > L) pen.put('tunnel/middle', x, top, { ax: 0, ay: 0 })
+    pen.put('tunnel/left', from, top, { ax: 0, ay: 0 })
+    if (tunnel.to != null) pen.put('tunnel/right', to - z.w, top, { ax: 0, ay: 0 })
   }
   // The giant catfish. He keeps up with us, looks at whoever talks, frowns
   // when he smells a lie, and comes up when he's hungry.
