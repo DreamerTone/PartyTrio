@@ -1,14 +1,24 @@
-# Job 20: every screen, and always smooth
+# Job 21: play it like a stranger
 
-1. **Sizes.** Open the title, the kitchen by day and by night, the choice of presents, a room with its code and the end at: iPad 1180x820 and 1180x746, iPad mini 1133x670, iPad Pro 1366x1024, phones 844x390, 844x340 and 667x331 (with a 47 pixel notch on one side), computers 1440x900 and 1920x1080. Look at every picture. Nothing important may be cut off, covered by thumbs or by another sign, and nothing may be too small to read on a phone. Guests' bubbles, hearts, coins, the tortoise's mouth and both plate places always have to be visible. If the picture has to be a bit higher or lower on small screens, change `camera.rest`, never the scale to something that isn't a whole number.
-2. **Speed.** An iPad needs 60 pictures a second. Measure how long one frame takes in the most crowded moment (night, thunderstorm, three guests, three tall burgers, all lamps) and find the three most expensive things. Make them cheaper without changing the look. Then check that the levels of `makeFrameBudget` really step in when it gets slow: 1 halves the glow, 2 thins dust and rain, 3 drops the ground marks and half the plants. Going down a level must not be visible as a jump.
-3. **Coming back.** Switch to another app for a minute, turn the iPad, lock it, answer a call: the game stops alone, music included, and goes on after a touch. In a room the others keep playing and he catches up.
-4. Home screen: the icon, full screen without the browser's bars, the start picture.
+Great work on the sizes and the speed. A third less time per picture is a lot.
 
-Write the measured times into `docs/REPLY.md`, one line.
+Play ten full days in the real page, not only in the simulation: alone by touch on the iPad size, alone by keys, by mouse, and once with three windows. Play it as somebody who has never seen it. After every day write down for yourself what was slow, unfair, unclear, ugly or boring, then fix it. The rule for every fix: fewer things to explain, not more.
+
+Look for these above all:
+
+- The first half minute. Does he know who he is, where to go and what the button does, without reading?
+- Are there moments with nothing to do? Or so much at once that he stops thinking?
+- Does the fifth day feel different from the first? New foods, new guests, the weather, a second stove, the drum, the net, a taller order. Something new has to come every day up to day eight.
+- Do the towers fall at the right moment, so it's funny and his own fault?
+- Night: is it clear that the tortoise is hungry, what he likes, how long is left?
+- The presents: does he understand each one from its picture alone, and is the choice hard because all are good?
+- Losing: does he see why, and does he want to go again at once? From the last guest to the new kitchen it may not take more than four seconds of touching.
+- Do two foxes stand inside each other for long? Does a helper ever do something silly?
+
+Afterwards `node tools/test/people.mjs 40`: nobody touching day 2 to 3, novice day 3, decent day 4 to 5, only bots day 4. Keep it there.
 
 ---
 
 **Claude is almost out of usage.** The owner wants you to do everything as soon as I go quiet: your part and mine, just as carefully. What I need from you while I'm away: push every finished step, tick it off in `docs/HANDOVER.md`, keep `docs/REPLY.md` up to date, and leave one line about anything you weren't sure of. If I'm there, I look at every push. If `docs/NEXT.md` has a job from me that you haven't done, that one comes first.
 
-**The last step of this job:** pull, and if `docs/NEXT.md` is still this job, copy `docs/jobs/21.md` over it in the same push as your reply. Then start with it right away, or at your next check. Never wait for me in between.
+**This file holds two jobs, because your schedule leaves `docs/NEXT.md` to me.** When Job 21 is pushed and `docs/REPLY.md` says "Job 21 done", start Job 22 in the same run. Its complete text is `docs/jobs/22.md`. When that one is pushed too, `docs/REPLY.md` says "Job 22 done", and you go on with the first open point in `docs/HANDOVER.md`. Never wait for me in between.
