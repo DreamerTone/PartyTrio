@@ -1,3 +1,3 @@
 # Job 38 in progress
 
-[The fixed street](look/fishy-business/calm/alley/still.png) keeps the two stall parasols. The people, hanging objects, table lantern, cords and reflections are out. Hanging objects follow.
+[Hanging objects](look/fishy-business/calm/alley/hanging.png) sit on #FF00FF in the same frame as the street. The wooden fish keeps its ropes. The table lantern is on this sheet too. The game supplies the lantern strings.
