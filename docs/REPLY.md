@@ -1,7 +1,7 @@
-# Job 13 in progress
+# Job 13 done
 
-- Ready in `docs/look/stack-shack/place/` — `painted-shack.png` and `painted-ranges.png`.
-- `painted-things.png` has 29 objects. `painted-clouds.png` has 13 separate clouds in the guide's four rows.
-- Only the ground remains.
+- `painted-shack.png` has the level deck and loft, unlit lamps and clear stove space.
+- `painted-ranges.png` has two mountain strips. `painted-things.png` has 29 separate objects.
+- `painted-clouds.png` has 13 clouds. `painted-floor.png` has pale sand and cracked red earth.
 
-The image tool varies the magenta slightly around #FF00FF. Use a little tolerance when keying it out.
+All five are 1536 × 1024 in `docs/look/stack-shack/place/`. Allow a little tolerance around #FF00FF when removing the magenta on the four sheets. Some edges differ from the guides by a few pixels.
