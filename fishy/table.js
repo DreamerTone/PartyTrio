@@ -15,7 +15,7 @@ function makeTable(pen, game) {
   const looks = Array.from({ length: seats }, () => ({ at: -9, k: 0, sign: 0 }))
   const puffs = [], coins = [], notes = []
   let clock = 0, act = null, bite = null
-  const table = { force: (id, mood) => { cats[id].forced = mood }, looks, update, hear, draw, front, slotOf, headOf, tableNow, reset, who: id => who(id), talks: id => cats[id].mood === 'sell', get act() { return act }, get clock() { return clock }, coins, notes, zoom: 1, dark: 0, flash: 0, shake: 0, rainy: 1, omen: 0, gulp: 0 }
+  const table = { force: (id, mood) => { cats[id].forced = mood }, looks, update, hear, draw, front, slotOf, headOf, tableNow, reset, who: id => who(id), talks: id => cats[id].mood === 'sell', get act() { return act }, get clock() { return clock }, coins, notes, zoom: 1, dark: 0, flash: 0, shade: 0, shake: 0, rainy: 1, omen: 0, gulp: 0 }
   // The place whose pictures are here, also while the next one is on its way.
   function tableNow() { return tables[pen.place] }
   // Whoever sits in our own seat's place is seat 0, everybody else stays put.
@@ -265,7 +265,7 @@ function makeTable(pen, game) {
   function drawFish(s) {
     const lay = (name, alpha) => {
       const p = alpha > .01 && pen.find('fish/' + name)
-      if (p) pen.put('fish/' + name, p.ox, p.oy - Math.floor(3.6 * Math.sin(clock * .9) + .5), { ax: 0, ay: 0, alpha })
+      if (p) pen.put('fish/' + name, p.ox, p.oy - Math.floor(3.6 * Math.sin(clock * .9) + .5), { ax: 0, ay: 0, alpha, tint: [1 - table.shade, 1 - table.shade, 1 - table.shade] })
     }
     const eaten = clock - table.gulp, wide = table.gulp && eaten < 3 ? Math.min(1, eaten * 5, (3 - eaten) * 4) : 0
     lay('angry', table.omen * (1 - wide))

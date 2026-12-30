@@ -131,7 +131,7 @@ function draw(seconds) {
   world[0] = clamp(world[0], glass[0], glass[0] + glass[2] - w) + Math.round(7 * table.shake * Math.sin(clock * 71))
   world[1] += Math.round(5 * table.shake * Math.sin(clock * 93))
   const dark = newsNow(s) === DARK && game.phase === 'play' && s.phase !== TALLY && s.phase !== REVEAL ? .68 : 0
-  shade += (dark - shade) * Math.min(1, seconds * 4)
+  table.shade = shade += (dark - shade) * Math.min(1, seconds * 4)
   paint.begin(world)
   paint.plate({ plate: name, life: name + '-life', other: name + '-other' }, { time: clock, rain: tables[name].rain * table.rainy, breath: name === 'catfish' ? 1 : 0, shade, wind: Math.max(0, table.rainy - 1) * .5 })
   table.draw(s)
