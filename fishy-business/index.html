@@ -2189,19 +2189,33 @@ function makePanels(pen, controls, game, table, paint) {
   function bubble(s) {
     const id = s.seller, mine = id === game.seat, { dish } = s, t = s.phase === SERVE ? (s.clock - 14) / 18 : 1
     if (mine || t <= 0) return
-    const [hx, hy] = over(...table.headOf(id)), right = table.slotOf(id) === 2
-    // Leave both the catfish's frown and the cats' eyes visible.
-    const catfish = s.place === 2, tiny = table.who(id) === 'tiny'
-    const k = bounce(t) * (tiny ? .8 : catfish ? .87 : 1)
-    const x = clamp(hx + (right ? -262 : tiny ? 190 : 262), L + 170, R - 170)
-    const y = tiny ? 402 : catfish ? 418 : Math.max(T + 215, hy + 40)
+    const [hx, hy] = over(...table.headOf(id)), slot = table.slotOf(id)
+    const lake = s.place === 2
+    let flip = slot === 2, x, y, k = bounce(t)
+    if (lake && (slot === 0 && hx - L > 390 || slot === 2 && R - hx > 390)) {
+      // On wide phones there's room for the full bounce outside the end seats.
+      flip = slot === 0
+      x = hx + (flip ? -240 : 230)
+      y = 430
+      k *= .87
+    } else if (lake) {
+      // Stay in the gap between faces. Follow the bank's slide in world.js
+      // so the bubble always opens below the fish, whatever his expression.
+      x = slot === 0 ? 510 : 920
+      y = 422 + .75 * Math.max(0, glass[1])
+      k *= .75
+    } else {
+      x = clamp(hx + (flip ? -262 : 262), L + 170, R - 170)
+      y = Math.max(T + 215, hy + 40)
+    }
     const p = pen.find('ui/bubble'), double = dish.price > things[dish.claim].price
-    if (p) pen.put('ui/bubble', x, y, { scale: k * 300 / p.w, flip: right })
+    if (p) pen.put('ui/bubble', x, y, { scale: k * 300 / p.w, flip })
     else box(x, y, 290 * k, 200 * k, [1, .95, .84], .96)
     const fish = 'thing/' + things[dish.claim].name
     pen.put(fish, x - 48 * k, y - 22 * k, { scale: k * fit(fish, 160, 120) })
-    pen.put('ui/coin', x + 72 * k, y - 44 * k, { scale: k * fit('ui/coin', 62) })
-    pen.say(dish.price, x + 74 * k, y + 14 * k, 'm', { scale: k * (double ? 1.15 + .08 * Math.sin(clock * 7) : 1), tint: double ? [1, .75, .3] : null })
+    const coinX = x + (lake && dish.price >= 10 ? 62 : 72) * k
+    pen.put('ui/coin', coinX, y - 44 * k, { scale: k * fit('ui/coin', 62) })
+    pen.say(dish.price, coinX + 2 * k, y + 14 * k, 'm', { scale: k * (double ? 1.15 + .08 * Math.sin(clock * 7) : 1), tint: double ? [1, .75, .3] : null })
   }
 
   // Three columns: how it should be, and what we found out.

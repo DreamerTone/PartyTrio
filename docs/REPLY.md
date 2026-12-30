@@ -1,4 +1,5 @@
-# Job 40 done
-- All six [sheets](look/fishy-business/calm/things/) are ready. Each dish, lid and plate shares its finish.
-- The wood and paper are plain, the ice is chunkier and the title keeps its lettering. I checked all twelve badges at 24 px.
-- Every silhouette matches its guide pixel for pixel. All sheets are 1536 × 1024 with solid 2 × 2 blocks and an exact #FF00FF key.
+# Job 44 done
+
+- Lake offers open beside the speaker and stay put through the frown. The alley and river keep their layouts.
+- The new eye check caught all three sellers on the old 844 × 390 build. Both eyes now match pixel for pixel with and without the offer.
+- Checked three opening frames and both judging expressions at all four sizes in WebKit and Chromium, including the 16-coin koi. Light, hidden tells, hands and WebKit storm passed.

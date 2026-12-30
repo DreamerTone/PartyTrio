@@ -23,7 +23,9 @@ try {
       game.lesson = false
       return pen.place
     })
-    for (const [width,height] of [[1180,820],[844,390]]) {
+    const views = [[1180,820],[844,390]]
+    if (place === 'catfish') views.push([844,340],[667,331])
+    for (const [width,height] of views) {
       await p.setViewportSize({width,height})
       const shots = await p.evaluate(save => {
         const {game, pen, table, gl, draw, world} = T, s = game.s, light = table.light
@@ -85,6 +87,54 @@ try {
           s.dish.omen = 1
           __step(10,90)
           shot('angry')
+          if (world.face !== 'angry') throw Error('Catfish did not frown')
+          const [left,top,w,h] = T.controls.view
+          const sx = gl.canvas.width/w, sy = gl.canvas.height/h
+          // Include the eyelids and breathing motion. Like the far bank,
+          // the eyes slide down by 3/4 of the top crop on wide phones.
+          const eyeY = 265 + .75 * Math.max(0,top)
+          const width = Math.ceil(120*sx), height = Math.ceil(100*sy)
+          function eyes() {
+            draw(0)
+            return [545,990].map(x => {
+              const pixels = new Uint8Array(width*height*4)
+              const u = Math.floor((x-60-left)*sx)
+              const v = Math.floor((top+h-eyeY-50)*sy) // WebGL starts at the bottom
+              gl.readPixels(u,v,width,height,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+              return pixels
+            })
+          }
+          // Same seller and frozen frame. Skip just the bubble, its contents
+          // and the price so neither the cats nor the headline change.
+          function withoutOffer() {
+            const {put,say} = pen
+            let hiding = false, hidden = false
+            try {
+              pen.put = (name,...args) => {
+                if (name === 'ui/bubble') hiding = true
+                if (!hiding) return put(name,...args)
+              }
+              pen.say = (...args) => {
+                if (!hiding) return say(...args)
+                hiding = false
+                hidden = true
+              }
+              const bare = eyes()
+              if (!hidden) throw Error('Missing offer for seller ' + s.seller)
+              return bare
+            } finally {
+              Object.assign(pen,{put,say})
+            }
+          }
+          for (const seller of [1,2,3]) {
+            s.seller = seller
+            const offered = eyes(), bare = withoutOffer()
+            for (const side of [0,1]) {
+              if (!offered[side].every((v,i) => v === bare[side][i]))
+                throw Error('Seller ' + seller + ' covers ' + (side ? 'right' : 'left') + ' eye on ' + innerWidth + 'x' + innerHeight)
+            }
+          }
+          s.seller = 2
           s.dish.omen = table.omen = 0
         }
         s.news[s.round] = 2
@@ -123,9 +173,9 @@ try {
         return shots
       }, !!out)
       if (out) for (const [name,url] of Object.entries(shots)) {
-        writeFileSync(out+'/'+place+'-'+width+'-'+name+'.jpg',Buffer.from(url.split(',')[1],'base64'))
+        writeFileSync(out+'/'+place+'-'+width+'x'+height+'-'+name+'.jpg',Buffer.from(url.split(',')[1],'base64'))
       }
-      console.log(place,width,Object.keys(shots).join(' '))
+      console.log(place,width,height,Object.keys(shots).join(' '))
       assert.equal(await p.evaluate(() => T.gl.getError()),0)
     }
     await p.evaluate(() => { T.game.update = window.resume })
