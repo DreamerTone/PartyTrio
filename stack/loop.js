@@ -18,13 +18,14 @@ const loadImage = async name => {
 const art = await Promise.all(['atlas', 'relief'].map(loadImage))
 const gl = canvas.getContext('webgl2', { alpha: false, depth: false, stencil: false, antialias: false })
 let render = makeRenderer(gl, ...art)
-const picture = makePicture(), day = makeDay(), place = makePlace(picture), cast = makeCast(picture, place), air = makeAir(picture, place)
+const picture = makePicture(), day = makeDay(), place = makePlace(picture), air = makeAir(picture, place)
 const budget = makeFrameBudget(), controls = makeControls(), stayAwake = matchWakeLock()
+const guests = makeGuests(picture, place, controls), cast = makeCast(picture, place, guests)
 const audio = makeAudio(), weather = makeWeather(picture, place, day, audio)
-const game = makeGame(controls, { start: enterLandscape, over: () => audio.play('over', 320, -15, 1, .4) })
+const game = makeGame(controls, { start: () => { guests.reset(); hud.reset(); enterLandscape() }, over: () => audio.play('over', 320, -15, 1, .4) })
 const room = game.room = makeRoom(game, game.inputs, audio, art[0])
 const pollPads = makeGamepads(game.inputs, game, audio.unlock)
-const hud = makeHud(picture, controls, game, place)
+const hud = makeHud(picture, controls, game, place, audio)
 const camera = { x: 0, y: 0, rows: 427, columns: 640, rest: 0, high: 70, shake: 0 }
 let clock = 0, last = null
 
@@ -68,7 +69,7 @@ function hear(s, e) {
   air.hear(s, e)
   if (game.phase === 'title') return
   audio.hear(s, e, e.type === 'stack' || e.type === 'perfect' ? Math.max(1, ...s.plates.filter(p => Math.abs(p.x - e.x) < 40 && usable(p)).map(p => p.count)) : 0)
-  hud.hear(e)
+  hud.hear(e, clock)
   if (e.type === 'topple') camera.shake = Math.max(camera.shake, .5)
   if (e.type === 'storm' || e.type === 'sulk' || e.type === 'chomp') camera.shake = 1
   if (e.type === 'step' && e.value) camera.shake = Math.max(camera.shake, .35)
@@ -88,6 +89,8 @@ function advance(seconds) {
   day.update(game.s, seconds)
   picture.sky = day
   place.update(game.s, seconds)
+  guests.update(game.s, clock, game.phase === 'over' ? game.age : 0)
+  hud.update(clock)
   weather.update(game.s, seconds, budget.level)
   air.update(game.s, seconds, budget.level)
   audio.update(game.s, seconds, game.phase, day)
@@ -115,7 +118,7 @@ function draw(seconds = 0) {
     f.lamp(g.x, g.y - 16, 96, .5 + .5 * day.lamps + .06 * Math.sin(clock * 17 + i), 1, .5, .16)
   })
   cast.gear(s, target)
-  cast.guests(s, clock)
+  guests.deck(s, clock)
   cast.plates(s, false, target)
   cast.bird(s)
   place.roof(clock)
@@ -123,6 +126,7 @@ function draw(seconds = 0) {
   cast.foods(s, clock, target)
   cast.cooks(s, room.sync?.nudge)
   cast.gifts(s, clock, target)
+  guests.sand(s, clock)
   place.before()
   weather.things()
   cast.bubbles(s, clock)

@@ -3051,15 +3051,212 @@ function makePlace(f) {
 }
 
 
+// Serving clears the plate inside the tick. Remember the first crooked layer
+// just long enough to choose the artwork and sound, including on a replay.
+// Nothing is added to the kitchen or to the network save.
+const firstCrooked = [0, 0, 0]
+function stepWithCues(s, inputs) {
+  for (let i = 0; i < s.plates.length; i++) {
+    const p = s.plates[i]
+    let j = 0
+    while (j < p.count && Math.abs(p.offs[j]) < 2) j++
+    firstCrooked[i] = j < p.count ? j + 1 : Infinity
+  }
+  const events = stepKitchen(s, inputs)
+  for (const e of events) if (e.type === 'served') {
+    const g = s.guests[e.id]
+    const i = s.plates.findIndex(p => p.at === 'away' && p.since === s.tick + 2 * second && Math.abs(p.x - e.x) <= 27)
+    if (i < 0) continue
+    // A final layer can land right beside the guest on the serving tick.
+    // Its event gives the new layer number, kind and exact height.
+    const p = s.plates[i]
+    let kept = g.size, straight = true
+    for (const hit of events) {
+      if (hit.type !== 'perfect' && hit.type !== 'stack') continue
+      if (hit.id > g.size || hit.value !== g.order[hit.id - 1] || Math.abs(hit.x - p.x) > 24) continue
+      let y = p.y - plateHeight
+      for (let j = 0; j < hit.id; j++) y -= foodHeight[g.order[j]]
+      if (hit.y !== y) continue
+      kept = Math.min(kept, hit.id - 1)
+      if (hit.type === 'stack') straight = false
+    }
+    e.straight = straight && firstCrooked[i] > kept
+  }
+  return events
+}
+
+// A guest has a place on the sand even after the kitchen reuses the seat.
+function makeGuests(f, place, controls) {
+  const leaving = [], seats = stage.seats.map(() => ({}))
+  const jump = .68
+  let kitchen
+  function reset() {
+    leaving.length = 0
+    for (const seat of seats) seat.since = null
+  }
+
+  // Put their feet in the strip of sand above the touch controls. The land
+  // moves right, with a slightly different speed at each depth.
+  function spot(i) {
+    const right = controls.view.right - f.margin, bottom = controls.view.bottom - f.rise
+    const y = clamp(bottom - (controls.mode === 'touch' ? 83 : 24) + (i - 1) * 7, 309, 405)
+    return { x: Math.min(644, right - 38) + (i - 1) * 6, y, right }
+  }
+
+  // Aim for open ground. The previous guest is still moving while the next
+  // one jumps. Leave room for both tails when the screen is wide enough.
+  function landing(i, time, left) {
+    const sand = spot(i)
+    if (!leaving.length) return sand
+    const others = leaving.map(a => (a.x ?? a.sand.x) +
+      Math.max(0, time + left - Math.max(time, a.at)) * stroll * place.speed * passing(a.sand.y))
+    const near = Math.min(592, sand.right - 53), far = Math.min(734, sand.right - 34)
+    let room = -1
+    for (let x = near; x <= far; x++) {
+      const gap = Math.min(62, ...others.map(other => Math.abs(x - other)))
+      if (gap > room) {
+        room = gap
+        sand.x = x
+      }
+    }
+    return sand
+  }
+
+  function update(s, time, overAge) {
+    if (kitchen !== s) {
+      kitchen = s
+      reset()
+    }
+    for (let i = 0; i < s.guests.length; i++) {
+      const g = s.guests[i], seat = seats[i]
+      if (g.at === 'gone' || (seat.since === g.since && seat.at === g.at)) continue
+      if (g.at === 'wait') {
+        const sand = spot(i), run = sand.right < 650
+        const wait = run ? .5 : 1.05
+        const elapsed = (s.tick - g.since) / second
+        // Start beside the trailing edge of the shell on wide screens.
+        Object.assign(seat, { since: g.since, at: g.at, sand, run, wait,
+          travel: place.travel - elapsed * stroll * place.speed, land: wait + jump })
+        continue
+      }
+      const left = (g.since - s.tick) / second - overAge
+      const angry = g.at === 'storm', duration = angry ? .54 : .74
+      if (left > duration) continue
+      seat.since = g.since
+      seat.at = g.at
+      if (leaving.length === 4) leaving.shift()
+      leaving.push({ name: guestNames[g.kind], from: g.x, sand: landing(i, time, left), angry, duration, at: time + left, lift: place.lift })
+    }
+    for (let i = leaving.length - 1; i >= 0; i--) {
+      const a = leaving[i], age = time - a.at
+      if (age < 0) continue
+      a.travel ??= place.travel - age * stroll * place.speed
+      a.x = a.sand.x + (place.travel - a.travel) * passing(a.sand.y)
+      if (a.x > f.width - f.margin + 40) leaving.splice(i, 1)
+    }
+  }
+
+  function cross(x, y, face, time) {
+    f.put('ui/cross', x + 15, y - Math.min(53, atlas[face][5] + 4) + Math.sin(time * 9))
+  }
+
+  function deck(s, time) {
+    s.guests.forEach((g, i) => {
+      const seat = seats[i]
+      if (g.at === 'gone' || (g.at !== 'wait' && seat.since === g.since && seat.at === g.at)) return
+      const name = guestNames[g.kind], y = stage.floor + place.lift
+      let x = g.x, pose = 'wait'
+      if (g.at === 'wait') {
+        if ((s.tick - g.since) / second < seat.land) return
+        if (g.no > 1.2 * second || g.left < g.patience * .25) pose = 'cross'
+        else if ((time * 1.1 + i * .7) % 3.4 < .14) pose = 'blink'
+      } else if (g.at === 'eat') {
+        const left = (g.since - s.tick) / second
+        pose = left > 2.1 ? 'open' : left > .95 && Math.floor(time * 7) % 2 ? 'chew' : 'happy'
+      } else {
+        pose = 'storm'
+        x += Math.sin(time * 60) * .9
+      }
+      f.shade(x, y, 20, 3, .8)
+      const face = name + '/' + pose
+      f.put(face, x, y)
+      if (pose === 'cross' || pose === 'storm') cross(x, y, face, time)
+    })
+  }
+
+  function dust(x, y, age, mirror) {
+    if (age >= 0 && age < .36) f.put('ui/dust' + Math.floor(age * 6 / .36), x, y - 10, mirror)
+  }
+
+  function arrive(s, g, seat) {
+    const age = (s.tick - g.since) / second
+    if (age >= seat.land) return
+    const { sand, wait, run, travel } = seat
+    const t = clamp((age - wait) / jump, 0, 1)
+    let x = sand.x + (g.x - sand.x) * t
+    let y = sand.y + (stage.floor + place.lift - sand.y) * t - 4 * 104 * t * (1 - t)
+    let pose = 'hop'
+    if (age < wait) {
+      if (run) {
+        x = sand.right + 36 + (sand.x - sand.right - 36) * (age / wait)
+        const step = Math.abs(Math.sin(Math.PI * 6 * age))
+        y -= step * 6
+        if (step < .55) pose = 'wait'
+      } else {
+        x = sand.x - (wait * stroll - (place.travel - travel)) * passing(sand.y)
+        pose = age < .12 || age > .92 ? 'wait' : Math.floor(age * 6) % 2 ? 'happy' : 'hop'
+        y -= 2 * Math.abs(Math.sin(age * Math.PI * 3))
+      }
+    }
+    if (t < .3) f.shade(x, sand.y, 21 - t * 38, 3, .85 * (1 - t / .3))
+    f.put(guestNames[g.kind] + '/' + pose, x, y)
+  }
+
+  function goodbye(a, time) {
+    const { name, sand, angry, duration } = a, age = time - a.at
+    if (age < 0) {
+      const t = clamp(1 + age / duration, 0, 1), floor = stage.floor + a.lift
+      const x = a.from + (sand.x - a.from) * t
+      const y = floor + (sand.y - floor) * t - 4 * (angry ? 61 : 94) * t * (1 - t)
+      if (t > .7) f.shade(sand.x, sand.y, 10 + 12 * t, 3, .85 * smooth(.7, 1, t))
+      f.put(name + '/hop', x, y, true)
+      return
+    }
+    const { x } = a, y = sand.y, beat = angry ? .24 : .34
+    const step = Math.max(0, (age - .13) / beat)
+    const t = step % 1, height = angry ? 8 : step < 1 ? 23 : 15
+    const up = step < 2 ? 4 * t * (1 - t) * height : 0
+    const face = name + (angry ? '/storm' : '/happy')
+    f.shade(x, y, 21 - up * .27, 3, .85)
+    f.put(face, x, y - up, age < .09)
+    dust(x + 11, y, age, false)
+    if (angry) {
+      dust(x - 12, y, age, true)
+      dust(x - 10, y, age - .13 - beat, true)
+      dust(x + 10, y, age - .13 - 2 * beat, false)
+      if (step < 2) cross(x, y - up, face, time)
+    }
+  }
+
+  function sand(s, time) {
+    for (const a of leaving) goodbye(a, time)
+    s.guests.forEach((g, i) => {
+      if (g.at === 'wait') arrive(s, g, seats[i])
+    })
+  }
+  return { reset, update, deck, sand, seats }
+}
+
+
 // Turns the state of the kitchen into pictures: cooks, guests, burgers, gear.
 const foodNames = [, 'heel', 'crown', 'raw', 'patty', 'burnt', 'cheese', 'lettuce', 'tomato', 'onion', 'pickle', 'rawbacon', 'bacon', 'rawegg', 'egg',
   'mushroom', 'ring', 'plate', 'pick', 'burntbacon', 'burntegg', 'avocado', 'pineapple', 'hash', 'chili'].map(name => name && 'food/' + name)
 const guestNames = manners.map(m => m.name)
 const gearNames = ['', 'stove', 'drum', 'picks', 'net', 'baby0', 'plates', 'ui/heart1']
 
-function makeCast(f, place) {
+function makeCast(f, place, guests) {
   const spins = new Map(), mood = [0, 1, 2].map(() => ({ act: '', until: 0 }))
-  const cast = { hear, stove, line, plates, gear, gifts, foods, cooks, guests, bird, head, bubbles, mood, fright: 0, chew: 0, yuck: false, open: 0, mine: 0 }
+  const cast = { hear, stove, line, plates, gear, gifts, foods, cooks, bird, head, bubbles, mood, fright: 0, chew: 0, yuck: false, open: 0, mine: 0 }
   let now = 0
   cast.frame = time => { now = time }
   const feel = (id, act, seconds) => { if (id >= 0 && id < 3) Object.assign(mood[id], { act, since: now, until: now + seconds }) }
@@ -3242,46 +3439,6 @@ function makeCast(f, place) {
   }
   const handBob = c => c.grounded && Math.abs(c.vx) > 14 ? -(Math.floor(c.distance / 8.5) % 4 === 1) : 0
 
-  function guests(s, time) {
-    s.guests.forEach((g, i) => {
-      if (g.at === 'gone') return
-      const name = guestNames[g.kind], age = (s.tick - (g.seen ?? s.tick)) / second, lift = place.lift
-      let x = g.x, y = stage.floor + lift, face = 'wait'
-      if (g.at === 'wait') {
-        const come = clamp((g.patience - g.left) / second / .9, 0, 1)
-        if (come < 1) {
-          x += 130 * (1 - come)
-          y += 136 * (1 - come) * (1 - come) - 90 * Math.sin(Math.PI * come)
-          face = 'hop'
-        } else if (g.no > 1.2 * second) face = 'cross'
-        else if (g.left < g.patience * .25) face = 'cross'
-        else if ((time * 1.1 + i * .7) % 3.4 < .14) face = 'blink'
-      } else if (g.at === 'eat') {
-        const left = (g.since - s.tick) / second
-        face = left > 2.1 ? 'open' : left > .9 ? Math.floor(time * 7) % 2 ? 'chew' : 'happy' : left > .5 ? 'happy' : 'hop'
-        if (left < .5) {
-          const t = 1 - left / .5
-          x += 150 * t
-          y += 150 * t * t - 70 * Math.sin(Math.PI * t)
-        }
-      } else {
-        const left = (g.since - s.tick) / second
-        face = 'storm'
-        if (left < .8) {
-          const t = 1 - left / .8
-          x += 170 * t
-          y += 150 * t * t - 60 * Math.sin(Math.PI * t)
-        } else x += Math.sin(time * 60) * .9
-      }
-      if (y < stage.floor + 8) f.shade(x, stage.floor + lift, 20, 3, .8)
-      f.put(name + '/' + face, x, y)
-      if (face === 'cross' || face === 'storm') {
-        const top = y - atlas[name + '/' + face][5]
-        f.put('ui/cross', x + 15, Math.max(y - 53, top - 4) + Math.sin(time * 9))
-      }
-    })
-  }
-
   function bird(s) {
     const b = s.bird, moving = b.x !== cast.birdX
     f.shade(b.x, stage.floor + place.lift, 12, 3, .7)
@@ -3318,9 +3475,9 @@ function makeCast(f, place) {
   // piece that belongs on top next blinks. So one look at the guest is enough.
   function bubbles(s, time) {
     const plans = plan(s)
-    s.guests.forEach(g => {
+    s.guests.forEach((g, id) => {
       if (g.at !== 'wait') return
-      const t = clamp(((g.patience - g.left) / second - .8) / .25, 0, 1)
+      const t = clamp(((s.tick - g.since) / second - guests.seats[id].land + .08) / .25, 0, 1)
       if (t <= 0) return
       let tall = 0
       for (let i = 0; i < g.size; i++) tall += foodHeight[g.order[i]]
@@ -3397,7 +3554,14 @@ function makeAir(f, place) {
   function behindFood() {
     for (const p of effects) {
       const age = now - p.start, frame = Math.floor(age * 12)
-      if (p.name === 'love') {
+      if (p.name === 'halo') {
+        const radius = 32 + 20 * smooth(0, .38, age)
+        for (let i = 0; i < 8; i++) {
+          const angle = i * Math.PI / 4 + .18 * age
+          const k = Math.floor((age - (i % 2) * .085) * 10)
+          if (k >= 0 && k < 4) f.put('ui/burst' + k, p.x + radius * Math.cos(angle), p.y + place.lift + radius * Math.sin(angle))
+        }
+      } else if (p.name === 'love') {
         const start = Math.max(50 - f.dy, p.y)
         f.put('ui/love', p.x + Math.sin(age * 10) * 3, start - age * 54, false, 0, 0, smooth(.45, .7, age))
       } else {
@@ -3434,7 +3598,11 @@ function makeAir(f, place) {
       case 'burnt': for (let i = 0; i < 12; i++) steam(x, y, 1); break
       case 'fed': effect('love', 87, 280, 9); crumble(value, 80, 321, 6, 70); break
       case 'gulp': crumble(value, x, y, 4, 60); break
-      case 'served': sparks(x, y - 40, 26, 170, 1, .84, .35, .8); ring(x, y - 30, 40, .35, 1, .9, .5); break
+      case 'served':
+        sparks(x, y - 40, 26, 170, 1, .84, .35, .8)
+        ring(x, y - 30, 40, .35, 1, .9, .5)
+        if (e.straight) effect('halo', x, y - 31, 6)
+        break
       case 'chomp':
         effect('love', 111, y - s.tortoise.need - 43, 9)
         for (let k = 1; k < 9; k++) crumble([1, 4, 7, 8][k % 4], x, y - 18 * k, 4, 150)
@@ -3939,7 +4107,7 @@ function makeSync(seat) {
       frame.length = 0
     }
     let occurrence = 0
-    for (const e of stepKitchen(state, samples)) {
+    for (const e of stepWithCues(state, samples)) {
       // Multiple layers can land at once. Preserve even identical occurrences
       // within a tick, and only suppress those we already showed on a replay.
       const key = [e.type, e.id, e.value, Math.round(e.x)].join('|')
@@ -4614,16 +4782,82 @@ function makeRoom(game, inputs, audio, paper) {
 // hints inside the kitchen that show what the button would do right now.
 const actIcons = { line: 'grab', food: 'grab', take: 'grab', layer: 'grab', pick: 'grab', gift: 'grab', plate: 'lift', stack: 'stack', grill: 'grill', throw: 'throw', down: 'down', feed: 'feed', set: 'set' }
 
-function makeHud(f, controls, game, place) {
-  const hud = { draw, inKitchen, hear, coins: 0, pop: 0, crack: 0, dayAge: 9, heal: 9 }
+function makeHud(f, controls, game, place, audio) {
+  const hud = { draw, inKitchen, hear, update, reset, coins: 0, pop: 1, crack: 0, dayAge: 9, heal: 9 }
   const wide = name => atlas[name][2], high = name => atlas[name][3]
   const bounce = t => t >= 1 ? 1 : 1 - Math.pow(1 - t, 3) * Math.cos(t * 9)
 
-  function hear(e) {
+  function hear(e, time) {
     if (e.type === 'storm' || e.type === 'sulk') hud.crack = 0
-    if (e.type === 'served' || e.type === 'chomp') hud.pop = 0
+    if (e.type === 'served') pay(e, time)
+    if (e.type === 'chomp') hud.pop = 0
     if (e.type === 'heal') hud.heal = 0
     if (e.type === 'open') hud.dayAge = 0
+  }
+
+  // Keep the full award in transit. For a reward over twelve, share its
+  // extra points across the twelve arrivals instead of crediting them early.
+  const flights = [], flight = .81, gap = .045
+  let day, takingOrders, landed = -1
+  function reset() {
+    flights.length = 0
+    day = game.s.day
+    takingOrders = game.s.clock < dayLength(day)
+    hud.coins = game.s.coins
+    landed = -1
+  }
+
+  function pay(e, time) {
+    const n = Math.min(12, e.value)
+    const name = guestNames[game.s.guests[e.id].kind]
+    const y = e.y - atlas[name + '/happy'][5] - 7
+    for (let i = 0; i < n; i++) {
+      const value = Math.floor((i + 1) * e.value / n) - Math.floor(i * e.value / n)
+      flights.push({ x: e.x, y, start: time + i * gap, i, value })
+    }
+    flights.sort((a, b) => a.start - b.start)
+  }
+
+  function update(time) {
+    const { s, phase } = game
+    // Settle at closing time once. Guests still waiting after last orders
+    // can pay for their burgers before the tortoise stops for supper.
+    if (phase !== 'play' || s.winner >= 0 || day !== s.day || s.tortoise.at !== 'walk' ||
+        (takingOrders && s.clock >= dayLength(s.day))) {
+      reset()
+      return
+    }
+    while (flights.length && time - flights[0].start >= flight) {
+      const coin = flights.shift()
+      landed = coin.start + flight
+      audio.play('coin', 580, -33, 1.059 ** coin.i)
+    }
+    // A friend joining mid-day sees the current total straight away.
+    let pending = 0
+    for (const coin of flights) pending += coin.value
+    hud.coins = Math.max(0, s.coins - pending)
+  }
+
+  function coins(time, endX, endY) {
+    for (const coin of flights) {
+      const age = time - coin.start
+      if (age < 0) break
+      const pop = Math.min(1, age / .19), hop = pop * (2 - pop)
+      const fan = Math.sin(coin.i * 2.4)
+      const x = coin.x + f.margin + 23 * fan * hop
+      const y = coin.y + f.rise - (36 + 8 * Math.cos(coin.i * 2.4)) * hop
+      // A brief hang at the top of the hop, then bank towards the HUD.
+      const t = clamp((age - .26) / (flight - .26), 0, 1)
+      // Curve in from below, clear of the digits to the left.
+      const bend = 3 * t * (1 - t) ** 2
+      const frame = Math.floor(age * 17) % 6
+      f.put('ui/coin' + frame, x + (endX - x) * smooth(0, 1, t) - bend * (40 + fan * 7),
+        y + (endY - y) * t * (.74 + .26 * t), false, 1)
+    }
+    const impact = Math.max(0, 1 - (time - landed) / .05)
+    const turning = time - landed < .32 || hud.pop < .5
+    f.put('ui/coin' + (turning ? Math.floor(time * 14) % 6 : 0), endX, endY - 4 * impact - (hud.pop < .2 ? 2 : 0), false, 1)
+    number(hud.coins, endX - 11, endY - 5, true)
   }
 
   function number(n, x, y, right = false) {
@@ -4700,12 +4934,8 @@ function makeHud(f, controls, game, place) {
       const frame = back ? 1 : !lost ? 0 : now ? hud.crack < .12 ? 1 : hud.crack < .34 ? 2 : 3 : 4
       f.put('ui/heart' + frame, left + 16 + 23 * i + (now ? Math.round(2 * Math.sin(time * 70)) : 0), top + 14 - slide, false, 1)
     }
-    hud.coins += clamp(s.coins - hud.coins, -999, Math.max(1, seconds * 26))
-    if (hud.coins > s.coins) hud.coins = s.coins
-    const turning = hud.coins < s.coins || hud.pop < .5
     const edge = phase === 'over' && game.room.connected && age >= 1.6 ? boardX(mid, right) - 74 : right
-    f.put('ui/coin' + (turning ? Math.floor(time * 14) % 6 : 0), edge - 14, top + 14 - slide - (hud.pop < .2 ? 2 : 0), false, 1)
-    number(Math.floor(hud.coins), edge - 25, top + 9 - slide, true)
+    coins(time, edge - 14, top + 14 - slide)
 
     if (hud.dayAge < 3.2 && phase === 'play') {
       const y = top - 4 - Math.round(62 * (hud.dayAge < .5 ? 1 - bounce(hud.dayAge / .5) : smooth(2.7, 3.2, hud.dayAge)))
@@ -4871,13 +5101,13 @@ function makeGame(controls, hooks) {
     for (let i = 0; i < steps; i++) {
       const { s } = game
       if (game.phase === 'title') {
-        for (const e of stepKitchen(s, helpers)) hear(s, e)
+        for (const e of stepWithCues(s, helpers)) hear(s, e)
         if (s.winner >= 0) game.s = demo()
         continue
       }
       if (s.winner >= 0) break
       controls.sample(s, game.seat, camera)
-      const events = sync ? sync.step(controls, inputs) : stepKitchen(s, game.seat ? game.room.offline : inputs)
+      const events = sync ? sync.step(controls, inputs) : stepWithCues(s, game.seat ? game.room.offline : inputs)
       for (const input of inputs) if (input) input.pressed = input.action = false
       for (const e of events) hear(s, e)
     }
@@ -4977,7 +5207,10 @@ function makeAudio() {
       case 'burnt': return play('burnt', x, -19)
       case 'order': return play('order', x, -21, vary())
       case 'no': return play('no', x, -21)
-      case 'served': return play('served', x, -16)
+      case 'served':
+        play('served', x, -16)
+        if (e.straight) play('served', x, -21, .76, .19)
+        return
       case 'storm': return play('storm', x, -16, vary())
       case 'clean': return play('catch', x, -31, 1.3)
       case 'down': return play('set', x, -30, 1.5)
@@ -5186,13 +5419,14 @@ const loadImage = async name => {
 const art = await Promise.all(['atlas', 'relief'].map(loadImage))
 const gl = canvas.getContext('webgl2', { alpha: false, depth: false, stencil: false, antialias: false })
 let render = makeRenderer(gl, ...art)
-const picture = makePicture(), day = makeDay(), place = makePlace(picture), cast = makeCast(picture, place), air = makeAir(picture, place)
+const picture = makePicture(), day = makeDay(), place = makePlace(picture), air = makeAir(picture, place)
 const budget = makeFrameBudget(), controls = makeControls(), stayAwake = matchWakeLock()
+const guests = makeGuests(picture, place, controls), cast = makeCast(picture, place, guests)
 const audio = makeAudio(), weather = makeWeather(picture, place, day, audio)
-const game = makeGame(controls, { start: enterLandscape, over: () => audio.play('over', 320, -15, 1, .4) })
+const game = makeGame(controls, { start: () => { guests.reset(); hud.reset(); enterLandscape() }, over: () => audio.play('over', 320, -15, 1, .4) })
 const room = game.room = makeRoom(game, game.inputs, audio, art[0])
 const pollPads = makeGamepads(game.inputs, game, audio.unlock)
-const hud = makeHud(picture, controls, game, place)
+const hud = makeHud(picture, controls, game, place, audio)
 const camera = { x: 0, y: 0, rows: 427, columns: 640, rest: 0, high: 70, shake: 0 }
 let clock = 0, last = null
 
@@ -5236,7 +5470,7 @@ function hear(s, e) {
   air.hear(s, e)
   if (game.phase === 'title') return
   audio.hear(s, e, e.type === 'stack' || e.type === 'perfect' ? Math.max(1, ...s.plates.filter(p => Math.abs(p.x - e.x) < 40 && usable(p)).map(p => p.count)) : 0)
-  hud.hear(e)
+  hud.hear(e, clock)
   if (e.type === 'topple') camera.shake = Math.max(camera.shake, .5)
   if (e.type === 'storm' || e.type === 'sulk' || e.type === 'chomp') camera.shake = 1
   if (e.type === 'step' && e.value) camera.shake = Math.max(camera.shake, .35)
@@ -5256,6 +5490,8 @@ function advance(seconds) {
   day.update(game.s, seconds)
   picture.sky = day
   place.update(game.s, seconds)
+  guests.update(game.s, clock, game.phase === 'over' ? game.age : 0)
+  hud.update(clock)
   weather.update(game.s, seconds, budget.level)
   air.update(game.s, seconds, budget.level)
   audio.update(game.s, seconds, game.phase, day)
@@ -5283,7 +5519,7 @@ function draw(seconds = 0) {
     f.lamp(g.x, g.y - 16, 96, .5 + .5 * day.lamps + .06 * Math.sin(clock * 17 + i), 1, .5, .16)
   })
   cast.gear(s, target)
-  cast.guests(s, clock)
+  guests.deck(s, clock)
   cast.plates(s, false, target)
   cast.bird(s)
   place.roof(clock)
@@ -5291,6 +5527,7 @@ function draw(seconds = 0) {
   cast.foods(s, clock, target)
   cast.cooks(s, room.sync?.nudge)
   cast.gifts(s, clock, target)
+  guests.sand(s, clock)
   place.before()
   weather.things()
   cast.bubbles(s, clock)

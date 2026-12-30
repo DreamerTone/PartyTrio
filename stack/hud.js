@@ -2,16 +2,82 @@
 // hints inside the kitchen that show what the button would do right now.
 const actIcons = { line: 'grab', food: 'grab', take: 'grab', layer: 'grab', pick: 'grab', gift: 'grab', plate: 'lift', stack: 'stack', grill: 'grill', throw: 'throw', down: 'down', feed: 'feed', set: 'set' }
 
-function makeHud(f, controls, game, place) {
-  const hud = { draw, inKitchen, hear, coins: 0, pop: 0, crack: 0, dayAge: 9, heal: 9 }
+function makeHud(f, controls, game, place, audio) {
+  const hud = { draw, inKitchen, hear, update, reset, coins: 0, pop: 1, crack: 0, dayAge: 9, heal: 9 }
   const wide = name => atlas[name][2], high = name => atlas[name][3]
   const bounce = t => t >= 1 ? 1 : 1 - Math.pow(1 - t, 3) * Math.cos(t * 9)
 
-  function hear(e) {
+  function hear(e, time) {
     if (e.type === 'storm' || e.type === 'sulk') hud.crack = 0
-    if (e.type === 'served' || e.type === 'chomp') hud.pop = 0
+    if (e.type === 'served') pay(e, time)
+    if (e.type === 'chomp') hud.pop = 0
     if (e.type === 'heal') hud.heal = 0
     if (e.type === 'open') hud.dayAge = 0
+  }
+
+  // Keep the full award in transit. For a reward over twelve, share its
+  // extra points across the twelve arrivals instead of crediting them early.
+  const flights = [], flight = .81, gap = .045
+  let day, takingOrders, landed = -1
+  function reset() {
+    flights.length = 0
+    day = game.s.day
+    takingOrders = game.s.clock < dayLength(day)
+    hud.coins = game.s.coins
+    landed = -1
+  }
+
+  function pay(e, time) {
+    const n = Math.min(12, e.value)
+    const name = guestNames[game.s.guests[e.id].kind]
+    const y = e.y - atlas[name + '/happy'][5] - 7
+    for (let i = 0; i < n; i++) {
+      const value = Math.floor((i + 1) * e.value / n) - Math.floor(i * e.value / n)
+      flights.push({ x: e.x, y, start: time + i * gap, i, value })
+    }
+    flights.sort((a, b) => a.start - b.start)
+  }
+
+  function update(time) {
+    const { s, phase } = game
+    // Settle at closing time once. Guests still waiting after last orders
+    // can pay for their burgers before the tortoise stops for supper.
+    if (phase !== 'play' || s.winner >= 0 || day !== s.day || s.tortoise.at !== 'walk' ||
+        (takingOrders && s.clock >= dayLength(s.day))) {
+      reset()
+      return
+    }
+    while (flights.length && time - flights[0].start >= flight) {
+      const coin = flights.shift()
+      landed = coin.start + flight
+      audio.play('coin', 580, -33, 1.059 ** coin.i)
+    }
+    // A friend joining mid-day sees the current total straight away.
+    let pending = 0
+    for (const coin of flights) pending += coin.value
+    hud.coins = Math.max(0, s.coins - pending)
+  }
+
+  function coins(time, endX, endY) {
+    for (const coin of flights) {
+      const age = time - coin.start
+      if (age < 0) break
+      const pop = Math.min(1, age / .19), hop = pop * (2 - pop)
+      const fan = Math.sin(coin.i * 2.4)
+      const x = coin.x + f.margin + 23 * fan * hop
+      const y = coin.y + f.rise - (36 + 8 * Math.cos(coin.i * 2.4)) * hop
+      // A brief hang at the top of the hop, then bank towards the HUD.
+      const t = clamp((age - .26) / (flight - .26), 0, 1)
+      // Curve in from below, clear of the digits to the left.
+      const bend = 3 * t * (1 - t) ** 2
+      const frame = Math.floor(age * 17) % 6
+      f.put('ui/coin' + frame, x + (endX - x) * smooth(0, 1, t) - bend * (40 + fan * 7),
+        y + (endY - y) * t * (.74 + .26 * t), false, 1)
+    }
+    const impact = Math.max(0, 1 - (time - landed) / .05)
+    const turning = time - landed < .32 || hud.pop < .5
+    f.put('ui/coin' + (turning ? Math.floor(time * 14) % 6 : 0), endX, endY - 4 * impact - (hud.pop < .2 ? 2 : 0), false, 1)
+    number(hud.coins, endX - 11, endY - 5, true)
   }
 
   function number(n, x, y, right = false) {
@@ -88,12 +154,8 @@ function makeHud(f, controls, game, place) {
       const frame = back ? 1 : !lost ? 0 : now ? hud.crack < .12 ? 1 : hud.crack < .34 ? 2 : 3 : 4
       f.put('ui/heart' + frame, left + 16 + 23 * i + (now ? Math.round(2 * Math.sin(time * 70)) : 0), top + 14 - slide, false, 1)
     }
-    hud.coins += clamp(s.coins - hud.coins, -999, Math.max(1, seconds * 26))
-    if (hud.coins > s.coins) hud.coins = s.coins
-    const turning = hud.coins < s.coins || hud.pop < .5
     const edge = phase === 'over' && game.room.connected && age >= 1.6 ? boardX(mid, right) - 74 : right
-    f.put('ui/coin' + (turning ? Math.floor(time * 14) % 6 : 0), edge - 14, top + 14 - slide - (hud.pop < .2 ? 2 : 0), false, 1)
-    number(Math.floor(hud.coins), edge - 25, top + 9 - slide, true)
+    coins(time, edge - 14, top + 14 - slide)
 
     if (hud.dayAge < 3.2 && phase === 'play') {
       const y = top - 4 - Math.round(62 * (hud.dayAge < .5 ? 1 - bounce(hud.dayAge / .5) : smooth(2.7, 3.2, hud.dayAge)))

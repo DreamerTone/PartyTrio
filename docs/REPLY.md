@@ -1,7 +1,7 @@
-# Job 18 done
+# Job 19 done
 
-- Friends can scan, type the code or open a link, join mid-day and reload into the same scarf.
-- Controllers take free seats on a press. Helpers fill gaps, and the three cooks share one kitchen and ending.
-- Added the loading box, turn sign, Stack Shack icons, link preview and manifest.
+- Coins spin out 45 ms apart and count on arrival with rising notes. Larger awards split across twelve coins.
+- A perfect stack gets a ring of bursts and a second, deeper cheer.
+- Guests wave or run in, jump down, hop or stamp twice and drift away with the sand.
 
-All three WebKit windows showed the same burger with 150 ms delay each way and 5% loss. I used local signaling, a private relay and simulated controllers. Public matchmaking and physical iPads remain untested.
+I used the happy and hop poses for waves and mirrored the side views for turns. The guest art has no front-facing pose.

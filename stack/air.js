@@ -47,7 +47,14 @@ function makeAir(f, place) {
   function behindFood() {
     for (const p of effects) {
       const age = now - p.start, frame = Math.floor(age * 12)
-      if (p.name === 'love') {
+      if (p.name === 'halo') {
+        const radius = 32 + 20 * smooth(0, .38, age)
+        for (let i = 0; i < 8; i++) {
+          const angle = i * Math.PI / 4 + .18 * age
+          const k = Math.floor((age - (i % 2) * .085) * 10)
+          if (k >= 0 && k < 4) f.put('ui/burst' + k, p.x + radius * Math.cos(angle), p.y + place.lift + radius * Math.sin(angle))
+        }
+      } else if (p.name === 'love') {
         const start = Math.max(50 - f.dy, p.y)
         f.put('ui/love', p.x + Math.sin(age * 10) * 3, start - age * 54, false, 0, 0, smooth(.45, .7, age))
       } else {
@@ -84,7 +91,11 @@ function makeAir(f, place) {
       case 'burnt': for (let i = 0; i < 12; i++) steam(x, y, 1); break
       case 'fed': effect('love', 87, 280, 9); crumble(value, 80, 321, 6, 70); break
       case 'gulp': crumble(value, x, y, 4, 60); break
-      case 'served': sparks(x, y - 40, 26, 170, 1, .84, .35, .8); ring(x, y - 30, 40, .35, 1, .9, .5); break
+      case 'served':
+        sparks(x, y - 40, 26, 170, 1, .84, .35, .8)
+        ring(x, y - 30, 40, .35, 1, .9, .5)
+        if (e.straight) effect('halo', x, y - 31, 6)
+        break
       case 'chomp':
         effect('love', 111, y - s.tortoise.need - 43, 9)
         for (let k = 1; k < 9; k++) crumble([1, 4, 7, 8][k % 4], x, y - 18 * k, 4, 150)

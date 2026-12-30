@@ -86,7 +86,10 @@ function makeAudio() {
       case 'burnt': return play('burnt', x, -19)
       case 'order': return play('order', x, -21, vary())
       case 'no': return play('no', x, -21)
-      case 'served': return play('served', x, -16)
+      case 'served':
+        play('served', x, -16)
+        if (e.straight) play('served', x, -21, .76, .19)
+        return
       case 'storm': return play('storm', x, -16, vary())
       case 'clean': return play('catch', x, -31, 1.3)
       case 'down': return play('set', x, -30, 1.5)

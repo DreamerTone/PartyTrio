@@ -4,9 +4,9 @@ const foodNames = [, 'heel', 'crown', 'raw', 'patty', 'burnt', 'cheese', 'lettuc
 const guestNames = manners.map(m => m.name)
 const gearNames = ['', 'stove', 'drum', 'picks', 'net', 'baby0', 'plates', 'ui/heart1']
 
-function makeCast(f, place) {
+function makeCast(f, place, guests) {
   const spins = new Map(), mood = [0, 1, 2].map(() => ({ act: '', until: 0 }))
-  const cast = { hear, stove, line, plates, gear, gifts, foods, cooks, guests, bird, head, bubbles, mood, fright: 0, chew: 0, yuck: false, open: 0, mine: 0 }
+  const cast = { hear, stove, line, plates, gear, gifts, foods, cooks, bird, head, bubbles, mood, fright: 0, chew: 0, yuck: false, open: 0, mine: 0 }
   let now = 0
   cast.frame = time => { now = time }
   const feel = (id, act, seconds) => { if (id >= 0 && id < 3) Object.assign(mood[id], { act, since: now, until: now + seconds }) }
@@ -189,46 +189,6 @@ function makeCast(f, place) {
   }
   const handBob = c => c.grounded && Math.abs(c.vx) > 14 ? -(Math.floor(c.distance / 8.5) % 4 === 1) : 0
 
-  function guests(s, time) {
-    s.guests.forEach((g, i) => {
-      if (g.at === 'gone') return
-      const name = guestNames[g.kind], age = (s.tick - (g.seen ?? s.tick)) / second, lift = place.lift
-      let x = g.x, y = stage.floor + lift, face = 'wait'
-      if (g.at === 'wait') {
-        const come = clamp((g.patience - g.left) / second / .9, 0, 1)
-        if (come < 1) {
-          x += 130 * (1 - come)
-          y += 136 * (1 - come) * (1 - come) - 90 * Math.sin(Math.PI * come)
-          face = 'hop'
-        } else if (g.no > 1.2 * second) face = 'cross'
-        else if (g.left < g.patience * .25) face = 'cross'
-        else if ((time * 1.1 + i * .7) % 3.4 < .14) face = 'blink'
-      } else if (g.at === 'eat') {
-        const left = (g.since - s.tick) / second
-        face = left > 2.1 ? 'open' : left > .9 ? Math.floor(time * 7) % 2 ? 'chew' : 'happy' : left > .5 ? 'happy' : 'hop'
-        if (left < .5) {
-          const t = 1 - left / .5
-          x += 150 * t
-          y += 150 * t * t - 70 * Math.sin(Math.PI * t)
-        }
-      } else {
-        const left = (g.since - s.tick) / second
-        face = 'storm'
-        if (left < .8) {
-          const t = 1 - left / .8
-          x += 170 * t
-          y += 150 * t * t - 60 * Math.sin(Math.PI * t)
-        } else x += Math.sin(time * 60) * .9
-      }
-      if (y < stage.floor + 8) f.shade(x, stage.floor + lift, 20, 3, .8)
-      f.put(name + '/' + face, x, y)
-      if (face === 'cross' || face === 'storm') {
-        const top = y - atlas[name + '/' + face][5]
-        f.put('ui/cross', x + 15, Math.max(y - 53, top - 4) + Math.sin(time * 9))
-      }
-    })
-  }
-
   function bird(s) {
     const b = s.bird, moving = b.x !== cast.birdX
     f.shade(b.x, stage.floor + place.lift, 12, 3, .7)
@@ -265,9 +225,9 @@ function makeCast(f, place) {
   // piece that belongs on top next blinks. So one look at the guest is enough.
   function bubbles(s, time) {
     const plans = plan(s)
-    s.guests.forEach(g => {
+    s.guests.forEach((g, id) => {
       if (g.at !== 'wait') return
-      const t = clamp(((g.patience - g.left) / second - .8) / .25, 0, 1)
+      const t = clamp(((s.tick - g.since) / second - guests.seats[id].land + .08) / .25, 0, 1)
       if (t <= 0) return
       let tall = 0
       for (let i = 0; i < g.size; i++) tall += foodHeight[g.order[i]]

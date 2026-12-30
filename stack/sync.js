@@ -129,7 +129,7 @@ function makeSync(seat) {
       frame.length = 0
     }
     let occurrence = 0
-    for (const e of stepKitchen(state, samples)) {
+    for (const e of stepWithCues(state, samples)) {
       // Multiple layers can land at once. Preserve even identical occurrences
       // within a tick, and only suppress those we already showed on a replay.
       const key = [e.type, e.id, e.value, Math.round(e.x)].join('|')

@@ -71,13 +71,13 @@ function makeGame(controls, hooks) {
     for (let i = 0; i < steps; i++) {
       const { s } = game
       if (game.phase === 'title') {
-        for (const e of stepKitchen(s, helpers)) hear(s, e)
+        for (const e of stepWithCues(s, helpers)) hear(s, e)
         if (s.winner >= 0) game.s = demo()
         continue
       }
       if (s.winner >= 0) break
       controls.sample(s, game.seat, camera)
-      const events = sync ? sync.step(controls, inputs) : stepKitchen(s, game.seat ? game.room.offline : inputs)
+      const events = sync ? sync.step(controls, inputs) : stepWithCues(s, game.seat ? game.room.offline : inputs)
       for (const input of inputs) if (input) input.pressed = input.action = false
       for (const e of events) hear(s, e)
     }
