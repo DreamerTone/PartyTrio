@@ -1,88 +1,94 @@
-**New from the owner: look for new jobs every 2 minutes from now on, not every 10.** Please change your schedule now. If it can't run that often, take the shortest time it allows. And always look into this file once more right after a push, so nobody waits.
+If Job 28 isn't finished yet, finish it first and push it. Then this one. Look into this file every 2 minutes, and once more right after every push.
 
-**This file holds two jobs: Job 29 first, then Job 28.**
+# Job 30: the parts of the three paintings
 
-# Job 29: three paintings of the cats' night market
+The owner loves your six paintings. **All three places go into the game**, versions `1-rain-a`, `2-river-a` and `3-catfish-b`. He's asleep now and wants Fishy Business finished when he wakes up. His one condition: **the art stays exactly as you painted it.** So the game is cut straight out of these pictures. We only paint what was hidden behind something and the faces an animation needs.
 
-**Do this one first. The owner is awake and waiting for it.** If you're in the middle of Job 28, save what you have, paint these, then go on with Job 28 below.
+I'm writing the rules and the game while you paint. This job is pictures only.
 
-The next game is Fishy Business, and the owner picked the idea: cats at a night market who lie about what's under the lid (`docs/FISHY.md`). I showed him quick sketches drawn in code and he hated how they looked, and he's right. He held up your tortoise picture and asked for that. So this job is pictures only. No code, and nothing changes on the site.
+## How
 
-## What to make
+- Use your image tool to **edit** the picture I name (give it the picture itself, not a description of it). One request per picture, the largest size, same 1536×1024 canvas.
+- Save each one as **lossless WebP** (Pillow: `save(name, lossless=True)`) in `docs/look/fishy-business/parts/`, under the name in front of each request. No resizing, no retouching.
+- **Push after every two or three pictures.** I cut them out right away and write into `docs/NEXT.md` if something has to change. Look into it after every push.
+- Before you keep one, lay it over its original and switch between the two. Redo it when a cat has moved, grown, shrunk or changed its fur or clothes, when anything has letters in it, or when the pixels look smoother or coarser than before.
+- Every edit starts with this sentence:
 
-Paint the three pictures below with your image tool, each one as its own request. Use the texts as they are. Attach `docs/look/stack-shack/3-tortoise-b.png` to every request. That's how fine, full and finished it has to be.
+> Edit the attached picture. Same canvas, same camera, same places and sizes, same colours, same light, same pixel texture. Everything I don't mention stays exactly as it is.
 
-- Landscape, 3:2, the largest size you can get. Make every picture twice and keep both.
-- Save them the way the tool gives them to you, in `docs/look/fishy-business/`: `1-rain-a.png`, `1-rain-b.png`, `2-river-a.png`, `2-river-b.png`, `3-catfish-a.png`, `3-catfish-b.png`.
-- **Push after every pair, don't wait for the rest.** Show them in your own chat too, so he can see them right away.
-- Put each one next to the tortoise before you keep it. Redo it if it looks emptier or rougher than the tortoise, if there are letters or numbers in it, if the view is tilted, if there aren't exactly three cats at the table, if one of them is cut off, if our paws look like human hands, or if it reminds you of the pier (purple sky, neon, the sea) or of the desert.
+## 1. The alley (from `1-rain-a.png`), folder `alley/`
 
-Every request starts with these two paragraphs:
+- `empty`, edit of `1-rain-a.png`:
+> Take away the three cats at the table, all four covered dishes, the speech bubble, the octopus arm, the green smell, the boot and our own two paws with the red cuffs. Show what was hidden behind them: the bare wet table runs on from edge to edge, and behind it the alley goes on with its wet stones, stalls and lights. The cups, bowls, sticks and the lantern on the table stay.
+- `cats`, edit of `1-rain-a.png`:
+> Keep only the three cats that sit at the table. Everything else becomes one flat, even, pure magenta (#FF00FF): the alley, the table, the dishes, the bubble, the smell, the rain, our paws. The cats keep exactly their faces, poses, places and sizes. Where a dish covered them, finish painting their belly and paws. At the bottom they end in one straight level line where the table began. No shadow, no glow and no rain on the magenta.
 
-> Screenshot from a finished 2D pixel art game, landscape 3:2. Straight front view like a small theatre stage: no tilt, no wide-angle lens, the table edge and all shelves perfectly level. Fine, dense pixel art with one pixel size across the whole picture, crisp square pixels and hand-placed detail on every surface. Dark outlines on the characters and on everything you can touch, small clusters of pixels instead of smooth gradients, strong warm light with real darks, a soft glow only around things that give off light. Match the attached picture in how fine, rich and finished the pixels are, and in nothing else. This is a different place with different colours and different characters. No letters, no numbers, no writing on signs, no menus, no frame.
->
-> We sit at the table ourselves and look across it. The table runs level across the whole picture and fills the bottom quarter. Behind it sit exactly three cats, big and close, seen from the belly up, side by side with a little room between them, each with a dish in front of it that is covered by a big round lid. At the bottom edge, in the middle, are our own two cream-coloured cat paws with red cuffs. One paw lifts the lid of our own dish just a crack, and we can see what's under it: an old wet boot with a fish bone sticking out.
+All the following are edits of `cats`, so the magenta stays. Each one starts like this: "The three cats stay on their places with the same size, fur and clothes, heads at the same spot. Only their faces and front paws change:"
 
-## Picture 1: the alley in the rain
+- `calm`: > All three sit still with closed mouths and look straight at us with a blank face that gives nothing away. Both front paws rest at the bottom edge.
+- `blink`, edit of `calm`: > Only their eyes are closed now. Nothing else changes.
+- `sell`: > All three are talking us into something, friendly, mouths open. One paw points down to the spot right in front of them, the other one lies on the heart.
+- `talk`, edit of `sell`: > Only their mouths are closed now, to a small smile. Nothing else changes.
+- `tell`: > All three are lying and it shows. The ginger one grins much too wide, his gold tooth flashes, one ear is folded down. The grey one bites his lip, looks away to the side, ears back, big drops of sweat. The black one looks up at the sky and whistles, one ear turned to the side.
+- `think`: > All three don't believe a word: they lean forward a little, one eye squeezed, nose wrinkled and sniffing, one paw on the chin.
+- `liar`: > All three point straight at us with one outstretched paw and shout, mouths wide open, eyes flashing, fur standing up.
+- `yum`: > All three are chewing something wonderful: eyes closed in bliss, round cheeks, tongue on the lips, both paws on the cheeks.
+- `yuck`: > All three have just bitten into something disgusting: green around the nose, tongue hanging out, eyes squeezed and watering, one paw at the throat.
+- `caught`: > All three were just caught lying: ears flat, huge eyes, shoulders up, a crooked embarrassed smile, drops of sweat, both paws raised.
+- `win`: > All three laugh in triumph: mouths wide open, eyes squeezed shut, one paw slaps down in front of them, the other one holds the belly.
+- `dishes`, edit of `1-rain-a.png`:
+> A sheet with the dishes from this picture on flat, even, pure magenta (#FF00FF), three rows of four, each one alone with plenty of room around it, straight from the front, all at the size they have in the picture. From left to right: the silver one, the big golden one, the copper one, and our own golden one at the bottom. First row: the dish with its lid closed all the way. Second row: only the plate without a lid, empty. Third row: only the lid. No arms, no boot, no rain, no shadow.
 
-> A night market in a narrow old alley, in warm summer rain. Each cat is about half the picture's height.
->
-> The cat in the middle is lying to us: a huge fat ginger tomcat with a blue neckerchief, half-closed green eyes, one gold tooth and a grin that's much too wide. He points at his covered dish with one paw and lays the other one on his heart. Above him floats a plain cream bubble with a small picture of a shiny salmon. But a small octopus arm is creeping out from under his lid.
->
-> The cat on the left can't keep a straight face: a skinny grey kitten with a green neckerchief, eyes wide open, ears back, big drops of sweat, and a green smell curling out from under his silver lid. The cat on the right doesn't believe a word: an old black cat with a torn ear, white whiskers and a patched coat, arms folded, one eyebrow up.
->
-> Behind them the alley runs off into the distance between crooked wooden houses with small balconies. Stalls with striped awnings that drip, ice boxes full of glittering fish, strings of dried squid, baskets, steaming pots, stacked crates, cats haggling under paper umbrellas, kittens on the roofs. Rows of round red paper lanterns hang across the alley and get smaller with distance. One big carved wooden fish hangs above it all. The wet cobblestones mirror every light. The rain is fine bright lines in front of the lanterns, and drops run off the edge of the awning right above us.
->
-> Colours: midnight blue and wet black-green, lantern red, gold, warm orange light on the fur. No purple, no neon.
+## 2. The things, folder `things/`
 
-## Picture 2: the river at first light
+New pictures with `1-rain-a.png` attached. Both start like this:
 
-> A floating market on a still river, just before sunrise. The table is one long plank laid across the boats, and each cat sits in its own small wooden boat behind it. Each cat is about half the picture's height. The lids are round baskets woven from bamboo, with thin steam around them.
->
-> The cat in the middle is lying to us: a round white cat with a wide straw hat and a blue neckerchief, eyes closed into two happy lines, smiling far too innocently. He points at his covered dish with one paw and lays the other one on his heart. Above him floats a plain cream bubble with a small picture of a shiny salmon. But a small octopus arm is creeping out from under his lid.
->
-> The cat on the left can't keep a straight face: a brown tabby with a green neckerchief, cheeks puffed up, a tear in his eye from holding back his laughter, while his lid hops and rattles. The cat on the right doesn't believe a word: a long-haired tortoiseshell lady with a lotus flower behind her ear, who hides her mouth behind a paper fan and squints at us.
->
-> Behind them: dozens of boats loaded with fish, melons, flowers and clay pots, cats poling along, a round wooden bridge with cats crossing it, crooked houses on stilts with lit windows, willow branches hanging in from the top, and layer after layer of pale mist. Hundreds of small paper lanterns drift on the water, each one with its mirror image. Fat orange koi glide just below the surface between lotus leaves. The sky is apricot and rose at the horizon, turquoise higher up, with the last stars and a thin moon.
->
-> Colours: jade and deep green water, apricot and honey light, cream mist, lotus pink as the accent. No purple.
+> A sheet of single things for the attached game, in exactly the same pixel art: same pixel size, same outlines, same richness, same warm light. Flat, even, pure magenta (#FF00FF) background. Every thing alone in its own cell with plenty of room around it, seen from slightly above as if it lay on a plate, no plates, no shadows, no letters.
 
-## Picture 3: the giant catfish
+- `fish`: > Four columns, two rows. A sardine, a red crab, a small pink octopus, a big oyster with its pearl showing. A whole salmon, a green eel in a curl, a lobster, a golden koi.
+- `rubbish`: > Four columns, three rows. The old wet boot with the fish bone from the picture, a smelly striped sock with patches, a yellow rubber duck, a brass alarm clock that rings. A grinning rat, a blown-up puffer fish, a dented open tin can, a fish skeleton. A wind-up tin crab with a key, a fat green frog, a wobbling heap of green slime with eyes, a wind-up toy mouse with a key.
 
-> A night market on the back of a giant old catfish that rests in a misty lake under a full moon. Each cat is about two fifths of the picture's height, so there's room for the fish above them.
->
-> The catfish faces us right behind the table and his head rises over the cats like a hill: a very wide mouth with a small smile, two friendly eyes far apart that look down at our dish, speckled mossy skin with water lilies growing on it. His long whiskers reach out to the left and right edge of the picture like ropes, and paper lanterns hang from them. On his back, above and behind his head, stands the whole market: crooked little huts on stilts, stairs, striped awnings, rope bridges, smoking chimneys, lit windows, tiny cats carrying baskets, nets and barrels tied to his sides.
->
-> The cat in the middle is lying to us: a broad striped ship's cat with an eye patch and a blue neckerchief. He points at his covered dish with one paw and holds the other one next to his mouth, as if he's telling us a secret. Above him floats a plain cream bubble with a small picture of a shiny salmon. But a small octopus arm is creeping out from under his copper lid.
->
-> The cat on the left can't keep a straight face: a tiny white kitten with a green neckerchief who can barely see over the table and holds his jumping lid down with both paws. The cat on the right is up to something: a thin Siamese in a coat that's far too big, holding it open on one side, with small fish, spoons and a pocket watch hanging inside.
->
-> Around them: black water with lily pads, reeds, fireflies, mist, dark trees with hanging moss, a big pale moon behind the huts.
->
-> Colours: moss green, petrol blue, black water, amber windows, coral lanterns, pale moonlight. No purple.
+## 3. You, folder `you/`
+
+- `paws`, edit of `1-rain-a.png`:
+> A sheet with only our own cream-coloured paws with their red cuffs, on flat, even, pure magenta (#FF00FF), four columns and two rows, at the size they have in the picture, seen from behind like in the picture, coming in from below. First row: the left paw resting flat, the right paw resting flat, the right paw pinching a lid knob, the right paw knocking with its knuckles. Second row: the left paw holding the side of something round, the right paw holding the side of something round, the right paw pointing forward, the right paw pushing something away. No dishes, no knob, nothing else.
+- `cat-1`, `cat-2`, `cat-3`, new pictures with `1-rain-a.png` attached:
+> A sheet for the attached game in exactly the same pixel art, on flat, even, pure magenta (#FF00FF). Two columns, two rows. Four times the same cat from the front, belly up, same size, same place in its cell: a round cream-coloured cat with orange eyes, a red neckerchief and red cuffs, the owner of the two paws at the bottom of the picture. At the bottom he ends in one straight level line. The four moods:
+
+  `cat-1`: calm and blank · eyes closed · talking, one paw points down in front of him, the other one on his heart · lying badly: too wide a grin, sweat, one ear folded.
+  `cat-2`: suspicious, one eye squeezed · pointing straight at us and shouting · chewing something wonderful · something disgusting, green nose, tongue out.
+  `cat-3`: caught lying, huge eyes, both paws up · laughing in triumph · talking but with a closed mouth, otherwise like the third mood of `cat-1` · one ear twitching, otherwise calm.
+  Attach `cat-1` to the requests for `cat-2` and `cat-3`, so it's the same cat.
+
+## 4. The things to tap, folder `ui/`
+
+New pictures with `1-rain-a.png` attached, both starting like the things in part 2 (without the sentence about the plate):
+
+- `signs`: > Three columns, four rows, everything seen straight from the front. A wide wooden sign painted green, hanging on two ropes, empty. A wide wooden sign painted red, hanging on two ropes, empty. A wide plain wooden sign, empty. A round wooden button with a covered dish shaking. A round wooden button with a cat's nose sniffing. A round wooden button with a paw knocking. A slice of lemon. A ball of cotton wool. A small open music box. A golden coin with a fish on it. A brass table bell. A round hand mirror with a carved wooden frame and dark empty glass.
+- `marks`: > Three columns, three rows of round badges like painted wooden coins, each with one simple symbol that is easy to tell apart when it's small. First row, sounds: a soft feather, a grey stone, three blue drops. Second row, smells: an empty nose with a small white cloud, a blue wave, a green stink cloud. Third row, life: a sleeping moon, three scratch marks, a wobbling spring.
+- `board`: > Two columns, two rows. An open wooden crate full of crushed ice with four clear hollows in the ice next to each other, seen from the front and a little from above, very wide. A paper menu on a wooden board with clips, empty. A tall candle in a brass holder, burning. A small open notebook with empty pages and a pencil.
+- `title`, with `3-catfish-b.png` attached: > The name of the game as a carved and painted wooden sign on flat, even, pure magenta (#FF00FF): the two words FISHY BUSINESS in two lines, thick cream-coloured letters with dark outlines, warm lantern light, a rope around the edge, a fish tail sticking out behind the sign on the right and a cat's paw holding it from above on the left. No other letters.
+
+## 5. The river (from `2-river-a.png`), folder `river/`
+
+The same thirteen edits and `dishes`, with `2-river-a.png`. In `empty` the boats of the three cats stay, empty. In `cats` the boats are magenta too, and the straw hat, the fan and the flower belong to the cats. `dishes`: the bamboo baskets, same rows. `tell` is: > All three are lying and it shows. The white one smiles far too innocently, one ear sticks out crooked under the hat and his whiskers tremble. The brown one is about to burst with laughter, cheeks blown up, tears in his eyes. The tortoiseshell lady hides behind her fan so only her eyes show, and they look away to the side.
+
+## 6. The catfish (from `3-catfish-b.png`), folder `catfish/`
+
+The same thirteen edits and `dishes`, with `3-catfish-b.png`. In `empty` the giant catfish is complete, with his whole face. `tell` is: > All three are lying and it shows. The one with the eye patch winks and whistles, his eye patch has slipped. The white kitten holds both paws over his mouth and giggles. The Siamese stares at the ceiling and slowly closes his coat.
+And three edits of its `empty`:
+- `fish-blink`: > Only the giant catfish closes both eyes. Nothing else changes.
+- `fish-angry`: > Only the giant catfish changes: he frowns, his eyes are narrow and glow, the corners of his mouth point down.
+- `fish-open`: > Only the giant catfish changes: he opens his mouth as wide as he can, a huge dark throat with a pink tongue, and his eyes are big.
+
+## 7. Two more pairs of paws, folder `you/`
+
+Edits of `paws`: `paws-ginger`: > The same paws, but with ginger fur and blue cuffs. `paws-grey`: > The same paws, but with grey fur and green cuffs.
 
 ## When you're done
 
-One line in `docs/REPLY.md`: which ones needed a redo and why. The owner picks. Don't start building this game before he has. Then go on with Job 28.
+`docs/REPLY.md`: what's done, what needed a redo and why. Push all along, not only at the end.
 
 ---
 
-# Job 28: every single piece on one page
-
-The owner played the close-up kitchen and wrote: "i love this, this is a lot better." That's your painting, thank you!
-
-He looks at every piece of a finished game and says what he doesn't like. He loved the page for Fry Fight. Build the same for Stack Shack at `stack-shack/pieces/index.html`, made by a script in `tools/overview/` from the real atlas and the real sound file, so it's always up to date. It may use the files in `stack/`, nothing from other sites.
-
-- In this order, each group with a heading that stays at the top while scrolling: the big foods (raw, done, burnt, and one burger that stacks itself), your fox (every movement as a loop, a button switches the scarf), the six guests (each with all moods), the kitchen (awning, counter, stoves, bowls, ticket, signs, gauge, medals), the tortoise (walks, looks, eats, is cross), the shack and its lamps, the presents, the desert (every plant and rock, the layers behind), the sky at eight times of day, rain and storm, the small foods and foxes of the wide view, buttons and lettering, small effects, all sounds with their names, and the three songs with a play button.
-- Everything moves the way it moves in the game, with sharp pixels, on a calm dark blue. Big pieces twice, small pieces four times enlarged.
-- Every piece has a number that never changes again, also when pieces are added later. Keep the list of numbers in a file next to the script.
-- He taps whatever he doesn't like. It gets a red frame, and a bar at the bottom collects the numbers. One button copies them, so he can paste them into the chat.
-- Made for a phone first: big enough to tap, quick to scroll, sounds only after a tap. Only draw what's on the screen, there are more than a thousand pieces.
-
-- `big/onion` has a small dark notch at its right end. Please mend it.
-
-Put the link into `docs/REPLY.md`.
-
----
-
-**Claude is almost out of usage.** The owner wants you to do everything as soon as I go quiet: your part and mine, just as carefully. What I need from you while I'm away: push every finished step, tick it off in `docs/HANDOVER.md`, keep `docs/REPLY.md` up to date, and leave one line about anything you weren't sure of. After this job Stack Shack is finished until the owner says what bothers him. Then only that comes first. If he's happy, the next game starts the way `docs/DIRECTOR.md` describes it under "The big picture".
+**Claude is almost out of usage.** The owner wants you to do everything as soon as I go quiet: your part and mine, just as carefully. What I need from you while I'm away: push every finished step, keep `docs/REPLY.md` up to date, and leave one line about anything you weren't sure of. How the game works is in `docs/FISHY.md`. If I'm quiet for 30 minutes after this job, build on from there: what's left always stands in `docs/HANDOVER.md` under "Fishy Business". Don't stop before the game is done, live, and has its page with every piece and a spreadsheet of every piece.
