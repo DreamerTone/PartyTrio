@@ -20,13 +20,13 @@ const scenes = {
     before: [1, .98, 1.02], behind: [1, 1, 1], dark: [.24, .2, .32], night: [.34, .32, .46], rain: 0,
     lamps: [[1020, 147, 420, .5], [1335, 872, 300, .7, 1]], poles: [[1020, 268, 54, 300, .5, 1, .5, .36]],
     arch: [[985, 212], [1040, 186], [1080, 170], [1120, 156], [1160, 147], [1200, 141], [1240, 139], [1280, 141], [1320, 148], [1360, 162], [1420, 188]],
-    near: /willow/, smoke: [], ground: [30, 1500, 420, 742], glints: [1, .74, .68], mist: [.96, .78, .84], bank: 252, soft: 2.2, dim: .27, fog: .1, haze: [.42, .26, .36]
+    near: /willow/, smoke: [], ground: [30, 1500, 420, 742], halo: [1, .56, .3], glints: [1, .74, .68], mist: [.96, .78, .84], bank: 252, soft: 2.2, dim: .27, fog: .1, haze: [.42, .26, .36]
   },
   catfish: {
     before: [.96, 1, 1.02], behind: [1, 1, 1], dark: [.18, .24, .32], night: [.28, .36, .46], rain: 0,
     lamps: [[840, 82, 420, .45], [1455, 850, 300, .7, 1], [160, 960, 200, .5, 1]], poles: [[840, 480, 70, 270, .3, .95, .9, .6]],
     arch: [[758, 116], [800, 130], [840, 136], [880, 138], [920, 134], [960, 124], [990, 112]],
-    near: /willow|reed/, smoke: [[482, 498, 50, .5, .5, .56, .68], [978, 992, 30, .5, .5, .56, .68]], ground: [30, 1500, 500, 756], glints: [.6, .8, .78], mist: [.5, .6, .74], bank: 466, shore: [250, 1290, 484], soft: 2.2, dim: .4, fog: .16, haze: [.06, .1, .17]
+    near: /willow|reed/, smoke: [[482, 498, 50, .5, .5, .56, .68], [978, 992, 30, .5, .5, .56, .68]], ground: [30, 1500, 500, 756], halo: [.62, .6, .46], glints: [.6, .8, .78], mist: [.5, .6, .74], bank: 466, shore: [250, 1290, 484], soft: 2.2, dim: .4, fog: .16, haze: [.06, .1, .17]
   }
 }
 
@@ -249,7 +249,9 @@ function makeWorld(pen, paint, game, table) {
         for (const x of [-768, 2304]) if (x < 0 ? L < 0 : R > 1536) pen.put(still, x, 512, { flip: true, tint: [.7, .7, .78] })
       }
       if (scene.arch) {
-        const shine = 1 - .55 * world.out
+        const shine = 1 - .55 * world.out, sky = art(here('over/sky'))
+        // Sun and moon have a halo that breathes.
+        if (sky) pen.put('soft/spot', sky.ox + sky.w / 2, sky.oy + sky.h / 2, { scale: (sky.w + 150) / 60 * (1 + .04 * Math.sin(clock * .5)), tint: scene.halo, alpha: .5 * shine, add: true })
         spot(here('over/sky'), { lamp: true, tint: [shine, shine, shine] })
         behindWater()
       }
