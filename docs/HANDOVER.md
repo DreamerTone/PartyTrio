@@ -13,7 +13,7 @@ From then on the lines in `AGENTS.md` about stopping after a job, leaving `main`
 1. Pictures: `python3 tools/art/pack.py` (needs numpy, scipy, pillow). It takes every `docs/look/stack-shack/*/painted-*.png`, puts it back on true pixels, cuts it up, works out which way each pixel faces for the lights and writes `stack/art/atlas.png`, `relief.png` and `atlas.json`. Where a painting is missing, its guide stands in. `python3 tools/art/show.py out.png fox0/ head/` shows any pieces with their names.
 2. Page: `node stack/build.mjs` builds `stack-shack/index.html`. Never edit that file by hand.
 3. Rules: `node tools/test/replay.mjs` must say the replays are identical. `node tools/test/people.mjs 12` plays whole games with simulated people. Aim: nobody touching anything (`afk`) is out on day 2 or 3, a beginner (`novice`) reaches day 3, a decent player day 4 or 5, and nobody ever gets stuck (`stuck.mjs` prints nothing).
-4. Look: `node tools/test/look.mjs out/` takes pictures of the title, the game and four times of day. Open them. Put them next to `docs/look/stack-shack/3-tortoise-b.png` and `first-look.png`. If anything is worse than those, fix it before you push. The error list at the end must be empty.
+4. Hands: `node tools/test/hands.mjs` plays with real touches, clicks and keys, every line must start with ok. Look: `node tools/test/look.mjs out/` takes pictures of the title, the game and four times of day. Open them. Put them next to `docs/look/stack-shack/3-tortoise-b.png` and `first-look.png`. If anything is worse than those, fix it before you push. The error list at the end must be empty.
 5. Commit and push to `stack-shack` in small steps with plain messages.
 
 ## How paintings come out right
