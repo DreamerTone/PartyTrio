@@ -1,18 +1,117 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<title>Stack Shack</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<style>
-html, body { margin: 0; height: 100%; overflow: hidden; background: #140d10; overscroll-behavior: none; touch-action: none; user-select: none; -webkit-user-select: none }
-body { box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
-canvas { position: absolute; image-rendering: pixelated }
-</style>
+  <meta charset="utf-8">
+  <title>Stack Shack</title>
+  <meta name="description" content="Three foxes, one kitchen. Stack burgers with friends on the back of a giant tortoise.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Party Trio">
+  <meta property="og:title" content="Stack Shack">
+  <meta property="og:description" content="Three foxes, one kitchen. Stack burgers with friends on the back of a giant tortoise.">
+  <meta property="og:url" content="https://dreamertone.github.io/PartyTrio/stack-shack/">
+  <meta property="og:image" content="https://dreamertone.github.io/PartyTrio/stack/art/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#140d10">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="../stack/art/icon-180.png">
+  <link rel="icon" href="../stack/art/icon-180.png">
+  <link rel="manifest" href="../stack/manifest.webmanifest">
+  <style>
+    @font-face {
+      font-family: 'Press Start 2P';
+      src: url('../game/vendor/press-start-2p.woff2') format('woff2');
+    }
+    #invite {
+      position: absolute;
+      box-sizing: border-box;
+      appearance: none;
+      border-radius: 0;
+      border: solid #ffbd69;
+      background: #2b1626;
+      text-align: center;
+      color: #fff1c8;
+      font-family: 'Press Start 2P';
+      font-size: 16px;
+      width: 240px;
+      height: 48px;
+      border-width: 2px;
+      transform-origin: top left;
+      padding: 0;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    #invite::placeholder { opacity: 1; color: #fff1c8 }
+    #invite:focus { border-color: #61ffff; outline: none }
+    html, body, canvas {
+      position: fixed;
+      inset: 0;
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      touch-action: none;
+      overscroll-behavior: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      background: #140d10;
+    }
+    body {
+      box-sizing: border-box;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    #turn {
+      position: fixed;
+      pointer-events: none;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      visibility: hidden;
+      transition: visibility .46s, background .3s;
+    }
+    #turn::before {
+      content: "";
+      width: calc(132 * var(--pixel));
+      height: calc(92 * var(--pixel));
+      image-rendering: pixelated;
+      background: url('../game/art/ui/sign-turn.png') 0 0 / 200% 100%;
+      animation: turn 1.2s steps(1) infinite;
+      transform: translateY(-80vh);
+      transition: transform .46s cubic-bezier(.6, -.12, .8, .8);
+    }
+    @keyframes turn { 50% { background-position-x: 100% } }
+    .upright #turn { visibility: visible; background: #140d1099 }
+    .upright #turn::before { transform: none; transition: none }
+    .upright #invite { display: none }
+    canvas { position: absolute; inset: auto; image-rendering: pixelated }
+    #loading {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      margin: auto;
+      width: 144px;
+      height: 192px;
+      image-rendering: pixelated;
+      background: url(data:image/png;base64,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) 0 0 / 900% 100%;
+      transition: transform .35s cubic-bezier(.5, -.4, .9, .5);
+    }
+    #loading.done { transform: translateY(80vh) }
+  </style>
 </head>
 <body>
-<canvas></canvas>
-<script type="module">
+  <canvas></canvas>
+  <div id="loading" role="img" aria-label="Loading"></div>
+  <div id="turn" role="img" aria-label="Turn your device sideways"></div>
+  <input hidden id="invite" type="text" placeholder="ENTER CODE" aria-label="Enter a friend's six-character code"
+    autocomplete="off" autocapitalize="characters" spellcheck="false" autocorrect="off" enterkeyhint="go">
+  <script type="module">
 const artFolder = "../stack/art/"
 
 const atlas = {
@@ -24,203 +123,203 @@ const atlas = {
   "armadillo/open": [783, 805, 68, 52, 33, 50],
   "armadillo/storm": [130, 860, 69, 50, 34, 48],
   "armadillo/wait": [1943, 748, 65, 53, 30, 51],
-  "baby0": [1559, 1122, 64, 25, 36, 22],
-  "baby1": [1918, 1088, 63, 27, 36, 24],
-  "baby2": [370, 1122, 64, 26, 36, 23],
-  "baby3": [303, 1122, 65, 26, 38, 23],
+  "baby0": [1621, 1122, 64, 25, 36, 22],
+  "baby1": [1976, 1088, 63, 27, 36, 24],
+  "baby2": [432, 1122, 64, 26, 36, 23],
+  "baby3": [365, 1122, 65, 26, 38, 23],
   "balloon": [1997, 488, 43, 64, 22, 63],
   "bend": [1419, 252, 110, 96, 0, 0],
   "bird/gulp": [295, 1049, 43, 36, 26, 34],
   "bird/look": [1362, 1008, 44, 37, 23, 35],
-  "bird/peck": [179, 1178, 49, 21, 26, 18],
+  "bird/peck": [247, 1178, 49, 21, 26, 18],
   "bird/run0": [240, 1088, 48, 31, 24, 29],
   "bird/run1": [625, 1088, 49, 30, 25, 28],
   "bird/run2": [189, 1088, 49, 31, 22, 30],
   "bird/run3": [290, 1088, 48, 31, 23, 30],
   "bird/stand": [1033, 1049, 45, 34, 23, 32],
-  "bit/bun0": [1661, 1236, 9, 8, 4, 3],
-  "bit/bun1": [278, 1248, 7, 7, 3, 3],
-  "bit/bun2": [2038, 1236, 8, 7, 4, 3],
-  "bit/bun3": [344, 1248, 7, 6, 3, 2],
-  "bit/bun4": [353, 1248, 7, 6, 3, 2],
-  "bit/bun5": [362, 1248, 7, 6, 3, 2],
-  "bit/bun6": [371, 1248, 7, 6, 3, 3],
-  "bit/bun7": [1694, 1236, 8, 8, 4, 4],
-  "bit/bun8": [287, 1248, 7, 7, 3, 3],
-  "bit/green0": [248, 1248, 8, 7, 4, 3],
-  "bit/green1": [226, 1248, 9, 7, 4, 3],
-  "bit/green2": [380, 1248, 7, 6, 3, 2],
-  "bit/green3": [389, 1248, 7, 6, 3, 2],
-  "bit/green4": [314, 1248, 8, 6, 4, 2],
-  "bit/green5": [398, 1248, 7, 6, 3, 3],
-  "bit/green6": [258, 1248, 8, 7, 4, 3],
-  "bit/green7": [820, 1248, 7, 4, 3, 1],
-  "bit/green8": [407, 1248, 7, 6, 3, 2],
-  "bit/meat0": [1704, 1236, 8, 8, 4, 4],
-  "bit/meat1": [268, 1248, 8, 7, 4, 3],
-  "bit/meat2": [500, 1248, 6, 6, 2, 2],
-  "bit/meat3": [425, 1248, 7, 6, 3, 2],
-  "bit/meat4": [434, 1248, 7, 6, 3, 2],
-  "bit/meat5": [237, 1248, 9, 7, 4, 3],
-  "bit/meat6": [443, 1248, 7, 6, 3, 2],
-  "bit/meat7": [730, 1248, 6, 5, 3, 2],
-  "bit/meat8": [334, 1248, 8, 6, 3, 3],
-  "bit/red0": [1672, 1236, 9, 8, 4, 4],
-  "bit/red1": [1683, 1236, 9, 8, 4, 3],
-  "bit/red2": [296, 1248, 7, 7, 3, 3],
-  "bit/red3": [484, 1248, 6, 6, 3, 2],
-  "bit/red4": [722, 1248, 6, 5, 2, 2],
-  "bit/red5": [492, 1248, 6, 6, 2, 2],
-  "bit/red6": [305, 1248, 7, 7, 3, 4],
-  "bit/red7": [416, 1248, 7, 6, 3, 2],
-  "bit/red8": [324, 1248, 8, 6, 3, 3],
+  "bit/bun0": [1723, 1236, 9, 8, 4, 3],
+  "bit/bun1": [340, 1248, 7, 7, 3, 3],
+  "bit/bun2": [300, 1248, 8, 7, 4, 3],
+  "bit/bun3": [406, 1248, 7, 6, 3, 2],
+  "bit/bun4": [415, 1248, 7, 6, 3, 2],
+  "bit/bun5": [424, 1248, 7, 6, 3, 2],
+  "bit/bun6": [433, 1248, 7, 6, 3, 3],
+  "bit/bun7": [1756, 1236, 8, 8, 4, 4],
+  "bit/bun8": [349, 1248, 7, 7, 3, 3],
+  "bit/green0": [310, 1248, 8, 7, 4, 3],
+  "bit/green1": [278, 1248, 9, 7, 4, 3],
+  "bit/green2": [442, 1248, 7, 6, 3, 2],
+  "bit/green3": [451, 1248, 7, 6, 3, 2],
+  "bit/green4": [376, 1248, 8, 6, 4, 2],
+  "bit/green5": [460, 1248, 7, 6, 3, 3],
+  "bit/green6": [320, 1248, 8, 7, 4, 3],
+  "bit/green7": [882, 1248, 7, 4, 3, 1],
+  "bit/green8": [469, 1248, 7, 6, 3, 2],
+  "bit/meat0": [1766, 1236, 8, 8, 4, 4],
+  "bit/meat1": [330, 1248, 8, 7, 4, 3],
+  "bit/meat2": [562, 1248, 6, 6, 2, 2],
+  "bit/meat3": [487, 1248, 7, 6, 3, 2],
+  "bit/meat4": [496, 1248, 7, 6, 3, 2],
+  "bit/meat5": [289, 1248, 9, 7, 4, 3],
+  "bit/meat6": [505, 1248, 7, 6, 3, 2],
+  "bit/meat7": [792, 1248, 6, 5, 3, 2],
+  "bit/meat8": [396, 1248, 8, 6, 3, 3],
+  "bit/red0": [1734, 1236, 9, 8, 4, 4],
+  "bit/red1": [1745, 1236, 9, 8, 4, 3],
+  "bit/red2": [358, 1248, 7, 7, 3, 3],
+  "bit/red3": [546, 1248, 6, 6, 3, 2],
+  "bit/red4": [784, 1248, 6, 5, 2, 2],
+  "bit/red5": [554, 1248, 6, 6, 2, 2],
+  "bit/red6": [367, 1248, 7, 7, 3, 4],
+  "bit/red7": [478, 1248, 7, 6, 3, 2],
+  "bit/red8": [386, 1248, 8, 6, 3, 3],
   "body": [1472, 0, 485, 119, -97, -275],
-  "bubble/foot": [251, 1202, 54, 16, 27, 0],
-  "bubble/green": [829, 1248, 42, 3, 21, 0],
-  "bubble/red": [917, 1248, 42, 3, 21, 0],
-  "bubble/side": [961, 1248, 54, 1, 27, 0],
-  "bubble/top": [1138, 1236, 54, 9, 27, 9],
-  "bubble/track": [555, 1248, 44, 5, 22, 0],
-  "bubble/yellow": [873, 1248, 42, 3, 21, 0],
+  "bubble/foot": [307, 1202, 54, 16, 27, 0],
+  "bubble/green": [891, 1248, 42, 3, 21, 0],
+  "bubble/red": [979, 1248, 42, 3, 21, 0],
+  "bubble/side": [1023, 1248, 54, 1, 27, 0],
+  "bubble/top": [1200, 1236, 54, 9, 27, 9],
+  "bubble/track": [617, 1248, 44, 5, 22, 0],
+  "bubble/yellow": [935, 1248, 42, 3, 21, 0],
   "cloth": [114, 488, 186, 66, -243, -35],
   "cloud/0": [608, 805, 173, 52, 86, 52],
   "cloud/1": [1071, 860, 165, 48, 82, 48],
-  "cloud/10": [163, 1202, 86, 16, 43, 16],
-  "cloud/11": [1080, 1202, 71, 15, 35, 15],
+  "cloud/10": [219, 1202, 86, 16, 43, 16],
+  "cloud/11": [1125, 1202, 71, 15, 35, 15],
   "cloud/12": [0, 1221, 73, 13, 36, 13],
   "cloud/2": [286, 1008, 143, 38, 71, 38],
   "cloud/3": [36, 1088, 151, 31, 75, 31],
   "cloud/4": [1476, 1049, 132, 33, 66, 33],
   "cloud/5": [456, 1088, 114, 30, 57, 30],
-  "cloud/6": [1426, 1122, 131, 25, 65, 25],
-  "cloud/7": [1614, 1151, 92, 22, 46, 22],
-  "cloud/8": [956, 1178, 108, 19, 54, 19],
-  "cloud/9": [1066, 1178, 92, 19, 46, 19],
-  "drop/cheese0": [460, 1248, 6, 6, 2, 3],
-  "drop/egg0": [468, 1248, 6, 6, 3, 3],
+  "cloud/6": [1488, 1122, 131, 25, 65, 25],
+  "cloud/7": [1677, 1151, 92, 22, 46, 22],
+  "cloud/8": [1024, 1178, 108, 19, 54, 19],
+  "cloud/9": [1134, 1178, 92, 19, 46, 19],
+  "drop/cheese0": [522, 1248, 6, 6, 2, 3],
+  "drop/egg0": [530, 1248, 6, 6, 3, 3],
   "drop/egg1": [2041, 408, 4, 5, 2, 2],
-  "drop/lettuce0": [476, 1248, 6, 6, 2, 3],
+  "drop/lettuce0": [538, 1248, 6, 6, 2, 3],
   "drop/lettuce1": [2042, 488, 4, 5, 2, 2],
-  "drop/tomato0": [452, 1248, 6, 6, 4, 3],
-  "drum": [1213, 1178, 49, 19, 25, 16],
-  "drumDown": [1586, 1202, 49, 14, 24, 11],
+  "drop/tomato0": [514, 1248, 6, 6, 4, 3],
+  "drum": [1281, 1178, 49, 19, 25, 16],
+  "drumDown": [1631, 1202, 49, 14, 24, 11],
   "face/chew": [1191, 252, 92, 111, 24, 111],
   "face/cross": [1096, 252, 93, 111, 24, 111],
   "face/hungry": [998, 252, 96, 111, 24, 111],
   "face/wide": [1382, 0, 88, 121, 24, 121],
-  "food/avocado": [1509, 1236, 50, 8, 25, 7],
-  "food/avocado~1": [810, 1151, 46, 24, 23, 11],
+  "food/avocado": [1571, 1236, 50, 8, 25, 7],
+  "food/avocado~1": [873, 1151, 46, 24, 23, 11],
   "food/avocado~10": [1618, 1008, 38, 37, 19, 19],
   "food/avocado~11": [926, 913, 24, 46, 12, 24],
   "food/avocado~12": [1051, 860, 9, 49, 4, 25],
   "food/avocado~13": [952, 913, 24, 46, 11, 23],
   "food/avocado~14": [1290, 1008, 37, 38, 18, 19],
-  "food/avocado~15": [954, 1151, 46, 24, 22, 12],
+  "food/avocado~15": [1017, 1151, 46, 24, 22, 12],
   "food/avocado~2": [1578, 1008, 38, 37, 19, 18],
   "food/avocado~3": [874, 913, 24, 46, 12, 22],
   "food/avocado~4": [1040, 860, 9, 49, 5, 24],
   "food/avocado~5": [900, 913, 24, 46, 13, 23],
   "food/avocado~6": [1251, 1008, 37, 38, 19, 19],
-  "food/avocado~7": [858, 1151, 46, 24, 24, 12],
-  "food/avocado~8": [1298, 1236, 49, 9, 25, 5],
-  "food/avocado~9": [906, 1151, 46, 24, 23, 13],
-  "food/bacon": [1035, 1221, 52, 12, 26, 9],
+  "food/avocado~7": [921, 1151, 46, 24, 24, 12],
+  "food/avocado~8": [1360, 1236, 49, 9, 25, 5],
+  "food/avocado~9": [969, 1151, 46, 24, 23, 13],
+  "food/bacon": [1081, 1221, 52, 12, 26, 9],
   "food/bacon~1": [1310, 1088, 48, 29, 24, 14],
   "food/bacon~10": [1031, 962, 38, 43, 19, 22],
   "food/bacon~11": [1876, 805, 26, 51, 13, 26],
   "food/bacon~12": [2024, 748, 12, 53, 6, 27],
   "food/bacon~13": [1498, 860, 29, 48, 14, 24],
   "food/bacon~14": [566, 1008, 43, 38, 21, 19],
-  "food/bacon~15": [489, 1122, 51, 26, 25, 13],
+  "food/bacon~15": [551, 1122, 51, 26, 25, 13],
   "food/bacon~2": [991, 962, 38, 43, 19, 21],
   "food/bacon~3": [1848, 805, 26, 51, 13, 25],
   "food/bacon~4": [2010, 748, 12, 53, 6, 26],
   "food/bacon~5": [1467, 860, 29, 48, 15, 24],
   "food/bacon~6": [521, 1008, 43, 38, 22, 19],
-  "food/bacon~7": [436, 1122, 51, 26, 26, 13],
-  "food/bacon~8": [925, 1221, 53, 12, 27, 6],
+  "food/bacon~7": [498, 1122, 51, 26, 26, 13],
+  "food/bacon~8": [971, 1221, 53, 12, 27, 6],
   "food/bacon~9": [1360, 1088, 48, 29, 24, 15],
-  "food/burnt": [371, 1221, 48, 13, 24, 12],
-  "food/burntbacon": [1089, 1221, 52, 12, 26, 9],
+  "food/burnt": [428, 1221, 48, 13, 24, 12],
+  "food/burntbacon": [1135, 1221, 52, 12, 26, 9],
   "food/burntbacon~1": [1410, 1088, 48, 29, 25, 15],
   "food/burntbacon~10": [1110, 962, 37, 43, 18, 21],
   "food/burntbacon~11": [1931, 805, 25, 51, 12, 25],
   "food/burntbacon~12": [568, 805, 12, 53, 6, 26],
   "food/burntbacon~13": [1560, 860, 29, 48, 15, 23],
   "food/burntbacon~14": [1453, 1008, 43, 37, 22, 18],
-  "food/burntbacon~15": [1678, 1122, 51, 25, 26, 12],
+  "food/burntbacon~15": [1740, 1122, 51, 25, 26, 12],
   "food/burntbacon~2": [1071, 962, 37, 43, 19, 22],
   "food/burntbacon~3": [1904, 805, 25, 51, 13, 26],
   "food/burntbacon~4": [554, 805, 12, 53, 6, 27],
   "food/burntbacon~5": [1529, 860, 29, 48, 14, 25],
   "food/burntbacon~6": [1408, 1008, 43, 37, 21, 19],
-  "food/burntbacon~7": [1625, 1122, 51, 25, 25, 13],
-  "food/burntbacon~8": [980, 1221, 53, 12, 26, 6],
+  "food/burntbacon~7": [1687, 1122, 51, 25, 25, 13],
+  "food/burntbacon~8": [1026, 1221, 53, 12, 26, 6],
   "food/burntbacon~9": [1460, 1088, 48, 29, 23, 14],
-  "food/burntegg": [415, 1202, 52, 16, 26, 12],
-  "food/burntegg~1": [418, 1151, 48, 24, 25, 9],
+  "food/burntegg": [471, 1202, 52, 16, 26, 12],
+  "food/burntegg~1": [481, 1151, 48, 24, 25, 9],
   "food/burntegg~10": [1093, 1008, 38, 38, 17, 21],
   "food/burntegg~11": [1749, 860, 24, 48, 9, 25],
   "food/burntegg~12": [1481, 805, 16, 52, 8, 26],
   "food/burntegg~13": [1775, 860, 24, 48, 9, 23],
   "food/burntegg~14": [1133, 1008, 38, 38, 17, 17],
-  "food/burntegg~15": [568, 1151, 48, 24, 23, 9],
+  "food/burntegg~15": [631, 1151, 48, 24, 23, 9],
   "food/burntegg~2": [1013, 1008, 38, 38, 21, 17],
   "food/burntegg~3": [1697, 860, 24, 48, 15, 23],
   "food/burntegg~4": [1463, 805, 16, 52, 8, 26],
   "food/burntegg~5": [1723, 860, 24, 48, 15, 25],
   "food/burntegg~6": [1053, 1008, 38, 38, 21, 21],
-  "food/burntegg~7": [468, 1151, 48, 24, 25, 15],
-  "food/burntegg~8": [469, 1202, 52, 16, 26, 8],
-  "food/burntegg~9": [518, 1151, 48, 24, 23, 15],
-  "food/burnt~1": [1212, 1122, 45, 26, 23, 12],
+  "food/burntegg~7": [531, 1151, 48, 24, 25, 15],
+  "food/burntegg~8": [525, 1202, 52, 16, 26, 8],
+  "food/burntegg~9": [581, 1151, 48, 24, 23, 15],
+  "food/burnt~1": [1274, 1122, 45, 26, 23, 12],
   "food/burnt~10": [0, 1049, 37, 37, 18, 19],
   "food/burnt~11": [1591, 913, 26, 45, 12, 23],
   "food/burnt~12": [1846, 860, 13, 48, 6, 24],
   "food/burnt~13": [1619, 913, 26, 45, 12, 22],
   "food/burnt~14": [39, 1049, 37, 37, 18, 18],
-  "food/burnt~15": [1353, 1122, 45, 26, 22, 12],
+  "food/burnt~15": [1415, 1122, 45, 26, 22, 12],
   "food/burnt~2": [1970, 1008, 37, 37, 19, 18],
   "food/burnt~3": [1535, 913, 26, 45, 14, 22],
   "food/burnt~4": [1831, 860, 13, 48, 7, 24],
   "food/burnt~5": [1563, 913, 26, 45, 14, 23],
   "food/burnt~6": [2009, 1008, 37, 37, 19, 19],
-  "food/burnt~7": [1259, 1122, 45, 26, 23, 14],
-  "food/burnt~8": [421, 1221, 48, 13, 24, 7],
-  "food/burnt~9": [1306, 1122, 45, 26, 22, 14],
-  "food/cheese": [1463, 1202, 60, 14, 30, 6],
+  "food/burnt~7": [1321, 1122, 45, 26, 23, 14],
+  "food/burnt~8": [478, 1221, 48, 13, 24, 7],
+  "food/burnt~9": [1368, 1122, 45, 26, 22, 14],
+  "food/cheese": [1508, 1202, 60, 14, 30, 6],
   "food/cheese~1": [780, 1088, 55, 29, 26, 16],
   "food/cheese~10": [1392, 962, 43, 42, 24, 18],
   "food/cheese~11": [1859, 687, 28, 56, 16, 26],
   "food/cheese~12": [2025, 0, 14, 59, 7, 29],
   "food/cheese~13": [918, 748, 29, 55, 16, 29],
   "food/cheese~14": [867, 962, 42, 43, 24, 24],
-  "food/cheese~15": [1684, 1088, 56, 28, 30, 16],
+  "food/cheese~15": [1742, 1088, 56, 28, 30, 16],
   "food/cheese~2": [1347, 962, 43, 42, 19, 24],
   "food/cheese~3": [2013, 557, 28, 56, 12, 30],
   "food/cheese~4": [2009, 0, 14, 59, 7, 30],
   "food/cheese~5": [2015, 687, 29, 55, 13, 26],
   "food/cheese~6": [823, 962, 42, 43, 18, 19],
-  "food/cheese~7": [1626, 1088, 56, 28, 26, 12],
-  "food/cheese~8": [1525, 1202, 59, 14, 29, 7],
+  "food/cheese~7": [1684, 1088, 56, 28, 26, 12],
+  "food/cheese~8": [1570, 1202, 59, 14, 29, 7],
   "food/cheese~9": [837, 1088, 55, 29, 29, 13],
-  "food/chili": [0, 1248, 48, 7, 24, 6],
-  "food/chili~1": [1263, 1151, 44, 23, 22, 11],
+  "food/chili": [50, 1248, 48, 7, 24, 6],
+  "food/chili~1": [1326, 1151, 44, 23, 22, 11],
   "food/chili~10": [671, 1049, 35, 35, 17, 18],
   "food/chili~11": [107, 962, 23, 44, 11, 22],
   "food/chili~12": [1918, 860, 7, 48, 3, 24],
   "food/chili~13": [132, 962, 23, 44, 11, 22],
   "food/chili~14": [708, 1049, 35, 35, 17, 17],
-  "food/chili~15": [1401, 1151, 44, 23, 22, 11],
+  "food/chili~15": [1464, 1151, 44, 23, 22, 11],
   "food/chili~2": [597, 1049, 35, 35, 18, 17],
   "food/chili~3": [2011, 913, 23, 44, 12, 22],
   "food/chili~4": [1909, 860, 7, 48, 4, 24],
   "food/chili~5": [82, 962, 23, 44, 12, 22],
   "food/chili~6": [634, 1049, 35, 35, 18, 18],
-  "food/chili~7": [1309, 1151, 44, 23, 22, 12],
-  "food/chili~8": [50, 1248, 48, 7, 24, 4],
-  "food/chili~9": [1355, 1151, 44, 23, 22, 12],
-  "food/crown": [1731, 1178, 50, 18, 25, 17],
+  "food/chili~7": [1372, 1151, 44, 23, 22, 12],
+  "food/chili~8": [100, 1248, 48, 7, 24, 4],
+  "food/chili~9": [1418, 1151, 44, 23, 22, 12],
+  "food/crown": [1799, 1178, 50, 18, 25, 17],
   "food/crown~1": [1110, 1088, 48, 29, 25, 12],
   "food/crown~10": [1897, 962, 39, 40, 17, 23],
   "food/crown~11": [1405, 860, 29, 48, 12, 26],
@@ -234,57 +333,57 @@ const atlas = {
   "food/crown~5": [1374, 860, 29, 48, 17, 25],
   "food/crown~6": [1979, 962, 40, 39, 23, 22],
   "food/crown~7": [1160, 1088, 48, 29, 26, 17],
-  "food/crown~8": [1160, 1178, 51, 19, 26, 10],
+  "food/crown~8": [1228, 1178, 51, 19, 26, 10],
   "food/crown~9": [1210, 1088, 48, 29, 23, 17],
-  "food/egg": [307, 1202, 52, 16, 26, 12],
-  "food/egg~1": [1731, 1122, 48, 25, 25, 10],
+  "food/egg": [363, 1202, 52, 16, 26, 12],
+  "food/egg~1": [1793, 1122, 48, 25, 25, 10],
   "food/egg~10": [933, 1008, 38, 38, 17, 21],
   "food/egg~11": [1671, 860, 24, 48, 10, 25],
   "food/egg~12": [1445, 805, 16, 52, 8, 26],
   "food/egg~13": [1618, 860, 25, 48, 10, 23],
   "food/egg~14": [973, 1008, 38, 38, 17, 17],
-  "food/egg~15": [368, 1151, 48, 24, 23, 10],
+  "food/egg~15": [431, 1151, 48, 24, 23, 10],
   "food/egg~2": [853, 1008, 38, 38, 21, 17],
   "food/egg~3": [1645, 860, 24, 48, 14, 23],
   "food/egg~4": [1427, 805, 16, 52, 8, 26],
   "food/egg~5": [1591, 860, 25, 48, 15, 25],
   "food/egg~6": [893, 1008, 38, 38, 21, 21],
-  "food/egg~7": [318, 1151, 48, 24, 25, 14],
-  "food/egg~8": [361, 1202, 52, 16, 26, 8],
-  "food/egg~9": [1781, 1122, 48, 25, 23, 15],
-  "food/hash": [1559, 1221, 48, 11, 24, 10],
-  "food/hash~1": [738, 1122, 46, 26, 23, 12],
+  "food/egg~7": [381, 1151, 48, 24, 25, 14],
+  "food/egg~8": [417, 1202, 52, 16, 26, 8],
+  "food/egg~9": [1843, 1122, 48, 25, 23, 15],
+  "food/hash": [1605, 1221, 48, 11, 24, 10],
+  "food/hash~1": [800, 1122, 46, 26, 23, 12],
   "food/hash~10": [124, 1008, 39, 39, 19, 20],
   "food/hash~11": [606, 913, 26, 46, 12, 23],
   "food/hash~12": [1874, 860, 11, 48, 5, 24],
   "food/hash~13": [634, 913, 26, 46, 12, 23],
   "food/hash~14": [165, 1008, 39, 39, 19, 19],
-  "food/hash~15": [882, 1122, 46, 26, 23, 12],
+  "food/hash~15": [944, 1122, 46, 26, 23, 12],
   "food/hash~2": [42, 1008, 39, 39, 20, 19],
   "food/hash~3": [550, 913, 26, 46, 14, 23],
   "food/hash~4": [1861, 860, 11, 48, 6, 24],
   "food/hash~5": [578, 913, 26, 46, 14, 23],
   "food/hash~6": [83, 1008, 39, 39, 20, 20],
-  "food/hash~7": [786, 1122, 46, 26, 23, 14],
-  "food/hash~8": [1609, 1221, 48, 11, 24, 6],
-  "food/hash~9": [834, 1122, 46, 26, 23, 14],
-  "food/heel": [1509, 1221, 48, 11, 24, 10],
-  "food/heel~1": [0, 1151, 45, 25, 22, 12],
+  "food/hash~7": [848, 1122, 46, 26, 23, 14],
+  "food/hash~8": [1655, 1221, 48, 11, 24, 6],
+  "food/hash~9": [896, 1122, 46, 26, 23, 14],
+  "food/heel": [1555, 1221, 48, 11, 24, 10],
+  "food/heel~1": [48, 1151, 45, 25, 22, 12],
   "food/heel~10": [1736, 1008, 37, 37, 19, 19],
   "food/heel~11": [1395, 913, 26, 45, 13, 23],
   "food/heel~12": [1016, 860, 11, 49, 5, 25],
   "food/heel~13": [1674, 913, 25, 45, 12, 23],
   "food/heel~14": [1775, 1008, 37, 37, 18, 19],
-  "food/heel~15": [977, 1122, 45, 26, 22, 13],
+  "food/heel~15": [1039, 1122, 45, 26, 22, 13],
   "food/heel~2": [1658, 1008, 37, 37, 18, 18],
   "food/heel~3": [1367, 913, 26, 45, 13, 22],
   "food/heel~4": [1003, 860, 11, 49, 6, 24],
   "food/heel~5": [1647, 913, 25, 45, 13, 22],
   "food/heel~6": [1697, 1008, 37, 37, 19, 18],
-  "food/heel~7": [930, 1122, 45, 26, 23, 13],
-  "food/heel~8": [1458, 1221, 49, 11, 25, 6],
-  "food/heel~9": [47, 1151, 45, 25, 23, 13],
-  "food/lettuce": [215, 1221, 54, 13, 27, 9],
+  "food/heel~7": [992, 1122, 45, 26, 23, 13],
+  "food/heel~8": [1504, 1221, 49, 11, 25, 6],
+  "food/heel~9": [95, 1151, 45, 25, 23, 13],
+  "food/lettuce": [272, 1221, 54, 13, 27, 9],
   "food/lettuce~1": [894, 1088, 52, 29, 25, 14],
   "food/lettuce~10": [688, 962, 43, 43, 22, 22],
   "food/lettuce~11": [1365, 805, 29, 52, 14, 26],
@@ -298,185 +397,185 @@ const atlas = {
   "food/lettuce~5": [1334, 805, 29, 52, 15, 25],
   "food/lettuce~6": [643, 962, 43, 43, 22, 21],
   "food/lettuce~7": [948, 1088, 52, 29, 26, 15],
-  "food/lettuce~8": [1988, 1202, 55, 13, 28, 7],
+  "food/lettuce~8": [215, 1221, 55, 13, 28, 7],
   "food/lettuce~9": [1002, 1088, 52, 29, 27, 15],
-  "food/mushroom": [593, 1236, 46, 10, 23, 9],
-  "food/mushroom~1": [1974, 1151, 42, 22, 21, 10],
+  "food/mushroom": [658, 1236, 46, 10, 23, 9],
+  "food/mushroom~1": [0, 1178, 42, 22, 21, 10],
   "food/mushroom~10": [1372, 1049, 34, 34, 17, 18],
   "food/mushroom~11": [1173, 962, 22, 43, 11, 22],
   "food/mushroom~12": [1814, 913, 11, 45, 5, 23],
   "food/mushroom~13": [1595, 962, 22, 42, 10, 21],
   "food/mushroom~14": [1408, 1049, 34, 34, 16, 17],
-  "food/mushroom~15": [1753, 1151, 43, 22, 21, 11],
+  "food/mushroom~15": [1816, 1151, 43, 22, 21, 11],
   "food/mushroom~2": [1300, 1049, 34, 34, 17, 16],
   "food/mushroom~3": [1149, 962, 22, 43, 11, 21],
   "food/mushroom~4": [1801, 913, 11, 45, 6, 22],
   "food/mushroom~5": [1571, 962, 22, 42, 12, 21],
   "food/mushroom~6": [1336, 1049, 34, 34, 18, 17],
-  "food/mushroom~7": [1708, 1151, 43, 22, 22, 11],
-  "food/mushroom~8": [1659, 1221, 45, 11, 23, 6],
-  "food/mushroom~9": [0, 1178, 42, 22, 21, 12],
-  "food/onion": [100, 1248, 46, 7, 23, 6],
-  "food/onion~1": [1798, 1151, 42, 22, 21, 11],
+  "food/mushroom~7": [1771, 1151, 43, 22, 22, 11],
+  "food/mushroom~8": [1705, 1221, 45, 11, 23, 6],
+  "food/mushroom~9": [44, 1178, 42, 22, 21, 12],
+  "food/onion": [150, 1248, 46, 7, 23, 6],
+  "food/onion~1": [1861, 1151, 42, 22, 21, 11],
   "food/onion~10": [1228, 1049, 34, 34, 17, 17],
   "food/onion~11": [1523, 962, 22, 42, 11, 21],
   "food/onion~12": [987, 913, 7, 46, 3, 23],
   "food/onion~13": [1547, 962, 22, 42, 11, 21],
   "food/onion~14": [1264, 1049, 34, 34, 17, 17],
-  "food/onion~15": [1930, 1151, 42, 22, 21, 11],
+  "food/onion~15": [1993, 1151, 42, 22, 21, 11],
   "food/onion~2": [1156, 1049, 34, 34, 17, 17],
   "food/onion~3": [1475, 962, 22, 42, 11, 21],
   "food/onion~4": [978, 913, 7, 46, 4, 23],
   "food/onion~5": [1499, 962, 22, 42, 11, 21],
   "food/onion~6": [1192, 1049, 34, 34, 17, 17],
-  "food/onion~7": [1842, 1151, 42, 22, 21, 11],
-  "food/onion~8": [148, 1248, 46, 7, 23, 4],
-  "food/onion~9": [1886, 1151, 42, 22, 21, 11],
-  "food/patty": [271, 1221, 48, 13, 24, 12],
-  "food/patty~1": [1024, 1122, 45, 26, 23, 12],
+  "food/onion~7": [1905, 1151, 42, 22, 21, 11],
+  "food/onion~8": [198, 1248, 46, 7, 23, 4],
+  "food/onion~9": [1949, 1151, 42, 22, 21, 11],
+  "food/patty": [328, 1221, 48, 13, 24, 12],
+  "food/patty~1": [1086, 1122, 45, 26, 23, 12],
   "food/patty~10": [1892, 1008, 37, 37, 18, 19],
   "food/patty~11": [1479, 913, 26, 45, 12, 23],
   "food/patty~12": [1816, 860, 13, 48, 6, 24],
   "food/patty~13": [1507, 913, 26, 45, 12, 22],
   "food/patty~14": [1931, 1008, 37, 37, 18, 18],
-  "food/patty~15": [1165, 1122, 45, 26, 22, 12],
+  "food/patty~15": [1227, 1122, 45, 26, 22, 12],
   "food/patty~2": [1814, 1008, 37, 37, 19, 18],
   "food/patty~3": [1423, 913, 26, 45, 14, 22],
   "food/patty~4": [1801, 860, 13, 48, 7, 24],
   "food/patty~5": [1451, 913, 26, 45, 14, 23],
   "food/patty~6": [1853, 1008, 37, 37, 19, 19],
-  "food/patty~7": [1071, 1122, 45, 26, 23, 14],
-  "food/patty~8": [321, 1221, 48, 13, 24, 7],
-  "food/patty~9": [1118, 1122, 45, 26, 22, 14],
+  "food/patty~7": [1133, 1122, 45, 26, 23, 14],
+  "food/patty~8": [378, 1221, 48, 13, 24, 7],
+  "food/patty~9": [1180, 1122, 45, 26, 22, 14],
   "food/pick": [1994, 1049, 19, 32, 5, 22],
-  "food/pickle": [1956, 1236, 48, 7, 24, 6],
-  "food/pickle~1": [1075, 1151, 45, 23, 22, 11],
+  "food/pickle": [0, 1248, 48, 7, 24, 6],
+  "food/pickle~1": [1138, 1151, 45, 23, 22, 11],
   "food/pickle~10": [416, 1049, 36, 36, 18, 19],
   "food/pickle~11": [1751, 913, 23, 45, 11, 23],
   "food/pickle~12": [1062, 860, 7, 49, 3, 25],
   "food/pickle~13": [1776, 913, 23, 45, 11, 23],
   "food/pickle~14": [454, 1049, 36, 36, 17, 18],
-  "food/pickle~15": [1216, 1151, 45, 23, 22, 11],
+  "food/pickle~15": [1279, 1151, 45, 23, 22, 11],
   "food/pickle~2": [340, 1049, 36, 36, 18, 17],
   "food/pickle~3": [1701, 913, 23, 45, 12, 22],
   "food/pickle~4": [2038, 748, 7, 49, 4, 24],
   "food/pickle~5": [1726, 913, 23, 45, 12, 22],
   "food/pickle~6": [378, 1049, 36, 36, 19, 18],
-  "food/pickle~7": [1122, 1151, 45, 23, 23, 12],
-  "food/pickle~8": [1905, 1236, 49, 7, 25, 4],
-  "food/pickle~9": [1169, 1151, 45, 23, 23, 12],
+  "food/pickle~7": [1185, 1151, 45, 23, 23, 12],
+  "food/pickle~8": [1967, 1236, 49, 7, 25, 4],
+  "food/pickle~9": [1232, 1151, 45, 23, 23, 12],
   "food/pick~1": [676, 1088, 25, 30, 12, 16],
-  "food/pick~10": [1555, 1151, 30, 23, 15, 9],
-  "food/pick~11": [597, 1202, 32, 16, 15, 4],
-  "food/pick~12": [1298, 1178, 32, 19, 16, 9],
-  "food/pick~13": [126, 1151, 30, 25, 16, 13],
+  "food/pick~10": [1618, 1151, 30, 23, 15, 9],
+  "food/pick~11": [653, 1202, 32, 16, 15, 4],
+  "food/pick~12": [1366, 1178, 32, 19, 16, 9],
+  "food/pick~13": [174, 1151, 30, 25, 16, 13],
   "food/pick~14": [755, 1088, 23, 30, 14, 15],
   "food/pick~15": [18, 1088, 16, 32, 12, 15],
-  "food/pick~2": [1523, 1151, 30, 23, 15, 14],
-  "food/pick~3": [563, 1202, 32, 16, 17, 12],
-  "food/pick~4": [1264, 1178, 32, 19, 16, 10],
-  "food/pick~5": [94, 1151, 30, 25, 14, 12],
+  "food/pick~2": [1586, 1151, 30, 23, 15, 14],
+  "food/pick~3": [619, 1202, 32, 16, 17, 12],
+  "food/pick~4": [1332, 1178, 32, 19, 16, 10],
+  "food/pick~5": [142, 1151, 30, 25, 14, 12],
   "food/pick~6": [730, 1088, 23, 30, 9, 15],
   "food/pick~7": [0, 1088, 16, 32, 4, 17],
   "food/pick~8": [2015, 1049, 19, 32, 9, 16],
   "food/pick~9": [703, 1088, 25, 30, 13, 14],
-  "food/pineapple": [1561, 1236, 48, 8, 24, 7],
-  "food/pineapple~1": [1831, 1122, 46, 25, 23, 12],
+  "food/pineapple": [1623, 1236, 48, 8, 24, 7],
+  "food/pineapple~1": [1893, 1122, 46, 25, 23, 12],
   "food/pineapple~10": [156, 1049, 37, 37, 18, 19],
   "food/pineapple~11": [716, 913, 25, 46, 12, 23],
   "food/pineapple~12": [1898, 860, 9, 48, 4, 24],
   "food/pineapple~13": [743, 913, 25, 46, 12, 23],
   "food/pineapple~14": [195, 1049, 37, 37, 18, 18],
-  "food/pineapple~15": [1975, 1122, 46, 25, 23, 12],
+  "food/pineapple~15": [0, 1151, 46, 25, 23, 12],
   "food/pineapple~2": [78, 1049, 37, 37, 19, 18],
   "food/pineapple~3": [662, 913, 25, 46, 13, 23],
   "food/pineapple~4": [1887, 860, 9, 48, 5, 24],
   "food/pineapple~5": [689, 913, 25, 46, 13, 23],
   "food/pineapple~6": [117, 1049, 37, 37, 19, 19],
-  "food/pineapple~7": [1879, 1122, 46, 25, 23, 13],
-  "food/pineapple~8": [1349, 1236, 48, 9, 24, 5],
-  "food/pineapple~9": [1927, 1122, 46, 25, 23, 13],
-  "food/plate": [1790, 1236, 60, 7, 30, 6],
-  "food/raw": [1688, 1202, 48, 14, 24, 12],
-  "food/rawbacon": [490, 1236, 52, 10, 26, 8],
-  "food/rawbacon~1": [1742, 1088, 49, 28, 24, 13],
+  "food/pineapple~7": [1941, 1122, 46, 25, 23, 13],
+  "food/pineapple~8": [1411, 1236, 48, 9, 24, 5],
+  "food/pineapple~9": [1989, 1122, 46, 25, 23, 13],
+  "food/plate": [1852, 1236, 60, 7, 30, 6],
+  "food/raw": [1733, 1202, 48, 14, 24, 12],
+  "food/rawbacon": [555, 1236, 52, 10, 26, 8],
+  "food/rawbacon~1": [1800, 1088, 49, 28, 24, 13],
   "food/rawbacon~10": [951, 962, 38, 43, 19, 22],
   "food/rawbacon~11": [1984, 805, 24, 51, 12, 26],
   "food/rawbacon~12": [595, 805, 11, 53, 5, 27],
   "food/rawbacon~13": [929, 860, 28, 49, 13, 25],
   "food/rawbacon~14": [476, 1008, 43, 38, 21, 19],
-  "food/rawbacon~15": [265, 1151, 51, 24, 25, 12],
+  "food/rawbacon~15": [328, 1151, 51, 24, 25, 12],
   "food/rawbacon~2": [911, 962, 38, 43, 19, 21],
   "food/rawbacon~3": [1958, 805, 24, 51, 12, 25],
   "food/rawbacon~4": [582, 805, 11, 53, 6, 26],
   "food/rawbacon~5": [899, 860, 28, 49, 15, 24],
   "food/rawbacon~6": [431, 1008, 43, 38, 22, 19],
-  "food/rawbacon~7": [212, 1151, 51, 24, 26, 12],
-  "food/rawbacon~8": [1403, 1221, 53, 11, 27, 6],
-  "food/rawbacon~9": [1793, 1088, 49, 28, 25, 15],
-  "food/rawegg": [495, 1178, 18, 21, 9, 20],
-  "food/rawegg~1": [390, 1178, 19, 21, 9, 10],
-  "food/rawegg~10": [912, 1178, 20, 20, 10, 11],
-  "food/rawegg~11": [1425, 1178, 21, 19, 10, 10],
-  "food/rawegg~12": [1448, 1178, 21, 19, 10, 10],
-  "food/rawegg~13": [1471, 1178, 21, 19, 10, 10],
-  "food/rawegg~14": [934, 1178, 20, 20, 9, 10],
-  "food/rawegg~15": [474, 1178, 19, 21, 9, 10],
-  "food/rawegg~2": [868, 1178, 20, 20, 10, 9],
-  "food/rawegg~3": [1356, 1178, 21, 19, 11, 9],
-  "food/rawegg~4": [1379, 1178, 21, 19, 11, 9],
-  "food/rawegg~5": [1402, 1178, 21, 19, 11, 9],
-  "food/rawegg~6": [890, 1178, 20, 20, 11, 10],
-  "food/rawegg~7": [411, 1178, 19, 21, 10, 11],
-  "food/rawegg~8": [432, 1178, 19, 21, 10, 11],
-  "food/rawegg~9": [453, 1178, 19, 21, 10, 11],
-  "food/raw~1": [1983, 1088, 46, 27, 23, 13],
+  "food/rawbacon~7": [275, 1151, 51, 24, 26, 12],
+  "food/rawbacon~8": [1449, 1221, 53, 11, 27, 6],
+  "food/rawbacon~9": [1851, 1088, 49, 28, 25, 15],
+  "food/rawegg": [563, 1178, 18, 21, 9, 20],
+  "food/rawegg~1": [458, 1178, 19, 21, 9, 10],
+  "food/rawegg~10": [980, 1178, 20, 20, 10, 11],
+  "food/rawegg~11": [1493, 1178, 21, 19, 10, 10],
+  "food/rawegg~12": [1516, 1178, 21, 19, 10, 10],
+  "food/rawegg~13": [1539, 1178, 21, 19, 10, 10],
+  "food/rawegg~14": [1002, 1178, 20, 20, 9, 10],
+  "food/rawegg~15": [542, 1178, 19, 21, 9, 10],
+  "food/rawegg~2": [936, 1178, 20, 20, 10, 9],
+  "food/rawegg~3": [1424, 1178, 21, 19, 11, 9],
+  "food/rawegg~4": [1447, 1178, 21, 19, 11, 9],
+  "food/rawegg~5": [1470, 1178, 21, 19, 11, 9],
+  "food/rawegg~6": [958, 1178, 20, 20, 11, 10],
+  "food/rawegg~7": [479, 1178, 19, 21, 10, 11],
+  "food/rawegg~8": [500, 1178, 19, 21, 10, 11],
+  "food/rawegg~9": [521, 1178, 19, 21, 10, 11],
+  "food/raw~1": [0, 1122, 46, 27, 23, 13],
   "food/raw~10": [773, 1008, 38, 38, 19, 19],
   "food/raw~11": [492, 913, 27, 46, 13, 24],
   "food/raw~12": [959, 860, 14, 49, 7, 25],
   "food/raw~13": [521, 913, 27, 46, 13, 23],
   "food/raw~14": [813, 1008, 38, 38, 19, 19],
-  "food/raw~15": [96, 1122, 46, 27, 22, 13],
+  "food/raw~15": [144, 1122, 46, 27, 22, 13],
   "food/raw~2": [693, 1008, 38, 38, 19, 19],
   "food/raw~3": [434, 913, 27, 46, 14, 22],
   "food/raw~4": [2031, 805, 14, 49, 7, 24],
   "food/raw~5": [463, 913, 27, 46, 14, 23],
   "food/raw~6": [733, 1008, 38, 38, 19, 19],
-  "food/raw~7": [0, 1122, 46, 27, 24, 14],
-  "food/raw~8": [1637, 1202, 49, 14, 25, 7],
-  "food/raw~9": [48, 1122, 46, 27, 23, 14],
-  "food/ring": [1143, 1221, 50, 12, 25, 10],
-  "food/ring~1": [542, 1122, 47, 26, 23, 12],
+  "food/raw~7": [48, 1122, 46, 27, 24, 14],
+  "food/raw~8": [1682, 1202, 49, 14, 25, 7],
+  "food/raw~9": [96, 1122, 46, 27, 23, 14],
+  "food/ring": [1189, 1221, 50, 12, 25, 10],
+  "food/ring~1": [604, 1122, 47, 26, 23, 12],
   "food/ring~10": [246, 1008, 38, 39, 19, 20],
   "food/ring~11": [114, 913, 26, 47, 13, 24],
   "food/ring~12": [989, 860, 12, 49, 6, 25],
   "food/ring~13": [142, 913, 26, 47, 12, 24],
   "food/ring~14": [652, 1008, 39, 38, 19, 19],
-  "food/ring~15": [689, 1122, 47, 26, 23, 13],
+  "food/ring~15": [751, 1122, 47, 26, 23, 13],
   "food/ring~2": [206, 1008, 38, 39, 19, 19],
   "food/ring~3": [58, 913, 26, 47, 13, 23],
   "food/ring~4": [975, 860, 12, 49, 6, 24],
   "food/ring~5": [86, 913, 26, 47, 14, 23],
   "food/ring~6": [611, 1008, 39, 38, 20, 19],
-  "food/ring~7": [591, 1122, 47, 26, 24, 13],
-  "food/ring~8": [1195, 1221, 49, 12, 25, 6],
-  "food/ring~9": [640, 1122, 47, 26, 24, 14],
-  "food/tomato": [1457, 1236, 50, 8, 25, 7],
-  "food/tomato~1": [618, 1151, 46, 24, 23, 11],
+  "food/ring~7": [653, 1122, 47, 26, 24, 13],
+  "food/ring~8": [1241, 1221, 49, 12, 25, 6],
+  "food/ring~9": [702, 1122, 47, 26, 24, 14],
+  "food/tomato": [1519, 1236, 50, 8, 25, 7],
+  "food/tomato~1": [681, 1151, 46, 24, 23, 11],
   "food/tomato~10": [1538, 1008, 38, 37, 19, 19],
   "food/tomato~11": [822, 913, 24, 46, 12, 24],
   "food/tomato~12": [1029, 860, 9, 49, 4, 25],
   "food/tomato~13": [848, 913, 24, 46, 11, 23],
   "food/tomato~14": [1212, 1008, 37, 38, 18, 19],
-  "food/tomato~15": [762, 1151, 46, 24, 22, 12],
+  "food/tomato~15": [825, 1151, 46, 24, 22, 12],
   "food/tomato~2": [1498, 1008, 38, 37, 19, 18],
   "food/tomato~3": [770, 913, 24, 46, 12, 22],
   "food/tomato~4": [2037, 623, 9, 49, 5, 24],
   "food/tomato~5": [796, 913, 24, 46, 13, 23],
   "food/tomato~6": [1173, 1008, 37, 38, 19, 19],
-  "food/tomato~7": [666, 1151, 46, 24, 24, 12],
-  "food/tomato~8": [1247, 1236, 49, 9, 25, 5],
-  "food/tomato~9": [714, 1151, 46, 24, 23, 13],
+  "food/tomato~7": [729, 1151, 46, 24, 24, 12],
+  "food/tomato~8": [1309, 1236, 49, 9, 25, 5],
+  "food/tomato~9": [777, 1151, 46, 24, 23, 13],
   "fox0/bend": [1580, 805, 65, 51, 34, 49],
   "fox0/carry0": [873, 687, 60, 56, 35, 53],
   "fox0/carry1": [368, 805, 60, 53, 35, 51],
@@ -629,51 +728,51 @@ const atlas = {
   "head/scared": [0, 408, 87, 78, 77, 52],
   "head/shut": [267, 408, 85, 77, 76, 51],
   "head/yuck": [527, 408, 89, 76, 79, 49],
-  "hook": [2031, 1088, 12, 27, 6, 27],
+  "hook": [192, 1122, 12, 27, 6, 27],
   "lamp": [2021, 962, 16, 33, 8, 0],
   "land/arch": [1801, 252, 145, 85, 72, 85],
   "land/balance": [1355, 252, 62, 98, 31, 98],
   "land/barrel0": [564, 1049, 31, 36, 15, 36],
-  "land/barrel1": [1400, 1122, 24, 26, 12, 26],
+  "land/barrel1": [1462, 1122, 24, 26, 12, 26],
   "land/barrel2": [1437, 962, 36, 42, 18, 42],
-  "land/bush0": [1486, 1151, 35, 23, 17, 23],
-  "land/bush1": [32, 1202, 28, 17, 14, 17],
-  "land/bush2": [1844, 1088, 42, 28, 21, 28],
+  "land/bush0": [1549, 1151, 35, 23, 17, 23],
+  "land/bush1": [105, 1202, 28, 17, 14, 17],
+  "land/bush2": [1902, 1088, 42, 28, 21, 28],
   "land/cactus0": [1531, 252, 57, 94, 28, 94],
   "land/cactus1": [820, 488, 40, 66, 20, 66],
   "land/cactus2": [402, 913, 30, 46, 15, 46],
-  "land/flowers0": [1587, 1151, 25, 23, 12, 23],
-  "land/flowers1": [1048, 1151, 25, 24, 12, 24],
+  "land/flowers0": [1650, 1151, 25, 23, 12, 23],
+  "land/flowers1": [1111, 1151, 25, 24, 12, 24],
   "land/palm0": [1697, 252, 51, 88, 25, 88],
   "land/palm1": [1750, 252, 49, 88, 24, 88],
   "land/pot": [1938, 962, 39, 40, 19, 40],
   "land/ribs": [124, 687, 112, 58, 56, 58],
   "land/rock0": [234, 1049, 59, 36, 29, 36],
-  "land/rock1": [1002, 1151, 44, 24, 22, 24],
-  "land/rock2": [0, 1202, 30, 17, 15, 17],
-  "land/rock3": [1557, 1088, 67, 28, 33, 28],
-  "land/rock4": [831, 1178, 35, 20, 17, 20],
+  "land/rock1": [1065, 1151, 44, 24, 22, 24],
+  "land/rock2": [73, 1202, 30, 17, 15, 17],
+  "land/rock3": [1615, 1088, 67, 28, 33, 28],
+  "land/rock4": [899, 1178, 35, 20, 17, 20],
   "land/signpost": [1800, 687, 57, 56, 28, 56],
   "land/skull": [388, 860, 64, 49, 32, 49],
   "land/tree": [618, 408, 55, 76, 27, 76],
-  "lantern0": [1516, 1178, 17, 19, 8, 0],
-  "lantern1": [128, 1202, 16, 17, 7, 0],
-  "lantern2": [1883, 1178, 16, 18, 8, 0],
-  "lantern3": [1845, 1178, 17, 18, 8, 0],
-  "lantern4": [1864, 1178, 17, 18, 8, 0],
+  "lantern0": [1584, 1178, 17, 19, 8, 0],
+  "lantern1": [201, 1202, 16, 17, 7, 0],
+  "lantern2": [1951, 1178, 16, 18, 8, 0],
+  "lantern3": [1913, 1178, 17, 18, 8, 0],
+  "lantern4": [1932, 1178, 17, 18, 8, 0],
   "leg/farFront": [646, 860, 62, 49, 34, 48],
   "leg/farHind": [201, 860, 65, 50, 25, 49],
   "leg/front": [1590, 252, 105, 92, 30, 91],
   "leg/hind": [1948, 252, 96, 81, 66, 80],
-  "line/best": [544, 1236, 47, 10, 23, -1],
-  "line/copied": [1974, 1221, 63, 10, 31, -1],
-  "line/feed": [641, 1236, 43, 10, 21, -1],
+  "line/best": [609, 1236, 47, 10, 23, -1],
+  "line/copied": [490, 1236, 63, 10, 31, -1],
+  "line/feed": [706, 1236, 43, 10, 21, -1],
   "line/finding": [0, 1236, 111, 10, 55, -1],
   "line/full": [113, 1236, 111, 10, 55, -1],
   "line/lost": [226, 1236, 93, 10, 46, -1],
-  "line/new": [686, 1236, 19, 10, 9, -1],
-  "line/rule": [1706, 1221, 139, 10, 69, -1],
-  "line/share": [1847, 1221, 125, 10, 62, -1],
+  "line/new": [2020, 1221, 19, 10, 9, -1],
+  "line/rule": [1752, 1221, 139, 10, 69, -1],
+  "line/share": [1893, 1221, 125, 10, 62, -1],
   "lizard/blink": [976, 557, 61, 63, 27, 61],
   "lizard/chew": [723, 557, 62, 63, 26, 61],
   "lizard/cross": [1559, 488, 63, 64, 28, 61],
@@ -682,52 +781,52 @@ const atlas = {
   "lizard/open": [1762, 557, 63, 62, 29, 60],
   "lizard/storm": [463, 557, 66, 63, 31, 61],
   "lizard/wait": [1624, 488, 61, 64, 27, 61],
-  "mark/0": [196, 1248, 28, 7, 14, 3, 35],
-  "mark/1": [601, 1248, 37, 5, 18, 2, 36],
-  "mark/10": [852, 1236, 73, 9, 36, 4, 73],
-  "mark/11": [1852, 1236, 51, 7, 25, 3, 76],
-  "mark/12": [1194, 1202, 142, 14, 71, 7, 79],
-  "mark/13": [711, 1202, 148, 15, 74, 7, 81],
-  "mark/14": [623, 1221, 120, 12, 60, 6, 85],
-  "mark/15": [1262, 1221, 78, 11, 39, 5, 89],
-  "mark/16": [508, 1248, 45, 5, 22, 2, 94],
-  "mark/17": [861, 1202, 118, 15, 59, 7, 97],
-  "mark/18": [585, 1178, 162, 20, 81, 10, 101],
-  "mark/19": [1549, 1178, 180, 18, 90, 9, 104],
-  "mark/2": [788, 1248, 30, 4, 15, 2, 39],
-  "mark/20": [2006, 1236, 30, 7, 15, 3, 110],
-  "mark/21": [845, 1221, 78, 12, 39, 6, 111],
-  "mark/22": [671, 1248, 27, 5, 13, 2, 114],
-  "mark/23": [1738, 1202, 127, 13, 63, 6, 116],
-  "mark/24": [927, 1236, 69, 9, 34, 4, 126],
-  "mark/25": [981, 1202, 97, 15, 48, 7, 131],
-  "mark/26": [1338, 1202, 123, 14, 61, 7, 137],
-  "mark/27": [640, 1248, 29, 5, 14, 2, 141],
-  "mark/28": [1723, 1236, 65, 7, 32, 3, 144],
-  "mark/29": [1342, 1221, 59, 11, 29, 5, 150],
-  "mark/3": [1611, 1236, 48, 8, 24, 4, 44],
+  "mark/0": [2018, 1236, 28, 7, 14, 3, 35],
+  "mark/1": [663, 1248, 37, 5, 18, 2, 36],
+  "mark/10": [914, 1236, 73, 9, 36, 4, 73],
+  "mark/11": [1914, 1236, 51, 7, 25, 3, 76],
+  "mark/12": [1239, 1202, 142, 14, 71, 7, 79],
+  "mark/13": [756, 1202, 148, 15, 74, 7, 81],
+  "mark/14": [669, 1221, 120, 12, 60, 6, 85],
+  "mark/15": [1308, 1221, 78, 11, 39, 5, 89],
+  "mark/16": [570, 1248, 45, 5, 22, 2, 94],
+  "mark/17": [906, 1202, 118, 15, 59, 7, 97],
+  "mark/18": [653, 1178, 162, 20, 81, 10, 101],
+  "mark/19": [1617, 1178, 180, 18, 90, 9, 104],
+  "mark/2": [850, 1248, 30, 4, 15, 2, 39],
+  "mark/20": [246, 1248, 30, 7, 15, 3, 110],
+  "mark/21": [891, 1221, 78, 12, 39, 6, 111],
+  "mark/22": [733, 1248, 27, 5, 13, 2, 114],
+  "mark/23": [1783, 1202, 127, 13, 63, 6, 116],
+  "mark/24": [989, 1236, 69, 9, 34, 4, 126],
+  "mark/25": [1026, 1202, 97, 15, 48, 7, 131],
+  "mark/26": [1383, 1202, 123, 14, 61, 7, 137],
+  "mark/27": [702, 1248, 29, 5, 14, 2, 141],
+  "mark/28": [1785, 1236, 65, 7, 32, 3, 144],
+  "mark/29": [1388, 1221, 59, 11, 29, 5, 150],
+  "mark/3": [1673, 1236, 48, 8, 24, 4, 44],
   "mark/30": [996, 913, 227, 45, 113, 22, 156],
-  "mark/31": [1194, 1236, 51, 9, 25, 4, 158],
+  "mark/31": [1256, 1236, 51, 9, 25, 4, 158],
   "mark/4": [321, 1236, 91, 10, 45, 5, 50],
-  "mark/5": [1867, 1202, 119, 13, 59, 6, 57],
-  "mark/6": [745, 1221, 98, 12, 49, 6, 60],
+  "mark/5": [1912, 1202, 119, 13, 59, 6, 57],
+  "mark/6": [791, 1221, 98, 12, 49, 6, 60],
   "mark/7": [414, 1236, 74, 10, 37, 5, 64],
-  "mark/8": [769, 1236, 81, 9, 40, 4, 67],
-  "mark/9": [700, 1248, 20, 5, 10, 2, 73],
-  "moon": [1888, 1088, 28, 28, 14, 14],
+  "mark/8": [831, 1236, 81, 9, 40, 4, 67],
+  "mark/9": [762, 1248, 20, 5, 10, 2, 73],
+  "moon": [1946, 1088, 28, 28, 14, 14],
   "neck": [1959, 0, 48, 108, 24, 0],
   "net": [1499, 805, 79, 51, 40, 49],
-  "num/+": [1714, 1236, 7, 8, 0, -1],
+  "num/+": [1776, 1236, 7, 8, 0, -1],
   "num/0": [2039, 962, 7, 10, 0, 0],
-  "num/1": [761, 1236, 6, 10, -1, 0],
-  "num/2": [2038, 1122, 7, 10, 0, 0],
-  "num/3": [2039, 1221, 7, 10, 0, 0],
-  "num/4": [707, 1236, 7, 10, 0, 0],
-  "num/5": [716, 1236, 7, 10, 0, 0],
-  "num/6": [725, 1236, 7, 10, 0, 0],
-  "num/7": [734, 1236, 7, 10, 0, 0],
-  "num/8": [743, 1236, 7, 10, 0, 0],
-  "num/9": [752, 1236, 7, 10, 0, 0],
+  "num/1": [823, 1236, 6, 10, -1, 0],
+  "num/2": [751, 1236, 7, 10, 0, 0],
+  "num/3": [760, 1236, 7, 10, 0, 0],
+  "num/4": [769, 1236, 7, 10, 0, 0],
+  "num/5": [778, 1236, 7, 10, 0, 0],
+  "num/6": [787, 1236, 7, 10, 0, 0],
+  "num/7": [796, 1236, 7, 10, 0, 0],
+  "num/8": [805, 1236, 7, 10, 0, 0],
+  "num/9": [814, 1236, 7, 10, 0, 0],
   "owl/blink": [1970, 913, 39, 44, 18, 42],
   "owl/chew": [41, 962, 39, 44, 17, 43],
   "owl/cross": [0, 962, 39, 44, 19, 42],
@@ -737,7 +836,7 @@ const atlas = {
   "owl/storm": [1827, 913, 56, 44, 32, 42],
   "owl/wait": [1326, 913, 39, 45, 17, 43],
   "picks": [1329, 1008, 31, 38, 15, 34],
-  "plates": [230, 1178, 48, 21, 24, 19],
+  "plates": [298, 1178, 48, 21, 24, 19],
   "rabbit/blink": [1721, 557, 39, 63, 20, 61],
   "rabbit/chew": [1678, 557, 41, 63, 22, 61],
   "rabbit/cross": [1919, 623, 39, 60, 21, 58],
@@ -748,7 +847,7 @@ const atlas = {
   "rabbit/wait": [422, 557, 39, 64, 20, 62],
   "range/far": [0, 623, 996, 62, 0, 62],
   "range/near": [0, 252, 996, 154, 0, 154],
-  "rope": [738, 1248, 48, 4, 0, 1],
+  "rope": [800, 1248, 48, 4, 0, 1],
   "sand": [504, 0, 512, 192, 0, 0],
   "shack": [0, 0, 502, 250, -100, -38],
   "snake/blink": [932, 488, 68, 65, 29, 63],
@@ -760,14 +859,16 @@ const atlas = {
   "snake/storm": [1174, 408, 67, 70, 29, 68],
   "snake/wait": [862, 488, 68, 65, 30, 63],
   "splat/cheese": [145, 1221, 68, 13, 33, 12],
-  "splat/egg": [998, 1236, 68, 9, 33, 8],
-  "splat/lettuce": [1068, 1236, 68, 9, 33, 8],
+  "splat/egg": [1060, 1236, 68, 9, 33, 8],
+  "splat/lettuce": [1130, 1236, 68, 9, 33, 8],
   "splat/tomato": [75, 1221, 68, 13, 33, 12],
   "stove": [572, 1088, 51, 30, 25, 28],
   "ui/again": [268, 860, 118, 49, 0, 1],
+  "ui/arrowDown": [1568, 1088, 27, 29, 14, 29],
+  "ui/arrowUp": [1539, 1088, 27, 29, 14, 0],
   "ui/bang": [2036, 913, 8, 19, 4, 9],
   "ui/board": [1018, 0, 141, 174, 1, 0],
-  "ui/burst0": [2018, 1151, 22, 22, 11, 11],
+  "ui/burst0": [88, 1178, 22, 22, 11, 11],
   "ui/burst1": [1885, 913, 41, 44, 21, 22],
   "ui/burst2": [1814, 962, 40, 41, 20, 21],
   "ui/burst3": [778, 962, 43, 43, 21, 21],
@@ -778,43 +879,43 @@ const atlas = {
   "ui/button/smallDown": [861, 748, 55, 55, 28, 27],
   "ui/button/thumb": [1862, 1049, 32, 33, 16, 16],
   "ui/button/thumbDown": [1793, 1049, 33, 33, 17, 16],
-  "ui/coin0": [631, 1202, 17, 16, 8, 7],
-  "ui/coin1": [685, 1202, 13, 16, 6, 7],
-  "ui/coin2": [2036, 1178, 9, 16, 4, 7],
+  "ui/coin0": [687, 1202, 17, 16, 8, 7],
+  "ui/coin1": [741, 1202, 13, 16, 6, 7],
+  "ui/coin2": [2037, 1122, 9, 16, 4, 7],
   "ui/coin3": [2041, 0, 5, 16, 2, 7],
-  "ui/coin4": [700, 1202, 9, 16, 4, 7],
-  "ui/coin5": [668, 1202, 15, 16, 7, 7],
+  "ui/coin4": [2037, 1151, 9, 16, 4, 7],
+  "ui/coin5": [724, 1202, 15, 16, 7, 7],
   "ui/copied": [1197, 962, 99, 42, 1, 1],
-  "ui/cross": [1494, 1178, 20, 19, 10, 9],
+  "ui/cross": [1562, 1178, 20, 19, 10, 9],
   "ui/day": [0, 805, 107, 53, 0, 1],
-  "ui/digit0": [44, 1178, 19, 22, 0, -3],
-  "ui/digit1": [553, 1178, 14, 21, -3, -4],
-  "ui/digit2": [125, 1178, 16, 22, -2, -3],
-  "ui/digit3": [143, 1178, 16, 22, -2, -3],
-  "ui/digit4": [515, 1178, 18, 21, -1, -4],
-  "ui/digit5": [161, 1178, 16, 22, -2, -3],
-  "ui/digit6": [65, 1178, 18, 22, -1, -3],
-  "ui/digit7": [535, 1178, 16, 21, -2, -4],
-  "ui/digit8": [85, 1178, 18, 22, -1, -3],
-  "ui/digit9": [105, 1178, 18, 22, -1, -3],
-  "ui/dust0": [1437, 1236, 18, 9, 9, -3],
-  "ui/dust1": [518, 1221, 36, 13, 18, 1],
-  "ui/dust2": [1153, 1202, 39, 15, 20, 3],
-  "ui/dust3": [1917, 1178, 44, 17, 22, 5],
-  "ui/dust4": [471, 1221, 45, 13, 22, 5],
-  "ui/dust5": [1399, 1236, 36, 9, 18, 7],
-  "ui/flame0": [749, 1178, 39, 20, 19, 21],
-  "ui/flame1": [280, 1178, 38, 21, 19, 22],
-  "ui/flame2": [1783, 1178, 38, 18, 19, 19],
-  "ui/flame3": [320, 1178, 38, 21, 19, 22],
-  "ui/flame4": [790, 1178, 39, 20, 20, 21],
-  "ui/flame5": [523, 1202, 38, 16, 19, 17],
+  "ui/digit0": [112, 1178, 19, 22, 0, -3],
+  "ui/digit1": [621, 1178, 14, 21, -3, -4],
+  "ui/digit2": [193, 1178, 16, 22, -2, -3],
+  "ui/digit3": [211, 1178, 16, 22, -2, -3],
+  "ui/digit4": [583, 1178, 18, 21, -1, -4],
+  "ui/digit5": [229, 1178, 16, 22, -2, -3],
+  "ui/digit6": [133, 1178, 18, 22, -1, -3],
+  "ui/digit7": [603, 1178, 16, 21, -2, -4],
+  "ui/digit8": [153, 1178, 18, 22, -1, -3],
+  "ui/digit9": [173, 1178, 18, 22, -1, -3],
+  "ui/dust0": [1499, 1236, 18, 9, 9, -3],
+  "ui/dust1": [575, 1221, 36, 13, 18, 1],
+  "ui/dust2": [1198, 1202, 39, 15, 20, 3],
+  "ui/dust3": [1985, 1178, 44, 17, 22, 5],
+  "ui/dust4": [528, 1221, 45, 13, 22, 5],
+  "ui/dust5": [1461, 1236, 36, 9, 18, 7],
+  "ui/flame0": [817, 1178, 39, 20, 19, 21],
+  "ui/flame1": [348, 1178, 38, 21, 19, 22],
+  "ui/flame2": [1851, 1178, 38, 18, 19, 19],
+  "ui/flame3": [388, 1178, 38, 21, 19, 22],
+  "ui/flame4": [858, 1178, 39, 20, 20, 21],
+  "ui/flame5": [579, 1202, 38, 16, 19, 17],
   "ui/friends": [170, 913, 121, 46, 1, 1],
-  "ui/heart0": [84, 1202, 20, 17, 10, 7],
-  "ui/heart1": [1332, 1178, 22, 19, 11, 8],
-  "ui/heart2": [1823, 1178, 20, 18, 10, 8],
-  "ui/heart3": [62, 1202, 20, 17, 10, 8],
-  "ui/heart4": [106, 1202, 20, 17, 10, 7],
+  "ui/heart0": [157, 1202, 20, 17, 10, 7],
+  "ui/heart1": [1400, 1178, 22, 19, 11, 8],
+  "ui/heart2": [1891, 1178, 20, 18, 10, 8],
+  "ui/heart3": [135, 1202, 20, 17, 10, 8],
+  "ui/heart4": [179, 1202, 20, 17, 10, 7],
   "ui/icon/down": [1896, 1049, 30, 33, 15, 17],
   "ui/icon/feed": [340, 1088, 35, 31, 17, 15],
   "ui/icon/grab": [1928, 1049, 32, 32, 16, 16],
@@ -824,36 +925,36 @@ const atlas = {
   "ui/icon/set": [1758, 1049, 33, 33, 16, 17],
   "ui/icon/stack": [1828, 1049, 32, 33, 16, 17],
   "ui/icon/throw": [1962, 1049, 30, 32, 16, 17],
-  "ui/key-bite": [146, 1202, 15, 17, 7, 8],
-  "ui/key-jump": [1963, 1178, 37, 17, 18, 8],
-  "ui/key-move": [2002, 1178, 32, 17, 16, 8],
-  "ui/love": [1246, 1221, 14, 12, 7, 5],
-  "ui/note": [1901, 1178, 14, 18, 8, 8],
-  "ui/pad-bite": [185, 1151, 25, 25, 12, 12],
-  "ui/pad-jump": [158, 1151, 25, 25, 12, 12],
-  "ui/pad-move": [1447, 1151, 37, 23, 18, 11],
+  "ui/key-bite": [2031, 1178, 15, 17, 7, 8],
+  "ui/key-jump": [0, 1202, 37, 17, 18, 8],
+  "ui/key-move": [39, 1202, 32, 17, 16, 8],
+  "ui/love": [1292, 1221, 14, 12, 7, 5],
+  "ui/note": [1969, 1178, 14, 18, 8, 8],
+  "ui/pad-bite": [233, 1151, 25, 25, 12, 12],
+  "ui/pad-jump": [206, 1151, 25, 25, 12, 12],
+  "ui/pad-move": [1510, 1151, 37, 23, 18, 11],
   "ui/play": [21, 860, 107, 50, 0, 0],
-  "ui/poof0": [360, 1178, 28, 21, 14, 12],
+  "ui/poof0": [428, 1178, 28, 21, 14, 12],
   "ui/poof1": [1298, 962, 47, 42, 24, 22],
   "ui/poof2": [1238, 860, 51, 48, 26, 25],
   "ui/poof3": [1291, 860, 50, 48, 25, 25],
   "ui/poof4": [351, 913, 49, 46, 25, 25],
   "ui/poof5": [550, 962, 46, 43, 25, 24],
-  "ui/rule": [144, 1122, 157, 26, 78, 0],
+  "ui/rule": [206, 1122, 157, 26, 78, 0],
   "ui/share": [1225, 913, 99, 45, 1, 1],
-  "ui/spark": [650, 1202, 16, 16, 8, 8],
-  "ui/steam0": [612, 1221, 9, 13, 2, -4],
-  "ui/steam1": [569, 1178, 14, 21, 8, 4],
-  "ui/steam2": [1539, 1088, 16, 29, 8, 13],
+  "ui/spark": [706, 1202, 16, 16, 8, 8],
+  "ui/steam0": [2033, 1202, 9, 13, 2, -4],
+  "ui/steam1": [637, 1178, 14, 21, 8, 4],
+  "ui/steam2": [1597, 1088, 16, 29, 8, 13],
   "ui/steam3": [438, 1088, 16, 31, 8, 19],
-  "ui/steam4": [2023, 1122, 13, 25, 7, 18],
+  "ui/steam4": [260, 1151, 13, 25, 7, 18],
   "ui/steam5": [2036, 1049, 9, 17, 6, 17],
-  "ui/sweat": [1535, 1178, 12, 19, 6, 9],
+  "ui/sweat": [1603, 1178, 12, 19, 6, 9],
   "ui/title": [1161, 0, 219, 155, -2, 1],
   "ui/x": [377, 1088, 31, 31, 1, 0],
-  "ui/you0": [556, 1221, 17, 13, 8, 6],
-  "ui/you1": [594, 1221, 16, 13, 8, 6],
-  "ui/you2": [575, 1221, 17, 13, 8, 6],
+  "ui/you0": [613, 1221, 17, 13, 8, 6],
+  "ui/you1": [651, 1221, 16, 13, 8, 6],
+  "ui/you2": [632, 1221, 17, 13, 8, 6],
   "vulture/blink": [661, 488, 51, 66, 29, 64],
   "vulture/chew": [767, 488, 51, 66, 29, 63],
   "vulture/cross": [714, 488, 51, 66, 30, 64],
@@ -1827,6 +1928,8 @@ function decide(s, c, b) {
       if (j === urgent) return go('lift', j.p.x, { target: j.i })
       continue
     }
+    // The arrow for beginners only sends people off for what's needed next, for the layer after that, or to the stove.
+    if (b.beginner && j.rank > 1 && !recipeOf(j.kind)) continue
     if (j.rank > 0 && early) continue
     if (recipeOf(j.kind)) {
       const slot = s.grill.findIndex(g => g.kind === j.kind || (g.kind === rawOf(j.kind) && g.ticks > grillTime.ready - second))
@@ -1836,7 +1939,13 @@ function decide(s, c, b) {
   }
   const black = s.grill.findIndex(g => isBurnt(g.kind))
   if (black >= 0) return go('take', s.grill[black].x, { target: black, kind: s.grill[black].kind })
-  go('idle', c.id === 1 ? 240 : 352, { high: c.id === 1 })
+  go('idle', c.id === 1 ? 240 : quietSpot(s, c), { high: c.id === 1 })
+}
+
+// Somewhere to wait without standing inside somebody else.
+function quietSpot(s, c) {
+  for (const x of c.id ? [296, 352, 246] : [352, 296, 246]) if (!s.cooks.some(o => o !== c && onFloor(o) && Math.abs(o.x - x) < 34)) return x
+  return 320
 }
 
 // He already has something in his hands. Where does it go?
@@ -2186,6 +2295,133 @@ function stepBird(s) {
 }
 
 
+// A hopping arrow over the thing to go to next. It asks the helpers' own brain
+// what it would do in the player's place, so nobody has to read any rules.
+// Whoever has done a thing three times doesn't see it for that any more, unless
+// he hasn't got anything done for a while.
+function makeTutor() {
+  const brain = newHelper(0), tutor = { draw, reset, brain, known: {}, act: '', x: 0, y: 0, shown: 0, ready: false }
+  let hands = 0, thought = 0, chosen = 0, last = 0, idle = 0, seat = -1
+  const carrying = c => c.food >= 0 ? 1 : c.plate >= 0 ? 2 : c.gear ? 3 : 0
+
+  try { tutor.known = JSON.parse(localStorage.getItem('stack-known')) ?? {} } catch {}
+
+  function reset() {
+    tutor.known = {}
+    tutor.shown = thought = chosen = last = idle = 0
+    brain.act = ''
+  }
+
+  function there(s, b) {
+    if (b.act === 'fetch') {
+      if (b.target < 0) return s.foods[-1 - b.target].at === 'floor' && s.foods[-1 - b.target].kind === b.kind
+      return s.line.kinds[b.target % 16] === b.kind && b.target >= s.line.last && lineX(s, b.target) > 180
+    }
+    if (b.act === 'take') return !!s.grill[b.target].kind
+    if (b.act === 'cook') return !s.grill[b.target].kind
+    if (b.act === 'stack' || b.act === 'pile' || b.act === 'near' || b.act === 'lift' || b.act === 'fix') return usable(s.plates[b.target])
+    return true
+  }
+
+  // Where the arrow goes: x, y of its tip, and whether it points up.
+  function spot(s, b) {
+    const p = s.plates[b.target], g = s.grill[b.target]
+    switch (b.act) {
+      case 'fetch':
+        if (b.target >= 0) return [lineX(s, b.target), stage.line.y + 34, true]
+        return [s.foods[-1 - b.target].x, s.foods[-1 - b.target].y - 18]
+      case 'take': case 'cook': return [g.x, g.y - grillHeight - 22]
+      case 'stack': case 'near': case 'pile': case 'lift': case 'fix': return [stackTop(p).x, stackTop(p).y - 30]
+      case 'serve': return [b.goal - 18, stage.floor - 66]
+      case 'home': case 'tray': return [b.goal, stage.floor - 12]
+      case 'feed': case 'dump': return [stage.mouth, stage.floor - 16]
+      case 'place': return [b.goal, (b.high ? stage.lofts[0].y : stage.floor) - 62]
+    }
+  }
+
+  // Would pressing the big button now do what the arrow is about? Then it glows.
+  function fits(s, c, b, now) {
+    const near = Math.abs(c.x + 12 * c.facing - b.goal)
+    switch (b.act) {
+      case 'fetch': return b.target >= 0 ? now.act === 'line' && s.line.kinds[now.i % 16] === b.kind : now.act === 'food' && s.foods[now.i].kind === b.kind
+      case 'take': return now.act === 'take' && now.i === b.target
+      case 'cook': return now.act === 'grill'
+      case 'stack': case 'pile': return now.act === 'stack' && now.i === b.target
+      case 'lift': case 'fix': return now.act === 'plate' && now.i === b.target
+      case 'home': case 'tray': return now.act === 'down' && near < 16
+      case 'feed': case 'dump': return now.act === 'feed'
+      case 'place': return now.act === 'set'
+    }
+    return false
+  }
+
+  function think(s, c, time) {
+    const old = { ...brain }, now = carrying(c)
+    brain.eager = brain.beginner = true
+    brain.tries = 0
+    decide(s, c, brain)
+    // In his paws is something nobody needs any more: the tortoise loves it.
+    if (now !== 1 || !['idle', 'near', 'toss'].includes(brain.act)) idle = time
+    else if (time - idle > (brain.act === 'near' ? 7 : 1.5) || time < idle) Object.assign(brain, { act: 'feed', goal: stage.mouth, target: -1 })
+    // Stay with one thing for a moment instead of jumping between two.
+    if (old.act && old.act !== 'idle' && old.act !== 'near' && (old.act !== brain.act || old.target !== brain.target) && Math.abs(time - chosen) < 2.2 && there(s, old)) Object.assign(brain, old)
+    else if (old.act !== brain.act || old.target !== brain.target) chosen = time
+  }
+
+  function draw(s, id, time, seconds = 0) {
+    const c = s.cooks[id], now = carrying(c), presents = s.choosing === 1 && !now
+    if (id !== seat || time < last) {
+      seat = id
+      last = time
+      hands = now
+    }
+    if (now !== hands) {
+      // Something was picked up, put down or handed over: one lesson learned.
+      const lesson = hands || !s.gear || now !== 3 ? brain.act : 'gift'
+      if (lesson && lesson !== 'idle') tutor.known[lesson] = (tutor.known[lesson] ?? 0) + 1
+      try { localStorage.setItem('stack-known', JSON.stringify(tutor.known)) } catch {}
+      hands = now
+      last = time
+      thought = 0
+      brain.act = ''
+    }
+    if (time > thought || time < thought - 1) {
+      thought = time + .3
+      think(s, c, time)
+    }
+    const button = whatNow(s, c)
+    tutor.ready = presents ? button.act === 'gift' : fits(s, c, brain, button)
+    if (presents) {
+      if ((tutor.known.gift ?? 0) < 3) for (const g of s.gifts) if (g.kind) point(g.x, g.y - 70, false, time + g.x, 1)
+      tutor.shown = 0
+      return
+    }
+    const at = spot(s, brain), needed = (tutor.known[brain.act] ?? 0) < 3 || time - last > 6
+    // On a keyboard or controller the key itself shows up once he's there.
+    const arrived = controls.mode !== 'touch' && button.act && at && Math.abs(at[0] - c.x) < 24
+    const show = at && needed && !arrived
+    tutor.ready &&= !!needed
+    if (show) {
+      if (tutor.shown < .05) [tutor.x, tutor.y] = at
+      const ease = Math.min(1, seconds * 11)
+      tutor.x += (at[0] - tutor.x) * ease
+      tutor.y += (at[1] - tutor.y) * ease
+      tutor.up = !!at[2]
+      tutor.act = brain.act
+    }
+    tutor.shown = clamp(tutor.shown + (show ? 5 : -7) * seconds, 0, 1)
+    if (tutor.shown > .05) point(tutor.x, tutor.y, tutor.up, time, tutor.shown)
+  }
+
+  function point(x, y, up, time, shown) {
+    const hop = Math.round(4 * Math.abs(Math.sin(time * 4.5)))
+    picture.put(up ? 'ui/arrowUp' : 'ui/arrowDown', x, y + (up ? hop : -hop) + place.lift, false, 1, .1 + .1 * Math.sin(time * 9), 1 - Math.round(shown * 4) / 4)
+  }
+  return tutor
+}
+const tutor = makeTutor()
+
+
 // Use display timestamps, independent of slow motion and the simulation clock.
 // Keep the frame straddling the start of the two-second window. After a change
 // only measure frames drawn at the new setting.
@@ -2504,9 +2740,9 @@ void main() {
   result = vec4(c, 1.);
 }`
 
-function makeRenderer(gl, atlas, relief) {
+function makeRenderer(gl, paint, relief) {
   const { program, texture, target, fit, quads, pass } = makeGl(gl)
-  const all = [atlas, relief].map(img => texture(img.width, img.height, img))
+  const all = [paint, relief].map(img => texture(img.width, img.height, img))
   // A fixed field of noise for clouds of dust, stars and the moon's seas.
   let seed = 4207
   const grain = new Uint8Array(128 * 128 * 4)
@@ -2535,7 +2771,14 @@ function makeRenderer(gl, atlas, relief) {
   const screen = { width: 1, height: 1, fbo: null }
   const fill = () => gl.drawArrays(gl.TRIANGLES, 0, 3)
 
-  return (f, quality = 0) => {
+  let printed
+  return (f, quality = 0, board) => {
+    if (board && board !== printed) {
+      const [x, y] = atlas['ui/board']
+      gl.bindTexture(gl.TEXTURE_2D, all[0])
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, board)
+      printed = board
+    }
     const width = screen.width = gl.drawingBufferWidth, height = screen.height = gl.drawingBufferHeight, coarse = quality ? 2 : 1
     fit(painted, width, height)
     fit(scene, width, height)
@@ -2964,13 +3207,17 @@ function makeCast(f, place) {
   const flying = [false, false, false], landed = [-9, -9, -9]
   let drawn = 0
 
-  function cooks(s, target) {
+  function cooks(s, nudge) {
     const step = Math.max(0, Math.min(.1, now - drawn))
     drawn = now
     // Take turns so a queue of impatient guests still produces only one drop.
     const hurry = s.guests.some(g => g.at === 'wait' && g.left < g.patience * .25)
     const turn = s.tick / (second * .6), drop = turn % 1
     for (let id = 2; id >= 0; id--) {
+      // Move the whole drawing together, including any burger and the paws.
+      const dx = Math.round(nudge?.[id].x ?? 0), dy = Math.round(nudge?.[id].y ?? 0)
+      f.dx += dx
+      f.dy += dy
       const c = s.cooks[id], floor = below(c.x, c.y), lift = place.lift
       f.shade(c.x, floor + lift, 15 - Math.min(8, (floor - c.y) * .06), 3, .9)
       if (flying[id] && c.grounded) landed[id] = now
@@ -2988,6 +3235,8 @@ function makeCast(f, place) {
       }
       if (c.gear) f.put(gearNames[c.gear], c.x, c.y - 49 + lift - up)
       if (c.plate >= 0) burger(s.plates[c.plate], 0, false, up)
+      f.dx -= dx
+      f.dy -= dy
     }
   }
   const handBob = c => c.grounded && Math.abs(c.vx) > 14 ? -(Math.floor(c.distance / 8.5) % 4 === 1) : 0
@@ -3064,7 +3313,10 @@ function makeCast(f, place) {
   const hungerNow = s => s.tortoise.need || hunger(s.day)
   const tall = s => Math.max(0, ...s.plates.filter(p => p.at === 'rest' && Math.abs(p.x - stage.tray) < 26).map(p => stackHeight(p)))
 
+  // The burger in the bubble fills with colour while it's being built, and the
+  // piece that belongs on top next blinks. So one look at the guest is enough.
   function bubbles(s, time) {
+    const plans = plan(s)
     s.guests.forEach(g => {
       if (g.at !== 'wait') return
       const t = clamp(((g.patience - g.left) / second - .8) / .25, 0, 1)
@@ -3082,9 +3334,11 @@ function makeCast(f, place) {
       f.put('bubble/track', x + shaky, base, false, 1)
       const fill = f.put('bubble/' + colour, x + shaky, base + 1, false, 1)
       q[fill + 2] = Math.ceil(42 * left)
+      const built = plans.find(o => o.g === g)?.p.count ?? 0
       let y = base - 3
       for (let i = 0; i < g.size; i++) {
-        f.put(foodNames[g.order[i]], x + shaky, y, false, 1)
+        const pale = i < built ? 0 : i === built ? .3 + .28 * Math.sin(time * 6) : .58
+        f.put(foodNames[g.order[i]], x + shaky, y, false, 1, pale)
         y -= foodHeight[g.order[i]]
       }
     })
@@ -3321,7 +3575,11 @@ function makeControls() {
       held = true
     }
     if (auto.act) {
+      // Pointer steering can roll a timing jitter. Sampling local input must
+      // never advance the kitchen seed shared with the other devices.
+      const seed = s.seed
       perform(s, c, auto)
+      s.seed = seed
       const b = auto.input
       dir = b.direction
       held = b.held
@@ -3464,6 +3722,893 @@ function makeControls() {
 }
 
 
+// Keep a browser index paired with its cook until it disconnects. Never
+// renumber the remaining players when somebody unplugs a controller.
+function makeGamepads(inputs, game, unlock) {
+  const controls = inputs[0]
+  const slots = [null, null, null]
+  const pressed = b => b?.pressed || b?.value > .5 || b === 1 || b === true
+
+  async function rumble(slot) {
+    try {
+      const motor = slot.pad.vibrationActuator || slot.pad.hapticActuators?.[0]
+      if (motor?.playEffect) {
+        await motor.playEffect('dual-rumble', { duration: 105, startDelay: 0, strongMagnitude: .68, weakMagnitude: .45 })
+      } else await motor?.pulse?.(.65, 105)
+    } catch { /* The pad may have disconnected during the hit. */ }
+  }
+  function leave(id) {
+    slots[id] = null
+    if (id === 0) {
+      controls.pad.direction = 0
+      controls.pad.held = false
+      controls.rumble = null
+    } else {
+      inputs[id] = null
+      game.room.local(id, false)
+    }
+  }
+  window.addEventListener('gamepaddisconnected', e => {
+    const id = slots.findIndex(slot => slot?.index === e.gamepad.index)
+    if (id >= 0) leave(id)
+  })
+
+  return () => {
+    let pads
+    try { pads = navigator.getGamepads?.() } catch { return }
+    if (!pads) return
+    for (let id = 0; id < 3; id++) {
+      const slot = slots[id]
+      if (slot && (!game.room.available(id) ||
+          !pads.some((p, i) => p && p.connected !== false && (p.index ?? i) === slot.index))) leave(id)
+    }
+    for (let i = 0; i < pads.length; i++) {
+      const pad = pads[i]
+      if (!pad || pad.connected === false) continue
+      const index = pad.index ?? i
+      const buttons = pad.buttons
+      let id = slots.findIndex(slot => slot?.index === index)
+      if (id < 0) {
+        id = slots.findIndex((slot, i) => !slot && game.room.available(i))
+        if (id < 0 || (id > 0 && !buttons.some(pressed))) continue
+        const slot = slots[id] = { index, direction: 0, buttons: 0 }
+        if (id > 0) {
+          inputs[id] = { direction: 0, held: false, pressed: false, action: false }
+          game.room.local(id, true)
+        }
+        inputs[id].rumble = () => rumble(slot)
+      }
+      const slot = slots[id]
+      slot.pad = pad
+      const axis = pad.axes?.[0] || 0
+      const dir = +pressed(buttons[15]) - +pressed(buttons[14]) || (Math.abs(axis) > .33 ? Math.sign(axis) * (Math.abs(axis) < .7 ? .5 : 1) : 0)
+      let mask = 0
+      for (let i = 0; i < buttons.length; i++) if (pressed(buttons[i])) mask |= 1 << i
+      const edges = mask & ~slot.buttons
+      const moved = dir && dir !== slot.direction
+      slot.direction = dir
+      slot.buttons = mask
+      const jump = edges & 1, act = edges & ((1 << 2) | (1 << 3) | (1 << 7))
+      if (edges || moved) {
+        unlock()
+        if (id === 0) controls.use('pad', jump ? 'jump' : act ? 'act' : moved ? 'move' : '')
+      }
+      const held = id === 0 ? controls.pad : inputs[id]
+      held.direction = dir
+      held.held = !!(mask & 1)
+      if (!controls.playing) {
+        if (jump || (edges & (1 << 9))) controls.press('go')
+      } else {
+        if (jump) inputs[id].pressed = true
+        if (act) inputs[id].action = true
+      }
+    }
+  }
+}
+
+
+// One kitchen shared by up to three devices. Every device runs all of it, and
+// only buttons travel. When somebody's buttons arrive late, the last moments
+// are replayed with them. The host's kitchen is the truth and sets the clock.
+// room.js owns the connections. The simulation only sees button samples.
+// Leave room for the first round trip before a new cook knows the host's
+// clock, and for a correction to get back across the network after that.
+const syncSpan = 168 // .7 seconds
+const syncLate = 96 // .4 seconds
+const syncButtons = 80 // cover a catch-up frame and a dropped packet
+
+function copyKitchen(from, to) {
+  for (const key in from) {
+    const value = from[key]
+    if (key === 'events') continue
+    if (value && typeof value === 'object') copyKitchen(value, to[key])
+    else to[key] = value
+  }
+  return to
+}
+
+// Browsers round sines differently in the last digits. That's not a difference.
+function sameKitchen(a, b) {
+  for (const key in a) {
+    const x = a[key], y = b[key]
+    if (key === 'events') continue
+    if (x && typeof x === 'object') {
+      if (!sameKitchen(x, y)) return false
+    } else if (typeof x === 'number' ? !(Math.abs(x - y) < 1e-5) : x !== y) return false
+  }
+  return true
+}
+
+function makeSync(seat) {
+  const hosting = seat === 0
+  const state = newKitchen()
+  const saves = Array.from({ length: syncSpan }, () => newKitchen())
+  const lanes = [0, 1, 2].map(() => ({
+    real: new Uint8Array(512).fill(2), used: new Uint8Array(512).fill(2), heard: 0,
+    input: { direction: 0, held: false, pressed: false, action: false }
+  }))
+  const played = Array.from({ length: syncSpan }, () => []), orders = [], offsets = []
+  const samples = [null, null, null], before = new Float64Array(6)
+  const sorted = [], codes = [], quiet = []
+  const ascending = (a, b) => a - b
+  let offset
+  let dirty = Infinity, clock = 0, waited = 0, newest = 0
+  const sync = {
+    state, seat, match: 0, over: false, nudge: [0, 1, 2].map(() => ({ x: 0, y: 0 })),
+    begin, take, due, step, replay, hear, speak
+  }
+
+  // A new match, or the first look at one that's already going.
+  function begin(match, kitchen) {
+    sync.match = match
+    sync.over = false
+    copyKitchen(kitchen, state)
+    for (const lane of lanes) {
+      lane.real.fill(2)
+      lane.used.fill(2)
+      lane.heard = state.tick
+    }
+    for (const n of sync.nudge) n.x = n.y = 0
+    for (const frame of played) frame.length = 0
+    orders.length = 0
+    dirty = Infinity
+    clock = newest = state.tick
+    friends.length = 0
+    waited = 0
+  }
+
+  // The host gives a cook to a person or back to a helper, from the next tick.
+  function take(id, person) {
+    const tick = state.tick + 1
+    if (person) friends[id] = undefined
+    orders.push({ tick, id, person })
+    while (orders[0].tick <= state.tick - syncSpan) orders.shift()
+    const lane = lanes[id]
+    lane.heard = state.tick
+    lane.real[state.tick & 511] = 2
+  }
+
+  // How many ticks this frame owes. Friends lean towards the host's clock, so
+  // when the host's kitchen slows down for a moment, theirs does too.
+  function due(seconds, now) {
+    const fade = Math.exp(-seconds * 13)
+    for (const n of sync.nudge) {
+      n.x *= fade
+      n.y *= fade
+    }
+    if (state.winner >= 0) {
+      waited += seconds
+      if (hosting && (settled() === state.tick || waited > syncLate / second)) sync.over = true
+      clock = state.tick
+      return 0
+    }
+    waited = 0
+    clock += seconds * 240
+    if (!hosting && offsets.length) {
+      const goal = offset + now * .24
+      const error = goal - clock
+      clock += Math.abs(error) > 72 ? error : error * Math.min(1, seconds * 8)
+    }
+    return clamp(Math.floor(clock) - state.tick, 0, 72)
+  }
+
+  // One tick with your own buttons. The host can add friends who play on his
+  // screen with their own controller: `others` holds their buttons by seat.
+  function step(input, others) {
+    press(seat, input)
+    if (hosting && others) for (let id = 1; id < 3; id++) if (others[id]) press(id, others[id])
+    return advance(quiet)
+  }
+
+  function press(id, input) {
+    const lane = lanes[id], tick = state.tick + 1
+    lane.real[tick & 511] = 2 + 2 * input.direction + (input.held ? 8 : 0) + (input.pressed ? 16 : 0) + (input.action ? 32 : 0)
+    lane.heard = tick
+  }
+
+  function advance(news) {
+    copyKitchen(state, saves[state.tick % syncSpan])
+    const tick = state.tick + 1
+    for (const o of orders) if (o.tick === tick) setPerson(state, o.id, o.person)
+    for (let i = 0; i < lanes.length; i++) samples[i] = state.people[i] ? buttons(lanes[i], tick) : null
+    // Each event is already a fresh object. Most ticks have none at all.
+    const frame = played[tick % syncSpan]
+    if (tick > newest) {
+      newest = tick
+      frame.length = 0
+    }
+    let occurrence = 0
+    for (const e of stepKitchen(state, samples)) {
+      // Multiple layers can land at once. Preserve even identical occurrences
+      // within a tick, and only suppress those we already showed on a replay.
+      const key = [e.type, e.id, e.value, Math.round(e.x)].join('|')
+      const seen = frame.indexOf(key, occurrence)
+      if (seen >= 0) {
+        frame[seen] = frame[occurrence]
+        frame[occurrence++] = key
+        continue
+      }
+      frame.splice(occurrence++, 0, key)
+      if (news === quiet) news = []
+      news.push(e)
+    }
+    return news
+  }
+
+  // Until the real ones arrive, somebody keeps doing what he was doing.
+  function buttons(lane, tick) {
+    const code = tick <= lane.heard ? lane.real[tick & 511] : lane.real[lane.heard & 511] & 15
+    lane.used[tick & 511] = code
+    const input = lane.input
+    input.direction = (code & 7) / 2 - 1
+    input.held = !!(code & 8)
+    input.pressed = !!(code & 16)
+    input.action = !!(code & 32)
+    return input
+  }
+
+  function remember() {
+    for (const c of state.cooks) {
+      before[c.id * 2] = c.x
+      before[c.id * 2 + 1] = c.y
+    }
+  }
+  function correct() {
+    for (const p of state.cooks) {
+      const n = sync.nudge[p.id]
+      n.x += before[p.id * 2] - p.x
+      n.y += before[p.id * 2 + 1] - p.y
+    }
+  }
+
+  function replay() {
+    if (dirty > state.tick) return quiet
+    const save = saves[(dirty - 1) % syncSpan], until = state.tick
+    const from = dirty - 1
+    dirty = Infinity
+    if (save.tick !== from) return quiet
+    let news = quiet
+    remember()
+    copyKitchen(save, state)
+    while (state.tick < until && state.winner < 0) news = advance(news)
+    correct()
+    return news
+  }
+
+  function accept(id, last, codes) {
+    const lane = lanes[id]
+    for (let i = 0; i < codes.length; i++) {
+      const tick = last - codes.length + 1 + i, k = tick & 511
+      if (tick <= lane.heard) continue
+      // Buttons that got lost on the way stay what they were taken for.
+      for (let gap = Math.max(lane.heard + 1, tick - 511); gap < tick; gap++) lane.real[gap & 511] = gap <= state.tick ? lane.used[gap & 511] : lane.real[lane.heard & 511] & 15
+      lane.heard = tick
+      const tooLate = hosting && (sync.over || tick <= state.tick - syncLate)
+      lane.real[k] = tooLate ? lane.used[k] : codes.charCodeAt(i) - 48
+      if (tick <= state.tick && lane.real[k] !== lane.used[k]) dirty = Math.min(dirty, tick)
+    }
+  }
+
+  // The last tick nobody's buttons can change any more.
+  function settled() {
+    let tick = state.tick
+    for (let id = 1; id < 3; id++) if (state.people[id]) tick = Math.min(tick, lanes[id].heard)
+    return Math.max(tick, state.tick - syncLate)
+  }
+
+  function settle(truth, final) {
+    const tick = truth.tick
+    if (final || tick >= state.tick || tick <= state.tick - syncSpan) {
+      remember()
+      copyKitchen(truth, state)
+      correct()
+      if (tick > newest) {
+        for (const frame of played) frame.length = 0
+        newest = tick
+      }
+      clock = Math.max(clock, tick)
+      for (const lane of lanes) lane.heard = Math.max(lane.heard, tick)
+      dirty = Infinity
+      return
+    }
+    const mine = saves[tick % syncSpan]
+    if (sameKitchen(truth, mine)) {
+      if (dirty <= tick) dirty = tick + 1
+      return
+    }
+    copyKitchen(truth, mine)
+    dirty = tick + 1
+  }
+
+  // `now` is performance.now(). `from` is the friend's seat when hosting.
+  function hear(packet, now, from) {
+    if (hosting) {
+      const friend = friends[from] ??= {}
+      friend.stamp = packet.c
+      friend.at = now
+      friend.match = packet.n
+      if (packet.n === sync.match) accept(from, packet.t, packet.b)
+      return
+    }
+    if (packet.n !== sync.match) {
+      if (!packet.s) return
+      begin(packet.n, packet.s)
+      offsets.length = 0
+    } else if (packet.s && (packet.c != null || packet.o)) {
+      // Repeat the initial save until a reply arrives, but never let those
+      // duplicates overwrite buttons the new player has already pressed.
+      settle(packet.s, packet.o)
+    }
+    if (packet.c != null) {
+      const trip = Math.max(0, now - packet.c - packet.w)
+      offsets.push(packet.t + trip * .12 - now * .24)
+      if (offsets.length > 9) offsets.shift()
+      sorted.length = offsets.length
+      for (let i = 0; i < offsets.length; i++) sorted[i] = offsets[i]
+      offset = sorted.sort(ascending)[sorted.length >> 1]
+    }
+    for (let id = 0; id < 3; id++) if (id !== seat && packet.b[id]) accept(id, packet.h[id], packet.b[id])
+    if (packet.o) sync.over = true
+  }
+
+  const friends = []
+  function lastButtons(lane) {
+    const last = Math.min(lane.heard, state.tick)
+    codes.length = 0
+    for (let tick = Math.max(1, last - syncButtons + 1); tick <= last; tick++) codes.push(48 + lane.real[tick & 511])
+    return String.fromCharCode(...codes)
+  }
+
+  // What to send, once a frame: the host to every friend, a friend to the host.
+  function speak(now, to, packet = {}) {
+    packet.n = sync.match
+    packet.t = state.tick
+    if (!hosting) {
+      packet.c = now
+      packet.b = lastButtons(lanes[seat])
+      return packet
+    }
+    const friend = friends[to] ??= {}
+    packet.c = friend.stamp
+    packet.w = now - friend.at
+    packet.o = sync.over
+    packet.h ??= []
+    packet.b ??= []
+    for (let i = 0; i < lanes.length; i++) {
+      packet.h[i] = Math.min(lanes[i].heard, state.tick)
+      packet.b[i] = i !== to && state.people[i] ? lastButtons(lanes[i]) : ''
+    }
+    friend.packets = (friend.packets ?? 0) + 1
+    if (friend.match !== sync.match || sync.over || friend.packets % 6 === 0) {
+      // Start a joining device at the present, with control of its own cook.
+      const tick = friend.match === sync.match ? settled() : state.tick
+      packet.s = tick === state.tick || sync.over ? state : saves[tick % syncSpan]
+    } else if (packet.s) packet.s = undefined
+    return packet
+  }
+
+  return sync
+}
+
+
+// Lobby, PeerJS and the boundary between untrusted JSON and the shared kitchen.
+// Neither vendor is loaded until FRIENDS or a six-character invitation.
+function makeRoom(game, inputs, audio, paper) {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+  const prefix = 'partytrio-stack-', version = 1
+  const room = {
+    status: '', seat: 0, people: inputs.map(Boolean), sync: null, qr: null, drop: 0,
+    press, frame, local, available, entry,
+    get canType() { return host() && !guests.some(Boolean) },
+    get connected() { return room.status === 'host' || room.status === 'friend' },
+    get line() {
+      if (!room.connected) return room.status && 'line/' + room.status
+      return performance.now() < copiedUntil ? 'line/copied' : 'line/share'
+    }
+  }
+  let peer, upstream, code, token, url, timer, nextTry, deadline, copiedUntil
+  let round, lastHost, lastPacket, lastSent, showing = false, registered = false
+  const links = new Set(), guests = [null, null, null]
+  const returning = new Map()
+  const initial = newKitchen()
+  const now = () => performance.now()
+  // Skip B/8, G/6, S/5 and Z/2 lookalikes in print as well as I, O, 1 and 0.
+  const printed = alphabet.replace(/[BGSZ]/g, '')
+  const random = n => Array.from(crypto.getRandomValues(new Uint32Array(n)), b => printed[b % printed.length]).join('')
+  const valid = (s, n) => typeof s === 'string' && s.length === n && [...s].every(c => alphabet.includes(c))
+  const host = () => room.status === 'host'
+  const playing = () => game.phase === 'play'
+  const address = () => location.href.split('#')[0]
+
+  // The printed code, a scan, and a pasted share link all use the same id.
+  const field = document.querySelector('#invite')
+  let fieldX, fieldY, fieldUnit
+  function entry(x, y) {
+    if (x == null || inputs[0].paused) {
+      if (!field.hidden) {
+        field.blur()
+        field.hidden = true
+        field.value = ''
+      }
+      return
+    }
+    const { unit, x: left, y: top } = inputs[0]
+    x += left
+    y += top
+    if (field.hidden || x !== fieldX || y !== fieldY || unit !== fieldUnit) {
+      fieldX = x
+      fieldY = y
+      fieldUnit = unit
+      // Leave the native editor at 16 CSS pixels to avoid iOS zoom on focus.
+      Object.assign(field.style, { left: (x - 60) * unit + 'px', top: (y - 12) * unit + 'px',
+        transform: 'scale(' + unit / 2 + ')' })
+      field.hidden = false
+    }
+  }
+  field.addEventListener('input', () => {
+    if (!room.canType || playing()) return
+    const id = field.value.split('#').pop().toUpperCase().replace(/[\s-]/g, '')
+    field.value = [...id].filter(c => alphabet.includes(c)).join('').slice(0, 6)
+    if (field.value.length === 6 && field.value !== code) open(field.value, false)
+  })
+  field.addEventListener('keydown', e => {
+    if (e.key === 'Escape' || e.key === 'Enter') field.blur()
+  })
+
+  function available(id) {
+    return !id || (!room.seat && (!room.status || (host() && !guests[id])))
+  }
+  function local(id, active) {
+    if (!available(id)) return
+    if (host()) take(id, active)
+    else if (playing()) setPerson(game.s, id, active)
+  }
+  function take(id, active) {
+    if (room.people[id] === active) return
+    room.people[id] = active
+    if (playing()) room.sync.take(id, active)
+    if (active) audio.play('ready', game.s.cooks[id].x, -24, 1.3)
+    roster()
+  }
+  function roster() {
+    for (const link of guests) if (link) send(link, 'roster', {
+      id: link.id, people: room.people, ...round
+    })
+  }
+  function start() {
+    if (playing() || (game.phase === 'over' && game.age < 1.6)) return
+    entry()
+    if (host()) {
+      game.start(room.sync, room.people)
+      round = { n: room.sync.match, again: game.again }
+      roster()
+      for (const link of guests) if (link) link.heard = now()
+    } else {
+      room.seat = 0
+      game.start(null, inputs.map(Boolean))
+    }
+  }
+  function press(name) {
+    if (playing()) return
+    if (name === 'x') close()
+    else if (name === 'friends' && !room.status) open(random(6), true)
+    else if (name === 'share' && room.connected) share()
+    else if (name === 'play' || name === 'again') {
+      if (room.status === 'friend') send(upstream, 'play', { n: room.sync.match })
+      else if (!room.status || host()) start()
+    }
+  }
+
+  async function share() {
+    const link = url
+    try {
+      if (navigator.share) return await navigator.share({ text: 'Stack Shack · ' + code, url: link })
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(link)
+      else {
+        const field = document.createElement('textarea')
+        field.style.cssText = 'position:fixed;opacity:0'
+        field.value = link
+        document.body.append(field)
+        try {
+          field.select()
+          if (!document.execCommand('copy')) return
+        } finally { field.remove() }
+      }
+      if (link === url) copiedUntil = now() + 2000
+    } catch { /* Cancelled share or clipboard access denied. */ }
+  }
+  // Print into the paper and the lower plank of the supplied board. The
+  // renderer uploads it once per code, including after context restoration.
+  async function print(link) {
+    const [x, y, w, h] = atlas['ui/board']
+    const sheet = document.createElement('canvas')
+    sheet.width = w
+    sheet.height = h
+    const ctx = sheet.getContext('2d'), font = '16px "Press Start 2P"'
+    ctx.drawImage(paper, x, y, w, h, 0, 0, w, h)
+    const face = document.fonts.load(font).catch(() => [])
+    try {
+      const { default: qrcode } = await import('../game/vendor/qrcode.mjs')
+      const qr = qrcode(0, 'L')
+      qr.addData(link)
+      qr.make()
+      // Keep four clear modules on each edge, even on long preview URLs.
+      const n = qr.getModuleCount(), size = Math.floor(120 / (n + 8))
+      const inset = Math.floor((120 - size * n) / 2)
+      ctx.fillStyle = '#240f13'
+      for (let row = 0; row < n; row++) for (let col = 0; col < n; col++) {
+        if (qr.isDark(row, col)) ctx.fillRect(10 + inset + col * size, 24 + inset + row * size, size, size)
+      }
+    } catch { /* Sharing and typing still work without QR support. */ }
+    await face
+    if (link !== url) return
+    ctx.font = font
+    ctx.textAlign = 'center'
+    ctx.fillStyle = '#2b1626'
+    for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) ctx.fillText(code, 70 + dx, 166 + dy)
+    ctx.fillStyle = '#fff1c8'
+    ctx.fillText(code, 70, 166)
+    room.qr = sheet
+  }
+
+  function close(message = '') {
+    entry()
+    const seat = room.seat
+    room.status = message
+    clearInterval(timer)
+    for (const link of links) drop(link)
+    const old = peer
+    peer = upstream = room.sync = room.qr = code = url = null
+    old?.destroy()
+    guests.fill(null)
+    returning.clear()
+    room.seat = 0
+    room.people = inputs.map(Boolean)
+    if (message) timer = setTimeout(() => close(), message === 'full' ? 3000 : 4000)
+    if (playing() && seat) {
+      // Keep the exact kitchen, including the friend's own color and score.
+      room.seat = seat
+      room.offline = [null, null, null]
+      room.offline[seat] = inputs[0]
+      for (let i = 0; i < 3; i++) setPerson(game.s, i, i === seat)
+    }
+    if (location.hash) history.replaceState(null, '', address())
+  }
+  function open(id, hosting) {
+    close()
+    code = id
+    registered = false
+    token = hosting ? random(16) : pass(id)
+    url = address() + '#' + code
+    history.replaceState(null, '', url)
+    room.status = hosting ? 'host' : 'finding'
+    room.people = hosting ? inputs.map(Boolean) : [true, false, false]
+    room.sync = hosting ? makeSync(0) : null
+    round = { n: 0, again: false }
+    nextTry = copiedUntil = lastSent = 0
+    deadline = now() + 120000
+    if (hosting) print(url)
+    timer = setInterval(check, 250)
+    check()
+  }
+  // Reloading the page brings a friend back to the same cook.
+  function pass(id) {
+    try {
+      const [room, saved] = (sessionStorage.getItem('stack-pass') || '').split(' ')
+      if (room === id && valid(saved, 16)) return saved
+      const fresh = random(16)
+      sessionStorage.setItem('stack-pass', id + ' ' + fresh)
+      return fresh
+    } catch { return random(16) }
+  }
+  function invitation() {
+    const id = location.hash.slice(1)
+    if (valid(id, 6) && !playing() && id !== code) open(id, false)
+    else if (!id && room.status && !playing()) close()
+  }
+  window.addEventListener('hashchange', invitation)
+  window.addEventListener('pageshow', check)
+  window.addEventListener('pagehide', e => {
+    if (!e.persisted && upstream) send(upstream, 'leave')
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) check()
+  })
+
+  async function connect(session) {
+    try {
+      if (!window.Peer) await import('../game/vendor/peerjs.min.js')
+      if (token !== session || !code) return
+      if (!peer || peer.destroyed) {
+        // PeerJS brings its own helpers for finding a way between two homes.
+        // One more, and its relay over TCP, get through stricter routers.
+        const { iceServers, ...rest } = window.peerjs.util.defaultConfig
+        const config = { ...rest, iceServers: [...iceServers, { urls: 'stun:stun.cloudflare.com:3478' }, {
+          urls: ['turn:eu-0.turn.peerjs.com:3478?transport=tcp', 'turn:us-0.turn.peerjs.com:3478?transport=tcp'],
+          username: 'peerjs', credential: 'peerjsp'
+        }] }
+        const p = peer = host() ? new Peer(prefix + code, { config }) : new Peer({ config })
+        p.on('connection', conn => {
+          if (peer === p && host()) attach(conn)
+          else conn.close()
+        })
+        p.on('open', () => {
+          if (p !== peer) return
+          registered = true
+          if (!host() && !upstream) dial()
+        })
+        p.on('error', error => {
+          if (p !== peer) return
+          if (error.type === 'unavailable-id' && host() && !registered && !links.size && !room.sync.match) {
+            open(random(6), true)
+          }
+        })
+      } else if (peer.disconnected) peer.reconnect()
+      else if (peer.open && !host() && !upstream) dial()
+    } catch { /* Try again on the next two-second beat. */ }
+  }
+  function dial() {
+    try {
+      attach(peer.connect(prefix + code, { reliable: true, serialization: 'json' }))
+    } catch { /* Signaling may have gone away during the call. */ }
+  }
+  function attach(conn) {
+    if (!conn) return
+    const link = { conn, heard: now(), id: null, finished: 0 }
+    links.add(link)
+    conn.on('close', () => drop(link))
+    conn.on('error', () => drop(link))
+    conn.on('data', msg => { if (links.has(link) && msg?.v === version) message(link, msg) })
+    conn.on('open', () => {
+      if (!links.has(link)) return
+      try {
+        const channel = link.channel = conn.peerConnection.createDataChannel('stack', {
+          negotiated: true, id: 77, ordered: false, maxRetransmits: 0
+        })
+        channel.onmessage = e => receive(link, e.data)
+        channel.onclose = channel.onerror = () => drop(link)
+        if (!host()) send(link, 'hello', { token })
+      } catch { drop(link) }
+    })
+  }
+  function drop(link) {
+    if (!links.delete(link)) return
+    if (upstream === link) upstream = null
+    if (guests[link.id] === link) {
+      guests[link.id] = null
+      if (host()) {
+        returning.set(link.token, { seat: link.id, until: now() + 3000 })
+        take(link.id, false)
+      }
+    }
+    link.channel?.close()
+    link.conn.close()
+  }
+  function send(link, type, fields) {
+    if (!link?.conn.open) return
+    try { link.conn.send({ v: version, type, ...fields }) }
+    catch { drop(link) }
+  }
+  function message(link, m) {
+    if (!link.channel) return
+    if (host()) {
+      if (m.type === 'hello' && !link.id && valid(m.token, 16)) {
+        // The same friend on a fresh connection takes his own place back.
+        const old = guests.find(g => g?.token === m.token)
+        if (old) drop(old)
+        const was = returning.get(m.token)
+        const seats = was?.seat === 2 ? [2, 1] : [1, 2]
+        // A device that died without a goodbye can't hold its place for long.
+        const quiet = i => guests[i] && now() - guests[i].heard > 2500
+        const id = seats.find(i => !inputs[i] && !guests[i]) ?? seats.find(quiet)
+        if (guests[id]) drop(guests[id])
+        if (!id) {
+          // Somebody may just have dropped out, so look again before saying no.
+          link.asked = (link.asked ?? 0) + 1
+          if (link.asked < 7) setTimeout(() => { if (links.has(link)) message(link, m) }, 500)
+          else {
+            send(link, 'full')
+            setTimeout(() => drop(link), 1000)
+          }
+          return
+        }
+        guests[id] = link
+        returning.delete(m.token)
+        Object.assign(link, { id, token: m.token, heard: now() })
+        take(id, true)
+      }
+      if (!link.id) return
+      if (m.type === 'leave') return drop(link)
+      if (m.type === 'play' && m.n === room.sync.match) start()
+      if (m.type === 'done' && m.n === room.sync.match && room.sync.over) link.finished = m.n
+      if (m.type === 'here' && !playing()) {
+        link.heard = now()
+        take(link.id, true)
+      }
+      return
+    }
+    if (upstream && upstream !== link) return
+    if (m.type === 'full' && !upstream && !playing()) return close('full')
+    if (m.type === 'here' && upstream && !playing()) lastHost = now()
+    if (m.type !== 'roster' || ![1, 2].includes(m.id) || !trio(m.people, boolean) || !m.people[0] ||
+        !count(m.n) || !boolean(m.again)) return
+    if (!upstream) {
+      if (playing() && (m.id !== room.seat || m.n !== room.sync.match)) return drop(link)
+      upstream = link
+      link.id = 0
+      room.status = 'friend'
+      room.seat = m.id
+      if (!playing()) room.sync = makeSync(m.id)
+      lastPacket = -1
+      print(url)
+      for (const other of links) if (other !== link) drop(other)
+    }
+    if (room.seat !== m.id || m.n < room.sync.match) return
+    lastHost = now()
+    round = { n: m.n, again: m.again }
+    for (const id of [1, 2]) {
+      if (m.people[id] && !room.people[id]) audio.play('ready', game.s.cooks[id].x, -24, 1.3)
+    }
+    room.people = m.people
+  }
+
+  function check() {
+    if (!code) return
+    const time = now()
+    for (const [key, seat] of returning) if (time >= seat.until) returning.delete(key)
+    for (const link of links) {
+      if (link.id == null && time - link.heard > 12000) drop(link)
+      else if (host() && link.id && time - link.heard > 1000) take(link.id, false)
+      if (link.id != null && !playing()) send(link, 'here')
+    }
+    if (room.status === 'friend' && time - lastHost > 3000) {
+      if (playing()) return close()
+      if (upstream) drop(upstream)
+      room.status = 'finding'
+      deadline = time + 120000
+    }
+    if (room.status === 'finding' && time >= deadline) return close('lost')
+    if (time >= nextTry && (!peer?.open || peer.disconnected || (!host() && !upstream))) {
+      nextTry = time + 2000
+      connect(token)
+    }
+  }
+
+  function frame(seconds) {
+    const visible = room.qr && room.connected &&
+      (game.phase === 'title' || (game.phase === 'over' && game.age >= 1.6))
+    if (!visible || !showing) room.drop = 0
+    showing = !!visible
+    if (visible && room.drop < .48) {
+      room.drop += seconds
+      if (room.drop >= .48) audio.play('set', 550, -22)
+    }
+    const sync = room.sync
+    if (!room.connected || !sync?.match) return
+    const time = now()
+    if (sync.over && time - lastSent < 250) return
+    lastSent = time
+    if (host()) {
+      for (const link of guests) if (link) transmit(link, sync, time)
+    } else transmit(upstream, sync, time)
+  }
+
+  // JSON is sent immediately. Keep one envelope per channel and leave local
+  // sounds and effects out of the host's correction.
+  const noEvents = []
+  function transmit(link, sync, time) {
+    const ch = link?.channel
+    if (ch?.readyState !== 'open' || ch.bufferedAmount > 20000) return
+    if (sync.over && (!host() || link.finished === sync.match)) return
+    const p = sync.speak(time, link.id, link.packet ??= { v: version })
+    if (p.s) {
+      p.s = Object.assign(link.snapshot ??= {}, p.s)
+      p.s.events = noEvents
+    }
+    try { ch.send(JSON.stringify(p)) }
+    catch { drop(link) }
+  }
+  function receive(link, data) {
+    if (!links.has(link) || link.id == null || typeof data !== 'string' || data.length > 32768) return
+    let p
+    try { p = JSON.parse(data) } catch { return }
+    const sync = room.sync, time = now()
+    if (p?.v !== version || p.n !== round.n || !p.n || !count(p.t)) return
+    if (host()) {
+      if (sync.over || !stamp(p.c) || !buttons(p.b) || p.t > sync.state.tick + 120) return
+      link.heard = time
+      take(link.id, true)
+      sync.hear(p, time, link.id)
+      return
+    }
+    const first = sync.match !== p.n
+    if (link !== upstream || (!first && (sync.over || (p.t < lastPacket && !p.o))) ||
+        !trio(p.h, h => count(h) && h <= p.t) || !trio(p.b, buttons) || !boolean(p.o) ||
+        (p.c != null && (!stamp(p.c) || !stamp(p.w))) ||
+        ((first || p.o || p.t > sync.state.tick + 240) && !p.s) ||
+        (p.s !== undefined && !snapshot(p.s, p.t, p.o))) return
+    lastPacket = p.t
+    lastHost = time
+    sync.hear(p, time)
+    if (first) game.join(sync, round.again)
+    if (sync.over) send(upstream, 'done', { n: p.n })
+  }
+
+  // A remote save must have exactly the fields and array sizes of a kitchen.
+  const boolean = x => typeof x === 'boolean'
+  const count = x => Number.isInteger(x) && x >= 0 && x < 1e7
+  const trio = (x, test) => Array.isArray(x) && x.length === 3 && x.every(test)
+  const stamp = x => Number.isFinite(x) && x >= 0 && x < 1e12
+  function buttons(x) {
+    if (typeof x !== 'string' || x.length > syncButtons) return false
+    for (let i = 0; i < x.length; i++) {
+      const bits = x.charCodeAt(i) - 48
+      if (bits < 0 || bits > 60 || (bits & 7) > 4) return false
+    }
+    return true
+  }
+  function shape(x, model) {
+    if (typeof model === 'number') return Number.isFinite(x) && Math.abs(x) <= 4294967296
+    if (typeof model !== 'object') return typeof x === typeof model
+    if (Array.isArray(model)) {
+      if (!Array.isArray(x) || model.length !== x.length) return false
+      for (let i = 0; i < model.length; i++) if (!shape(x[i], model[i])) return false
+      return true
+    }
+    if (!x || typeof x !== 'object' || Array.isArray(x)) return false
+    for (const key in x) if (!Object.hasOwn(model, key)) return false
+    for (const key in model) if (!Object.hasOwn(x, key) || !shape(x[key], model[key])) return false
+    return true
+  }
+  const index = (i, array) => count(i) && i < array.length
+  const ingredient = n => count(n) && n < foodHeight.length && n !== 17
+  function snapshot(s, tick, over) {
+    if (!shape(s, initial) || !count(s.tick) || s.tick > tick || s.tick < tick - syncLate ||
+        !s.people[0] || !count(s.day) || !s.day || !count(s.clock) || !count(s.seated) || !count(s.coins) || !count(s.angry) ||
+        !Number.isInteger(s.winner) || s.winner < -1 || (over && (s.tick !== tick || s.winner < 0)) ||
+        !count(s.line.last) || !count(s.line.next) || s.line.next < s.line.last || s.line.next - s.line.last > 16 ||
+        s.line.travel < 0 || Math.ceil(s.line.travel / stage.line.gap) !== s.line.next ||
+        !s.line.kinds.every(ingredient) || !s.menu.every(ingredient) || new Set(s.menu.filter(k => k && !recipeOf(k))).size < 2) return false
+    if (s.choosing === 1 && !s.gifts.some(g => g.kind)) return false
+    return s.cooks.every((c, i) => c.id === i && Math.abs(c.facing) === 1 &&
+      c.x >= stage.edge[0] && c.x <= stage.edge[1] && index(c.gear, gearHalf) &&
+      (c.plate === -1 || (index(c.plate, s.plates) && s.plates[c.plate].at === 'hand')) &&
+      (c.food === -1 || (index(c.food, s.foods) && s.foods[c.food].at === 'hand'))) &&
+      s.foods.every(f => ingredient(f.kind) && (f.kind ? ['hand', 'air', 'floor'].includes(f.at) : !f.at)) &&
+      s.plates.every(p => count(p.count) && p.count <= most && p.kinds.every((k, i) => ingredient(k) && (i >= p.count || k))) &&
+      s.guests.every(g => index(g.kind, manners) && count(g.size) && g.size <= most &&
+        g.order.every((k, i) => ingredient(k) && (i >= g.size || k))) &&
+      s.grill.every(g => !g.kind || recipeOf(g.kind)) &&
+      s.gear.every(g => index(g.kind, gearHalf) && (g.load === -1 || index(g.load, s.plates))) && s.gifts.every(g => index(g.kind, gearHalf)) &&
+      s.brains.every((b, i) => b.id === i && (!['lift', 'fix', 'stack', 'pile'].includes(b.act) || index(b.target, s.plates)) &&
+        (!['take', 'cook'].includes(b.act) || index(b.target, s.grill)) &&
+        (b.act !== 'fetch' || count(b.target) || index(-1 - b.target, s.foods)))
+  }
+  invitation()
+  return room
+}
+
+
 // What sits on the glass: the big sign, buttons, hearts, coins. And the small
 // hints inside the kitchen that show what the button would do right now.
 const actIcons = { line: 'grab', food: 'grab', take: 'grab', layer: 'grab', pick: 'grab', gift: 'grab', plate: 'lift', stack: 'stack', grill: 'grill', throw: 'throw', down: 'down', feed: 'feed', set: 'set' }
@@ -3492,16 +4637,13 @@ function makeHud(f, controls, game, place) {
   // ---------- inside the kitchen
   function inKitchen(s, id, target, time) {
     const c = s.cooks[id], lift = place.lift
-    // Every burger that's begun shows what belongs on top next.
-    for (const { g, p } of plan(s)) {
-      if (p.count >= g.size || s.tortoise.at !== 'walk') continue
-      const top = stackTop(p), bob = Math.round(2 * Math.sin(time * 4 + p.x))
-      f.put(foodNames[g.order[p.count]], top.x, top.y - 12 + bob + lift, false, 0, .25, .5)
-    }
     if (game.phase !== 'play') return
-    if (c.marker || game.people > 1) {
+    if (c.marker || game.people > 1 || game.room.connected) {
       const hop = Math.abs(Math.sin(time * 4)) * 3
-      f.put('ui/you' + id, c.x, c.y - (busy(c) ? 96 : 76) - hop + lift - (c.plate >= 0 ? stackHeight(s.plates[c.plate]) : 0), false, 1)
+      const n = game.room.sync?.nudge[id]
+      const x = c.x + Math.round(n?.x ?? 0), y = c.y + Math.round(n?.y ?? 0) + lift - hop
+      const above = y - (busy(c) ? 96 : 76) - (c.plate >= 0 ? stackHeight(s.plates[c.plate]) : 0)
+      f.put('ui/you' + id, x, Math.max(controls.view.top + 8 - f.dy, above), false, 1)
     }
     if (c.gear && target.act === 'set') {
       f.put(gearNames[c.gear], target.x, c.y + lift, false, 0, .3 + .2 * Math.sin(time * 8), .5)
@@ -3529,6 +4671,8 @@ function makeHud(f, controls, game, place) {
     if (enabled) controls.sign(name, x, y + 8, wide(picture), high(picture) - 8)
   }
 
+  const boardX = (mid, right) => Math.min(mid + 216, right - 76)
+
   function draw(s, id, target, time, seconds) {
     const { left, right, top, bottom } = controls.view, mid = Math.round((left + right) / 2), { phase, age } = game
     for (const k of ['pop', 'crack', 'dayAge', 'heal']) hud[k] += seconds
@@ -3539,11 +4683,13 @@ function makeHud(f, controls, game, place) {
     if (phase === 'title' || (phase === 'play' && age < .6 && !game.again)) {
       const swing = Math.round(1.6 * Math.sin(time * 1.7)), y = top - 6 - Math.round(lift * 190)
       f.put('ui/title', mid - 112 + swing, y, false, 1)
-      f.put('ui/rule', mid + swing, y + 151, false, 1)
+      if (!game.room.status) f.put('ui/rule', mid + swing, y + 151, false, 1)
       const row = Math.min(bottom - 52, 292 + f.rise) + Math.round(lift * 160), names = game.buttons('play')
       buttons(names, mid, row, phase === 'title' && age > .5)
     }
     if (phase === 'over') over(s, mid, top, bottom, age)
+    if (phase !== 'play' && game.room.status) invitation(mid, top, right, bottom)
+    else game.room.entry()
     if (phase === 'title') return
 
     // Hearts on the left, coins on the right.
@@ -3556,8 +4702,9 @@ function makeHud(f, controls, game, place) {
     hud.coins += clamp(s.coins - hud.coins, -999, Math.max(1, seconds * 26))
     if (hud.coins > s.coins) hud.coins = s.coins
     const turning = hud.coins < s.coins || hud.pop < .5
-    f.put('ui/coin' + (turning ? Math.floor(time * 14) % 6 : 0), right - 14, top + 14 - slide - (hud.pop < .2 ? 2 : 0), false, 1)
-    number(Math.floor(hud.coins), right - 25, top + 9 - slide, true)
+    const edge = phase === 'over' && game.room.connected && age >= 1.6 ? boardX(mid, right) - 74 : right
+    f.put('ui/coin' + (turning ? Math.floor(time * 14) % 6 : 0), edge - 14, top + 14 - slide - (hud.pop < .2 ? 2 : 0), false, 1)
+    number(Math.floor(hud.coins), edge - 25, top + 9 - slide, true)
 
     if (hud.dayAge < 3.2 && phase === 'play') {
       const y = top - 4 - Math.round(62 * (hud.dayAge < .5 ? 1 - bounce(hud.dayAge / .5) : smooth(2.7, 3.2, hud.dayAge)))
@@ -3568,6 +4715,22 @@ function makeHud(f, controls, game, place) {
     if (phase === 'play') hands(s, id, target, time)
   }
 
+  function invitation(mid, top, right, bottom) {
+    const room = game.room
+    const ready = game.phase === 'title' || game.age >= 1.6
+    if (!room.connected || !ready) {
+      if (ready) f.put(room.line, mid, top + 171, false, 1)
+      return room.entry()
+    }
+    // Keep the QR and the field together, clear of the center signs.
+    const x = boardX(mid, right)
+    const y = top - 1 - Math.round(180 * (1 - Math.min(1, room.drop / .48) ** 2))
+    if (room.qr) f.put('ui/board', x - 69, y, false, 1)
+    f.put(room.line, x, top + 179, false, 1)
+    if (room.canType) room.entry(x, Math.min(bottom - 14, top + 209))
+    else room.entry()
+  }
+
   function dayBoard(x, y, day) {
     f.put('ui/day', x, y, false, 1)
     const text = String(day)
@@ -3576,8 +4739,9 @@ function makeHud(f, controls, game, place) {
   function buttons(names, mid, y, enabled) {
     const total = names.reduce((sum, name) => sum + wide('ui/' + name) + 10, -10)
     let x = mid - Math.floor(total / 2)
+    if (game.room.connected) x = Math.min(x, controls.view.right - 154 - total)
     for (const name of names) {
-      button(name, x, y, enabled)
+      button(name, x, y + (name === 'x' ? 11 : 0), enabled)
       x += wide('ui/' + name) + 10
     }
   }
@@ -3598,7 +4762,9 @@ function makeHud(f, controls, game, place) {
       f.put('ui/button/thumb' + (touch.move == null ? '' : 'Down'), ring.x + (touch.move == null ? 0 : clamp(touch.thumb - touch.center, -24, 24)), ring.y + drop, false, 1)
       f.put('ui/button/small' + (touch.jump == null ? '' : 'Down'), jump.x, jump.y + drop, false, 1)
       f.put('ui/icon/jump', jump.x, jump.y + drop + (touch.jump == null ? -1 : 1), false, 1)
-      f.put('ui/button/big' + (touch.act == null ? '' : 'Down'), act.x, act.y + drop, false, 1)
+      // It glows when pressing it is exactly what the golden arrow is about.
+      const glow = tutor.ready && touch.act == null ? .16 + .14 * Math.sin(time * 9) : 0
+      f.put('ui/button/big' + (touch.act == null ? '' : 'Down'), act.x, act.y + drop, false, 1, glow)
       action(s, id, target, act.x, act.y + drop + (touch.act == null ? -1 : 1), time)
       return
     }
@@ -3635,10 +4801,11 @@ function makeHud(f, controls, game, place) {
 function makeGame(controls, hooks) {
   const saved = key => { try { return +localStorage.getItem('stack-' + key) || 0 } catch { return 0 } }
   const save = (key, value) => { try { localStorage.setItem('stack-' + key, value) } catch { /* Private window. */ } }
-  const inputs = [controls, null, null]
+  const inputs = [controls, null, null], helpers = [null, null, null]
   const game = {
-    phase: 'title', age: 0, s: demo(), seat: 0, again: false, record: false, best: saved('best'), inputs, people: 1, start, press, update,
-    buttons: first => [first, ...(hooks.friends ? ['friends'] : [])]
+    phase: 'title', age: 0, s: demo(), again: false, record: false, best: saved('best'), inputs, people: 1, start, join, press, update,
+    get seat() { return game.room.seat },
+    buttons: first => game.room.connected ? [first, 'share', 'x'] : game.room.status ? ['x'] : [first, 'friends']
   }
   let spare = 0, ease = saved('ease')
 
@@ -3649,9 +4816,14 @@ function makeGame(controls, hooks) {
     s.cooks.forEach(c => c.marker = 0)
     return s
   }
-  function start() {
-    game.again = game.phase === 'over'
-    game.s = newKitchen(Math.floor(Math.random() * 4e9), inputs.map(Boolean), ease)
+  function start(sync, people = inputs.map(Boolean)) {
+    const next = newKitchen(Math.floor(Math.random() * 4e9), people, ease)
+    if (sync) sync.begin(sync.match + 1, next)
+    join(sync, game.phase === 'over', next)
+  }
+  function join(sync, again, local) {
+    game.s = sync ? sync.state : local
+    game.again = again
     change('play')
     controls.used = {}
     hooks.start()
@@ -3663,36 +4835,53 @@ function makeGame(controls, hooks) {
     controls.reset()
   }
   function press(name) {
-    if (name === 'play' || name === 'again') start()
-    else if (name === 'go') {
-      if (game.phase === 'title' && game.age > .5) start()
-      if (game.phase === 'over' && game.age > 1.6) start()
-    } else hooks.press(name)
+    if (name === 'go') {
+      if (game.phase === 'title' && game.age > .5) name = 'play'
+      else if (game.phase === 'over' && game.age > 1.6) name = 'again'
+      else return
+    }
+    game.room.press(name)
   }
   function finish() {
     const { s } = game
     game.record = s.day > game.best
     if (game.record) save('best', game.best = s.day)
     // Closed on the first two days? The helpers get quicker next time.
-    ease = clamp(ease + (s.day < 3 ? .34 : -.2), 0, 1)
-    save('ease', ease)
+    if (!game.room.sync && game.people === 1) {
+      ease = clamp(ease + (s.day < 3 ? .34 : -.2), 0, 1)
+      save('ease', ease)
+    }
     hooks.over()
     change('over')
   }
   function update(seconds, camera, hear) {
     game.age += seconds
-    game.people = game.s.people.filter(Boolean).length
-    spare += seconds
-    while (spare >= dt) {
-      spare -= dt
+    if (game.phase === 'over') return
+    const sync = game.phase === 'play' && game.room.sync
+    let steps
+    if (sync) {
+      for (const e of sync.replay()) hear(game.s, e)
+      steps = sync.due(seconds, performance.now())
+    } else {
+      spare += seconds
+      steps = Math.floor(spare / dt)
+      spare -= steps * dt
+    }
+    for (let i = 0; i < steps; i++) {
       const { s } = game
-      if (game.phase === 'play') controls.sample(s, game.seat, camera)
-      const events = stepKitchen(s, game.phase === 'title' ? [null, null, null] : inputs)
+      if (game.phase === 'title') {
+        for (const e of stepKitchen(s, helpers)) hear(s, e)
+        if (s.winner >= 0) game.s = demo()
+        continue
+      }
+      if (s.winner >= 0) break
+      controls.sample(s, game.seat, camera)
+      const events = sync ? sync.step(controls, inputs) : stepKitchen(s, game.seat ? game.room.offline : inputs)
       for (const input of inputs) if (input) input.pressed = input.action = false
       for (const e of events) hear(s, e)
-      if (game.phase === 'title' && s.winner >= 0) game.s = demo()
-      if (game.phase === 'play' && s.winner >= 0) finish()
     }
+    game.people = game.s.people.filter(Boolean).length
+    if (game.phase === 'play' && game.s.winner >= 0 && (!sync || sync.over)) finish()
   }
   controls.press = press
   return game
@@ -3705,10 +4894,17 @@ function makeAudio() {
   const base = artFolder.replace('art/', ''), fetched = name => fetch(base + name).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)
   const effectFile = fetched('sounds/effects.wav'), songs = ['day', 'night', 'storm']
   const loudness = .7, lead = .25, length = 64
-  let ctx, master, muffle, effects, buffers, loop = null, creak = 0, squeak = 0, songFiles = null
-  const audio = { hear, update, unlock, play, seat: 0, load: () => { songFiles ??= songs.map(name => fetched('music/' + name + '.mp3')); prepare() } }
+  let paused = false, ctx, master, muffle, effects, buffers, loop = null, creak = 0, squeak = 0, songFiles = null
+  const audio = { hear, update, unlock, play, pause, seat: 0, load: () => { songFiles ??= songs.map(name => fetched('music/' + name + '.mp3')); prepare() } }
 
+  function pause(value) {
+    paused = value
+    if (!ctx) return
+    if (document.hidden || paused) ctx.suspend().catch(() => {})
+    else ctx.resume().catch(() => {})
+  }
   function unlock() {
+    if (paused) return
     if (!ctx) {
       const Context = window.AudioContext || window.webkitAudioContext
       if (!Context) return
@@ -3731,11 +4927,7 @@ function makeAudio() {
     if (ctx.state !== 'running') ctx.resume().catch(() => {})
   }
   for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, unlock, { passive: true })
-  document.addEventListener('visibilitychange', () => {
-    if (!ctx) return
-    if (document.hidden) ctx.suspend().catch(() => {})
-    else ctx.resume().catch(() => {})
-  })
+  document.addEventListener('visibilitychange', () => pause(paused))
   async function prepare() {
     if (!ctx || !songFiles || buffers) return
     buffers = []
@@ -3974,12 +5166,15 @@ function makeWeather(f, place, day, audio) {
 
 
 const canvas = document.querySelector('canvas')
+const box = document.querySelector('#loading')
+let landed = 0
 const loadImage = async name => {
   const image = new Image()
   for (let left = 2; ; left--) {
     try {
       image.src = artFolder + name + '.png' + (left < 2 ? '?again=' + left : '')
       await image.decode()
+      box.style.backgroundPositionX = ++landed * 50 + '%'
       return image
     } catch (e) {
       if (!left) throw e
@@ -3992,8 +5187,11 @@ const gl = canvas.getContext('webgl2', { alpha: false, depth: false, stencil: fa
 let render = makeRenderer(gl, ...art)
 const picture = makePicture(), day = makeDay(), place = makePlace(picture), cast = makeCast(picture, place), air = makeAir(picture, place)
 const budget = makeFrameBudget(), controls = makeControls(), stayAwake = matchWakeLock()
-const game = makeGame(controls, { start: enterLandscape, over: () => audio.play('over', 320, -15, 1, .4), press: () => {}, friends: true })
-const hud = makeHud(picture, controls, game, place), audio = makeAudio(), weather = makeWeather(picture, place, day, audio)
+const audio = makeAudio(), weather = makeWeather(picture, place, day, audio)
+const game = makeGame(controls, { start: enterLandscape, over: () => audio.play('over', 320, -15, 1, .4) })
+const room = game.room = makeRoom(game, game.inputs, audio, art[0])
+const pollPads = makeGamepads(game.inputs, game, audio.unlock)
+const hud = makeHud(picture, controls, game, place)
 const camera = { x: 0, y: 0, rows: 427, columns: 640, rest: 0, high: 70, shake: 0 }
 let clock = 0, last = null
 
@@ -4021,6 +5219,10 @@ function resize() {
   controls.y = 0
   controls.view = { left: inset('Left') - Math.floor(x / scale) + 2, top: inset('Top') + 2, right: camera.columns + Math.ceil(x / scale) - inset('Right') - 2, bottom: camera.rows - inset('Bottom') - 2 }
   controls.paused = height > width
+  document.body.classList.toggle('upright', controls.paused)
+  document.querySelector('#turn').style.setProperty('--pixel', css(Math.max(1, Math.floor(width / 200))))
+  if (controls.paused) room.entry()
+  audio.pause(controls.paused)
   controls.reset()
 }
 resize()
@@ -4041,18 +5243,20 @@ function hear(s, e) {
 
 function advance(seconds) {
   clock += seconds
+  pollPads()
   controls.tick(seconds)
+  audio.seat = game.seat
   const goal = game.phase === 'title' ? camera.rest - camera.high : camera.rest
   camera.y += (goal - camera.y) * Math.min(1, 4.5 * seconds)
   if (Math.abs(goal - camera.y) < .4) camera.y = goal
   camera.x = Math.floor((world.width - camera.columns) / 2)
   game.update(seconds, { x: camera.x, y: Math.round(camera.y) }, hear)
+  room.frame(seconds)
   day.update(game.s, seconds)
   picture.sky = day
   place.update(game.s, seconds)
   weather.update(game.s, seconds, budget.level)
   air.update(game.s, seconds, budget.level)
-  audio.seat = game.seat
   audio.update(game.s, seconds, game.phase, day)
   camera.shake = Math.max(0, camera.shake - 2.6 * seconds)
   stayAwake(game.phase === 'play')
@@ -4084,17 +5288,18 @@ function draw(seconds = 0) {
   place.roof(clock)
   air.stainsAndCrumbs()
   cast.foods(s, clock, target)
-  cast.cooks(s, target)
+  cast.cooks(s, room.sync?.nudge)
   cast.gifts(s, clock, target)
   place.before()
   weather.things()
   cast.bubbles(s, clock)
   hud.inKitchen(s, seat, target, clock)
+  if (game.phase === 'play') tutor.draw(s, seat, clock, seconds)
   air.draw()
   weather.draw()
   f.onGlass()
   hud.draw(s, seat, target, clock, seconds)
-  render(f, budget.level)
+  render(f, budget.level, room.qr)
 }
 
 function frame(ms) {
@@ -4104,14 +5309,19 @@ function frame(ms) {
   const seconds = last == null ? 0 : Math.min(.1, (ms - last) / 1000)
   last = ms
   if (!controls.paused) advance(seconds)
+  else if (!picture.sky) advance(0)
   draw(seconds)
+  if (box.isConnected && !box.className) {
+    box.className = 'done'
+    setTimeout(() => box.remove(), 400)
+    audio.load()
+  }
 }
 let handle = requestAnimationFrame(frame)
-audio.load()
 canvas.addEventListener('webglcontextlost', e => e.preventDefault())
 canvas.addEventListener('webglcontextrestored', () => render = makeRenderer(gl, ...art))
 document.addEventListener('visibilitychange', () => last = null)
 
-</script>
+  </script>
 </body>
 </html>

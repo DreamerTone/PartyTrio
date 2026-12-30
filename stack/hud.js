@@ -27,9 +27,12 @@ function makeHud(f, controls, game, place) {
   function inKitchen(s, id, target, time) {
     const c = s.cooks[id], lift = place.lift
     if (game.phase !== 'play') return
-    if (c.marker || game.people > 1) {
+    if (c.marker || game.people > 1 || game.room.connected) {
       const hop = Math.abs(Math.sin(time * 4)) * 3
-      f.put('ui/you' + id, c.x, c.y - (busy(c) ? 96 : 76) - hop + lift - (c.plate >= 0 ? stackHeight(s.plates[c.plate]) : 0), false, 1)
+      const n = game.room.sync?.nudge[id]
+      const x = c.x + Math.round(n?.x ?? 0), y = c.y + Math.round(n?.y ?? 0) + lift - hop
+      const above = y - (busy(c) ? 96 : 76) - (c.plate >= 0 ? stackHeight(s.plates[c.plate]) : 0)
+      f.put('ui/you' + id, x, Math.max(controls.view.top + 8 - f.dy, above), false, 1)
     }
     if (c.gear && target.act === 'set') {
       f.put(gearNames[c.gear], target.x, c.y + lift, false, 0, .3 + .2 * Math.sin(time * 8), .5)
@@ -57,6 +60,8 @@ function makeHud(f, controls, game, place) {
     if (enabled) controls.sign(name, x, y + 8, wide(picture), high(picture) - 8)
   }
 
+  const boardX = (mid, right) => Math.min(mid + 216, right - 76)
+
   function draw(s, id, target, time, seconds) {
     const { left, right, top, bottom } = controls.view, mid = Math.round((left + right) / 2), { phase, age } = game
     for (const k of ['pop', 'crack', 'dayAge', 'heal']) hud[k] += seconds
@@ -67,11 +72,13 @@ function makeHud(f, controls, game, place) {
     if (phase === 'title' || (phase === 'play' && age < .6 && !game.again)) {
       const swing = Math.round(1.6 * Math.sin(time * 1.7)), y = top - 6 - Math.round(lift * 190)
       f.put('ui/title', mid - 112 + swing, y, false, 1)
-      f.put('ui/rule', mid + swing, y + 151, false, 1)
+      if (!game.room.status) f.put('ui/rule', mid + swing, y + 151, false, 1)
       const row = Math.min(bottom - 52, 292 + f.rise) + Math.round(lift * 160), names = game.buttons('play')
       buttons(names, mid, row, phase === 'title' && age > .5)
     }
     if (phase === 'over') over(s, mid, top, bottom, age)
+    if (phase !== 'play' && game.room.status) invitation(mid, top, right, bottom)
+    else game.room.entry()
     if (phase === 'title') return
 
     // Hearts on the left, coins on the right.
@@ -84,8 +91,9 @@ function makeHud(f, controls, game, place) {
     hud.coins += clamp(s.coins - hud.coins, -999, Math.max(1, seconds * 26))
     if (hud.coins > s.coins) hud.coins = s.coins
     const turning = hud.coins < s.coins || hud.pop < .5
-    f.put('ui/coin' + (turning ? Math.floor(time * 14) % 6 : 0), right - 14, top + 14 - slide - (hud.pop < .2 ? 2 : 0), false, 1)
-    number(Math.floor(hud.coins), right - 25, top + 9 - slide, true)
+    const edge = phase === 'over' && game.room.connected && age >= 1.6 ? boardX(mid, right) - 74 : right
+    f.put('ui/coin' + (turning ? Math.floor(time * 14) % 6 : 0), edge - 14, top + 14 - slide - (hud.pop < .2 ? 2 : 0), false, 1)
+    number(Math.floor(hud.coins), edge - 25, top + 9 - slide, true)
 
     if (hud.dayAge < 3.2 && phase === 'play') {
       const y = top - 4 - Math.round(62 * (hud.dayAge < .5 ? 1 - bounce(hud.dayAge / .5) : smooth(2.7, 3.2, hud.dayAge)))
@@ -96,6 +104,22 @@ function makeHud(f, controls, game, place) {
     if (phase === 'play') hands(s, id, target, time)
   }
 
+  function invitation(mid, top, right, bottom) {
+    const room = game.room
+    const ready = game.phase === 'title' || game.age >= 1.6
+    if (!room.connected || !ready) {
+      if (ready) f.put(room.line, mid, top + 171, false, 1)
+      return room.entry()
+    }
+    // Keep the QR and the field together, clear of the center signs.
+    const x = boardX(mid, right)
+    const y = top - 1 - Math.round(180 * (1 - Math.min(1, room.drop / .48) ** 2))
+    if (room.qr) f.put('ui/board', x - 69, y, false, 1)
+    f.put(room.line, x, top + 179, false, 1)
+    if (room.canType) room.entry(x, Math.min(bottom - 14, top + 209))
+    else room.entry()
+  }
+
   function dayBoard(x, y, day) {
     f.put('ui/day', x, y, false, 1)
     const text = String(day)
@@ -104,8 +128,9 @@ function makeHud(f, controls, game, place) {
   function buttons(names, mid, y, enabled) {
     const total = names.reduce((sum, name) => sum + wide('ui/' + name) + 10, -10)
     let x = mid - Math.floor(total / 2)
+    if (game.room.connected) x = Math.min(x, controls.view.right - 154 - total)
     for (const name of names) {
-      button(name, x, y, enabled)
+      button(name, x, y + (name === 'x' ? 11 : 0), enabled)
       x += wide('ui/' + name) + 10
     }
   }

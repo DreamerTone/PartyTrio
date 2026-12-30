@@ -31,7 +31,7 @@ function makeTutor() {
     const p = s.plates[b.target], g = s.grill[b.target]
     switch (b.act) {
       case 'fetch':
-        if (b.target >= 0) return [lineX(s, b.target), stage.line.y + 50, true]
+        if (b.target >= 0) return [lineX(s, b.target), stage.line.y + 34, true]
         return [s.foods[-1 - b.target].x, s.foods[-1 - b.target].y - 18]
       case 'take': case 'cook': return [g.x, g.y - grillHeight - 22]
       case 'stack': case 'near': case 'pile': case 'lift': case 'fix': return [stackTop(p).x, stackTop(p).y - 30]
@@ -118,7 +118,7 @@ function makeTutor() {
 
   function point(x, y, up, time, shown) {
     const hop = Math.round(4 * Math.abs(Math.sin(time * 4.5)))
-    picture.put(up ? 'ui/arrowUp' : 'ui/arrowDown', x, y + (up ? hop : -hop) + place.lift, false, 1, 0, Math.round(shown * 4) / 4)
+    picture.put(up ? 'ui/arrowUp' : 'ui/arrowDown', x, y + (up ? hop : -hop) + place.lift, false, 1, .1 + .1 * Math.sin(time * 9), 1 - Math.round(shown * 4) / 4)
   }
   return tutor
 }

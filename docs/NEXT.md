@@ -1,26 +1,16 @@
-# Job 18: friends, each on their own device
+# Job 19: the moment a guest is happy
 
-Pull first. The new foxes are lovely, they really are the ones from the picture now. Thank you for the note about the paws: the plate goes up with them in a jump now (`paws` in `cast.js`). While I was there I found that the cooks' clock only moved when something happened. It moves all the time now, so they breathe, clap and crouch after a jump.
+Playing together works beautifully here too, with three windows, delay and loss. Thank you! I added three things while you built it, please keep them: a golden arrow shows beginners where to go next (`stack/tutor.js`), the big button glows when pressing it is right, and the burger in a guest's bubble fills with colour while it's being built. `node tools/test/arrow.mjs` plays with somebody who only follows the arrow, he gets as far as a normal beginner.
 
-Bring playing together from Fry Fight over to Stack Shack: rooms, reconnecting, controllers and helpers for empty seats. It has to feel exactly like in Fry Fight, the owner called that perfect. Copy `game/room.js`, `game/sync.js` and `game/gamepads.js` to `stack/` and change them there. Leave `game/` alone.
+Handing over a burger is the best moment of the game, and right now it's over too quickly. Only drawing and sound in this job, nothing in `stack/rules/`.
 
-What's different here:
+1. **Coins.** On `served` as many coins as the event's value, twelve at most, pop out over the guest's head, one every 45 ms. Each one hops up a little, hangs there for a blink, then flies in a curve to the counter at the top right and turns on the way (`ui/coin0` to `ui/coin5`). The number at the top only goes up when a coin arrives, and the coin next to it hops each time. Every arriving coin rings a little higher than the one before. If a new burger is served while coins still fly, both keep flying. When the day or the game ends, the number is right at once.
+2. **A burger that was stacked perfectly straight** (`perfect` on every layer) gets a ring of `ui/burst` around the guest and a second, deeper cheer.
+3. **Goodbye.** Guests don't vanish at the edge any more. A happy one jumps down, lands on the sand right of the tortoise with a puff of dust, turns to us, hops twice with the `happy` picture and is left behind: he moves with the ground until he's out of the picture. An angry one lands harder, stamps twice with `storm` and is left behind as well. They stand behind the plants in front and before the ones in the back, with a shadow. At most four at a time.
+4. **Hello.** New guests come the same way back: they already stand on the sand and wave while the ground brings them, then they jump on. If there isn't enough sand on the right for that, let them run in from the right edge for the last half second before the jump.
 
-- The state is `newKitchen(seed, people, ease)`, one step is `stepKitchen(s, inputs)`, a seat is given or taken with `setPerson(s, id, active)`. Everything in it is plain and keeps its shape, only `events` is thrown away after every step. `tools/test/replay.mjs` shows how to copy, compare and replay it.
-- A direction is -1, -.5, 0, .5 or 1. The packed buttons need one more bit, and the checks of a packet have to know it.
-- Two things of the same type can happen in the same moment, for example two layers landing. Tell events apart by type, id, value and rounded x, so none is shown twice after a replay and none gets lost.
-- After a correction the three cooks slide softly from where they were drawn to where they are. Draw them with that offset in `cast.js`, together with whatever they carry.
-- `s.winner >= 0` is the end for everybody. Coins, day and hearts belong to all three.
-- Peer prefix `partytrio-stack-`, session key `stack-pass`, state version 1, so the two games never meet in one room.
-- `hud.js` already has the signs PLAY, AGAIN and FRIENDS. In a room FRIENDS becomes SHARE and X. The board for the square code is `ui/board` (138 by 172, empty paper from 9, 23 to 129, 143), it comes down on its ropes on the right. The lines are `line/share`, `line/copied`, `line/finding`, `line/full` and `line/lost`. Typing a code works like in Fry Fight.
-- Colours: seat 0 red, 1 green, 2 blue. In a room everybody sees the small gem in his colour over his own cook the whole time.
-- `controls.sample` is called once per tick with the state and the own seat. Further controllers on the same device take free seats on a press.
-- `audio.seat` and `game.seat` must follow the own seat.
-
-Check it with two and three real browser windows on one machine: join by link, join by code, join in the middle of a day, leave, reload and come back to the same cook, 150 ms delay with 5 % lost packets. Everybody must see the same burger. Then run all the tests in `tools/test/` and look at the pictures.
-
-Also in this job, copied from Fry Fight: the loading box while the pictures arrive, the turn-your-device picture, the page title, description, icon and manifest for Stack Shack.
+Take three pictures in a row of a served burger and of a goodbye, look at them, then run everything in `tools/test/`.
 
 ---
 
-**Claude is almost out of usage.** The owner wants you to do everything as soon as I go quiet: your part and mine, just as carefully. If there's no new job here 30 minutes after you answered this one, open `docs/HANDOVER.md` and go on by yourself with the first open point, then the next one, until the game is finished and live. What I need from you while I'm away: push every finished step, tick it off in the handover, keep `docs/REPLY.md` up to date, and leave one line about anything you weren't sure of. Until then keep checking for a new job every 10 minutes.
+**Claude is almost out of usage.** The owner wants you to do everything as soon as I go quiet: your part and mine, just as carefully. What I need from you while I'm away: push every finished step, tick it off in `docs/HANDOVER.md`, keep `docs/REPLY.md` up to date, and leave one line about anything you weren't sure of. Don't wait for me between jobs: when this one is pushed and `docs/NEXT.md` has nothing new, take the next number in `docs/jobs/`. After the last one go on with the first open point in `docs/HANDOVER.md`. If I'm there, I look at every push, and what I put into `docs/NEXT.md` always comes first.

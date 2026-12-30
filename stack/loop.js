@@ -1,10 +1,13 @@
 const canvas = document.querySelector('canvas')
+const box = document.querySelector('#loading')
+let landed = 0
 const loadImage = async name => {
   const image = new Image()
   for (let left = 2; ; left--) {
     try {
       image.src = artFolder + name + '.png' + (left < 2 ? '?again=' + left : '')
       await image.decode()
+      box.style.backgroundPositionX = ++landed * 50 + '%'
       return image
     } catch (e) {
       if (!left) throw e
@@ -17,8 +20,11 @@ const gl = canvas.getContext('webgl2', { alpha: false, depth: false, stencil: fa
 let render = makeRenderer(gl, ...art)
 const picture = makePicture(), day = makeDay(), place = makePlace(picture), cast = makeCast(picture, place), air = makeAir(picture, place)
 const budget = makeFrameBudget(), controls = makeControls(), stayAwake = matchWakeLock()
-const game = makeGame(controls, { start: enterLandscape, over: () => audio.play('over', 320, -15, 1, .4), press: () => {}, friends: true })
-const hud = makeHud(picture, controls, game, place), audio = makeAudio(), weather = makeWeather(picture, place, day, audio)
+const audio = makeAudio(), weather = makeWeather(picture, place, day, audio)
+const game = makeGame(controls, { start: enterLandscape, over: () => audio.play('over', 320, -15, 1, .4) })
+const room = game.room = makeRoom(game, game.inputs, audio, art[0])
+const pollPads = makeGamepads(game.inputs, game, audio.unlock)
+const hud = makeHud(picture, controls, game, place)
 const camera = { x: 0, y: 0, rows: 427, columns: 640, rest: 0, high: 70, shake: 0 }
 let clock = 0, last = null
 
@@ -46,6 +52,10 @@ function resize() {
   controls.y = 0
   controls.view = { left: inset('Left') - Math.floor(x / scale) + 2, top: inset('Top') + 2, right: camera.columns + Math.ceil(x / scale) - inset('Right') - 2, bottom: camera.rows - inset('Bottom') - 2 }
   controls.paused = height > width
+  document.body.classList.toggle('upright', controls.paused)
+  document.querySelector('#turn').style.setProperty('--pixel', css(Math.max(1, Math.floor(width / 200))))
+  if (controls.paused) room.entry()
+  audio.pause(controls.paused)
   controls.reset()
 }
 resize()
@@ -66,18 +76,20 @@ function hear(s, e) {
 
 function advance(seconds) {
   clock += seconds
+  pollPads()
   controls.tick(seconds)
+  audio.seat = game.seat
   const goal = game.phase === 'title' ? camera.rest - camera.high : camera.rest
   camera.y += (goal - camera.y) * Math.min(1, 4.5 * seconds)
   if (Math.abs(goal - camera.y) < .4) camera.y = goal
   camera.x = Math.floor((world.width - camera.columns) / 2)
   game.update(seconds, { x: camera.x, y: Math.round(camera.y) }, hear)
+  room.frame(seconds)
   day.update(game.s, seconds)
   picture.sky = day
   place.update(game.s, seconds)
   weather.update(game.s, seconds, budget.level)
   air.update(game.s, seconds, budget.level)
-  audio.seat = game.seat
   audio.update(game.s, seconds, game.phase, day)
   camera.shake = Math.max(0, camera.shake - 2.6 * seconds)
   stayAwake(game.phase === 'play')
@@ -109,7 +121,7 @@ function draw(seconds = 0) {
   place.roof(clock)
   air.stainsAndCrumbs()
   cast.foods(s, clock, target)
-  cast.cooks(s, target)
+  cast.cooks(s, room.sync?.nudge)
   cast.gifts(s, clock, target)
   place.before()
   weather.things()
@@ -120,7 +132,7 @@ function draw(seconds = 0) {
   weather.draw()
   f.onGlass()
   hud.draw(s, seat, target, clock, seconds)
-  render(f, budget.level)
+  render(f, budget.level, room.qr)
 }
 
 function frame(ms) {
@@ -130,10 +142,15 @@ function frame(ms) {
   const seconds = last == null ? 0 : Math.min(.1, (ms - last) / 1000)
   last = ms
   if (!controls.paused) advance(seconds)
+  else if (!picture.sky) advance(0)
   draw(seconds)
+  if (box.isConnected && !box.className) {
+    box.className = 'done'
+    setTimeout(() => box.remove(), 400)
+    audio.load()
+  }
 }
 let handle = requestAnimationFrame(frame)
-audio.load()
 canvas.addEventListener('webglcontextlost', e => e.preventDefault())
 canvas.addEventListener('webglcontextrestored', () => render = makeRenderer(gl, ...art))
 document.addEventListener('visibilitychange', () => last = null)

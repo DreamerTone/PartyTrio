@@ -70,14 +70,8 @@ def cast():
     P=['stove','drum','drumDown','picks','net','plates','balloon','baby0','baby1','baby2','baby3','bird']
     for i,part,im,ax,ay in frames('things','props',4,3,84,75,42,66,keep=True)[0]:
         if P[i]!='bird': add(P[i],im,ax,ay)
-def arrows():               # the golden arrow that shows beginners where to go next
-    A=["......KKKKKKK......","......KhggggK......","......KhggggK......","......KhggggK......","......KhggggK......","......KhggggK......","..KKKKKhggggKKKKK..","..KhhhhhggggggddK..","...KhhgggggggddK...","....KhgggggggdK....",".....KhgggggdK.....","......KhgggdK......",".......KhgdK.......","........KdK........",".........K........."]
-    C=dict(K=(38,20,28),h=(255,240,160),g=(255,204,66),d=(222,142,40)); im=np.zeros((15,19,4),np.uint8)
-    for y,r in enumerate(A):
-        for x,k in enumerate(r):
-            if k!='.': im[y,x]=(*C[k],255)
-    up=im[::-1].copy(); h=(up[...,:3]==C['h']).all(-1)&(up[...,3]>0); d=(up[...,:3]==C['d']).all(-1)&(up[...,3]>0)
-    add('ui/arrowDown',Image.fromarray(im),9.5,15); add('ui/arrowUp',Image.fromarray(up),9.5,0)
+def arrows():               # the golden arrow of the jump button also shows beginners where to go next, up and down
+    im=pieces['ui/icon/jump'][0]; add('ui/arrowUp',im,im.width/2,0); add('ui/arrowDown',im.transpose(Image.FLIP_TOP_BOTTOM),im.width/2,im.height)
 def food():
     import pickle, gzip; F,pal=pickle.load(gzip.open(HERE+'food.pkl.gz')); N=[f['name'] for f in F]
     for f in F:

@@ -43,9 +43,9 @@ void main() {
   result = vec4(c, 1.);
 }`
 
-function makeRenderer(gl, atlas, relief) {
+function makeRenderer(gl, paint, relief) {
   const { program, texture, target, fit, quads, pass } = makeGl(gl)
-  const all = [atlas, relief].map(img => texture(img.width, img.height, img))
+  const all = [paint, relief].map(img => texture(img.width, img.height, img))
   // A fixed field of noise for clouds of dust, stars and the moon's seas.
   let seed = 4207
   const grain = new Uint8Array(128 * 128 * 4)
@@ -74,7 +74,14 @@ function makeRenderer(gl, atlas, relief) {
   const screen = { width: 1, height: 1, fbo: null }
   const fill = () => gl.drawArrays(gl.TRIANGLES, 0, 3)
 
-  return (f, quality = 0) => {
+  let printed
+  return (f, quality = 0, board) => {
+    if (board && board !== printed) {
+      const [x, y] = atlas['ui/board']
+      gl.bindTexture(gl.TEXTURE_2D, all[0])
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, board)
+      printed = board
+    }
     const width = screen.width = gl.drawingBufferWidth, height = screen.height = gl.drawingBufferHeight, coarse = quality ? 2 : 1
     fit(painted, width, height)
     fit(scene, width, height)

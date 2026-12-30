@@ -41,18 +41,18 @@ Three foxes cook on a tortoise that walks through the desert. A guest shows a pi
 - [x] Paint `ui/painted-signs.png` and `ui/painted-bits.png` (Job 16), pack, look.
 - [x] The six fox sheets again, so they look like `docs/look/stack-shack/fox/model.png` (Job 17).
 - [x] Use the painted small things: `ui/dust*` at the tortoise's feet and under landings, `ui/steam*` over the stove, `ui/flame*` in front of the grill, `ui/poof*` when a present is placed or a clean plate returns, `ui/burst*` for a perfectly placed layer, `ui/love` when the tortoise is fed, `ui/cross` over an angry guest, `ui/sweat` over the cooks when somebody is about to leave. They replace the plain puffs in `air.js` one for one.
-- [ ] The hint for the next layer over every plate (`hud.inKitchen`) must be clear at one glance and never cover the burger.
+- [x] What comes next: the burger in the guest's bubble fills with colour while it's built and the next piece blinks. For beginners a golden arrow (`stack/tutor.js`) hops over the thing to go to, and the big button glows when pressing is right. Test: `node tools/test/arrow.mjs`.
 - [x] How long a guest still waits: a small bar at the bottom of his bubble, green, then yellow, then red. Under a quarter he gets cross.
-- [ ] Coins jump from the happy guest to the counter. Guests who got off stay behind on the sand, wave and drift out of the picture with the ground.
+- [ ] (Job 19) Coins jump from the happy guest to the counter. Guests who got off stay behind on the sand, wave and drift out of the picture with the ground.
 - [x] Weather (`stack/weather.js`): thunderstorm with lightning on every third day, tumbleweeds on windy days. `node tools/test/storm.mjs out/` takes pictures of it.
 - [x] Sound and music (`stack/audio.js`): 32 sounds from `tools/music/shack/fx.py`, the song in a day, a night and a storm version from `shack.py`. The song keeps in step with the tortoise.
-- [ ] Friends (Job 18, complete text in `docs/jobs/18.md`). Bring `game/room.js`, `sync.js` and `gamepads.js` over to `stack/`, same behaviour, same reliability. Differences: peer prefix `partytrio-stack-`, session key `stack-pass`, state from `newKitchen()`, steps from `stepKitchen`, five directions (-1, -.5, 0, .5, 1) need one more bit, events are told apart by type, id and value, corrections slide the three cooks. The signs are already in `hud.js`, the board for the square code is `ui/board`.
-- [ ] Loading box, turn-your-device picture, icon, share picture (1200 by 630), title and description, wake lock and full screen on Android, everything as in Fry Fight.
-- [ ] Sizes: iPad 1180x820 and 1180x746, iPad mini 1133x670, iPad Pro 1366x1024, phones 844x390, 844x340 and 667x331, desktop 1440x900 and 1920x1080. Nothing important may be cut off or covered by thumbs.
-- [ ] Speed: `makeFrameBudget` gives 0 to 3. Level 1 halves the glow, 2 thins dust and rain, 3 drops the ground marks and half the plants.
-- [ ] Play it. Ten full days, alone and with helpers, by touch size, by keys, by mouse. Fix whatever feels slow, unfair or unclear.
+- [x] Friends (Job 18, complete text in `docs/jobs/18.md`). Bring `game/room.js`, `sync.js` and `gamepads.js` over to `stack/`, same behaviour, same reliability. Differences: peer prefix `partytrio-stack-`, session key `stack-pass`, state from `newKitchen()`, steps from `stepKitchen`, five directions (-1, -.5, 0, .5, 1) need one more bit, events are told apart by type, id and value, corrections slide the three cooks. The signs are already in `hud.js`, the board for the square code is `ui/board`.
+- [x] Loading box, turn-your-device picture, icon, share picture (1200 by 630), title and description, wake lock and full screen on Android, everything as in Fry Fight.
+- [ ] (Job 20) Sizes: iPad 1180x820 and 1180x746, iPad mini 1133x670, iPad Pro 1366x1024, phones 844x390, 844x340 and 667x331, desktop 1440x900 and 1920x1080. Nothing important may be cut off or covered by thumbs.
+- [ ] (Job 20) Speed: `makeFrameBudget` gives 0 to 3. Level 1 halves the glow, 2 thins dust and rain, 3 drops the ground marks and half the plants.
+- [ ] (Job 21) Play it. Ten full days, alone and with helpers, by touch size, by keys, by mouse. Fix whatever feels slow, unfair or unclear.
 - [ ] Go live: merge `stack-shack` into `main` (fast forward, never rewrite history). It's then at <https://dreamertone.github.io/PartyTrio/stack-shack/>. Fry Fight stays at the top address until the owner says otherwise.
-- [ ] A page with every single piece, numbered, moving and with its sound, like the one for Fry Fight (`tools/overview/`), so the owner can point at what he doesn't like. Put it at `stack-shack/pieces/`.
+- [ ] (Job 22) A page with every single piece, numbered, moving and with its sound, like the one for Fry Fight (`tools/overview/`), so the owner can point at what he doesn't like. Put it at `stack-shack/pieces/`.
 
 ## The owner
 
