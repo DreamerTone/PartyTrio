@@ -22,6 +22,7 @@ From then on the lines in `AGENTS.md` about stopping after a job, leaving `main`
 - Small things 5 pixels per art pixel, figures 5, big scenery 3 or 4. Sheets around 1536 by 1024 or 1680 by 940.
 - Check each painting: right number of poses, nothing touching, no shadow or ground, outlines closed, same size as the guide. Paint again up to three times.
 - Everything is painted once, in plain daylight. Sunset, night and lamps are done by `stack/shaders/light.frag`, never in the picture.
+- The tortoise is not a repaint. `tools/art/turtle_.py` cuts it out of `3-tortoise-b.png`, the picture the owner picked, pixel for pixel, because a repaint had lost its face, its legs and its straps and the owner noticed at once. That picture is exactly 2.4 of its pixels per game pixel. Whenever something from it is needed, cut it out like that instead of drawing it again. The files `tortoise/painted-*.png` are no longer used.
 - The other two foxes, the turned foods, the turned windmill and the swinging lanterns are made by `pack.py` from one painting.
 
 ## Where things are

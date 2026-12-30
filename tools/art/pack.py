@@ -104,21 +104,9 @@ def place():
         elif 'hook' not in pieces and piece.shape[0]>12: add('hook',im,im.width//2,im.height)
 def wider(im,n):       # n more columns, each a copy of its neighbour, spread over the inside
     a=np.asarray(im); w=a.shape[1]; at=[round(5+(w-10)*(k+.5)/n) for k in range(n)]; return Image.fromarray(np.insert(a,at,a[:,at],axis=1))
-def tortoise():
-    im,_=layer('tortoise','body'); a=np.asarray(im); l,n=nd.label(a[...,3]>0,np.ones((3,3))); O=nd.find_objects(l); big=[i for i in range(n) if (l[O[i]]==i+1).sum()>150]; big.sort(key=lambda i:-(l[O[i]]==i+1).sum()); names={}
-    for i in big: b=O[i]; p=a[b].copy(); p[l[b]!=i+1]=0; y,x=b[0].start,b[1].start; h,w=p.shape[:2]; n='body' if w>300 else 'neck' if h>90 and w<60 else 'bend' if h>70 else 'tail'; names[n]=(Image.fromarray(p),x,y)
-    im,x,y=names['body']; add('body',im,-(x+96),-(y+258))
-    for n in ('neck','bend','tail'):
-        if n in names:
-            im,x,y=names[n]; w,h=im.size
-            if n=='neck': im=wider(im.crop((0,6,w,h-6)),48-w)
-            if n=='bend': a=np.asarray(im.crop((0,3,w,h))); at=[8,16,24,32][:48-(a[0,:,3]>0).sum()]; im=Image.fromarray(np.insert(a,at,a[:,at],axis=1))
-            add(n,im,im.width//2 if n=='neck' else 0,0)
-    H=['calm','shut','open','chew','yuck','away','hungry','scared']
-    for i,part,im,ax,ay in frames('tortoise','heads',4,2,112,92,56,34)[0]: add('head/'+H[i],im,im.width-54,im.height-58)
-    for i,part,im,ax,ay in frames('tortoise','legs',4,2,112,92,56,88)[0]:
-        if i<4: add('face/'+['hungry','wide','chew','cross'][i],im.crop((0,0,im.width,im.height-3)),24,im.height-3)
-        else: add('leg/'+['front','hind','farFront','farHind'][i-4],im,im.width//2,im.height-1)
+def tortoise():             # not a repaint: cut out of the picture the owner picked, see turtle.py
+    import turtle_ as T
+    for n,(im,ax,ay) in T.pieces().items(): add(n,im,ax,ay)
 def land():
     from ranges import strips
     for n,(im,base) in strips(layer).items(): pieces['range/'+n]=(im,0,base,dict(flat=True))

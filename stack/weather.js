@@ -94,7 +94,7 @@ function makeWeather(f, place, day, audio) {
   // Drawn with the sand in front, so the bushes get the same light.
   function things() {
     for (const w of weeds) {
-      const hop = Math.abs(Math.sin(w.age * 5 + w.y)) * 15, base = 398 + w.y
+      const hop = Math.abs(Math.sin(w.age * 5 + w.y)) * 15, base = feet + 2 + w.y
       f.shade(w.x, base + 14, 14 - hop * .3, 3, .8)
       f.put('weed' + ((Math.floor(w.x / 5) % 16) + 16) % 16, w.x, base - hop)
     }

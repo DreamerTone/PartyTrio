@@ -1,5 +1,5 @@
 // The desert that passes by, the tortoise, and the shack on its back.
-const horizon = 226, feet = 398, stroll = 22, sandTop = 236
+const horizon = 226, feet = 424, stroll = 24, sandTop = 236
 const passing = y => (y - horizon) / (feet - horizon)
 const chance = (lane, n) => {
   let h = Math.imul(lane * 7919 + n, 0x9E3779B1) ^ 0x5bd1e995
@@ -17,11 +17,11 @@ const lanes = [
   { y: 284, gap: 120, full: .6, far: .06, what: ['cactus1', 'bush2', 'rock3', 'signpost', 'cactus0'] },
   { y: 312, gap: 104, full: .55, far: .02, what: ['cactus0', 'bush0', 'rock0', 'barrel0', 'flowers0', 'tree'] },
   { y: 344, gap: 132, full: .6, far: 0, what: ['ribs', 'bush2', 'barrel2', 'rock1', 'cactus1', 'flowers1', 'skull'] },
-  { y: 376, gap: 118, full: .5, far: 0, what: ['bush0', 'flowers0', 'rock2', 'barrel1', 'pot', 'rock4', 'bush1'] }
+  { y: 384, gap: 118, full: .5, far: 0, what: ['bush0', 'flowers0', 'rock2', 'barrel1', 'pot', 'rock4', 'bush1'] }
 ]
 const front = [
-  { y: 414, gap: 96, full: .5, far: 0, what: ['flowers1', 'bush1', 'rock2', 'bush0', 'rock4'] },
-  { y: 436, gap: 150, full: .62, far: 0, what: ['rock0', 'barrel2', 'rock3', 'bush2', 'barrel0', 'rock1'] }
+  { y: 440, gap: 96, full: .5, far: 0, what: ['flowers1', 'bush1', 'rock2', 'bush0', 'rock4'] },
+  { y: 466, gap: 150, full: .62, far: 0, what: ['rock0', 'barrel2', 'rock3', 'bush2', 'barrel0', 'rock1'] }
 ]
 
 function makePlace(f) {
@@ -54,7 +54,7 @@ function makePlace(f) {
         if (chance(lane0 + k, n) > full) continue
         const name = 'land/' + what[Math.floor(chance(lane0 + k + 40, n) * what.length)], x = n * gap + chance(lane0 + k + 80, n) * gap * .8 + shift
         const base = y + Math.round(3 * chance(lane0 + k + 120, n))
-        if (base < 420) f.shade(x + 4, base - 1, wide(name) * .55 + 3, 3 + wide(name) * .04, .8 * (1 - far * 2))
+        if (base < 450) f.shade(x + 4, base - 1, wide(name) * .55 + 3, 3 + wide(name) * .04, .8 * (1 - far * 2))
         f.put(name, x, base, false, far)
       }
     })
@@ -93,23 +93,20 @@ function makePlace(f) {
     const shift = t < stance ? -reach + 2 * reach * t / stance : reach - 2 * reach * smooth(0, 1, (t - stance) / (1 - stance))
     const up = t < stance ? 0 : 9 * Math.sin(Math.PI * (t - stance) / (1 - stance)) * place.speed
     const a = atlas[name], i = f.put(name, x, y), s = f.sprites, lift = Math.round(up) - place.lift
-    s[i + 1] += Math.min(0, -lift) + Math.max(0, lift) * 0 + place.lift * 0
-    s[i + 1] = y - a[5] + place.lift
+    s[i + 1] = y - a[5] + place.lift + f.dy
     s[i + 3] = a[3] - Math.round(up) - place.lift
     f.bend(i, 1, shift, 0, 18)
     return { x: x + shift, down: t < stance }
   }
 
   function below(s, time, head) {
-    f.shade(316, 400, 268, 13, 1, 3)
-    leg('leg/farHind', 500, 391, .62)
-    leg('leg/farFront', 222, 391, .12)
-    const lift = place.lift
-    f.put('tail', 562, 318 + lift + Math.round(Math.sin(time * 1.1) * 1.4))
-    f.put('body', 0, lift)
+    f.shade(330, 425, 262, 12, 1, 3)
+    leg('leg/farHind', 393, 419, .62)
+    leg('leg/farFront', 264, 418, .12)
     head()
-    leg('leg/hind', 532, 399, .12)
-    leg('leg/front', 178, 399, .62)
+    f.put('body', 0, place.lift)
+    leg('leg/hind', 534, 423, .12)
+    leg('leg/front', 162, 424, .62)
   }
 
   const strings = [[450, 72], [481, 80], [510, 83], [539, 83], [569, 78]]

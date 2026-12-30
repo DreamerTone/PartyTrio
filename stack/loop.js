@@ -38,7 +38,8 @@ function resize() {
   canvas.style.height = css(camera.rows * scale)
   canvas.style.left = css(x)
   canvas.style.top = '0px'
-  camera.rest = Math.round((world.height - camera.rows) * (camera.rows < world.height ? .55 : .62))
+  // Hooks at the top, the tortoise's feet at the bottom.
+  camera.rest = Math.min(78, Math.round((450 - camera.rows) * .66))
   const style = getComputedStyle(document.body), inset = side => Math.ceil(parseFloat(style['padding' + side]) * dpr / scale) || 0
   controls.unit = scale / dpr
   controls.x = x / scale

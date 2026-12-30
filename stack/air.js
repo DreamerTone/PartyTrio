@@ -63,11 +63,11 @@ function makeAir(f, place) {
       case 'sulk': case 'step': break
       case 'set': dust(x, y, 10, 46, 7); ring(x, y - 10, 34, .3); break
       case 'clean': ring(x, y - 4, 20, .25); break
-      case 'lost': dust(x, 398, 3, 20, 5)
+      case 'lost': dust(x, feet, 3, 20, 5)
     }
     if (type === 'step') {
       const heavy = value ? 1.6 : 1
-      dust(x, 399, Math.round(6 * heavy), 34 * heavy, 9)
+      dust(x < 320 ? 162 : 534, feet, Math.round(6 * heavy), 34 * heavy, 9)
     }
   }
 
@@ -92,7 +92,7 @@ function makeAir(f, place) {
       c.vy += 620 * seconds
       c.x += (c.vx + wind * .3) * seconds
       c.y += c.vy * seconds
-      const floor = c.x > stage.edge[0] - 8 && c.x < stage.edge[1] + 8 && c.y < stage.floor + 12 ? stage.floor : 402
+      const floor = c.x > stage.edge[0] - 8 && c.x < stage.edge[1] + 8 && c.y < stage.floor + 12 ? stage.floor : feet
       if (c.y >= floor && c.vy > 0) {
         c.y = floor
         c.vy *= -.35

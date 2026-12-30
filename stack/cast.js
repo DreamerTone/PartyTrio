@@ -201,19 +201,19 @@ function makeCast(f, place) {
     if (up <= 0) {
       const near = s.foods.some(o => o.kind && o.at === 'air' && o.x < 170 && o.vx < 0) || s.cooks.some(c => c.x < stage.mouth + 14 && (c.food >= 0 || c.plate >= 0))
       const face = time < cast.chew ? cast.yuck ? 'yuck' : 'chew' : near ? 'open' : cast.fright > time ? 'scared' : g.at === 'stop' ? 'hungry' : time % 4.3 < .16 ? 'shut' : time % 17 < 3 ? 'away' : 'calm'
-      f.put('head/' + face, 105, 299 + lift + sway)
+      f.put('head/' + face, 126, 337 + lift + sway)
       return
     }
     // The higher it gets, the more of the neck shows above the bend.
-    const top = 250, reach = stage.floor - hungerNow(s) + 34, y = Math.round(top + (reach - top) * up) + sway, lean = Math.round(10 * up)
-    f.put('bend', 48, top + lift)
+    const top = 272, reach = stage.floor - hungerNow(s) + 58, y = Math.round(top + (reach - top) * up) + sway, lean = Math.round(4 * up)
+    f.put('bend', 42, top + lift)
     if (y < top) {
-      const i = f.put('neck', 72, y), q = f.sprites
+      const i = f.put('neck', 66, y), q = f.sprites
       q[i + 3] = top - y + lift + 2
       f.bend(i, 6, time * .8, lean, 14)
     }
     const face = g.at === 'happy' ? age < .3 ? 'wide' : 'chew' : g.at === 'cross' ? 'cross' : g.at === 'stop' ? 'hungry' : tall(s) > g.need * .72 || time % 5 < .8 ? 'wide' : 'hungry'
-    f.put('face/' + face, 72 + lean, y + 2)
+    f.put('face/' + face, 66 + lean, y + 3)
   }
   const hungerNow = s => s.tortoise.need || hunger(s.day)
   const tall = s => Math.max(0, ...s.plates.filter(p => p.at === 'rest' && Math.abs(p.x - stage.tray) < 26).map(p => stackHeight(p)))
