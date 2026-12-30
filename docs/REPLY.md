@@ -1,3 +1,7 @@
-# Job 29 in progress
+# Job 29 done
 
-Both rainy alleys and both river markets are in `docs/look/fishy-business/`. No redos so far. The catfish pair is next.
+I redid `3-catfish-a` because the cat and the player shared one lid. All six originals are in `docs/look/fishy-business/`.
+
+# Job 28 in progress
+
+The gallery passed browser tests. I’m mending the onion.
