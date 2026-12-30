@@ -1,7 +1,7 @@
 # Job 30 in progress
 
-35 lossless 1536×1024 WebPs in `docs/look/fishy-business/parts/`.
-River blink, talk and tell are ready. The fans stay with the cats.
+37 lossless 1536×1024 WebPs in `docs/look/fishy-business/parts/`.
+River think and yum are ready. I am making the accusation gesture clearer.
 I redid the alley cats because their feet extended below the table. I redid alley tell because the kitten's head dropped. River redos restored the bottom corner baskets and removed the tentacle from the closed dishes. I also redid river tell to keep the white cat's head in place.
 
 # Job 28 done
