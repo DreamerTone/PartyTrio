@@ -188,7 +188,7 @@ function makeWorld(pen, paint, game, table) {
       if (x < L - 200 || x > R + 200) continue
       lamps.push([x, shore - 60, 190, (o.bridge ? .3 : .55) * open(x) * flicker(o.seed), 1, .62, .32])
     }
-    for (const o of swim) if (o.kind === 'boat' && o.who === 'lamp' || o.kind === 'float') lamps.push([o.x + (o.kind === 'boat' ? 60 : 0), o.y - 40, 170, .5 * open(o.x) * flicker(o.y), 1, .66, .36])
+    for (const o of swim) if (o.kind === 'boat' && o.who === 'lamp' || o.kind === 'float') lamps.push([o.x + (o.kind === 'boat' ? o.v - scene.speed * o.share < 0 ? -65 : 65 : 0), o.y - 56, 170, .5 * open(o.x) * flicker(o.y), 1, .66, .36])
     if (scene.moon) lamps.push([scene.moon[0], scene.moon[1], 900, .3 * (1 - world.under), .7, .86, 1])
     const c = world.under, tone = (a, b) => a.map((v, i) => lerp(v, b[i], c))
     world.before = tone(scene.before, scene.dark)
@@ -250,7 +250,7 @@ function makeWorld(pen, paint, game, table) {
     pen.put('folk/' + f.who + '/' + frame, f.x - gone * mid, y, { ay: 1, flip: f.v < 0, dull: true, tint: [.74, .76, .96] })
   }
   function afloat(o, bob) {
-    const y = o.y + bob + grid * Math.round(.8 * Math.sin(clock * 1.7 + o.y)), flip = o.kind === 'boat' ? o.v - scene.speed * o.share > 0 : o.way || false
+    const y = o.y + bob + grid * Math.round(.8 * Math.sin(clock * 1.7 + o.y)), flip = o.kind === 'boat' ? o.v - scene.speed * o.share < 0 : o.kind === 'duck' || o.way || false
     let name = '', lift = 0
     if (o.kind === 'boat') name = 'boat/' + o.who + '/' + (Math.sin(clock * 2.1 + o.y) > 0 ? 0 : 1)
     if (o.kind === 'duck') name = 'duck/' + (Math.floor(clock * 3) % 2)
@@ -263,8 +263,9 @@ function makeWorld(pen, paint, game, table) {
       o.dx = (o.way ? -60 : 60) * t / .82
       if (t < .12) pen.put('splash/' + Math.floor(t / .04), o.x, y, { ay: 1 })
     }
-    pen.put(name, o.x + (o.dx || 0), y + 2, { ay: 1, sy: -.8, flip, mirror: true, alpha: .4 })
-    pen.put(name, o.x + (o.dx || 0), y - lift, { ay: 1, flip })
+    const deep = o.kind === 'boat' ? 8 : 0, x = o.x + (o.dx || 0)
+    if (!lift) pen.put(name, x, y - deep, { ay: 1, sy: -1, flip, mirror: true, alpha: .45 })
+    pen.put(name, x, y + deep - lift, { ay: 1, flip })
   }
   // The bridge from below: big stones, an arch on either side, one iron ring.
   function stones() {
