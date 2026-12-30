@@ -247,7 +247,7 @@ function makeWorld(pen, paint, game, table) {
   }
   function person(f, y) {
     const frame = f.stay > 0 ? 1 : Math.floor(f.step) % 4
-    pen.put('folk/' + f.who + '/' + frame, f.x - gone * mid, y, { ay: 1, flip: f.v < 0, dull: true, tint: [.74, .76, .96] })
+    pen.put('folk/' + f.who + '/' + frame, f.x - gone * mid, y, { ay: 1, flip: f.v < 0, dull: true, tint: [.62, .66, .9] })
   }
   function afloat(o, bob) {
     const y = o.y + bob + grid * Math.round(.8 * Math.sin(clock * 1.7 + o.y)), flip = o.kind === 'boat' ? o.v - scene.speed * o.share < 0 : o.kind === 'duck' || o.way || false
@@ -281,13 +281,21 @@ function makeWorld(pen, paint, game, table) {
   // when he smells a lie, and comes up when he's hungry.
   function giant(line) {
     if (!has('giant/body')) return
-    const eaten = clock - table.gulp, wide = table.gulp && eaten < 3 ? Math.min(1, eaten * 5, (3 - eaten) * 4) : 0
-    const x = 770 + 34 * Math.sin(clock * .21), y = line + 26 + 7 * Math.sin(clock * .8) - 60 * wide, look = 9 * (-(table.leaning || 0))
-    pen.put('giant/body', x, y, { ay: 1 })
-    const eye = clock % 5.7 < .15 ? 'shut' : table.omen > .4 && !wide ? 'angry' : 'open'
-    pen.put('giant/eyes-' + eye, x, y - 118, {})
-    if (eye !== 'shut') pen.put('giant/pupils', x + look, y - 118, {})
-    if (wide > .1) pen.put('giant/mouth', x, y - 40, { scale: wide })
+    const eaten = clock - table.gulp, wide = table.gulp && eaten < 3 ? smooth(Math.min(1, eaten * 3.4, (3 - eaten) * 3)) : 0
+    // From time to time his tail comes up far behind him.
+    const lift = Math.sin(clamp((clock % 17 - 9) / 3.4, 0, 1) * Math.PI)
+    if (lift > 0) pen.put('giant/tail', 1330, line + 150 - 160 * smooth(lift), { ay: 1, turn: .12 * Math.sin(clock * 2.2) })
+    const x = grid * Math.round((770 + 34 * Math.sin(clock * .21)) / grid), y = grid * Math.round((line - 84 + 8 * Math.sin(clock * .8) - 74 * wide) / grid)
+    const at = (name, dx, dy, o) => pen.put('giant/' + name, x + dx * grid, y + dy * grid, o)
+    at('body', -151, -58, { ax: 0, ay: 0 })
+    if (wide > .05) at('mouth', 0, 16, { sx: .7 + .3 * wide, sy: wide })
+    const angry = table.omen > .4 && !wide, shut = clock % 5.7 < .15 || wide > .8, look = [-(table.leaning || 0) * 5, 1.4]
+    const state = shut ? 'shut' : angry ? 'angry' : 'open', height = shut ? 2.5 : angry ? -1 : 1
+    for (const [side, s] of [['l', -1], ['r', 1]]) {
+      at(state + '-' + side, s * (shut ? 90 : 89), height)
+      if (!shut) at('pupil-' + side, s * 87 + Math.round(look[0]), 3 + Math.round(look[1]))
+      at('whisker-' + side, s * 110, 7 + Math.round(1.6 * Math.sin(clock * 1.3 + s)), { turn: s * .05 * Math.sin(clock * 1.1 + s) })
+    }
   }
   // Last, what hangs above the table, in front of the cats.
   function front() {

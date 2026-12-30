@@ -163,8 +163,16 @@ def tunnel(out):
 def boats(out):
     for name, row in zip(('lamp', 'crates', 'children', 'rowers'), things(NEW + 'parts/boats.png', 6)):
         for i, (q, *_) in enumerate(row[:2]): put(out, f'boat/{name}/{i}', q, 3, 14)
+def giant(out):
+    t = [p for r in things(NEW + 'parts/catfish.png', 4) for p in r]; body = max(t, key=lambda p: p[0].shape[1]); right = sorted([p for p in t if p[1] > 1000], key=lambda p: (p[2] + p[0].shape[0] / 2, p[1]))
+    put(out, 'giant/body', body[0], 3, 24)
+    for name, pair in zip(('open', 'pupil', 'shut', 'angry'), (right[0:2], right[2:4], right[4:6], right[6:8])):
+        for side, (q, *_) in zip('lr', sorted(pair, key=lambda p: p[1])): put(out, f'giant/{name}-{side}', q, 3, 10)
+    low = [p for p in t if p[1] < 1000 and p is not body]; whiskers = sorted([p for p in low if p[2] < 600], key=lambda p: p[1]); rest = sorted([p for p in low if p[2] >= 600], key=lambda p: p[1])
+    for side, (q, *_) in zip('lr', whiskers): put(out, f'giant/whisker-{side}', q, 3, 6)
+    put(out, 'giant/mouth', rest[0][0], 3, 14); put(out, 'giant/tail', rest[1][0], 3, 10)
 def world():
-    out = {}; boat(out); folk(out); panes = houses(out); stalls(out); tunnel(out); boats(out); pack(out, 'world')
+    out = {}; boat(out); folk(out); panes = houses(out); stalls(out); tunnel(out); boats(out); giant(out); pack(out, 'world')
     j = json.load(open(OUT + 'world.json')); j['panes'] = panes; json.dump(j, open(OUT + 'world.json', 'w'), separators=(',', ':'))
 def reliefs():
     """Which way every pixel faces, for the live light. Cats and paws go on where the table or the screen cuts them off."""
