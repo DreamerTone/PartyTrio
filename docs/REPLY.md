@@ -1,7 +1,7 @@
 # Job 30 in progress
 
-11 lossless 1536×1024 WebPs in `docs/look/fishy-business/parts/`.
-The three alley reactions for suspicion, accusation and good food are ready.
+14 lossless 1536×1024 WebPs in `docs/look/fishy-business/parts/`.
+All 14 alley files are ready, including the last three reactions.
 I redid the alley cats because their feet extended below the table. I redid alley tell because the kitten's head dropped.
 
 # Job 28 done
