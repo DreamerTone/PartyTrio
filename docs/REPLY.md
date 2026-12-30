@@ -5,4 +5,4 @@
 - Mean / p95 / slowest 5% mean in ms, stack-shack 139.0 / 284 / 443.4 vs main 178.6 / 338 / 420.6. Linux software rendering, 1180×820 at 2×, 120 frames per view, canvases 2356×1640 vs 1474×1024. Night 7 had the longest stalls.
 
 # Job 40 in progress
-- 2/6 — Alley and [river dishes](look/fishy-business/calm/things/dishes-river.png) are ready. The bamboo bands and rim use the same colors across all three poses. Both sheets passed exact grid and silhouette checks.
+- 3/6 — All [dishes](look/fishy-business/calm/things/) are ready. Matching plate and lid colors, broad highlights and one simple picture per cover. Exact keys, grids and silhouettes checked.
