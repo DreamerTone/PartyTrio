@@ -130,7 +130,9 @@ def area(points):
 LIFE = {
     'alley': dict(sway=[(573, 150, 46, 74, 1), (671, 172, 38, 60, .9), (756, 192, 32, 48, .8), (824, 196, 26, 38, .7), (879, 200, 24, 34, .6), (969, 208, 22, 32, .6), (1015, 204, 24, 34, .6), (1070, 200, 30, 44, .7), (1136, 184, 36, 56, .85), (1311, 280, 46, 74, 1), (905, 92, 250, 90, .55), (52, 230, 30, 90, .7), (98, 230, 26, 90, .8), (142, 230, 26, 90, .7), (187, 230, 26, 90, .8), (222, 230, 26, 90, .7), (1490, 390, 56, 110, .5), (390, 160, 80, 44, .35)],
                   water=[([(470, 372), (985, 372), (1190, 752), (330, 752)], 1), ([(110, 762), (1400, 762), (1400, 1024), (110, 1024)], .35)]),
-    'river': dict(sway=[], water=[]), 'catfish': dict(sway=[], water=[]),
+    'river': dict(sway=[(20, 330, 40, 170, .9), (60, 190, 60, 160, .6), (240, 60, 70, 120, .7), (340, 80, 70, 130, .8), (440, 90, 60, 130, .8), (560, 60, 60, 110, .8), (640, 50, 60, 100, .75), (720, 50, 50, 110, .8), (50, 240, 34, 50, .8), (320, 285, 30, 40, .4), (1426, 146, 34, 50, .8), (170, 270, 80, 56, .3)],
+                  water=[([(0, 225), (1536, 225), (1536, 760), (0, 760)], 1)], blue=True),
+    'catfish': dict(sway=[], water=[]),
 }
 def life(name, q):
     """A small picture that says what moves: red sways, green is the rhythm, blue is water, alpha is light."""
@@ -140,6 +142,8 @@ def life(name, q):
     for i, (x, y, rx, ry, k) in enumerate(LIFE[name]['sway']):
         m = ellipse(x, y, rx, ry) * k; beat = np.where(m > sway, (i * .381) % 1, beat); sway = np.maximum(sway, m)
     for points, k in LIFE[name]['water']: water = np.maximum(water, area(points) * k)
+    if LIFE[name].get('blue'):    # only the water itself moves, not what swims on it
+        wet = nd.binary_opening((b > r + 24) & (b > g - 34) & (g > r + 12), iterations=1); water *= nd.gaussian_filter(wet.astype(float), .8)
     lamp = nd.gaussian_filter(np.clip((r - 150) / 80, 0, 1) * np.clip((r - b - 40) / 90, 0, 1), 1.2)
     out = np.dstack([sway, nd.uniform_filter(beat, 1), water, np.maximum(lamp, 1 / 255)])
     Image.fromarray((out * 255).round().clip(0, 255).astype(np.uint8), 'RGBA').save(f'{OUT}{name}-life.png', optimize=True)
@@ -213,6 +217,25 @@ def common():
     info, n = pack(pieces, 'common')
     json.dump({'sheets': n, 'pieces': info}, open(OUT + 'common.json', 'w'), separators=(',', ':'))
 
+def extras():
+    """Icon, share picture and the little loading picture, all from the first painting."""
+    p = Image.open(LOOK + PLACES['alley'][0]).convert('RGB'); face = p.crop((588, 282, 900, 594))
+    for n in (180, 512): face.resize((n, n), Image.LANCZOS).save(f'{OUT}icon-{n}.png', optimize=True)
+    p.resize((1200, 800), Image.LANCZOS).crop((0, 100, 1200, 730)).save(OUT + 'share.jpg', quality=88)
+    d = cells('alley/dishes', 4, 3, [f'{k}/{w}' for k in ('dish', 'plate', 'lid') for w in ('left', 'middle', 'right', 'mine')])
+    im = lambda k: Image.fromarray(d[k][0].round().clip(0, 255).astype(np.uint8), 'RGBA')
+    plate, lid = im('plate/middle'), im('lid/middle'); w, h, n = 440, 330, 8; strip = Image.new('RGBA', (w * n, h))
+    from PIL import ImageDraw
+    for i in range(n):
+        f = Image.new('RGBA', (w, h)); a = 15 * np.sin(i / n * np.pi) ** 2; f.alpha_composite(plate, ((w - plate.width) // 2, h - plate.height - 6))
+        if a > 3:
+            e = ImageDraw.Draw(f)
+            for x in (232, 290): e.ellipse((x - 17, 246 - 13 * a / 15, x + 17, 246 + 13 * a / 15), fill=(255, 224, 70, 255), outline=(30, 20, 26, 255), width=3); e.ellipse((x - 5, 246 - 11 * a / 15, x + 5, 246 + 11 * a / 15), fill=(30, 20, 26, 255))
+        big = Image.new('RGBA', (w, h + 160)); big.alpha_composite(lid, ((w - lid.width) // 2, h + 160 - 36 - 160 - lid.height + 0)); pivot = ((w - lid.width) // 2 + 14, h - 40)
+        f.alpha_composite(big.rotate(a, Image.BICUBIC, center=pivot).crop((0, 0, w, h))); strip.alpha_composite(f, (i * w, 0))
+    strip.resize((w * n // 2, h // 2), Image.LANCZOS).save(OUT + 'loading.webp', quality=90, method=6)
+    print('extras', {f: os.path.getsize(OUT + f) // 1024 for f in ('icon-180.png', 'icon-512.png', 'share.jpg', 'loading.webp')})
+
 if __name__ == '__main__':
-    todo = sys.argv[1:] or [*PLACES, 'common', 'letters', 'soft']
-    for t in todo: {'common': common, 'letters': letters, 'soft': soft}.get(t, lambda: place(t))()
+    todo = sys.argv[1:] or [*PLACES, 'common', 'letters', 'soft', 'extras']
+    for t in todo: {'common': common, 'letters': letters, 'soft': soft, 'extras': extras}.get(t, lambda: place(t))()

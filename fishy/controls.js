@@ -36,7 +36,8 @@ function makeControls(canvas) {
   function tick(seconds) {
     state.idle += seconds
     for (const name in state.pressed) if ((state.pressed[name] += seconds) > 1) delete state.pressed[name]
-    if (state.mode === 'pad' && !find(state.focus)) state.focus = (state.targets.find(t => !t.name.startsWith('home')) || state.targets[0])?.name
+    // When the buttons change, the pad starts at the one that matters most.
+    if (state.mode === 'pad' && !state.last.some(t => t.name === state.focus)) state.focus = (['pick0', 'claim0', 'look0', 'face', 'go', 'play', 'next', 'on'].map(n => state.last.find(t => t.name === n)).find(Boolean) || state.last[0])?.name
   }
   const here = e => {
     const { left, top, unit } = state.rect
@@ -66,7 +67,7 @@ function makeControls(canvas) {
     state.mode = 'pad'
     state.idle = 0
     const from = find(state.focus)
-    if (!from) return
+    if (!from || (!dx && !dy)) return
     let found = null, least = Infinity
     for (const t of state.targets) {
       const x = t.x - from.x, y = t.y - from.y, along = x * dx + y * dy, aside = Math.abs(x * dy) + Math.abs(y * dx)

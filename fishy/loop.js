@@ -21,6 +21,7 @@ let clock = 0, last = null, repaint = true, upright = false, waiting = false, sa
 const game = makeGame(controls, { start: () => { table.reset(); showPlace() }, over: won => audio.over(won), clock: () => clock })
 const table = makeTable(pen, game), panels = makePanels(pen, controls, game, table, paint), audio = makeAudio(game, table)
 const room = game.room = makeRoom(game, game.inputs, audio)
+const pads = makeGamepads(controls, game, () => audio.unlock())
 controls.did = t => { if (typeof t.what !== 'number' && t.what !== 'none') audio.play('tap', -22) }
 
 // Only the place we're at is in memory, the next one is fetched beforehand.
@@ -132,6 +133,7 @@ function frame(ms) {
   last = controls.paused ? null : ms
   clock += seconds
   controls.tick(seconds)
+  if (!controls.paused) pads.poll(seconds)
   // A night only begins once its place is there.
   if (!controls.paused && !room.waiting && loaded === placeNames[game.s.place]) game.update(seconds, hear)
   if (!controls.paused) room.frame(seconds)

@@ -3,7 +3,7 @@
 const placeNames = ['alley', 'river', 'catfish']
 const tables = {
   alley: { edge: 753, cats: ['kitten', 'ginger', 'black'], dishes: [[276, 806], [740, 798], [1262, 806]], rain: 1, front: [768, 1006] },
-  river: { edge: 753, cats: ['tabby', 'white', 'lady'], dishes: [[300, 770], [752, 772], [1262, 770]], rain: 0, front: [752, 1006] },
+  river: { edge: 755, cats: ['tabby', 'white', 'lady'], dishes: [[291, 780], [758, 782], [1231, 782]], rain: 0, front: [752, 1006] },
   catfish: { edge: 753, cats: ['tiny', 'sailor', 'siamese'], dishes: [[322, 788], [730, 790], [1180, 790]], rain: 0, front: [712, 1016] }
 }
 const sides = ['left', 'middle', 'right']
@@ -88,7 +88,7 @@ function makeTable(pen, game) {
 
   function headOf(id) {
     if (id === game.seat) return [front()[0], front()[1] - 210]
-    const p = pen.find(who(id) + '/calm')
+    const p = pen.find(who(id) + '/calm') || pen.find(who(id) + '/cats')
     return p ? [p.ox + p.w / 2, p.oy] : [0, 0]
   }
 

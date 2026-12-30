@@ -295,17 +295,21 @@ function makePanels(pen, controls, game, table, paint) {
     if (p) pen.put('ui/title', middle, T + 10 - 500 * (1 - bounce(t / .6)), { ay: 0, scale: Math.min(1.02, (B - T) * .47 / p.h, (R - L) * .62 / p.w), turn: .012 * Math.sin(clock * 1.1) })
     else pen.say('Fishy Business', middle, T + 170, 'l', { scale: 1.6 })
     lobby()
-    const y = B - 104
-    for (const [i, b] of game.buttons().entries()) {
-      const n = game.buttons().length, x = middle + (i - (n - 1) / 2) * 372
+    const y = B - 104, choose = game.unlocked > 1 && !game.room.status, list = game.buttons(), n = list.length + (choose ? 1 : 0)
+    list.forEach((b, i) => {
+      const x = middle + (i + (choose ? 1 : 0) - (n - 1) / 2) * 372
       sign(b.name, b.piece, b.text, x, y, 350, b.name, 0, { size: b.name === 'play' ? 'l' : 'm', letters: b.name === 'play' ? .85 : 1 })
-    }
-    if (game.unlocked > 1 && !game.room?.status) {
-      const x = middle - 372 * game.buttons().length / 2 - 190
-      box(x, y, 300, 92)
+    })
+    if (choose) {
+      // Every night you've reached can be played again.
+      const x = middle - (n - 1) / 2 * 372
+      box(x, y, 230, 96)
       pen.say('Night ' + game.night, x, y + 4, 'm')
-      if (game.night > 1) pen.say('-', x - 118, y + 2, 'l', { scale: controls.button('earlier', x - 118, y, 100, 110, 'earlier') })
-      if (game.night < game.unlocked) pen.say('+', x + 118, y + 2, 'l', { scale: controls.button('later', x + 118, y, 100, 110, 'later') })
+      for (const [name, way, on] of [['earlier', -1, game.night > 1], ['later', 1, game.night < game.unlocked]]) {
+        const k = on ? controls.button(name, x + way * 138, y, 92, 120, name) : 1
+        pen.put('ui/badge', x + way * 138, y, { scale: k * fit('ui/badge', 84), tint: on ? null : [.4, .37, .42] })
+        pen.say(way < 0 ? '-' : '+', x + way * 138, y + 4, 'm', { scale: k * 1.15, tint: on ? null : [.5, .47, .52] })
+      }
     }
   }
   function finish(s) {
