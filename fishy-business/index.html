@@ -1881,7 +1881,7 @@ function makeAudio(game, table) {
   const base = artFolder.replace('art/', ''), fetched = name => fetch(base + name).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)
   const loudness = .75, lead = .25, length = 64, voices = { kitten: 1.36, ginger: .7, black: .8, tabby: .94, white: 1.06, lady: 1.15, tiny: 1.6, sailor: .64, siamese: .97, cream: 1.02 }
   const effectFile = fetched('sounds/effects.wav'), songs = {}
-  let ctx, master, muffle, effects, playing = null, paused = false, said = 0, rain = null
+  let ctx, master, muffle, effects, playing = null, paused = false, said = 0, rain = null, night = null
   const audio = { hear, update, unlock, pause, play, over }
 
   function unlock() {
@@ -1904,6 +1904,7 @@ function makeAudio(game, table) {
       muffle.connect(master)
       effectFile.then(file => file && ctx.decodeAudioData(file.slice(0))).then(b => effects = b).catch(() => {})
       rain = makeRain()
+      night = { river: makeNight('river'), catfish: makeNight('catfish') }
     }
     if (ctx.state !== 'running') ctx.resume().catch(() => {})
   }
@@ -1931,6 +1932,41 @@ function makeAudio(game, table) {
     source.buffer = buffer
     source.loop = true
     source.loopEnd = (n - 2000) / ctx.sampleRate
+    volume.gain.value = 0
+    source.connect(volume).connect(master)
+    source.start()
+    return volume.gain
+  }
+
+  // On the river the water laps against the boats, and around the big fish
+  // crickets and frogs sing. Made here as well, a few seconds that go round.
+  function makeNight(name) {
+    const rate = ctx.sampleRate, n = rate * 8, buffer = ctx.createBuffer(2, n, rate)
+    for (let c = 0; c < 2; c++) {
+      const d = buffer.getChannelData(c)
+      let low = 0, lower = 0
+      for (let i = 0; i < n; i++) {
+        const t = i / rate, v = Math.random() * 2 - 1
+        low += (v - low) * .06
+        lower += (low - lower) * .12
+        // Whole waves within eight seconds, so the ends meet.
+        const wave = (.5 + .5 * Math.sin(2 * Math.PI * (t * .25 + c * .3))) ** 3 + .6 * (.5 + .5 * Math.sin(2 * Math.PI * (t * .375 + .4 - c * .2))) ** 4
+        d[i] = lower * wave * (name === 'river' ? 3.2 : .8)
+      }
+      const song = (at, long, f, bend, loud) => {
+        for (let i = 0; i < long * rate; i++) {
+          const t = i / rate, k = Math.floor(at * rate + i) % n
+          d[k] += loud * Math.sin(2 * Math.PI * (f * t + bend * t * t)) * Math.sin(Math.PI * t / long) ** 2
+        }
+      }
+      if (name === 'catfish') {
+        for (let i = 0; i < 26; i++) for (let j = 0; j < 3; j++) song(i * 8 / 26 + j * .045 + c * .004, .036, c ? 4150 : 4320, 0, .035)
+        for (const [at, f, side] of [[.7, 150, 0], [1.02, 142, 0], [3.4, 118, 1], [3.75, 112, 1], [6.1, 158, 0], [6.38, 150, 0]]) for (let j = 0; j < 9; j++) song(at + j * .026, .022, f * (3 + j % 2), 300, side === c ? .10 : .03)
+      } else for (const [at, f, side] of [[1.3, 2650, 0], [1.48, 2900, 0], [4.9, 3150, 1], [5.02, 2800, 1], [5.16, 3300, 1]]) song(at, .11, f, 2200, side === c ? .035 : .012)
+    }
+    const source = ctx.createBufferSource(), volume = ctx.createGain()
+    source.buffer = buffer
+    source.loop = true
     volume.gain.value = 0
     source.connect(volume).connect(master)
     source.start()
@@ -2041,6 +2077,8 @@ function makeAudio(game, table) {
     playing.layers.forEach((layer, i) => layer?.volume.setTargetAtTime(level * (tense ? i ? .06 : .72 : 1), now, tense ? .5 : .25))
     muffle.frequency.setTargetAtTime(game.phase === 'title' ? 2600 : tense ? 5200 : 19000, now, .4)
     rain?.setTargetAtTime(s.place ? 0 : .10 * table.rainy, now, .5)
+    night?.river.setTargetAtTime(s.place === 1 ? .16 : 0, now, .5)
+    night?.catfish.setTargetAtTime(s.place === 2 ? .22 : 0, now, .5)
     // Whoever tells us a story says it out loud, one little sound after the other.
     if (game.phase === 'play') for (let id = 0; id < seats; id++) if (id !== game.seat && table.talks(id) && clock > said) {
       said = clock + .13 + .12 * Math.random()
@@ -3279,7 +3317,7 @@ canvas.addEventListener('webglcontextrestored', async () => {
 })
 
 
-
+window.T = { game, table, panels, controls, pen, paint, hand, packHand, step: n => { for (let i = 0; i < n; i++) for (const e of stepNight(game.s, [controls.sample(), 0, 0])) hear(game.s, e) } }
   </script>
 </body>
 </html>
