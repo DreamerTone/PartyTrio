@@ -6,19 +6,19 @@ const called = {
   toycrab: 'a toy crab', frog: 'a fat frog', slime: 'slime', mouse: 'a toy mouse'
 }
 const nameOf = thing => called[things[thing].name]
-const newsText = ['', 'It pours! Nothing smells now', 'Lights out! You see no faces', 'Hiccups! Everybody twitches', 'Sharp noses! Two looks are free']
+const newsText = ['', 'Rain! No sniffing', 'Lights out! Faces hidden', 'Hiccups! Everybody twitches', 'Two free clues!']
 const placeText = ['The alley in the rain', 'The quiet river', 'The giant catfish']
-const placeRule = ['', 'Here everybody hears what you find out', 'If he frowns, it might be a lie']
+const placeRule = ['', 'Everyone shares clues', 'A frown can mean trouble']
 const toolNames = ['shake', 'sniff', 'knock']
 
 // What's new, and on which night: a headline, two lines, a few pictures.
 const freshNews = {
-  2: ["Tonight's favourite", ['One fish costs double tonight.', 'Its price is written in gold.'], [['thing/salmon'], ['ui/coin'], ['ui/coin']]],
-  3: ['Three little tricks', ['Tap one while you pack.', 'You have one of each per night.'], [['ui/cotton', 'mark/soft', 'sounds soft'], ['ui/lemon', 'mark/nothing', 'no smell'], ['ui/musicbox', 'mark/still', 'lies still']]],
-  4: ['The quiet river', ['Here everybody hears', 'what anybody finds out.'], [['ui/shake'], ['mark/wet'], ['mark/scratch']]],
-  5: ['Hiccups!', ['In some rounds everybody twitches.', 'Then trust no face!'], [['face/red/tell'], ['face/green/tell'], ['face/blue/tell']]],
-  6: ['Lights out', ['Some rounds hide every face.', 'Some let you look twice for free.'], [['face/red/blink'], ['ui/sniff'], ['ui/candle']]],
-  7: ['The giant catfish', ['He frowns when he smells a lie.', 'The worst liar gets swallowed!'], [['ui/sniff'], ['ui/cross'], ['ui/coin']]]
+  2: ['Double price', ['This fish pays double now.', 'Watch for gold prices.'], [['wish'], ['ui/coin'], ['ui/coin']]],
+  3: ['Three tricks', ['Tap a trick before a card.', 'It changes one clue.'], [['ui/cotton', 'mark/soft', 'soft'], ['ui/lemon', 'mark/nothing', 'no smell'], ['ui/musicbox', 'mark/still', 'still']]],
+  4: ['The quiet river', ['Everyone shares clues.', 'Watch the other cats!'], [['ui/shake'], ['mark/wet'], ['mark/scratch']]],
+  5: ['Hiccups!', ['Even honest cats twitch.', 'Check the clues!'], [['face/red/tell'], ['face/green/tell'], ['face/blue/tell']]],
+  6: ['Lights out', ['Two free clues this round.', 'Faces hide in the dark.'], [['face/red/blink'], ['ui/sniff'], ['ui/candle']]],
+  7: ['The giant catfish', ['A frown can mean a lie.', 'He eats the worst liar!'], [['ui/sniff'], ['ui/cross'], ['ui/coin']]]
 }
 function makePanels(pen, controls, game, table, paint) {
   let glass = [0, 0, 1536, 1024], world = glass, L = 0, R = 1536, T = 0, B = 1024, clock = 0, seconds = 0
@@ -56,11 +56,15 @@ function makePanels(pen, controls, game, table, paint) {
 
   function banner(text, o = {}) {
     if (!text) return
-    const t = bounce(age('banner' + text) / .35), size = pen.wide(text, 'm') > (R - L) * .5 ? 's' : 'm', w = pen.wide(text, size) + 150, x = (L + R) / 2, y = T + 62 - 150 * (1 - t)
+    const t = bounce(age('banner' + (o.key || text)) / .35), x = (L + R) / 2, y = T + 62 - 150 * (1 - t)
+    // Keep the cloth between the night number and the player's coins.
+    const limit = Math.max(320, (R - L - 476) * .86 - 150)
+    const size = pen.wide(text, 'm') > limit ? 's' : 'm'
+    const width = pen.wide(text, size), w = Math.min(limit, width) + 150
     const cloth = pen.find('ui/banner')
     if (cloth) pen.put('ui/banner', x, y, { sx: Math.max(.5, w / (cloth.w * .86)), sy: .62 })
     else box(x, y, w - 60, 78, [.5, .1, .12], .92)
-    pen.say(text, x, y + 6, size, { tint: o.tint })
+    pen.say(text, x, y + 6, size, { tint: o.tint, scale: Math.min(1, limit / width) })
     if (o.time != null) {
       const long = (w - 120) * clamp(o.time, 0, 1)
       pen.put('soft/dot', x, y + 58, { sx: (w - 112) / 8, sy: 2.2, tint: [.1, .05, .07], alpha: .8 })
@@ -73,16 +77,19 @@ function makePanels(pen, controls, game, table, paint) {
     const p = pen.find(piece), s = p ? w / p.w : 1
     if (p) pen.put(piece, x, y - 200 * (1 - hop), { scale: s * k, alpha: o.alpha ?? 1, tint: o.tint })
     else box(x, y, w * k, w * .36 * k, piece.endsWith('green') ? [.2, .45, .2] : piece.endsWith('red') ? [.65, .13, .12] : [.4, .25, .14], .95)
-    pen.say(text, x, y - 200 * (1 - hop) + (p ? p.h * s * .16 : 4), o.size || 'm', { scale: k * (o.letters ?? 1), alpha: o.alpha ?? 1 })
+    pen.say(text, x, y - 200 * (1 - hop) + (p ? p.h * s * .11 : 4), o.size || 'm', { scale: k * Math.min(o.letters ?? 1, (w - 64) / pen.wide(text, o.size || 'm')), alpha: o.alpha ?? 1 })
   }
 
   // What he says it is: a picture, so nobody has to read.
   function bubble(s) {
     const id = s.seller, mine = id === game.seat, { dish } = s, t = s.phase === SERVE ? (s.clock - 14) / 18 : 1
     if (mine || t <= 0) return
-    const [hx, hy] = over(...table.headOf(id)), right = !mine && table.slotOf(id) === 2, k = bounce(t)
-    let x = mine ? hx - 250 : right ? hx - 262 : hx + 262, y = mine ? hy - 40 : Math.max(T + 215, hy + 40)
-    x = clamp(x, L + 170, R - 170)
+    const [hx, hy] = over(...table.headOf(id)), right = table.slotOf(id) === 2
+    // Leave both the catfish's frown and the cats' eyes visible.
+    const catfish = s.place === 2, tiny = table.who(id) === 'tiny'
+    const k = bounce(t) * (tiny ? .8 : catfish ? .87 : 1)
+    const x = clamp(hx + (right ? -262 : tiny ? 190 : 262), L + 170, R - 170)
+    const y = tiny ? 402 : catfish ? 418 : Math.max(T + 215, hy + 40)
     const p = pen.find('ui/bubble'), double = dish.price > things[dish.claim].price
     if (p) pen.put('ui/bubble', x, y, { scale: k * 300 / p.w, flip: right })
     else box(x, y, 290 * k, 200 * k, [1, .95, .84], .96)
@@ -94,7 +101,7 @@ function makePanels(pen, controls, game, table, paint) {
 
   // Three columns: how it should be, and what we found out.
   function column(k, x, wanted, found, o) {
-    pen.put(markName(k, wanted), x, B - 208, { scale: fit(markName(k, wanted), 86) })
+    pen.put(markName(k, wanted), x, B - (o.tools ? 270 : 208), { scale: fit(markName(k, wanted), 86) })
     if (found < 0) return false
     const hop = bounce((age('found' + o.key + k) - (o.wait || 0)) / .3), right = found === wanted
     pen.put(markName(k, found), x, B - 84, { scale: hop * fit(markName(k, found), 112) })
@@ -103,11 +110,11 @@ function makePanels(pen, controls, game, table, paint) {
   }
   function tools(s, c) {
     const { signs, name } = things[s.dish.claim], seen = c.seen, x = L + 84, hop = ease(age('tools') / .3)
-    box(x + 138 + 420 * (hop - 1), B - 226, 424, 150, [.13, .07, .09], .84)
-    pen.say(nameOf(s.dish.claim) + ' is:', x + 138 + 420 * (hop - 1), B - 280, 's', { scale: .9 })
+    box(x + 138 + 420 * (hop - 1), B - 288, 424, 150, [.13, .07, .09], .84)
+    pen.say(name + ' clues', x + 138 + 420 * (hop - 1), B - 336, 's', { scale: .9 })
     for (let k = 0; k < 3; k++) {
       const cx = x + k * 138, cost = lookPrice(s, c, k), can = canLook(s, k) && !c.vote && c.coins >= cost
-      if (column(k, cx, signs[k], seen[k], { key: s.round * 4 + s.turn, wait: .75 })) continue
+      if (column(k, cx, signs[k], seen[k], { key: s.round * 4 + s.turn, wait: .75, tools: true })) continue
       const press = can ? controls.button('look' + k, cx, B - 84, 130, 130, hand.look, k) : 1
       pen.put('ui/' + toolNames[k], cx, B - 84, { scale: press * fit('ui/shake', 128) * ease((age('tools') - .06 * k) / .25), tint: can ? null : [.35, .33, .4], turn: can && !c.looks ? .05 * Math.sin(clock * 5 + k) : 0 })
       if (cost && can) {
@@ -131,7 +138,7 @@ function makePanels(pen, controls, game, table, paint) {
     if (!c.vote || s.clock > 5 * second) return
     const buy = c.vote === BUY, p = pen.find(buy ? 'ui/green' : 'ui/red'), x = R - 178, y = B - (buy ? 236 : 82), right = buy !== s.dish.lie
     if (p) pen.put(buy ? 'ui/green' : 'ui/red', x, y, { scale: 316 * 1.04 / p.w })
-    pen.say(buy ? 'BUY' : 'LIAR!', x, y + (p ? p.h * .16 : 4), 'l', { scale: .85 })
+    pen.say(buy ? 'BUY' : 'LIAR!', x, y + (p ? p.h * 316 / p.w * .11 : 4), 'l', { scale: .85 })
     if (s.clock <= lidTime) return
     const k = bounce((s.clock - lidTime) / second / .3)
     pen.put(right ? 'ui/tick' : 'ui/cross', x - 152, y - 44, { scale: k * fit('ui/tick', 124), turn: .08 * Math.sin(clock * 4) })
@@ -146,11 +153,14 @@ function makePanels(pen, controls, game, table, paint) {
     const p = pen.find('ui/mirror'), k = (p ? 440 / p.h : 1) * hop * press
     if (p) pen.put('ui/mirror', x + jump, y, { scale: k, ay: .385 })
     pen.put('face/' + cuffs[game.seat] + '/' + face, x + jump, y, { scale: p ? k * p.w * .6 / (pen.find('face/' + cuffs[game.seat] + '/' + face)?.w || 1) : 1 })
-    if (!alarm && !c.shown && !s.dish.lie) pen.say('Tap: twitch', x, y + 168, 's', { scale: .84 })
-    pen.say(alarm ? 'Tap!' : c.shown ? (s.dish.lie ? 'Oh no!' : 'Hihi!') : '', x, y + 164, 'm', { scale: alarm ? 1.2 + .1 * Math.sin(clock * 20) : 1 })
+    const word = alarm ? 'Tap!' : c.shown ? (s.dish.lie ? 'Oops!' : 'Got them?') : ''
+    if (word) {
+      box(x, y + 154, 280, 76)
+      pen.say(word, x, y + 154, 'm', { scale: alarm ? 1.2 + .1 * Math.sin(clock * 20) : .84 })
+    }
   }
   function secret(s) {
-    const { claim, signs, lie } = s.dish, x = L + 84
+    const { claim, signs } = s.dish, x = L + 84
     box(x + 138, B - 226, 424, 150, [.13, .07, .09], .84)
     pen.say('you say: ' + things[claim].name, x + 138, B - 280, 's', { scale: .9 })
     for (let k = 0; k < 3; k++) {
@@ -216,10 +226,18 @@ function makePanels(pen, controls, game, table, paint) {
       const c = s.cats[id], slot = table.slotOf(id)
       if (id === game.seat || id === s.seller || !c.vote || t > 4.9) continue
       const [x, y] = over(...table.headOf(id)), k = bounce((t - .1 * id) / .28), buy = c.vote === BUY, p = pen.find(buy ? 'ui/green' : 'ui/red')
-      let side = x + [165, -222, -165][slot], at = level(y)
+      let side = x + [194, -222, -194][slot], at = level(y)
+      // Wide screens have room outside the two side cats. The middle
+      // vote then fits just below its purse, clear of both eyes.
+      if (slot === 0 && x - L > 340) side = x - 210
+      if (slot === 2 && R - x > 340) side = x + 210
+      if (slot !== 1 && purseAt(id)[1] === T + 164) at = Math.max(at, T + 250)
       if (slot === 0) left = at
       // He holds it lower where his coins are beside his head, and higher where his neighbour's sign is.
-      if (slot === 1 && purseAt(id)[0] < x) side = x + 190, at = y + 190
+      if (slot === 1 && purseAt(id)[0] < x) {
+        if (R - L > 1730) side = x - 246, at = T + 268
+        else side = x + 212, at = Math.max(y + 190, T + 320)
+      }
       else if (slot === 1 && left != null) at = Math.min(at, left - 92)
       if (p) pen.put(buy ? 'ui/green' : 'ui/red', side, at, { scale: k * 236 / p.w, turn: .05 * Math.sin(clock * 3 + id) })
       pen.say(buy ? 'buy' : 'liar!', side, at + 8, 'm', { scale: k * .9 })
@@ -277,25 +295,28 @@ function makePanels(pen, controls, game, table, paint) {
     const c = s.cats[game.seat], { dish } = s, t = s.clock / second, many = s.people.filter(Boolean).length > 1
     if (s.phase === PACK) {
       const news = newsNow(s)
-      if (t < 2.6 && !c.pick + 1) {
+      if (t < 1.65 && c.pick < 0) {
         if (news) return banner(newsText[news])
-        if (lastRound(s)) return banner('Last round! Everything costs double')
+        if (lastRound(s)) return banner('All prices double!')
         if (!s.round) return banner('Night ' + s.night + ': ' + placeText[s.place])
         return banner('Round ' + (s.round + 1))
       }
-      if (t < 5 && !s.round && placeRule[s.place] && c.pick < 0) return banner(placeRule[s.place])
-      if (c.ready) return banner('The others are still packing')
-      return banner(c.pick < 0 ? 'What goes under your lid?' : 'What do you say it is?', many ? { time: 1 - s.clock / packTime(s) } : {})
+      if (t < 2.9 && !s.round && placeRule[s.place] && c.pick < 0) return banner(placeRule[s.place])
+      if (c.ready) return banner(s.cats.filter(cat => cat.ready).length + ' of 4 ready', { key: 'ready' })
+      return banner(c.pick < 0 ? 'Pick one to hide' : 'Pick a fish to sell', many ? { time: 1 - s.clock / packTime(s) } : {})
     }
     if (s.phase === SERVE || s.phase === JUDGE) {
       const time = s.phase === JUDGE && many ? { time: 1 - s.clock / judgeTime(s) } : {}
-      if (s.seller === game.seat) return banner(dish.lie ? "Don't let it show!" : "It's true. Make them doubt it!", time)
+      if (s.seller === game.seat) {
+        if (s.phase === SERVE) return banner('You say ' + nameOf(dish.claim))
+        return banner(dish.lie || newsNow(s) === HICCUPS ? 'Tap when your ear twitches!' : 'Tap to fake a twitch', time)
+      }
       if (s.phase === SERVE) return banner("It's " + nameOf(dish.claim) + '!')
-      if (c.vote) return banner('Waiting for the others')
+      if (c.vote) return banner(s.cats.filter(cat => cat.vote).length + ' of 3 votes', { ...time, key: 'votes' })
       const busy = table.act && table.clock - table.act.at < .95
-      if (caughtOut(s, c) && !busy) return banner("That's not how " + nameOf(dish.claim) + ' is!', { ...time, tint: [1, .7, .5] })
-      if (s.night === 1 && !c.looks) return banner('Shake, sniff or knock!', time)
-      return banner('Is it really ' + nameOf(dish.claim) + '?', time)
+      if (caughtOut(s, c) && !busy) return banner("Clues don't match!", { ...time, tint: [1, .7, .5] })
+      if (s.night === 1 && c.seen.every(v => v < 0)) return banner('Shake, sniff or knock!', time)
+      return banner(s.night === 1 ? 'Buy or call liar?' : 'Is it really ' + nameOf(dish.claim) + '?', time)
     }
     if (s.phase === REVEAL && s.clock > lidTime && s.seller === game.seat && dish.lie) {
       const judges = s.cats.filter(o => o !== c && o.vote), sharp = judges.filter(o => o.vote === LIAR).length
@@ -309,11 +330,11 @@ function makePanels(pen, controls, game, table, paint) {
   function lesson() {
     const middle = (L + R) / 2, w = Math.min(356, (R - L - 20) / 4), y = (T + B) / 2 - 70, card = pen.find('ui/card')
     box(middle, (T + B) / 2, R - L + 80, B - T + 80, [.05, .03, .06], .6)
-    const texts = [['Hide something', 'under your lid'], ['Say what it is.', 'True or not!'], ['They buy it,', 'or yell liar!'], ['Right: you win', 'Wrong: you pay']]
+    const texts = [['Hide a dish', 'under a lid'], ['Name a fish', 'You can lie!'], ['They vote', 'Buy or liar?'], ['Win with the', 'most coins!']]
     texts.forEach((text, i) => {
       const k = bounce((age('lesson') - .16 * i) / .35), x = middle + (i - 1.5) * w
       if (card) pen.put('ui/card', x, y, { sx: k * (w - 14) / card.w, sy: k * 480 / card.h })
-      text.forEach((line, n) => pen.say(line, x, y + (128 + n * 44) * k, 's', { scale: k * Math.min(.86, (w - 56) / pen.wide(line, 's')) }))
+      text.forEach((line, n) => pen.say(line, x, y + (128 + n * 44) * k, 's', { scale: k * Math.min(.86, (w - 74) / pen.wide(line, 's')) }))
       pen.say(i + 1, x - w * .36, y - 172 * k, 'm', { scale: k })
       if (i === 0) {
         pen.put('plate/mine', x, y + 66 * k, { ay: 1, scale: k * .74 })
@@ -341,17 +362,18 @@ function makePanels(pen, controls, game, table, paint) {
 
   // The first time something new comes up, one sheet of paper explains it.
   function fresh(s) {
-    const [head, lines, things] = freshNews[s.night], middle = (L + R) / 2, y = (T + B) / 2 - 50, k = bounce(age('fresh') / .4), p = pen.find('ui/menu')
+    const [head, lines, icons] = freshNews[s.night], middle = (L + R) / 2, y = (T + B) / 2 - 50, k = bounce(age('fresh') / .4), p = pen.find('ui/menu')
     box(middle, (T + B) / 2, R - L + 80, B - T + 80, [.05, .03, .06], .6)
     if (p) pen.put('ui/menu', middle, y, { sx: k * 940 / p.w, sy: k * 640 / p.h })
-    pen.say(head, middle, y - 164 * k, 'm', { scale: 1.1 * k })
-    things.forEach(([name, mark, word], i) => {
-      const x = middle + (i - (things.length - 1) / 2) * 262 * k
-      pen.put(name, x, y - 30 * k, { scale: k * fit(name, 190, 160), turn: .03 * Math.sin(clock * 2 + i) })
+    pen.say(head, middle, y - 142 * k, 'm', { scale: k * Math.min(1.08, 730 / pen.wide(head)) })
+    icons.forEach(([icon, mark, word], i) => {
+      const name = icon === 'wish' ? 'thing/' + things[s.wish].name : icon
+      const x = middle + (i - (icons.length - 1) / 2) * 262 * k
+      pen.put(name, x, y - 16 * k, { scale: k * fit(name, 190, 160), turn: .03 * Math.sin(clock * 2 + i) })
       if (mark) pen.put(mark, x + 66 * k, y + 28 * k, { scale: k * fit(mark, 84) })
       if (word) pen.say(word, x, y + 98 * k, 's', { scale: .9 * k, tint: [1, .75, .4] })
     })
-    lines.forEach((line, i) => pen.say(line, middle, y + (150 + 48 * i) * k, 's', { scale: k * Math.min(1, 800 / pen.wide(line, 's')) }))
+    lines.forEach((line, i) => pen.say(line, middle, y + (150 + 48 * i) * k, 's', { scale: k * Math.min(1, 730 / pen.wide(line, 's')) }))
     if (age('fresh') > .7) sign('got', 'ui/green', 'Got it!', middle, B - 92, 360, 'got', 0, { size: 'l', letters: .78 })
   }
 
@@ -364,8 +386,8 @@ function makePanels(pen, controls, game, table, paint) {
       pen.put('soft/spot', x, y - 60, { scale: 5.2 * k, tint: [1, .75, .3], alpha: .4 + .15 * Math.sin(clock * 3 + at), add: true })
       if (card) pen.put('ui/card', x, y, { sx: k * (w - 24) / card.w, sy: k * 570 / card.h })
       pen.put(icon, x, y - 74 * k, { scale: k * fit(icon, w * .5, 200), turn: .04 * Math.sin(clock * 2 + at * 2) })
-      pen.say(name, x, y + 82 * k, 'm', { scale: k * Math.min(1, (w - 64) / pen.wide(name, 'm')), tint: [1, .8, .45] })
-      text.forEach((line, j) => pen.say(line, x, y + (140 + 46 * j) * k, 's', { scale: k * Math.min(.95, (w - 64) / pen.wide(line, 's')) }))
+      pen.say(name, x, y + 82 * k, 'm', { scale: k * Math.min(1, (w - 90) / pen.wide(name, 'm')), tint: [1, .8, .45] })
+      text.forEach((line, j) => pen.say(line, x, y + (140 + 46 * j) * k, 's', { scale: k * Math.min(.95, (w - 90) / pen.wide(line, 's')) }))
     })
   }
 
@@ -402,8 +424,8 @@ function makePanels(pen, controls, game, table, paint) {
   function title(s) {
     const middle = (L + R) / 2, t = game.age, p = pen.find('ui/title')
     if (p) {
-      // Over the kitten, so that all three faces look at you. Where that gets too small, it hangs in the middle.
-      const big = Math.min(1.02, (B - T) * .47 / p.h, (R - L) * .62 / p.w), beside = Math.min(big, (408 - T) / p.h, (655 - L) / p.w), left = !game.room.status && beside > big * .75
+      // The river cat sits taller. Keep the sign just above its ears, even on a phone.
+      const big = Math.min(1.02, (B - T) * .47 / p.h, (R - L) * .62 / p.w), beside = Math.min(big, ((s.place === 1 ? 348 : 408) - T) / p.h, (655 - L) / p.w), left = !game.room.status
       pen.put('ui/title', left ? L + p.w * beside / 2 : middle, T + (left ? 2 : 10) - 500 * (1 - bounce(t / .6)), { ay: 0, scale: left ? beside : big, turn: .012 * Math.sin(clock * 1.1) })
     }
     lobby()
@@ -433,15 +455,16 @@ function makePanels(pen, controls, game, table, paint) {
   }
   function finish(s) {
     const won = s.winner === game.seat, middle = (L + R) / 2, y = B - 104
-    banner(won ? s.night === 9 && !game.room?.connected ? 'The whole market is yours!' : 'You win the night!' : 'Not rich enough tonight', { tint: won ? [1, .9, .5] : null })
+    const coins = s.cats[game.seat].coins
+    banner(won && s.night === 9 && !game.room?.connected ? 'The whole market is yours!' : 'You have ' + coins + (coins === 1 ? ' coin' : ' coins'), { tint: won ? [1, .9, .5] : null })
     // Three little medals: won, never caught, really rich.
     if (!game.room?.connected && won) game.medals(s).forEach((on, i) => {
       const x = middle + (i - 1) * 262, k = bounce((game.age - .5 - .25 * i) / .35), name = ['ui/crown', 'ui/mirror', 'ui/coin'][i]
       box(x, B - 478, 248 * k, 176 * k)
       pen.put(name, x, B - 496, { scale: k * fit(name, 104), tint: on ? null : [.2, .18, .22] })
-      pen.say(['won', 'never caught', purseFor + ' coins'][i], x, B - 418, 's', { scale: k * .74, tint: on ? [1, .85, .45] : [.5, .47, .5] })
+      pen.say(['won', 'uncaught', purseFor + ' coins'][i], x, B - 418, 's', { scale: k * .74, tint: on ? [1, .85, .45] : [.74, .69, .7] })
     })
-    pen.say(won ? 'You win!' : ['', '1st', '2nd', '3rd', '4th'][1 + s.cats.filter(c => c.coins > s.cats[game.seat].coins).length] + ' place', middle, B - 300, 'l', { scale: 1.35 * bounce(game.age / .4), wave: x => 7 * Math.sin(clock * 5 + x / 70) })
+    pen.say(won ? 'You win!' : ['', '1st', '2nd', '3rd', '4th'][1 + s.cats.filter(c => c.coins > coins || c.coins === coins && c.id < game.seat).length] + ' place', middle, B - 300, 'l', { scale: 1.35 * bounce(game.age / .4), wave: x => 7 * Math.sin(clock * 5 + x / 70) })
     if (game.age < 1) return
     for (const [i, b] of game.buttons().entries()) sign(b.name, b.piece, b.text, middle + (i - (game.buttons().length - 1) / 2) * 400, y, 380, b.name, 0, { size: 'm' })
   }
@@ -451,7 +474,16 @@ function makePanels(pen, controls, game, table, paint) {
     const h = hint(s, game.seat)
     if (!h || (s.night > 2 && controls.idle < 8) || (s.night <= 2 && controls.idle < (s.night === 1 ? 1.2 : 4))) return
     const name = { [hand.pick]: 'pick', [hand.claim]: 'claim', [hand.look]: 'look', [hand.vote]: h.which === BUY ? 'buy' : 'liar', [hand.face]: 'face' }[h.what], b = controls.targets.find(t => t.name === name || t.name === name + h.which)
-    if (b) pen.put('ui/arrow', b.x, b.y - b.h * .42 - (b.name.startsWith('claim') ? 44 : 0) - 14 * Math.abs(Math.sin(clock * 4)), { ay: 1, scale: fit('ui/arrow', 110) * bounce(age('arrow' + b.name) / .3) })
+    if (!b) return
+    const bob = 10 * Math.abs(Math.sin(clock * 4)), hop = bounce(age('arrow' + b.name) / .3)
+    if (h.what === hand.vote) {
+      pen.put('ui/arrow', b.x - b.w / 2 - 6 - bob, b.y, { ay: 1, turn: -Math.PI / 2, scale: fit('ui/arrow', 96) * hop })
+    } else if (h.what === hand.look) {
+      pen.put('ui/arrow', b.x, b.y - 66 - bob, { ay: 1, scale: fit('ui/arrow', 56) * hop })
+    } else {
+      const gap = h.what === hand.pick ? 212 : h.what === hand.claim ? 184 : 180
+      pen.put('ui/arrow', b.x, b.y - gap - bob, { ay: 1, scale: fit('ui/arrow', 94) * hop })
+    }
   }
 
   // What we've seen of a cat so far. Tap him to look it up.
@@ -476,11 +508,21 @@ function makePanels(pen, controls, game, table, paint) {
     const { id, at } = game.note, t = clock - at, card = pen.find('ui/card')
     if (id < 0 || t > 6 || s.phase === REVEAL) return
     const n = game.seen(table.who(id)), p = pen.find(table.who(id) + '/calm'), [hx, hy] = over(p.ox + p.w / 2, p.oy)
-    const k = bounce(t / .3) * (1 - smooth((t - 5.7) / .3)), x = clamp(hx, L + 200, R - 200), y = hy + p.h * .5 + 90, lines = n.dishes ? [
-      ['lied', n.lies + ' of ' + n.dishes], ['it showed', n.told + ' of ' + n.lies], ['nervous, but honest', n.shy + ' of ' + (n.dishes - n.lies)]] : [["I don't know", ''], ['him yet', '']]
+    const k = bounce(t / .3) * (1 - smooth((t - 5.7) / .3)), x = clamp(hx, L + 200, R - 200)
+    let y = hy + p.h * .5 + 90
+    for (const b of controls.targets) {
+      if (b.name.startsWith('cat') || b.y <= T + 160 || Math.abs(x - b.x) >= b.w / 2 + 190) continue
+      y = Math.min(y, b.y - b.h / 2 - 175)
+    }
+    y = Math.max(T + 172, y)
+    const lines = n.dishes ? [
+      ['Lies', n.lies + ' of ' + n.dishes],
+      ['Twitches on lies', n.told + ' of ' + n.lies],
+      ['Honest twitches', n.shy + ' of ' + (n.dishes - n.lies)]
+    ] : [['No clues yet', '']]
     if (card) pen.put('ui/card', x, y, { sx: k * 380 / card.w, sy: k * 330 / card.h })
     lines.forEach(([a, b], i) => {
-      pen.say(a, x, y - 74 * k + i * 84 * k, 's', { scale: .74 * k })
+      pen.say(a, x, y + (n.dishes ? -74 + i * 84 : 0) * k, 's', { scale: Math.min(.74, 304 / pen.wide(a, 's')) * k })
       pen.say(b, x, y - 38 * k + i * 84 * k, 's', { scale: 1.05 * k, tint: [1, .72, .36] })
     })
   }
@@ -530,14 +572,20 @@ function makePanels(pen, controls, game, table, paint) {
       secret(s)
       mirror(s, c)
     }
+    flying()
     if (s.phase === REVEAL) {
       verdicts(s)
       if (s.seller !== game.seat) mine(s, c)
     }
     known(s)
-    flying()
     headline(s)
-    if ((s.phase === REVEAL && s.clock > eatTime + .6 * second || s.phase === TALLY && s.clock > second) && s.people.filter(Boolean).length === 1) controls.button('go', (L + R) / 2, (T + B) / 2 + 120, R - L, B - T - 240, hand.go)
+    const canSkip = s.phase === REVEAL && s.clock > eatTime + .6 * second || s.phase === TALLY && s.clock > second
+    if (canSkip && s.people.filter(Boolean).length === 1) {
+      const x = (L + R) / 2
+      controls.button('go', x, (T + B) / 2 + 120, R - L, B - T - 240, hand.go)
+      box(x, B - 55, 410, 64)
+      pen.say('Tap to continue', x, B - 55, 's')
+    }
     arrow(s)
     if (game.menu) {
       controls.targets.length = 0

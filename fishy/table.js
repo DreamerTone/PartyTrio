@@ -294,12 +294,14 @@ function makeTable(pen, game) {
       if (k > 0) {
         const alpha = 1 - smooth((age - 1.25) / .25), y = fy - 350 - 24 * ease(age - .5)
         pen.put(markName(act.k, act.sign), fx, y, { scale: .92 * k, alpha })
-        pen.say(markWords[act.k][act.sign], fx, y + 158 * k, 'm', { scale: k * 1.1, alpha })
+        const word = markWords[act.k][act.sign]
+        pen.put('soft/dot', fx, y + 158 * k, { sx: (pen.wide(word) * 1.1 + 48) / 8, sy: 9, scale: k, tint: [.1, .06, .09], alpha: .88 * alpha })
+        pen.say(word, fx, y + 158 * k, 'm', { scale: k * 1.1, alpha })
       }
     }
   }
   return table
 }
 const markNames = [['soft', 'hard', 'wet'], ['nothing', 'sea', 'stink'], ['still', 'scratch', 'wobble']]
-const markWords = [['It sounds soft', 'It sounds hard', 'It sounds wet'], ['It smells of nothing', 'It smells of the sea', 'It stinks!'], ['Nothing moves', 'Something scratches', 'It wobbles!']]
+const markWords = [['It sounds soft', 'It sounds hard', 'It sounds wet'], ['No smell', 'Sea smell', 'It stinks!'], ['Nothing moves', 'Scratching!', 'It wobbles!']]
 const markName = (k, sign) => 'mark/' + markNames[k][sign]

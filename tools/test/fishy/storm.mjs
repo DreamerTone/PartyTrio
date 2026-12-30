@@ -7,6 +7,42 @@ const out = process.argv[2]
 if (out) mkdirSync(out,{recursive:true})
 const l = await open(9879, {width:1180,height:820,dpr:2}), {p} = l
 try {
+  await wait(p, () => T.ready)
+  await p.waitForSelector('#loading',{state:'detached'})
+  async function screen(name, setup) {
+    await p.evaluate(setup)
+    const result=await p.evaluate(() => {
+      const gl=T.gl, pixel=new Uint8Array(4)
+      const flush=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+      __step(16,85)
+      flush()
+      const t=performance.now()
+      __step(20)
+      flush()
+      return [(performance.now()-t)/20, gl.getError(), T.controls.targets.map(t=>t.name)]
+    })
+    assert.equal(result[1],0)
+    assert(result[2].includes(({title:'play',rules:'got',news:'got',presents:'gift0',end:'next'})[name]))
+    console.log(name,result[0].toFixed(1),'ms/frame')
+    if(out) await save(name)
+  }
+  async function save(name) {
+    const png = await p.evaluate(() => { T.draw(0); return T.gl.canvas.toDataURL() })
+    writeFileSync(out+'/'+name+'.png', Buffer.from(png.split(',')[1], 'base64'))
+  }
+  await screen('title',()=>T.draw(0))
+  await screen('rules',()=>T.tap('play'))
+  await screen('news',()=>{ T.game.night=2; T.tap('got') })
+  await screen('end',()=>{
+    T.tap('got')
+    const {game}=T
+    game.s.winner=game.seat
+    game.s.phase=T.TALLY
+    game.s.round=2
+    T.run(1)
+  })
+  await screen('presents',()=>T.tap('next'))
+  await p.evaluate(()=>{ T.tap('gift0'); T.game.lesson=false })
   const bytes = await p.evaluate(async () => {
     const files = performance.getEntriesByType('resource').filter(e => e.name.includes('/art/'))
     const common = files.filter(e => /\/(common|soft|letters)-/.test(e.name)).map(e => e.name)
@@ -53,10 +89,7 @@ try {
     })
     assert.equal(result[1],0)
     console.log(result[2],result[0].toFixed(1),'ms/frame',bytes[place].toFixed(1),'MiB of RGBA sheets')
-    if (out) {
-      const png = await p.evaluate(() => { T.draw(0); return T.gl.canvas.toDataURL() })
-      writeFileSync(out+'/'+result[2]+'.png', Buffer.from(png.split(',')[1], 'base64'))
-    }
+    if (out) await save(result[2])
   }
   // Rapid reversals used to leave the old asynchronous request in charge.
   await p.evaluate(() => { for(const n of [4,7,4]) {T.game.night=n;T.game.start()} })

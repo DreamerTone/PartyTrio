@@ -1,5 +1,15 @@
-# Job 32 in progress
+# Job 32 done on stack-shack
 
-I softened thunder, the lid, vote stamps and coin bursts, and gave the mixer more headroom.
-The offline mix peaked at 0.65. The loudest 200 ms measured 1.75 times the background RMS, with the three voices 3.5 dB above the song.
-The picture review and WebKit checks are still in progress. The owner's schedule leaves main to you.
+Shortened the rules and prompts. The price tip shows tonight’s fish, and the banner tracks picks, votes and when to tap.
+Moved clues, votes and purses clear of faces and each other. Kept the paintings and tap areas intact.
+Softened the loudest effects. The mix peaked at 0.65, the loudest 200 ms reached 1.75× background RMS and voices sat 3.5 dB above the song.
+
+WebKit ran 37 nights in one page over ten minutes. Graphics resource counts held steady per venue. Memory fluctuated after warm-up with no sustained slowdown. Linux software rendering sampled frames, so iPad Safari memory and 60 fps still need a device check. Both room sizes rejoined and finished in sync using local WebRTC after Chromium alone timed out. I closed the local bridge manually after the score checks passed.
+
+The live page loaded the previous build. The owner’s schedule reserves main for you, so the new build is on stack-shack only. No art changed. Waiting for the owner.
+
+## Three things I’d improve next
+
+1. Show which clues are free before the first tap.
+2. Make it easier to follow who paid whom after a split vote.
+3. Tune the pixel saver using frame times from an older iPad.

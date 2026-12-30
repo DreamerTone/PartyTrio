@@ -7,10 +7,10 @@ const charms = [
   { name: 'Fine nose', text: ['Sniffing is', 'always free'], icon: 'ui/sniff' },
   { name: 'Hard knuckles', text: ['Knocking is', 'always free'], icon: 'ui/knock' },
   { name: 'Fat purse', text: ['8 more coins', 'every night'], icon: 'ui/coin' },
-  { name: 'Cool face', text: ['More time when', 'your ear twitches'], icon: 'ui/mirror' },
-  { name: 'More cotton', text: ['Two cotton wools', 'every night'], icon: 'ui/cotton' },
+  { name: 'Cool face', text: ['More time to', 'stop a twitch'], icon: 'ui/mirror' },
+  { name: 'More cotton', text: ['Two cotton balls', 'every night'], icon: 'ui/cotton' },
   { name: 'More lemons', text: ['Two lemons', 'every night'], icon: 'ui/lemon' },
   { name: 'Spare music', text: ['Two music boxes', 'every night'], icon: 'ui/musicbox' },
-  { name: 'Good name', text: ['Honest fish', 'pays you double'], icon: 'ui/bell' }
+  { name: 'Good name', text: ['Honest sales', 'pay double'], icon: 'ui/bell' }
 ]
 const hasCharm = (s, c, i) => c.id === 0 && (s.charms >> i & 1) === 1
