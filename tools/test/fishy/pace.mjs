@@ -1,7 +1,7 @@
 // A slow device gets fewer pixels. One that only saves its battery keeps them.
 import assert from 'node:assert/strict'
 import { open, night, clean } from './lab.mjs'
-const l = await open(9891)
+const l = await open(9891, { width: 360, height: 250 })
 try {
   await night(l.p, 1)
   const widths = await l.p.evaluate(() => {
