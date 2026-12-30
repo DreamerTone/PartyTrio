@@ -5,7 +5,7 @@ function makeControls() {
     mode: matchMedia('(pointer: coarse)').matches ? 'touch' : 'point', playing: false, paused: false,
     view: { left: 0, top: 0, right: 640, bottom: 427 }, unit: 1, x: 0, y: 0, signs: [], down: '', idle: 0,
     // What hangs at a finger right now, and which hollow is being pressed.
-    drag: null, pressed: -1, sample, send, reset, sign, tick, press: () => {}, did: () => {}
+    drag: null, pressed: -1, sample, send, flip, reset, sign, tick, press: () => {}, did: () => {}
   }
   const fingers = new Map(), row = []
   let signId = null, moved = 0
@@ -67,6 +67,7 @@ function makeControls() {
       state.pressed = more.id
     }
     if (closeup.on) {
+      if (closeup.cook !== game.seat) return closeup.follow(game.seat)
       const hit = closeup.at(s, p.x, p.y)
       if (hit?.panel) flip(hit.panel)
       else if (hit?.now) send(...hit.now)
@@ -148,6 +149,7 @@ function makeControls() {
       if (e.code === 'Enter' || e.code === 'Space') state.press('go')
       return
     }
+    if (closeup.on) closeup.follow(game.seat)
     const { s, seat } = game, digit = /^(Digit|Numpad)(\d)$/.exec(e.code)
     let act = keys[e.code]
     if (act?.[0] === hand.turn) flip(1)

@@ -191,7 +191,7 @@ function draw(seconds = 0) {
   } else wide(s, seat)
   f.onGlass()
   closeup.cover()
-  if (game.phase === 'play') tutor.draw(s, seat, clock, seconds)
+  if (game.phase === 'play') tutor.draw(s, closeup.on ? closeup.cook : seat, clock, seconds)
   if (game.phase === 'play') pads.draw(f, s)
   hud.draw(s, clock, seconds)
   render(f, quality, room.qr)

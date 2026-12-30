@@ -100,20 +100,34 @@ try {
   const together = pages => check(pages, () => T.game.phase === 'play' && T.game.s.people.every(Boolean) && T.audio.seat === T.game.seat)
   await check(pair, () => T.game.phase === 'play' && T.game.s.guests[1].at === 'wait' &&
     T.game.s.cooks[0].seat === 0 && T.game.s.cooks[1].seat === 1)
-  await green.keyboard.press('1')
-  await check(pair, () => T.game.s.grill[0].by === 1 && !T.game.s.grill[1].kind)
-  await check(pair, () => T.game.s.grill[0].ticks > 980)
-  await green.keyboard.press('q')
-  await check(pair, () => T.game.s.grill[0].side === 1)
-  await check(pair, () => T.game.s.grill[0].ticks > 970)
+  const roles = async (pages, expected) => {
+    for (const p of pages) assert.deepEqual(await p.evaluate(() => T.game.s.people.map((v, i) =>
+      v ? T.stationsOf(T.game.s, i) : 0)), expected)
+  }
+  await roles(pair, [1, 6, 0])
+  await green.keyboard.press('1') // the grill belongs to red
+  await host.keyboard.press('1')
+  await check(pair, () => T.game.s.grill[0].by === 0 && T.game.s.grill[0].ticks > 980)
+  await host.keyboard.press('q')
+  await check(pair, () => T.game.s.grill[0].side === 1 && !T.game.s.grill[1].kind)
+  await green.keyboard.press('a')
+  await check(pair, () => T.game.s.cooks[1].seat === 0 && T.game.s.grill[0].ticks > 970)
   await Promise.all(pair.map(p => p.keyboard.press('q')))
-  // If the winning player needs lettuce first, the patty waits on the shelf.
-  await check(pair, () => !T.game.s.grill[0].kind && T.game.s.plates.reduce((n, p) => n + p.count, 0) +
-    T.game.s.warm.filter(w => w.kind).length === 3)
-  const plate = p => p.evaluate(() => T.game.s.plates.findIndex(p => p.count === 2))
-  await host.waitForTimeout(700)
-  assert.equal(await plate(host), await plate(green))
-  console.log('Two friends, two guests, one patty claimed exactly once')
+  await check(pair, () => !T.game.s.grill[0].kind && T.game.s.plates[0].kinds[1] === 4)
+  const add = async (p, kind) => {
+    const [x, y] = await p.evaluate(kind => {
+      // Refresh the hit boxes after leaving the lobby or changing stations.
+      T.draw()
+      const { controls, closeup, game, hand } = T
+      const target = closeup.targets(game.s).flat().find(t => t.what === hand.toss && game.s.tray[t.which] === kind)
+      return [(target.x + controls.x) * controls.unit, target.y * controls.unit]
+    }, kind)
+    await p.touchscreen.tap(x, y)
+  }
+  await add(green, 2)
+  await check(pair, () => T.game.s.served === 1)
+  await check(pair, () => T.game.s.cooks[0].seat === 1 && T.game.s.cooks[1].seat === 1)
+  console.log('Red grilled, green switched guests and finished the same burger')
 
   const blue = await open(url)
   await tap(blue, 'friends')
@@ -123,19 +137,22 @@ try {
   await wait(blue, () => T.game.seat === 2 && T.game.phase === 'play')
   const all = [host, green, blue]
   await together(all)
-  await check(all, () => new Set(T.game.s.cooks.map(c => c.seat)).size === 3)
+  await roles(all, [1, 2, 4])
+  await check(all, () => T.game.s.guests[1].at === 'wait')
+  await blue.keyboard.press('s')
+  await check(all, () => T.game.s.cooks[2].seat === 1)
   await blue.evaluate(() => {
     const { hand, controls } = T
     controls.send(hand.take, 1, 390, 275)
-    controls.send(hand.move, 0, 527, 310)
+    controls.send(hand.move, 0, 447, 210)
   })
   await check(all, () => {
     const c = T.game.s.cooks[2]
-    return c.hold === 6 && c.x === 527 && c.y === 310
+    return c.hold === 6 && c.x === 447 && c.y === 210
   })
   await shot(out + '/holding.png', 1)
-  await blue.evaluate(() => T.controls.send(T.hand.drop, 0, 526, 161))
-  await check(all, () => !T.game.s.cooks[2].hold && T.game.s.plates[2].count > 1)
+  await blue.evaluate(() => T.controls.send(T.hand.drop, 0, 446, 161))
+  await check(all, () => !T.game.s.cooks[2].hold && T.game.s.plates[1].count > 1)
   await blue.reload()
   await start(blue)
   await wait(blue, () => T.game.seat === 2 && T.game.phase === 'play')
@@ -145,15 +162,21 @@ try {
   const sleep = p => p.evaluate(() => dispatchEvent(new Event('blur')))
   const wake = p => p.touchscreen.tap(600, 360)
   await sleep(green)
-  await wait(host, () => !T.game.s.people[1])
+  await check([host, blue], () => !T.game.s.people[1])
+  await roles([host, blue], [1, 0, 6])
+  const seat = await blue.evaluate(() => T.game.s.cooks[2].seat)
+  const count = await blue.evaluate(i => T.game.s.plates[i].count, seat)
+  await add(blue, 7)
+  for (const p of [host, blue]) await wait(p, `T.game.s.plates[${seat}].count === ${count + 1}`)
   await green.waitForTimeout(1200)
   await wake(green)
   await together(all)
   await sleep(host)
   const mark = await host.evaluate(() => T.game.s.tick)
   await green.waitForTimeout(Number(process.env.HOST_SLEEP_MS ?? 3300))
-  await blue.keyboard.press('1')
-  await wait(green, () => T.game.s.grill.some(g => g.kind && g.by === 2))
+  await roles([green, blue], [0, 1, 6])
+  await green.keyboard.press('1')
+  await wait(blue, () => T.game.s.grill.some(g => g.kind && g.by === 1))
   assert.equal(await host.evaluate(() => T.game.s.tick), mark)
   const carried = await green.evaluate(() => T.game.s.tick)
   assert(carried > mark + 460)
@@ -188,6 +211,7 @@ try {
     console.log(pages.length, 'friends fed the tortoise and picked the same present')
   }
   await supper(all)
+  await roles(all, [2, 4, 1])
   for (const [seat, p] of all.entries()) {
     await shot(out + '/trio-' + seat + '.png', 1, '', p)
     const [sent, lost] = await p.evaluate(() => [window.sent, window.lost])
@@ -202,12 +226,14 @@ try {
   await host.waitForTimeout(200)
   assert.equal(await host.evaluate(() => T.game.s.people[1]), false)
   await host.evaluate(() => { pads[1].buttons[0] = pads[2].buttons[0] = true })
-  await check([host, blue], () => T.game.s.people[1] && T.game.s.grill.some(g => g.by === 1))
+  await check([host, blue], () => T.game.s.people[1] && T.stationsOf(T.game.s, 1) === 4)
   assert.equal(await host.evaluate(() => T.game.inputs[2]), null)
   await host.evaluate(() => { pads.length = 0 })
   await check([host, blue], () => !T.game.s.people[1])
   console.log('Free controller seat claimed and released')
+  await roles([host, blue], [6, 0, 1])
   await supper([host, blue])
+  await roles([host, blue], [1, 0, 6])
   await host.evaluate(() => {
     const s = T.game.s
     s.angry = 2
@@ -224,7 +250,7 @@ try {
   console.log('Identical final kitchens and a shared restart')
 } catch (e) {
   console.error(log.slice(-5), [...peers.keys()])
-  for (const p of c.pages()) console.error(await p.evaluate(() => [location.hash, T.room.status, T.game.phase, T.game.seat, T.room.people, T.game.s.tick, T.game.s.people, window.sent, T.game.s.cooks.map(c => [c.x, c.y]), T.game.s.coins, T.game.s.plates[0].count]))
+  for (const p of c.pages()) console.error(await p.evaluate(() => [location.hash, T.room.status, T.game.phase, T.game.seat, T.room.people, T.game.s.tick, T.game.s.people, window.sent, T.game.s.cooks.map(c => [c.seat, c.busy, c.hold]), T.game.s.tray, T.game.s.guests.map(g=>g.at), T.game.s.plates.map(p=>[p.count,p.wrong]), T.controls.paused, T.game.s.coins, T.game.s.plates[0].count]))
   throw e
 } finally { await end() }
 process.exit(0)

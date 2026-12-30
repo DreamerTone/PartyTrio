@@ -51,13 +51,14 @@ function makeGamepads(inputs, game, unlock) {
     return row[slot.i]
   }
   function act(slot, id, edges, dx, dy) {
+    if (closeup.on) closeup.follow(id || game.seat)
     const s = game.s, rows = targets(s), from = focus(slot, rows)
     if (!from) return
     if (dy && rows[slot.row + dy]?.length) {
       slot.row += dy
       const row = rows[slot.row], dist = p => Math.abs(p.x - from.x)
       slot.i = row.indexOf(row.reduce((a, b) => dist(a) <= dist(b) ? a : b))
-      if (dy > 0 && from.what === hand.toss && isRaw(s.tray[from.which])) {
+      if (!closeup.on && dy > 0 && from.what === hand.toss && isRaw(s.tray[from.which])) {
         const pan = s.grill.findIndex(g => g.kind === s.tray[from.which] && g.by === (id || game.seat))
         if (pan >= 0) slot.i = pan
       }
@@ -73,9 +74,9 @@ function makeGamepads(inputs, game, unlock) {
         break
       }
       if (target.what !== hand.pat || target.which === seat) return
-    } else if (edges & 12 && closeup.on) return void (closeup.panel = closeup.panel === 1 ? 6 : 1)
+    } else if (edges & 12 && closeup.on) return controls.flip()
     else if (!(edges & 1)) return
-    if (!target.what) return void (closeup.panel = target.which)
+    if (!target.what) return controls.flip(target.which)
     if (target.what === hand.toss) tray.hop(target.which)
     if (!id) controls.send(target.what, target.which)
     else slot.queue.push(packHand(target.what, target.which))
@@ -124,7 +125,7 @@ function makeGamepads(inputs, game, unlock) {
     if (!slots.some(Boolean)) return
     const rows = targets(s)
     slots.forEach((slot, id) => {
-      if (!slot || (!id && controls.mode !== 'pad')) return
+      if (!slot || (closeup.on && closeup.cook !== (id || game.seat)) || (!id && controls.mode !== 'pad')) return
       const p = focus(slot, rows)
       if (p) f.put('ui/paw' + (id || game.seat), p.x + [15, -15, 0][id], p.y + (id === 2 ? -12 : 11), false, 1)
     })

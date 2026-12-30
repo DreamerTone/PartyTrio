@@ -19,7 +19,7 @@ try {
     const s = T.game.s
     press(1, 15)
     press(2, 15)
-    for (let i = 0; i < 120; i++) step()
+    for (let i = 0; i < 260; i++) step()
     T.draw()
     const seats = s.cooks.map(c => c.seat)
     pads[0].buttons[0] = true
@@ -27,29 +27,26 @@ try {
     pads[0].buttons[0] = false
     step()
     const grill = s.grill.map(g => g.kind)
+    const roles = s.cooks.map(c => T.stationsOf(s, c.id))
     s.grill[0].ticks = 1020
-    press(0, 12)
-    press(0, 0)
-    s.warm[0].kind = 4
-    press(0, 12)
-    press(0, 0)
-    // The last warm item has left. Focus returns to the grill below.
-    for (let i = 0; i < 3; i++) press(0, 15)
+    press(0, 15) // first stove
     press(0, 0)
     const guest = s.cooks[0].seat
     press(0, 5)
     const right = s.cooks[0].seat
     press(0, 4)
     const left = s.cooks[0].seat
-    press(0, 13)
-    press(0, 14)
-    press(0, 0)
-    const last = s.foods.find(o => o.kind && o.from === 'tray')?.kind
+    press(1, 0) // the only vegetable on day one
+    const green = T.closeup.cook
+    press(2, 14)
+    press(2, 0) // cheese
+    const blue = T.closeup.cook
+    const foods = s.foods.filter(o => o.kind).map(o => [o.by, o.kind])
     pads[1] = null
     step()
-    return { seats, grill, side: s.grill[0].side, shelf: s.warm[0].kind, guest, right, left, last, people: s.people }
+    return { seats, grill, side: s.grill[0].side, roles, green, blue, foods, guest, right, left, people: s.people, station: T.stationsOf(s, 2) }
   })
-  assert.deepEqual(actual, { seats: [0, 1, 2], grill: [3, 0, 0], side: 1, shelf: 0, guest: 1, right: 2, left: 1, last: 7, people: [true, false, true] })
+  assert.deepEqual(actual, { seats: [0, 1, 2], grill: [3, 0, 0], side: 1, roles: [1, 2, 4], green: 1, blue: 2, foods: [[1, 7], [2, 6]], guest: 0, right: 1, left: 0, people: [true, false, true], station: 6 })
   assert.deepEqual(log.filter(l => !l.includes('404')), [])
-  console.log('Three pads, A held once, tray, grill, shelf, guests, shoulders and stable unplug passed')
+  console.log('Three pads, A held once, rotating stations, grill, guests, shoulders and stable unplug passed')
 } finally { await end() }

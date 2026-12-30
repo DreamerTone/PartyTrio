@@ -13,7 +13,7 @@ const [host, green, blue] = trio
 for (const s of trio) s.begin(1, truth)
 const press = new Map([
   [400, packHand(hand.toss, 0)],
-  [413, packHand(hand.take, 1, 1023, 511)],
+  [413, packHand(hand.take, 2, 1023, 511)],
   [438, packHand(hand.move, 0, 528, 131)],
   [446, packHand(hand.drop, 0, 526, 171)],
   [1420, packHand(hand.turn, 0)],
@@ -23,7 +23,9 @@ const queue = [], seen = [], plain = s => ({ ...s, events: [] })
 for (let t = 1; t <= 3000; t++) {
   const now = t * 1000 / 240
   while (queue.length && queue[0].at <= t) queue.shift().deliver(now)
-  const commands = [0, press.get(t) ?? 0, t === 2420 ? packHand(hand.turn, 0) : 0]
+  // Red cooks. Green can drag lettuce, but cannot start or turn meat.
+  const action = press.get(t) ?? 0
+  const commands = [t === 400 || t >= 1420 ? action : 0, action, t === 2420 ? action : 0]
   stepKitchen(truth, commands)
   for (const [i, sync] of trio.entries()) {
     const news = [...sync.replay(), ...sync.step(commands[i])]
@@ -58,7 +60,7 @@ const old = { n: 1, c: 0, t: 600, h: 600, b: [380, packHand(hand.toss, 0),
 late.hear(old, 10, 1)
 late.hear(old, 30, 1)
 for (let i = 0; i < 4; i++) late.step(0)
-assert.equal(late.state.grill.filter(g => g.kind).length, 1)
+assert.equal(late.state.grill.filter(g => g.kind).length, 0, 'only red can start meat')
 assert.equal(late.state.cooks[1].hold, 0)
 assert.equal(late.state.foods.filter(f => f.kind).length, 1)
 console.log('Sparse taps, 27-bit drag, burst loss, duplicates, late actions and identical kitchens passed')

@@ -1,5 +1,6 @@
 # Job 26 done
+# Job 27 in progress
 
-All 12 sheets are in `big/`, including 48 guest poses and 24 red-scarf fox poses.
-I compared every sheet with its guide. Sizes and silhouettes match, and both 88-pixel strips repeat exactly.
-I followed the second food guide’s 4× grid and used 3× elsewhere. Job 25 is set aside.
+All twelve painted sheets are packed. I played three solo days and one two-window day before changing the build.
+Two and three WebKit windows finished together through 150 ms each way and 5% packet loss. Sleeping cooks now yield their station.
+The three-controller test and replay passed. I’m working on the close-up reactions and short screens.

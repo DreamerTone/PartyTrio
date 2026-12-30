@@ -367,6 +367,8 @@ function makeRoom(game, inputs, audio, paper) {
         if (cover || !playing() || ![1, 2].includes(m.lead) ||
             (m.other != null && (typeof m.other !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(m.other)))) return
         cover = { key: m.key, lead: m.lead, other: m.other, dial: 0 }
+        // Only the cooks still at the table share stations during cover.
+        setPerson(m.s, 0, false)
         resumeKitchen(m.s, room.seat === m.lead)
       } else if (m.key === cover?.key) {
         if (cover.link) drop(cover.link)
@@ -442,6 +444,7 @@ function makeRoom(game, inputs, audio, paper) {
   function finishCover(state) {
     const key = cover.key
     cover = null
+    setPerson(state, 0, true)
     resumeKitchen(state, true)
     for (const link of guests) if (link) {
       link.heard = now()
@@ -589,7 +592,7 @@ function makeRoom(game, inputs, audio, paper) {
   const ingredient = n => count(n) && n < foodHeight.length && n !== 17
   function snapshot(s, tick, over) {
     if (!shape(s, initial) || !count(s.tick) || s.tick > tick || s.tick < tick - syncLate ||
-        !s.people[0] || !count(s.day) || !s.day || s.clock < 0 || s.clock > dayLength(s.day) ||
+        (!s.people[0] && !(cover && s.people[cover.lead])) || !count(s.day) || !s.day || s.clock < 0 || s.clock > dayLength(s.day) ||
         !count(s.seated) || !count(s.served) || !count(s.coins) || !count(s.angry) ||
         ![-1, 3].includes(s.winner) || (over && (s.tick !== tick || s.winner < 0)) ||
         ![0, 1, 2].includes(s.choosing) || (s.choosing === 1 && !s.gifts.some(g => g.kind)) ||

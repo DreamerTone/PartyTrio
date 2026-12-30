@@ -3,10 +3,17 @@
 // Everything in here is on the glass, and one pixel of the rules is three here.
 const times = 3
 function makeCloseup(f, place, controls, cast) {
-  const view = { on: false, panel: 1, draw, update, cover, at, spot, targets, toKitchen, fromKitchen, reset, base: 290, x: 290, lids: [] }
+  const view = { on: false, panel: 1, cook: 0, follow, draw, update, cover, at, spot, targets, toKitchen, fromKitchen, reset, base: 290, x: 290, lids: [] }
   let now = 0, turn = -9, goal = false, sunk = 0, seat = -1, slide = 0, from = 0, geo = {}, flipAt = [-9, -9, -9], drop = -9, shake = Array(12).fill(-9), took = -9, prize = 0
 
+  // Local controllers share the glass. A remote friend always keeps his own view.
+  function follow(id) {
+    if (id === view.cook) return
+    view.cook = id
+    if (view.on) layout(game.s)
+  }
   function reset() {
+    view.cook = game.seat
     view.on = goal = false
     view.panel = 1
     turn = -9
@@ -29,7 +36,8 @@ function makeCloseup(f, place, controls, cast) {
       controls.reset()
       air.clear()
     }
-    const mine = s.cooks[game.seat].seat
+    if (!s.people[view.cook] || (view.cook !== game.seat && !game.inputs[view.cook])) view.cook = game.seat
+    const mine = s.cooks[view.cook].seat
     if (mine !== seat) {
       from = seat < 0 ? 0 : Math.sign(mine - seat)
       slide = 1
@@ -53,7 +61,7 @@ function makeCloseup(f, place, controls, cast) {
     const { left, right, top, bottom } = controls.view, wide = right - left
     view.base = bottom - 116
     view.x = Math.round(left + wide * .48)
-    const both = stationsOf(s, game.seat) === 7, station = both ? view.panel : stationsOf(s, game.seat)
+    const both = stationsOf(s, view.cook) === 7, station = both ? view.panel : stationsOf(s, view.cook)
     geo = {
       left, right, top, bottom, both, station, grill: station === 1,
       ticket: Math.min(view.x + 114, right - 172), guest: Math.min(right - 80, view.x + 226), fox: Math.max(left + 92, view.x - 196),
@@ -73,7 +81,7 @@ function makeCloseup(f, place, controls, cast) {
     // Alone: two signs to switch. With friends: who's where.
     const team = [0, 1, 2].filter(id => s.people[id])
     if (both) geo.signs = [{ name: 'flame', panel: 1 }, { name: 'leaf', panel: 6 }].map((o, k) => ({ ...o, x: right - 36, y: top + 90 + 70 * k, on: view.panel === o.panel }))
-    else geo.signs = team.map((id, k) => { const st = stationsOf(s, id); return { name: st === 1 ? 'flame' : st === 4 ? 'bun' : 'leaf', id, x: right - 36, y: top + 90 + 66 * k, on: id === game.seat } })
+    else geo.signs = team.map((id, k) => { const st = stationsOf(s, id); return { name: st === 1 ? 'flame' : st === 4 ? 'bun' : 'leaf', id, x: right - 36, y: top + 90 + 66 * k, on: id === view.cook } })
   }
   const shift = () => Math.round(-from * slide * slide * f.width * .8)
   const plateY = () => view.base + 8 + Math.round(sunk)
@@ -212,14 +220,14 @@ function makeCloseup(f, place, controls, cast) {
   }
 
   function fox(s, time) {
-    const a = cast.foxes[game.seat], busy = a.until > time, t = time - a.since, k = Math.floor(t * 7) % 2
+    const a = cast.foxes[view.cook], busy = a.until > time, t = time - a.since, k = Math.floor(t * 7) % 2
     let pose = 'stand' + Math.floor(time * 3.4) % 4, x = geo.fox, lean = 0
     if (busy) {
       pose = a.act === 'cheer' || a.act === 'sad' ? a.act + k : a.act === 'clap' ? k ? 'clap' : 'cheer1' : a.act === 'flip' ? t < .12 ? 'flip0' : t < .34 ? 'flip1' : 'flip2' : a.act === 'steady' ? 'steady' + Math.floor(t * 9) % 2 : a.act
       if (a.act === 'steady') x = view.x - 128
     } else if (controls.idle > 7 && time % 9 < 4) pose = 'wait'
     if (!atlas['mid/fox0/' + pose]) pose = 'stand0'
-    f.put('mid/fox' + game.seat + '/' + pose, x + lean, view.base - 2)
+    f.put('mid/fox' + view.cook + '/' + pose, x + lean, view.base - 2)
   }
 
   function burger(s, p, g, time, dx) {
@@ -243,7 +251,7 @@ function makeCloseup(f, place, controls, cast) {
     else if (far > .5) f.put('mid/bang', topX, topY - 30 - Math.abs(Math.round(7 * Math.sin(time * 8))), false, 1)
     else {
       // What comes next hangs over the burger. If it's yours it blinks.
-      const next = wanted(s, seat), owner = ownerOf(s, next), mine = owner < 0 || owner === game.seat
+      const next = wanted(s, seat), owner = ownerOf(s, next), mine = owner < 0 || owner === view.cook
       if (next && !controls.drag && !s.foods.some(o => o.kind && o.seat === seat && o.at === 'toss')) {
         const y = topY - 24 + Math.round(3 * Math.sin(time * 3))
         f.put('big/' + foodNames[next].slice(5), x0 + p.offs[p.count - 1] * times + lean, y, false, 1, mine ? .45 + .2 * Math.sin(time * 6) : .66)
@@ -325,16 +333,16 @@ function makeCloseup(f, place, controls, cast) {
         if (Math.abs(p.x - view.x) < f.width) f.put(name, p.x, Math.min(p.y, view.base + 30))
         continue
       }
-      if (o.seat !== seat && !(o.seat < 0 && o.by === game.seat)) continue
+      if (o.seat !== seat && !(o.seat < 0 && o.by === view.cook)) continue
       const p = s.plates[seat], end = o.seat < 0 ? { x: -90, y: view.base - 40 } : fromKitchen(seat, towerTop(p).x + o.off, towerTop(p).y)
       let a
-      if (o.by !== game.seat) a = { x: geo.left - 90, y: view.base - 120 }
+      if (o.by !== view.cook) a = { x: geo.left - 90, y: view.base - 120 }
       else if (o.from === 'grill') a = geo.grill ? { x: geo.stoves[o.which].x, y: geo.stoves[o.which].y - 50 } : { x: geo.left, y: geo.bottom }
       else if (o.from === 'tray') a = [...geo.raws, ...geo.bowls].find(q => q.i === o.which) ?? { x: view.x, y: geo.bottom }
       else a = fromKitchen(seat, p.x, towerTop(p).y)
       const t = o.age / o.time, x = a.x + (end.x - a.x) * t, y = a.y + (end.y + 6 - a.y) * t - 4 * 70 * t * (1 - t)
-      f.put(t < .3 && o.by === game.seat && o.from === 'tray' ? name.replace('big', 'mid') : name, x, y, false, 1)
-      if (o.by !== game.seat && o.by >= 0) f.put('ui/paw' + o.by, x, y - 12, false, 1)
+      f.put(t < .3 && o.by === view.cook && o.from === 'tray' ? name.replace('big', 'mid') : name, x, y, false, 1)
+      if (o.by !== view.cook && o.by >= 0) f.put('ui/paw' + o.by, x, y - 12, false, 1)
     }
   }
 
@@ -381,7 +389,7 @@ function makeCloseup(f, place, controls, cast) {
       const n = f.put(guestNames[g.kind] + '/' + (left < .25 ? 'cross' : 'wait'), x + 2 + hurry, y + 16, false, 1), q = f.sprites
       q[n + 3] = Math.min(q[n + 3], 50)
       bar(x + hurry, y, left)
-      s.cooks.forEach(c => { if (s.people[c.id] && c.id !== game.seat && c.seat === i) f.put('ui/paw' + c.id, x - 18 + 12 * c.id, y + 20, false, 1) })
+      s.cooks.forEach(c => { if (s.people[c.id] && c.id !== view.cook && c.seat === i) f.put('ui/paw' + c.id, x - 18 + 12 * c.id, y + 20, false, 1) })
     })
   }
   function signs(s, time) {
@@ -406,7 +414,7 @@ function makeCloseup(f, place, controls, cast) {
       }
       f.put(name, d.gx, d.gy, false, 1)
     }
-    for (const c of s.cooks) if (c.hold && s.people[c.id] && c.id !== game.seat && c.seat === seat) {
+    for (const c of s.cooks) if (c.hold && s.people[c.id] && c.id !== view.cook && c.seat === seat) {
       const at = fromKitchen(seat, c.x, c.y)
       f.put('big/' + foodNames[c.hold].slice(5), at.x, at.y, false, 1)
       f.put('ui/paw' + c.id, at.x, at.y - 8, false, 1)
