@@ -191,25 +191,32 @@ function makePanels(pen, controls, game, table, paint) {
       if (id === s.seller || !c.vote || t > 4.9) return
       const [x, y] = over(...table.headOf(id)), k = bounce((t - .1 * id) / .28), buy = c.vote === BUY
       if (id === game.seat) return
-      const at = Math.max(T + 160, y - 20)
-      box(x, at, 210 * k, 74 * k, buy ? [.16, .42, .18] : [.68, .13, .12], .95)
-      pen.say(buy ? 'buy' : 'liar!', x, at + 4, 'm', { scale: k })
+      const at = Math.max(T + 215, y + 30), p = pen.find(buy ? 'ui/green' : 'ui/red'), side = x + (table.slotOf(id) === 1 ? 215 : table.slotOf(id) ? -165 : 165)
+      if (p) pen.put(buy ? 'ui/green' : 'ui/red', side, at, { scale: k * 236 / p.w, turn: .05 * Math.sin(clock * 3 + id) })
+      pen.say(buy ? 'buy' : 'liar!', side, at + 8, 'm', { scale: k * .9 })
     })
   }
 
+  // Above the head, or beside it where the banner hangs too low.
+  function purseAt(id) {
+    const [x, y] = over(...table.headOf(id)), slot = table.slotOf(id)
+    if (y - 34 > T + 150) return [x, y - 34]
+    return slot === 1 ? [x - 262, Math.max(T + 178, y + 20)] : [x + (slot ? 118 : -60), T + 164]
+  }
   function purses(s) {
     const top = Math.max(...s.cats.map(c => c.coins)), alone = s.cats.filter(c => c.coins === top).length === 1
     s.cats.forEach((c, id) => {
       if (id === game.seat) return
-      const [x, y] = over(...table.headOf(id)), talking = s.phase === REVEAL && s.clock < 4.9 * second && c.vote
-      purse(x, Math.max(T + 120, y - 34) - (talking ? 78 : 0), c.coins, { crown: alone && c.coins === top })
-      // Who has decided already gets a little paw.
-      if (s.phase === JUDGE && c.vote) pen.put('ui/bell', x + 92, Math.max(T + 116, y - 38), { scale: fit('ui/bell', 58) * bounce(age('voted' + id + s.turn) / .3), turn: .12 * Math.sin(clock * 9) * Math.max(0, 1 - age('voted' + id + s.turn)) })
+      const [x, y] = purseAt(id)
+      purse(x, y, c.coins, { crown: alone && c.coins === top })
+      // Who has decided already rings a little bell.
+      if (s.phase === JUDGE && c.vote) pen.put('ui/bell', x + 92, y - 4, { scale: fit('ui/bell', 58) * bounce(age('voted' + id + s.turn) / .3), turn: .12 * Math.sin(clock * 9) * Math.max(0, 1 - age('voted' + id + s.turn)) })
     })
     const mine = s.cats[game.seat]
     purse(R - 120, T + 58, mine.coins, { size: 'l', crown: false })
     if (alone && mine.coins === top) pen.put('ui/crown', R - 120, T + 112, { scale: fit('ui/crown', 100), ay: 0 })
-    box(L + 118, T + 46, 210, 78)
+    const press = controls.button('menu', L + 118, T + 46, 230, 100, 'menu')
+    box(L + 118, T + 46, 210 * press, 78 * press)
     pen.say('Night ' + s.night, L + 118, T + 34, 's')
     pen.say(lastRound(s) ? 'last round' : 'round ' + (s.round + 1), L + 118, T + 64, 's', { scale: .78, tint: [1, .8, .5] })
   }
@@ -317,6 +324,33 @@ function makePanels(pen, controls, game, table, paint) {
     if (b) pen.put('ui/arrow', b.x, b.y - b.h * .42 - 14 * Math.abs(Math.sin(clock * 4)), { ay: 1, scale: fit('ui/arrow', 110) * bounce(age('arrow' + b.name) / .3) })
   }
 
+  // What we've seen of a cat so far. Tap him to look it up.
+  function known(s) {
+    s.cats.forEach((c, id) => {
+      if (id === game.seat || personAt(s, id)) return
+      const p = pen.find(table.who(id) + '/calm')
+      if (!p) return
+      const [x, y] = over(p.ox + p.w / 2, p.oy + p.h * .33)
+      controls.button('cat' + id, x, y, p.w * .62, p.h * .5, 'note', id)
+    })
+    const { id, at } = game.note, t = clock - at, card = pen.find('ui/card')
+    if (id < 0 || t > 6 || s.phase === REVEAL) return
+    const n = game.seen(table.who(id)), p = pen.find(table.who(id) + '/calm'), [hx, hy] = over(p.ox + p.w / 2, p.oy)
+    const k = bounce(t / .3) * (1 - smooth((t - 5.7) / .3)), x = clamp(hx, L + 200, R - 200), y = hy + p.h * .5 + 90, lines = n.dishes ? [
+      ['lied', n.lies + ' of ' + n.dishes], ['it showed', n.told + ' of ' + n.lies], ['nervous but honest', n.shy + ' of ' + (n.dishes - n.lies)]] : [["I don't know", ''], ['him yet', '']]
+    if (card) pen.put('ui/card', x, y, { sx: k * 380 / card.w, sy: k * 330 / card.h })
+    lines.forEach(([a, b], i) => {
+      pen.say(a, x, y - 78 * k + i * 84 * k, 's', { scale: .78 * k, tint: [.62, .4, .3] })
+      pen.say(b, x, y - 42 * k + i * 84 * k, 's', { scale: k })
+    })
+  }
+  function menu() {
+    box((L + R) / 2, (T + B) / 2, R - L + 80, B - T + 80, [.05, .03, .06], .55)
+    pen.say('A little break', (L + R) / 2, (T + B) / 2 - 170, 'l')
+    sign('on', 'ui/green', 'Go on', (L + R) / 2 - 200, (T + B) / 2 + 10, 380, 'on')
+    sign('out', 'ui/plank', 'Go home', (L + R) / 2 + 200, (T + B) / 2 + 10, 380, 'home')
+  }
+
   function draw(s, time, delta) {
     clock = time
     seconds = delta
@@ -335,10 +369,15 @@ function makePanels(pen, controls, game, table, paint) {
       mirror(s, c)
     }
     if (s.phase === REVEAL) verdicts(s)
+    known(s)
     flying()
     headline(s)
-    if ((s.phase === REVEAL && s.clock > payTime + .8 * second || s.phase === TALLY) && s.people.filter(Boolean).length === 1) controls.button('go', (L + R) / 2, (T + B) / 2, R - L, B - T, hand.go)
+    if ((s.phase === REVEAL && s.clock > payTime + .8 * second || s.phase === TALLY) && s.people.filter(Boolean).length === 1) controls.button('go', (L + R) / 2, (T + B) / 2 + 120, R - L, B - T - 240, hand.go)
     arrow(s)
+    if (game.menu) {
+      controls.targets.length = 0
+      menu()
+    }
   }
   return panels
 }

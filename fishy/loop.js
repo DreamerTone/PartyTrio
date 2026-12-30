@@ -18,7 +18,7 @@ async function picture(name) {
 let paint = makePaint(gl)
 const pen = makePen(paint), controls = makeControls(canvas), stayAwake = matchWakeLock()
 let clock = 0, last = null, repaint = true, upright = false, waiting = false, safe = { left: 12, right: 12, top: 8, bottom: 8 }, glass = [0, 0, 1536, 1024], loaded = null, loading = null
-const game = makeGame(controls, { start: () => { table.reset(); showPlace() }, over: won => audio.over(won) })
+const game = makeGame(controls, { start: () => { table.reset(); showPlace() }, over: won => audio.over(won), clock: () => clock })
 const table = makeTable(pen, game), panels = makePanels(pen, controls, game, table, paint), audio = makeAudio(game, table)
 const room = game.room = makeRoom(game, game.inputs, audio)
 controls.did = t => { if (typeof t.what !== 'number' && t.what !== 'none') audio.play('tap', -22) }
@@ -106,6 +106,7 @@ document.addEventListener('gesturestart', e => e.preventDefault(), { passive: fa
 function hear(s, e) {
   table.hear(s, e)
   audio.hear(s, e)
+  if (e.type === 'lid' && e.by !== game.seat && !personAt(s, e.by)) game.watch(table.who(e.by), s.dish)
 }
 function draw(seconds) {
   const { s } = game, name = loaded, [fx, fy] = table.front(), zoom = table.zoom

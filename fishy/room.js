@@ -100,8 +100,8 @@ function makeRoom(game, inputs, audio) {
     }
   }
   function press(name) {
+    if (name === 'x') return close()
     if (playing()) return
-    if (name === 'x') close()
     else if (name === 'friends' && !room.status) open(random(6), true)
     else if (name === 'share' && room.connected) share()
     else if (name === 'play' || name === 'again') {

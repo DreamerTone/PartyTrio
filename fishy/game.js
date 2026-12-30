@@ -6,13 +6,25 @@ function makeGame(controls, hooks) {
   const inputs = [controls, null, null]
   const game = {
     phase: 'title', age: 0, s: null, inputs, room: null, unlocked: saved('night', 1), night: 1, ease: saved('ease', 0),
-    start, join, update, press, buttons, get seat() { return game.room?.seat ?? 0 }
+    menu: false, note: { id: -1, at: -9 }, start, join, update, press, buttons, seen, watch, get seat() { return game.room?.seat ?? 0 }
   }
   // With friends every night is at another place.
   const together = [2, 5, 8, 3, 6, 9]
   let spare = 0
   game.night = game.unlocked
   const friends = () => game.room?.connected
+
+  // A notebook about every cat: how often he lied, and what his face did.
+  let book = {}
+  try { book = JSON.parse(localStorage.getItem('fishy-book')) || {} } catch { /* A new one, then. */ }
+  function seen(name) { return book[name] ??= { dishes: 0, lies: 0, told: 0, shy: 0 } }
+  function watch(name, { lie, tells }) {
+    const n = seen(name)
+    n.dishes++
+    if (lie) n.lies++
+    if (tells) n[lie ? 'told' : 'shy']++
+    save('book', JSON.stringify(book))
+  }
   function buttons() {
     const leave = { name: 'x', piece: 'ui/plank', text: 'Leave' }
     if (game.phase === 'title') {
@@ -38,10 +50,13 @@ function makeGame(controls, hooks) {
     game.age = spare = 0
     controls.reset()
   }
-  function press(name) {
+  function press(name, which) {
+    if (name === 'menu' || name === 'on') return game.menu = name === 'menu'
+    if (name === 'note') return game.note = game.note.id === which && hooks.clock() - game.note.at < 6 ? { id: -1, at: -9 } : { id: which, at: hooks.clock() }
     if (name === 'play' || name === 'next') return game.room.press(name === 'play' ? 'play' : 'again')
     if (name === 'home' || (name === 'x' && game.phase === 'over')) {
-      if (name === 'x') game.room.press('x')
+      if (name === 'x' || game.room.status) game.room.press('x')
+      game.menu = false
       game.s = demo()
       change('title')
       return hooks.start()
@@ -68,8 +83,8 @@ function makeGame(controls, hooks) {
   }
   function update(seconds, hear) {
     game.age += seconds
-    if (game.phase !== 'play') return
     const sync = game.room.sync
+    if (game.phase !== 'play' || (game.menu && !sync)) return
     let steps
     if (sync) {
       for (const e of sync.replay()) hear(game.s, e)
