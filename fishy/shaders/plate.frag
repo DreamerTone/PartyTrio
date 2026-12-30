@@ -28,7 +28,7 @@ void main() {
   c *= 1. + l.a * .13 * lamp;
   if (rain > 0.) for (float i = 0.; i < 3.; i++) {
     float wide = 3. + i, column = floor(p.x / wide), h = hash(vec2(column, i * 7.3));
-    float y = p.y / (150. + 90. * i) + time * (2.6 + 1.1 * i + h) + h * 19.;
+    float y = p.y / (150. + 90. * i) - time * (2.6 + 1.1 * i + h) + h * 19.;
     float drop = step(fract(y), .13 + .1 * h) * step(hash(vec2(column, floor(y) + i * 31.)), .10 * rain);
     c += drop * vec3(.42, .5, .6) * (.30 + .16 * i);
   }
