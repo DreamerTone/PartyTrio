@@ -6,7 +6,7 @@ function makeGame(controls, hooks) {
   const inputs = [controls, null, null]
   const game = {
     phase: 'title', age: 0, s: null, inputs, room: null, unlocked: saved('night', 1), night: 1, ease: saved('ease', 0),
-    menu: false, note: { id: -1, at: -9 }, start, join, update, press, buttons, seen, watch, get seat() { return game.room?.seat ?? 0 }
+    menu: false, lesson: false, note: { id: -1, at: -9 }, start, join, update, press, buttons, seen, watch, get seat() { return game.room?.seat ?? 0 }
   }
   // With friends every night is at another place.
   const together = [2, 5, 8, 3, 6, 9]
@@ -52,6 +52,16 @@ function makeGame(controls, hooks) {
   }
   function press(name, which) {
     if (name === 'menu' || name === 'on') return game.menu = name === 'menu'
+    // The four rules come up before the very first night, and whenever asked for.
+    if (name === 'rules' || (name === 'play' && !saved('taught', 0) && !game.room.status)) {
+      game.lesson = name
+      return save('taught', 1)
+    }
+    if (name === 'got') {
+      name = game.lesson
+      game.lesson = false
+      if (name === 'rules') return
+    }
     if (name === 'note') return game.note = game.note.id === which && hooks.clock() - game.note.at < 6 ? { id: -1, at: -9 } : { id: which, at: hooks.clock() }
     if (name === 'play' || name === 'next') return game.room.press(name === 'play' ? 'play' : 'again')
     if (name === 'home' || (name === 'x' && game.phase === 'over')) {

@@ -113,7 +113,8 @@ function draw(seconds) {
   const { s } = game, name = loaded, [fx, fy] = table.front(), zoom = table.zoom
   if (!name) return
   const w = glass[2] / zoom, h = glass[3] / zoom, world = [lerp(glass[0], fx - w / 2, zoom > 1 ? 1 : 0), lerp(glass[1], clamp(fy - 210 - h / 2, glass[1], glass[1] + glass[3] - h), zoom > 1 ? 1 : 0), w, h]
-  world[0] = clamp(world[0], glass[0], glass[0] + glass[2] - w)
+  world[0] = clamp(world[0], glass[0], glass[0] + glass[2] - w) + Math.round(7 * table.shake * Math.sin(clock * 71))
+  world[1] += Math.round(5 * table.shake * Math.sin(clock * 93))
   const dark = newsNow(s) === DARK && game.phase === 'play' && s.phase !== TALLY ? .55 : 0
   paint.begin(world)
   paint.plate({ plate: name, life: name + '-life', other: name + '-other' }, { time: clock, rain: tables[name].rain * table.rainy, shade: dark, wind: Math.max(0, table.rainy - 1) * .5 })

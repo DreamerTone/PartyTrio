@@ -96,7 +96,7 @@ def place(name):
     file, cats = PLACES[name]; painting = np.asarray(Image.open(LOOK + file).convert('RGB')).astype(np.float32)
     empty = part(name + '/empty'); base = part(name + '/cats')
     if empty is None or base is None: return print(name, 'not painted yet')
-    q, _ = plate(painting, empty)
+    q, _ = plate(painting, empty); q0 = q.copy()
     os.makedirs(OUT, exist_ok=True)
     Image.fromarray(q.round().clip(0, 255).astype(np.uint8)).save(f'{OUT}{name}.webp', quality=93, method=6)
     life(name, q)
@@ -119,6 +119,14 @@ def place(name):
             if t: pieces[cat + '/' + mood] = t
     d = cells(name + '/dishes', 4, 3, [f'{k}/{w}' for k in ('dish', 'plate', 'lid') for w in ('left', 'middle', 'right', 'mine')])
     pieces.update(d)
+    # The giant catfish has three more faces. Only what changed is laid over the painting.
+    for face in ('blink', 'angry', 'open'):
+        a = part(name + '/fish-' + face)
+        if a is None: continue
+        dy, dx = shift(q0, a, (0, 330, 0, W)); a = np.roll(a, (dy, dx), (0, 1)); soft_ = [nd.gaussian_filter(v, (4, 4, 0)) for v in (q0, a)]
+        new = nd.binary_opening(np.abs(soft_[0] - soft_[1]).max(2) > 13, iterations=2); new[620:] = False; lab, n = nd.label(nd.binary_dilation(new, iterations=8)); size = nd.sum(new, lab, range(1, n + 1))
+        new = nd.binary_fill_holes(np.isin(lab, 1 + np.flatnonzero(size > 900))); k = np.clip(nd.gaussian_filter(new.astype(np.float32), 4) * 1.6, 0, 1); print('  fish', face, 'moved', (int(dy), int(dx)), 'covers', round(float(new.mean()) * 100, 1), '%')
+        pieces['fish/' + face] = trim(np.dstack([a, np.round(k * 255)]))
     info, n = pack(pieces, name + '-cats')
     json.dump({'sheets': n, 'edges': edges, 'pieces': info}, open(f'{OUT}{name}.json', 'w'), separators=(',', ':'))
 

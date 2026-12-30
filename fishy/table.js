@@ -15,7 +15,7 @@ function makeTable(pen, game) {
   const looks = Array.from({ length: seats }, () => ({ at: -9, k: 0, sign: 0 }))
   const puffs = [], coins = [], notes = []
   let clock = 0, act = null, knocks = 0
-  const table = { update, hear, draw, front, slotOf, headOf, tableNow, reset, who: id => who(id), talks: id => cats[id].mood === 'sell', get act() { return act }, get clock() { return clock }, coins, notes, zoom: 1, dark: 0, flash: 0, rainy: 1, omen: 0, gulp: 0 }
+  const table = { update, hear, draw, front, slotOf, headOf, tableNow, reset, who: id => who(id), talks: id => cats[id].mood === 'sell', get act() { return act }, get clock() { return clock }, coins, notes, zoom: 1, dark: 0, flash: 0, shake: 0, rainy: 1, omen: 0, gulp: 0 }
   function tableNow() { return tables[placeNames[game.s.place]] }
   // Whoever sits in our own seat's place is seat 0, everybody else stays put.
   function slotOf(id) { return id === 3 ? 2 : id === 0 ? game.seat - 1 : id - 1 }
@@ -24,6 +24,7 @@ function makeTable(pen, game) {
   function reset() {
     puffs.length = coins.length = notes.length = 0
     act = null
+    table.gulp = 0
     table.zoom = 1
     table.dark = table.flash = 0
   }
@@ -55,7 +56,13 @@ function makeTable(pen, game) {
       for (let i = 0; i < many; i++) coins.push({ at: clock + i * .05, from: e.value > 0 ? [fx, fy - 140] : [x, y + 60], to: e.value > 0 ? [x, y + 60] : [fx, fy - 140], spin: Math.random() * 6 })
     }
     if (e.type === 'serve' || e.type === 'round') act = null
-    if (e.type === 'swallow') table.gulp = clock
+    if (e.type === 'swallow') {
+      table.gulp = clock
+      const [x, y] = headOf(e.by)
+      for (let i = 0; i < 12; i++) coins.push({ at: clock + .5 + i * .07, from: [x, y + 40], to: [768, 300], spin: Math.random() * 6 })
+    }
+    if (e.type === 'lid') table.shake = .5
+    if (e.type === 'votes') table.shake = .25
   }
 
   function update(s, seconds) {
@@ -65,6 +72,7 @@ function makeTable(pen, game) {
     table.zoom += ((close ? 1.16 : 1) - table.zoom) * Math.min(1, seconds * (close ? 2.2 : 4))
     table.dark += ((close ? t > 2 ? .5 : .66 : s.phase === JUDGE || s.phase === SERVE ? .2 : 0) - table.dark) * Math.min(1, seconds * 5)
     table.flash = Math.max(0, table.flash - seconds * 2.4)
+    table.shake = Math.max(table.gulp && clock - table.gulp > .4 && clock - table.gulp < 1.6 ? .7 : 0, table.shake - seconds * 1.6)
     table.rainy += ((newsNow(s) === RAIN && s.phase !== TALLY ? 2.6 : 1) - table.rainy) * Math.min(1, seconds)
     table.omen += ((s.phase === JUDGE && s.dish.omen ? 1 : 0) - table.omen) * Math.min(1, seconds * 3)
     for (const c of cats) {
@@ -219,7 +227,21 @@ function makeTable(pen, game) {
     }
   }
 
+  // The landlord of the last table: he blinks, frowns at liars, and in the end
+  // his mouth opens.
+  function drawFish(s) {
+    const lay = (name, alpha) => {
+      const p = alpha > .01 && pen.find('fish/' + name)
+      if (p) pen.put('fish/' + name, p.ox, p.oy, { ax: 0, ay: 0, alpha })
+    }
+    const eaten = clock - table.gulp, wide = table.gulp && eaten < 3 ? Math.min(1, eaten * 5, (3 - eaten) * 4) : 0
+    lay('angry', table.omen * (1 - wide))
+    if (clock % 6.3 < .16 && !wide && table.omen < .1) lay('blink', 1)
+    lay('open', wide)
+  }
+
   function draw(s) {
+    if (s.place === 2) drawFish(s)
     for (let id = 0; id < seats; id++) if (id !== game.seat) drawCat(s, id)
     if (game.phase === 'title') return
     for (let id = 0; id < seats; id++) if (id !== game.seat && id !== s.seller) drawDish(s, id)
