@@ -8,13 +8,18 @@ const l = await open(+(process.env.TOUR_PORT || 9893), { width: +width, height: 
 let count = 0
 const snap = async name => {
   const path = String(count++).padStart(2, '0')+'-'+name
-  const state = await p.evaluate(() => {
+  const { image, ...state } = await p.evaluate(() => {
     renderFrame(true)
     try { T.draw(0) } finally { renderFrame(false) }
+    // Read this frame before WebKit can clear the drawing buffer.
+    const canvas = document.createElement('canvas')
+    canvas.width = innerWidth
+    canvas.height = innerHeight
+    canvas.getContext('2d').drawImage(T.gl.canvas, 0, 0, canvas.width, canvas.height)
     const s = T.game.s
-    return {phase:s.phase, clock:s.clock, round:s.round, targets:T.controls.targets.map(t=>t.name)}
+    return {image:canvas.toDataURL(), phase:s.phase, clock:s.clock, round:s.round, targets:T.controls.targets.map(t=>t.name)}
   })
-  await p.screenshot({ path: out+'/'+path+'.png' })
+  writeFileSync(out+'/'+path+'.png', Buffer.from(image.split(',')[1], 'base64'))
   writeFileSync(out+'/frames.jsonl', JSON.stringify({path,...state})+'\n', {flag:count===1?'w':'a'})
 }
 try {
@@ -24,7 +29,7 @@ try {
     const paint=T.paint, render={}
     // Walk the game's clock and hit tests on every frame. Submit only
     // the frames being photographed to the GPU on software renderers.
-    for (const name of ['begin','plate','quad','light','onGlass','flush']) render[name]=paint[name]
+    for (const name of ['begin','shed','slide','wet','far','back','front','quad','light','onGlass','finish','flush']) render[name]=paint[name]
     window.renderFrame=on=>{for(const name in render) paint[name]=on?render[name]:()=>{}}
     renderFrame(false)
     T.game.night=n

@@ -6,7 +6,7 @@ const l = await open(9896)
 try {
   const result = await l.p.evaluate(async () => {
     const rate = 48000, game = { phase:'play', seat:0 }
-    const table = { rainy:2.6, talks:()=>false, who:i=>['','kitten','ginger','black'][i], slotOf:i=>i-1 }
+    const table = { rainy:2.6, under:0, rock:0, talks:()=>false, who:i=>['','kitten','ginger','black'][i], slotOf:i=>i-1 }
     const state = {place:0,phase:T.TALLY,seller:0,cats:[{vote:0},{vote:2},{vote:2},{vote:2}],dish:{lie:false,thing:0}}
     const renders = {}, Native = window.AudioContext, random = Math.random
     try {
