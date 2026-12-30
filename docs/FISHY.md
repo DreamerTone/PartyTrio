@@ -25,3 +25,16 @@ The painting stays as it is: with every lamp burning quietly you see exactly the
 3. **More lights.** Lightning from above and behind, gold from under an open lid, a candle in front of us when the lamps go out, fireflies.
 4. **Lights out** puts out one lamp after another instead of darkening the picture.
 5. **Depth.** A grey picture per place says how far away everything is. It moves the far and the near a little differently when we sway, puts mist into the distance and lets rain fall behind what stands near.
+
+## The living world
+
+The owner on the first version: "it feels like it was just generated with ai and code thrown over it. i want the background to be alive, i want there to be less detail everywhere." So the painted background is gone. The law are `docs/look/fishy-business/new/1-boat-rain.png` and `2-boat-fish.png`.
+
+**The table stands on a small boat that glides through the night market.** Nights 1 to 3: a canal in the rainy town. 4 to 6: a lotus river at blue hour. 7 to 9: a wide lake under the moon, with the giant catfish next to us.
+
+- **True big pixels.** One pixel is 2.5 units, an iPad shows 590 x 410. `tools/art/calm.py` makes them. Nothing is ever stretched: every piece exists in the sizes it's shown in.
+- **Calm.** Behind the cats everything is darker, bluer, softer. Only lamps and windows are warm. If in doubt, leave it out.
+- **Everything is a thing of its own.** Houses and stalls come by, no two rides are the same. Windows go on and off, somebody walks past behind them. Cats walk along the quay with umbrellas when it rains, stop at a stall, buy something, wave. A thief runs from a guard. Boats come towards us, ducks paddle, fish jump.
+- **Water is a mirror.** Whatever stands above it is in it upside down, broken up into bands, with rings from the rain and waves behind the boats.
+- **The light is real.** Every lamp that glides past lights up the cats. The lantern above our table swings with the waves, its light and the shadows swing with it.
+- **What happens in the game comes from the world.** Lights out: we glide under a stone bridge. No sniffing: it pours. Hiccups: choppy waves, the whole boat rocks. Two free looks: calm water. The liar gets swallowed: the catfish comes up.
