@@ -20,7 +20,7 @@ def cut(a):
     """Takes the magenta away. Only pixels right at the edge can be see-through."""
     key = np.median(np.concatenate([a[:6].reshape(-1, 3), a[-6:].reshape(-1, 3)]), 0)
     m = np.clip((np.minimum(a[..., 0], a[..., 2]) - a[..., 1]) / max(1, min(key[0], key[2]) - key[1]), 0, 1)
-    back = m > .8
+    back = m > .72
     near = nd.binary_dilation(back, iterations=3)
     alpha = np.where(back, 0, np.where(near, 1 - m, 1))
     alpha = np.where(alpha < .12, 0, np.where(alpha > .9, 1, alpha))
@@ -184,6 +184,27 @@ def common():
     pieces.update({'mark/' + k: v for k, v in cells('ui/marks', 3, 3, ('soft', 'hard', 'wet', 'nothing', 'sea', 'stink', 'still', 'scratch', 'wobble')).items()})
     pieces.update({'ui/' + k: v for k, v in cells('ui/board', 2, 2, ('crate', 'menu', 'candle', 'notebook')).items()})
     pieces.update({'ui/' + k: v for k, v in cells('ui/title', 1, 1, ('title',)).items()})
+    # The face in the mirror: a round cut-out of the head.
+    here = lambda mood, name: (lambda a: None if a is None else a)(pieces.get('cream/' + mood) if name == 'cream' else heads.get(name + '/' + mood))
+    heads = {}
+    for mood in ('calm', 'blink', 'tell'):
+        a = part('alley/' + mood)
+        if a is None: continue
+        q = cut(a); heads['kitten/' + mood] = trim(q[:, :430]); heads['ginger/' + mood] = trim(np.dstack([q[:, 430:1043]]))
+    for tag, name, high in (('red', 'cream', .50), ('green', 'kitten', .56), ('blue', 'ginger', .46)):
+        base = here('calm', name)
+        if base is None: continue
+        p, bx, by = base; r = int(p.shape[0] * high * .5) + 8; top = p[:2 * r, :, 3] > 0; cx = bx + int(np.average(np.arange(p.shape[1]), weights=top.sum(0) + 1e-6)); cy = by + r - 2
+        for mood in ('calm', 'blink', 'tell', 'twitch'):
+            t = here(mood, name) or (here('tell', name) if mood == 'twitch' else None)
+            if t is None: continue
+            p, x, y = t; S_ = 2 * r; out = np.zeros((S_, S_, 4), np.float32); Y, X = np.mgrid[:S_, :S_]; d = np.hypot(X - r + .5, Y - r + .5) / r
+            out[..., :3] = np.array([64, 84, 104]) * (1.15 - .5 * (Y / S_))[..., None]
+            for yy in range(S_):
+                for_y = yy + cy - r - y
+                if 0 <= for_y < p.shape[0]:
+                    xs = np.arange(S_) + cx - r - x; ok = (xs >= 0) & (xs < p.shape[1]); a = p[for_y, xs[ok], 3:] / 255; out[yy, ok, :3] = out[yy, ok, :3] * (1 - a) + p[for_y, xs[ok], :3] * a
+            out[..., 3] = np.where(d < 1, 255, 0); pieces[f'face/{tag}/{mood}'] = (out, 0, 0)
     if not pieces: return print('nothing for everybody yet')
     info, n = pack(pieces, 'common')
     json.dump({'sheets': n, 'pieces': info}, open(OUT + 'common.json', 'w'), separators=(',', ':'))

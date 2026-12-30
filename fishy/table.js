@@ -15,7 +15,7 @@ function makeTable(pen, game) {
   const looks = Array.from({ length: seats }, () => ({ at: -9, k: 0, sign: 0 }))
   const puffs = [], coins = [], notes = []
   let clock = 0, act = null, knocks = 0
-  const table = { update, hear, draw, front, slotOf, headOf, tableNow, reset, get act() { return act }, get clock() { return clock }, coins, notes, zoom: 1, dark: 0, flash: 0, rainy: 1, omen: 0, gulp: 0 }
+  const table = { update, hear, draw, front, slotOf, headOf, tableNow, reset, who: id => who(id), talks: id => cats[id].mood === 'sell', get act() { return act }, get clock() { return clock }, coins, notes, zoom: 1, dark: 0, flash: 0, rainy: 1, omen: 0, gulp: 0 }
   function tableNow() { return tables[placeNames[game.s.place]] }
   // Whoever sits in our own seat's place is seat 0, everybody else stays put.
   function slotOf(id) { return id === 3 ? 2 : id === 0 ? game.seat - 1 : id - 1 }

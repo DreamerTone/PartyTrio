@@ -18,8 +18,9 @@ async function picture(name) {
 let paint = makePaint(gl)
 const pen = makePen(paint), controls = makeControls(canvas), stayAwake = matchWakeLock()
 let clock = 0, last = null, repaint = true, upright = false, waiting = false, safe = { left: 12, right: 12, top: 8, bottom: 8 }, glass = [0, 0, 1536, 1024], loaded = null, loading = null
-const game = makeGame(controls, { start: () => { table.reset(); showPlace() }, over: () => {} })
-const table = makeTable(pen, game), panels = makePanels(pen, controls, game, table)
+const game = makeGame(controls, { start: () => { table.reset(); showPlace() }, over: won => audio.over(won) })
+const table = makeTable(pen, game), panels = makePanels(pen, controls, game, table), audio = makeAudio(game, table)
+controls.did = t => { if (typeof t.what !== 'number' && t.what !== 'none') audio.play('tap', -22) }
 
 // Only the place we're at is in memory, the next one is fetched beforehand.
 const filesOf = name => [name + '.webp', name + '-life.png', ...Array.from({ length: placeArt[name].sheets }, (_, i) => name + '-cats-' + i + '.webp')]
@@ -55,12 +56,14 @@ function interrupt() {
   waiting ||= game.phase === 'play'
   controls.paused = true
   controls.reset()
+  audio.pause(true)
   stayAwake(false)
 }
 function restore() {
   if (document.hidden || upright || gl.isContextLost()) return
   last = null
   controls.paused = false
+  audio.pause(false)
   repaint = true
 }
 addEventListener('pagehide', interrupt)
@@ -93,6 +96,7 @@ document.addEventListener('gesturestart', e => e.preventDefault(), { passive: fa
 
 function hear(s, e) {
   table.hear(s, e)
+  audio.hear(s, e)
 }
 function draw(seconds) {
   const { s } = game, name = loaded, [fx, fy] = table.front(), zoom = table.zoom
@@ -121,6 +125,7 @@ function frame(ms) {
   // A night only begins once its place is there.
   if (!controls.paused && loaded === placeNames[game.s.place]) game.update(seconds, hear)
   table.update(game.s, seconds)
+  audio.update(game.s, seconds, clock)
   stayAwake(game.phase === 'play' && !controls.paused)
   repaint = false
   draw(seconds)

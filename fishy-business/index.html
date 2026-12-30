@@ -28,12 +28,13 @@ const shaders = {"blur.frag":"#version 300 es\nprecision highp float;\nuniform s
 
 const placeArt = {alley: {"sheets":3,"edges":[0,430,1043,1536],"pieces":{"ginger/liar":[0,0,0,588,480,442,274],"ginger/cats":[0,590,0,584,477,446,277],"ginger/tell":[0,1176,0,583,477,446,277],"ginger/yum":[0,0,482,584,477,446,277],"ginger/win":[0,586,482,584,477,446,277],"ginger/sell":[0,1172,482,582,476,446,278],"ginger/yuck":[0,0,961,583,475,446,279],"ginger/talk":[0,585,961,582,474,446,280],"ginger/think":[0,1169,961,588,471,444,283],"ginger/calm":[0,0,1438,588,467,444,290],"ginger/blink":[0,590,1438,588,467,444,290],"black/cats":[0,1180,1438,416,457,1056,297],"black/sell":[0,1598,1438,419,457,1052,297],"black/yum":[1,0,0,415,457,1056,297],"black/win":[1,417,0,414,457,1057,297],"black/tell":[1,833,0,417,456,1055,298],"black/yuck":[1,1252,0,417,456,1055,298],"black/talk":[1,0,459,418,455,1052,299],"black/liar":[1,420,459,419,454,1053,300],"black/think":[1,841,459,418,452,1055,302],"black/calm":[1,1261,459,417,442,1056,312],"black/blink":[1,0,916,418,442,1055,312],"ginger/caught":[1,420,916,584,439,446,315],"black/caught":[1,1006,916,415,393,1056,361],"kitten/liar":[1,1423,916,375,374,34,380],"kitten/calm":[1,0,1360,373,358,34,399],"kitten/blink":[1,375,1360,373,358,34,399],"kitten/cats":[1,750,1360,381,346,34,408],"kitten/yum":[1,1133,1360,381,346,35,408],"kitten/sell":[1,1516,1360,380,345,34,409],"kitten/win":[2,0,0,386,345,34,409],"kitten/yuck":[2,388,0,381,344,34,410],"kitten/talk":[2,771,0,381,343,33,411],"kitten/think":[2,1154,0,393,335,33,419],"kitten/tell":[2,1549,0,382,333,35,420],"kitten/caught":[2,0,347,375,322,33,432],"dish/middle":[2,377,347,387,206,-181,-75],"dish/right":[2,766,347,344,197,-153,-66],"lid/middle":[2,1112,347,356,196,-167,-168],"dish/mine":[2,1470,347,329,192,-169,-59],"dish/left":[2,0,671,341,188,-160,-56],"lid/right":[2,343,671,314,185,-140,-160],"lid/mine":[2,659,671,302,182,-156,-155],"lid/left":[2,963,671,311,178,-146,-153],"plate/mine":[2,1276,671,312,80,-159,-25],"plate/left":[2,1590,671,329,79,-152,-25],"plate/right":[2,0,861,330,78,-144,-25],"plate/middle":[2,332,861,364,77,-167,-25]}}, river: {"sheets":0,"pieces":{}}, catfish: {"sheets":0,"pieces":{}}}
 
-const commonArt = {"sheets":0,"pieces":{}}
-
+const commonArt = {"sheets":2,"pieces":{"cream/calm":[0,0,0,539,482,-268,-249],"cream/blink":[0,541,0,540,482,-268,-250],"cream/sell":[0,1083,0,539,482,-268,-249],"cream/tell":[0,0,484,540,482,-268,-249],"thing/lobster":[0,542,484,316,363,-164,-217],"thing/koi":[0,860,484,350,343,-184,-207],"paw/red/push":[0,1212,484,247,333,-130,-190],"paw/green/push":[0,1461,484,247,333,-130,-190],"paw/blue/push":[0,1710,484,246,332,-129,-190],"paw/red/point":[0,0,968,255,303,-119,-160],"paw/green/point":[0,257,968,254,303,-119,-160],"paw/blue/point":[0,513,968,254,302,-119,-160],"thing/clock":[0,769,968,328,293,-166,-130],"paw/green/pinch":[0,1099,968,227,291,-102,-109],"paw/red/pinch":[0,1328,968,227,290,-102,-108],"paw/blue/pinch":[0,1557,968,228,290,-102,-108],"thing/sock":[0,0,1273,295,288,-141,-140],"thing/oyster":[0,297,1273,327,287,-171,-140],"thing/crab":[0,626,1273,346,282,-167,-140],"paw/red/knock":[0,974,1273,250,280,-142,-97],"paw/blue/knock":[0,1226,1273,251,279,-143,-97],"paw/green/knock":[0,1479,1273,250,279,-142,-97],"paw/green/hold-left":[0,1731,1273,233,278,-144,-135],"paw/green/hold-right":[0,0,1563,230,278,-76,-135],"paw/red/hold-left":[0,232,1563,233,277,-144,-135],"paw/red/hold-right":[0,467,1563,230,277,-76,-135],"paw/blue/hold-left":[0,699,1563,233,277,-144,-135],"paw/blue/hold-right":[0,934,1563,231,277,-77,-135],"thing/toycrab":[0,1167,1563,338,270,-169,-154],"thing/boot":[0,1507,1563,319,266,-151,-120],"paw/red/right":[1,0,0,219,266,-87,-83],"paw/blue/left":[1,221,0,216,266,-100,-84],"paw/blue/right":[1,439,0,217,266,-86,-84],"paw/green/right":[1,658,0,219,266,-87,-84],"thing/frog":[1,879,0,322,265,-167,-154],"paw/red/left":[1,1203,0,216,265,-100,-83],"paw/green/left":[1,1421,0,216,265,-100,-83],"thing/puffer":[1,1639,0,316,262,-162,-141],"face/red/calm":[1,0,268,256,256,0,0],"face/red/blink":[1,258,268,256,256,0,0],"face/red/tell":[1,516,268,256,256,0,0],"face/red/twitch":[1,774,268,256,256,0,0],"thing/eel":[1,1032,268,298,254,-130,-155],"thing/octopus":[1,1332,268,300,253,-155,-122],"thing/rat":[1,1634,268,358,250,-169,-137],"thing/can":[1,0,526,255,250,-141,-138],"thing/duck":[1,257,526,245,242,-123,-104],"thing/mouse":[1,504,526,349,239,-180,-147],"thing/slime":[1,855,526,352,230,-180,-129],"face/blue/calm":[1,1209,526,230,230,0,0],"face/blue/blink":[1,1441,526,230,230,0,0],"face/blue/tell":[1,1673,526,230,230,0,0],"face/blue/twitch":[1,0,778,230,230,0,0],"face/green/calm":[1,232,778,216,216,0,0],"face/green/blink":[1,450,778,216,216,0,0],"face/green/tell":[1,668,778,216,216,0,0],"face/green/twitch":[1,886,778,216,216,0,0],"thing/salmon":[1,1104,778,384,175,-170,-122],"thing/bone":[1,1490,778,331,159,-170,-93],"thing/sardine":[1,0,1010,346,149,-166,-69]}}
 
 const letterArt = {"sheets":1,"pieces":{"letter/l/A":[0,0,0,72,84,0,0],"letter/l/B":[0,74,0,69,84,0,0],"letter/l/C":[0,145,0,63,84,0,0],"letter/l/D":[0,210,0,72,84,0,0],"letter/l/E":[0,284,0,63,84,0,0],"letter/l/F":[0,349,0,57,84,0,0],"letter/l/G":[0,408,0,69,84,0,0],"letter/l/H":[0,479,0,72,84,0,0],"letter/l/I":[0,553,0,42,84,0,0],"letter/l/J":[0,597,0,60,84,0,0],"letter/l/K":[0,659,0,72,84,0,0],"letter/l/L":[0,733,0,60,84,0,0],"letter/l/M":[0,795,0,96,84,0,0],"letter/l/N":[0,893,0,81,84,0,0],"letter/l/O":[0,0,86,69,84,0,0],"letter/l/P":[0,71,86,66,84,0,0],"letter/l/Q":[0,139,86,72,84,0,0],"letter/l/R":[0,213,86,69,84,0,0],"letter/l/S":[0,284,86,60,84,0,0],"letter/l/T":[0,346,86,69,84,0,0],"letter/l/U":[0,417,86,69,84,0,0],"letter/l/V":[0,488,86,69,84,0,0],"letter/l/W":[0,559,86,102,84,0,0],"letter/l/X":[0,663,86,69,84,0,0],"letter/l/Y":[0,734,86,69,84,0,0],"letter/l/Z":[0,805,86,63,84,0,0],"letter/l/0":[0,870,86,66,84,0,0],"letter/l/1":[0,938,86,48,84,0,0],"letter/l/2":[0,0,172,60,84,0,0],"letter/l/3":[0,62,172,57,84,0,0],"letter/l/4":[0,121,172,63,84,0,0],"letter/l/5":[0,186,172,60,84,0,0],"letter/l/6":[0,248,172,63,84,0,0],"letter/l/7":[0,313,172,60,84,0,0],"letter/l/8":[0,375,172,63,84,0,0],"letter/l/9":[0,440,172,63,84,0,0],"letter/l/!":[0,505,172,36,84,0,0],"letter/l/?":[0,543,172,57,84,0,0],"letter/l/.":[0,602,172,30,84,0,0],"letter/l/,":[0,634,172,30,84,0,0],"letter/l/:":[0,666,172,30,84,0,0],"letter/l/'":[0,698,172,24,84,0,0],"letter/l/+":[0,724,172,54,84,0,0],"letter/l/-":[0,780,172,39,84,0,0],"letter/l/&":[0,821,172,72,84,0,0],"letter/m/A":[0,895,172,48,60,0,0],"letter/m/B":[0,945,172,45,60,0,0],"letter/m/C":[0,0,258,42,60,0,0],"letter/m/D":[0,44,258,45,60,0,0],"letter/m/E":[0,91,258,42,60,0,0],"letter/m/F":[0,135,258,39,60,0,0],"letter/m/G":[0,176,258,45,60,0,0],"letter/m/H":[0,223,258,48,60,0,0],"letter/m/I":[0,273,258,30,60,0,0],"letter/m/J":[0,305,258,39,60,0,0],"letter/m/K":[0,346,258,48,60,0,0],"letter/m/L":[0,396,258,39,60,0,0],"letter/m/M":[0,437,258,63,60,0,0],"letter/m/N":[0,502,258,54,60,0,0],"letter/m/O":[0,558,258,45,60,0,0],"letter/m/P":[0,605,258,45,60,0,0],"letter/m/Q":[0,652,258,48,60,0,0],"letter/m/R":[0,702,258,45,60,0,0],"letter/m/S":[0,749,258,42,60,0,0],"letter/m/T":[0,793,258,45,60,0,0],"letter/m/U":[0,840,258,45,60,0,0],"letter/m/V":[0,887,258,45,60,0,0],"letter/m/W":[0,934,258,66,60,0,0],"letter/m/X":[0,0,320,45,60,0,0],"letter/m/Y":[0,47,320,45,60,0,0],"letter/m/Z":[0,94,320,42,60,0,0],"letter/m/0":[0,138,320,42,60,0,0],"letter/m/1":[0,182,320,33,60,0,0],"letter/m/2":[0,217,320,39,60,0,0],"letter/m/3":[0,258,320,39,60,0,0],"letter/m/4":[0,299,320,42,60,0,0],"letter/m/5":[0,343,320,39,60,0,0],"letter/m/6":[0,384,320,42,60,0,0],"letter/m/7":[0,428,320,39,60,0,0],"letter/m/8":[0,469,320,42,60,0,0],"letter/m/9":[0,513,320,42,60,0,0],"letter/m/!":[0,557,320,27,60,0,0],"letter/m/?":[0,586,320,39,60,0,0],"letter/m/.":[0,627,320,21,60,0,0],"letter/m/,":[0,650,320,21,60,0,0],"letter/m/:":[0,673,320,21,60,0,0],"letter/m/'":[0,696,320,18,60,0,0],"letter/m/+":[0,716,320,36,60,0,0],"letter/m/-":[0,754,320,27,60,0,0],"letter/m/&":[0,783,320,48,60,0,0],"letter/s/A":[0,833,320,36,51,0,0],"letter/s/B":[0,871,320,36,51,0,0],"letter/s/C":[0,909,320,33,51,0,0],"letter/s/D":[0,944,320,36,51,0,0],"letter/s/E":[0,982,320,33,51,0,0],"letter/s/F":[0,0,382,30,51,0,0],"letter/s/G":[0,32,382,36,51,0,0],"letter/s/H":[0,70,382,39,51,0,0],"letter/s/I":[0,111,382,24,51,0,0],"letter/s/J":[0,137,382,33,51,0,0],"letter/s/K":[0,172,382,39,51,0,0],"letter/s/L":[0,213,382,33,51,0,0],"letter/s/M":[0,248,382,48,51,0,0],"letter/s/N":[0,298,382,42,51,0,0],"letter/s/O":[0,342,382,36,51,0,0],"letter/s/P":[0,380,382,36,51,0,0],"letter/s/Q":[0,418,382,36,51,0,0],"letter/s/R":[0,456,382,36,51,0,0],"letter/s/S":[0,494,382,33,51,0,0],"letter/s/T":[0,529,382,36,51,0,0],"letter/s/U":[0,567,382,36,51,0,0],"letter/s/V":[0,605,382,36,51,0,0],"letter/s/W":[0,643,382,51,51,0,0],"letter/s/X":[0,696,382,36,51,0,0],"letter/s/Y":[0,734,382,36,51,0,0],"letter/s/Z":[0,772,382,33,51,0,0],"letter/s/0":[0,807,382,33,51,0,0],"letter/s/1":[0,842,382,27,51,0,0],"letter/s/2":[0,871,382,33,51,0,0],"letter/s/3":[0,906,382,30,51,0,0],"letter/s/4":[0,938,382,33,51,0,0],"letter/s/5":[0,973,382,33,51,0,0],"letter/s/6":[0,0,435,33,51,0,0],"letter/s/7":[0,35,435,33,51,0,0],"letter/s/8":[0,70,435,33,51,0,0],"letter/s/9":[0,105,435,33,51,0,0],"letter/s/!":[0,140,435,21,51,0,0],"letter/s/?":[0,163,435,30,51,0,0],"letter/s/.":[0,195,435,18,51,0,0],"letter/s/,":[0,215,435,18,51,0,0],"letter/s/:":[0,235,435,18,51,0,0],"letter/s/'":[0,255,435,18,51,0,0],"letter/s/+":[0,275,435,30,51,0,0],"letter/s/-":[0,307,435,24,51,0,0],"letter/s/&":[0,333,435,39,51,0,0]},"widths":{"s":{"A":30,"B":30,"C":27,"D":30,"E":27,"F":24,"G":30,"H":30,"I":18,"J":24,"K":30,"L":24,"M":42,"N":33,"O":30,"P":27,"Q":30,"R":30,"S":27,"T":30,"U":30,"V":30,"W":42,"X":30,"Y":30,"Z":27,"0":27,"1":21,"2":24,"3":24,"4":27,"5":24,"6":27,"7":24,"8":27,"9":27,"!":15,"?":21,".":6,",":6,":":6,"'":6,"+":18,"-":12,"&":30," ":15,"high":30},"m":{"A":39,"B":36,"C":36,"D":36,"E":33,"F":30,"G":39,"H":39,"I":18,"J":33,"K":39,"L":30,"M":51,"N":42,"O":39,"P":33,"Q":39,"R":36,"S":33,"T":39,"U":39,"V":39,"W":57,"X":39,"Y":39,"Z":33,"0":36,"1":27,"2":33,"3":27,"4":33,"5":30,"6":36,"7":33,"8":36,"9":33,"!":15,"?":30,".":9,",":9,":":9,"'":9,"+":24,"-":18,"&":39," ":18,"high":39},"l":{"A":60,"B":57,"C":54,"D":60,"E":54,"F":48,"G":60,"H":63,"I":30,"J":48,"K":63,"L":48,"M":84,"N":69,"O":60,"P":54,"Q":60,"R":60,"S":54,"T":57,"U":57,"V":60,"W":90,"X":60,"Y":57,"Z":51,"0":54,"1":36,"2":48,"3":48,"4":51,"5":48,"6":51,"7":51,"8":57,"9":54,"!":24,"?":48,".":15,",":15,":":15,"'":12,"+":42,"-":27,"&":60," ":30,"high":63}}}
 
 const softArt = {"sheets":1,"pieces":{"soft/spot":[0,0,0,128,128,0,0],"soft/puff":[0,130,0,128,128,0,0],"soft/rays":[0,260,0,128,128,0,0],"soft/dot":[0,390,0,8,8,0,0]}}
+
+const sounds = {"say0": [0.0, 0.13, -9.1], "say1": [0.18, 0.11, -9.5], "say2": [0.34, 0.16, -8.1], "say3": [0.55, 0.1, -9.5], "say4": [0.7, 0.19, -7.9], "meow": [0.94, 0.62, -7.5], "shout": [1.61, 0.55, -7.7], "hiss": [2.21, 0.55, -11.9], "yum": [2.81, 0.8, -5.9], "yuck": [3.66, 0.74, -11.0], "eek": [4.45, 0.34, -7.5], "laugh": [4.84, 0.765, -8.5], "gulp": [5.655, 0.3, -6.5], "sniff": [6.005, 0.44, -12.4], "shake": [6.495, 0.8, -11.3], "soft": [7.345, 0.72, -9.7], "hard": [8.115, 0.76, -13.4], "wet": [8.925, 0.88, -7.8], "nothing": [9.855, 0.5, -11.1], "sea": [10.405, 1.1, -12.4], "stink": [11.555, 0.82, -8.7], "knock": [12.425, 0.78, -9.5], "still": [13.255, 1.22, -9.1], "scratch": [14.525, 0.66, -16.5], "wobble": [15.235, 0.54, -11.2], "pick": [15.825, 0.22, -16.1], "card": [16.095, 0.1, -15.6], "ready": [16.245, 0.9, -10.1], "bell": [17.195, 1.1, -9.9], "slide": [18.345, 0.82, -10.3], "vote": [19.215, 0.18, -12.4], "stamp": [19.445, 0.24, -12.1], "drum": [19.735, 1.246, -14.0], "lid": [21.031, 1.4, -12.2], "truth": [22.481, 1.48, -11.0], "lie": [24.011, 1.34, -9.1], "coin": [25.401, 0.465, -10.5], "lost": [25.9159, 0.46, -7.0], "twitch": [26.4259, 0.3, -9.1], "calm": [26.7759, 0.78, -9.0], "tell": [27.6059, 0.42, -4.9], "round": [28.0759, 2.6, -10.3], "thunder": [30.7259, 3.2, -11.5], "swallow": [33.9759, 1.52, -7.0], "win": [35.5459, 2.3, -10.1], "lose": [37.8959, 2.38, -9.9], "tap": [40.3259, 0.07, -13.1]}
 
 // Sixty steps a second are plenty for a table. Everything counts in steps.
 const second = 60, dt = 1 / second
@@ -978,7 +979,7 @@ function makeTable(pen, game) {
   const looks = Array.from({ length: seats }, () => ({ at: -9, k: 0, sign: 0 }))
   const puffs = [], coins = [], notes = []
   let clock = 0, act = null, knocks = 0
-  const table = { update, hear, draw, front, slotOf, headOf, tableNow, reset, get act() { return act }, get clock() { return clock }, coins, notes, zoom: 1, dark: 0, flash: 0, rainy: 1, omen: 0, gulp: 0 }
+  const table = { update, hear, draw, front, slotOf, headOf, tableNow, reset, who: id => who(id), talks: id => cats[id].mood === 'sell', get act() { return act }, get clock() { return clock }, coins, notes, zoom: 1, dark: 0, flash: 0, rainy: 1, omen: 0, gulp: 0 }
   function tableNow() { return tables[placeNames[game.s.place]] }
   // Whoever sits in our own seat's place is seat 0, everybody else stays put.
   function slotOf(id) { return id === 3 ? 2 : id === 0 ? game.seat - 1 : id - 1 }
@@ -1516,6 +1517,178 @@ function makePanels(pen, controls, game, table) {
 }
 
 
+// One song per place in two layers, the band and the tune, and one file with
+// every sound. Nothing plays before the first touch, because browsers want it so.
+function makeAudio(game, table) {
+  const base = artFolder.replace('art/', ''), fetched = name => fetch(base + name).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)
+  const loudness = .75, lead = .25, length = 64, voices = { kitten: 1.36, ginger: .7, black: .8, tabby: .94, white: 1.06, lady: 1.15, tiny: 1.6, sailor: .64, siamese: .97, cream: 1.02 }
+  const effectFile = fetched('sounds/effects.wav'), songs = {}
+  let ctx, master, muffle, effects, playing = null, paused = false, said = 0, rain = null
+  const audio = { hear, update, unlock, pause, play, over }
+
+  function unlock() {
+    if (paused || document.hidden) return
+    if (!ctx) {
+      const Context = window.AudioContext || window.webkitAudioContext
+      if (!Context) return
+      ctx = new Context({ latencyHint: 'interactive' })
+      try { navigator.audioSession && (navigator.audioSession.type = 'ambient') } catch { /* Only Safari has it. */ }
+      const guard = ctx.createDynamicsCompressor()
+      guard.threshold.value = -7
+      guard.ratio.value = 6
+      guard.release.value = .18
+      master = ctx.createGain()
+      master.gain.value = loudness
+      master.connect(guard).connect(ctx.destination)
+      muffle = ctx.createBiquadFilter()
+      muffle.type = 'lowpass'
+      muffle.frequency.value = 900
+      muffle.connect(master)
+      effectFile.then(file => file && ctx.decodeAudioData(file.slice(0))).then(b => effects = b).catch(() => {})
+      rain = makeRain()
+    }
+    if (ctx.state !== 'running') ctx.resume().catch(() => {})
+  }
+  for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(type, unlock, { passive: true })
+  function pause(value) {
+    paused = value
+    if (!ctx) return
+    if (paused || document.hidden) ctx.suspend().catch(() => {})
+    else ctx.resume().catch(() => {})
+  }
+  // Rain is noise, there's no need to load it.
+  function makeRain() {
+    const n = ctx.sampleRate * 3, buffer = ctx.createBuffer(2, n, ctx.sampleRate)
+    for (let c = 0; c < 2; c++) {
+      const d = buffer.getChannelData(c)
+      let low = 0
+      for (let i = 0; i < n; i++) {
+        const v = Math.random() * 2 - 1
+        low += (v - low) * .22
+        d[i] = low * .5 + (Math.random() < .0009 ? v * .7 : 0)
+      }
+      for (let i = 0; i < 2000; i++) d[i] = d[i] * i / 2000 + d[n - 2000 + i] * (1 - i / 2000)
+    }
+    const source = ctx.createBufferSource(), volume = ctx.createGain()
+    source.buffer = buffer
+    source.loop = true
+    source.loopEnd = (n - 2000) / ctx.sampleRate
+    volume.gain.value = 0
+    source.connect(volume).connect(master)
+    source.start()
+    return volume.gain
+  }
+
+  // `level` is how loud the loudest moment comes out, in dB. The songs sit at
+  // about -27, so a shout stands clear of them and a paw stays underneath.
+  function play(name, level = -24, rate = 1, side = 0, delay = 0) {
+    if (!effects || ctx.state !== 'running' || !sounds[name]) return
+    const [at, long, loud] = sounds[name], source = ctx.createBufferSource(), volume = ctx.createGain(), pan = ctx.createStereoPanner()
+    source.buffer = effects
+    source.playbackRate.value = rate
+    volume.gain.value = 10 ** ((level + 3 - loud) / 20) / loudness
+    pan.pan.value = clamp(side, -.8, .8)
+    source.connect(volume).connect(pan).connect(master)
+    source.start(ctx.currentTime + delay, at, long)
+  }
+  const vary = () => .97 + .06 * Math.random()
+  const sideOf = id => id === game.seat ? 0 : [-.5, 0, .5][table.slotOf(id)], voice = id => voices[table.who(id)] || 1
+
+  function hear(s, e) {
+    const { type, by, value, id } = e, mine = by === game.seat, side = by >= 0 ? sideOf(by) : 0, quiet = mine ? 0 : -9
+    switch (type) {
+      case 'round':
+        play('round', -22)
+        if (id === RAIN) play('thunder', -17, 1, .3, .7)
+        return
+      case 'pick': return mine && play('pick', -24, vary())
+      case 'trick': case 'back': return mine && play('card', -24, vary())
+      case 'ready': return play('ready', -24 + quiet, mine ? 1 : 1.15, side)
+      case 'serve': return play('slide', -25, vary(), side, .75)
+      case 'look': {
+        const [name, answer, wait] = [['shake', ['soft', 'hard', 'wet'][id], .08], ['sniff', ['nothing', 'sea', 'stink'][id], .45], ['knock', ['still', 'scratch', 'wobble'][id], .78]][value]
+        if (value !== 0) play(name, -23 + quiet, 1, side)
+        if (mine || s.place === 1) play(answer, value === 1 ? -23 : -19, 1, mine ? 0 : side, wait)
+        return
+      }
+      case 'cost': return mine && play('coin', -26, .8)
+      case 'vote': return play('vote', -24 + quiet, vary(), side)
+      case 'votes':
+        s.cats.forEach((c, i) => {
+          if (i === s.seller || !c.vote) return
+          play('stamp', -22, 1, sideOf(i), .1 * i)
+          if (c.vote === LIAR && i !== game.seat) play('shout', -19, voice(i) * vary(), sideOf(i), .12 + .1 * i)
+        })
+        return
+      case 'drum': return play('drum', -21)
+      case 'lid':
+        play('lid', -17)
+        return play(id ? 'lie' : 'truth', -20, 1, 0, .3)
+      case 'pay': {
+        if (value > 0) for (let i = 0; i < Math.min(8, value); i++) play('coin', (mine ? -24 : -34) - i * .4, 1 + i * .06, side, .05 * i)
+        if (value < 0) play('lost', mine ? -22 : -32, 1, side)
+        const c = s.cats[by], sells = by === s.seller, right = c.vote && (c.vote === BUY) !== s.dish.lie
+        const name = sells ? value > 0 ? 'laugh' : s.dish.lie ? 'eek' : '' : !c.vote ? '' : right ? c.vote === BUY ? 'yum' : 'laugh' : c.vote === BUY ? 'yuck' : 'eek'
+        if (name) play(name, mine ? -25 : -24, voice(by) * vary(), side, .1 + .12 * by)
+        return
+      }
+      case 'twitch': return mine && play('twitch', -19)
+      case 'calm': return mine && play('calm', -22)
+      case 'tell': return newsNow(s) !== DARK && play('tell', mine ? -20 : -25, voice(by), side)
+      case 'swallow': return play('swallow', -14, 1, 0, .5)
+      case 'tally': return play('bell', -23)
+    }
+  }
+  const over = won => play(won ? 'win' : 'lose', -17, 1, 0, .3)
+
+  function song(name) {
+    songs[name] ??= Promise.all(['band', 'tune'].map(async layer => {
+      const file = await fetched('music/' + name + '-' + layer + '.mp3')
+      return file ? ctx.decodeAudioData(file).catch(() => null) : null
+    }))
+    return songs[name]
+  }
+  async function begin(name) {
+    const mine = playing = { name, layers: [] }, buffers = await song(name)
+    if (playing !== mine) return
+    const now = ctx.currentTime + .05
+    mine.layers = buffers.map(buffer => {
+      if (!buffer) return null
+      const source = ctx.createBufferSource(), volume = ctx.createGain()
+      volume.gain.value = 0
+      source.buffer = buffer
+      source.loop = true
+      source.loopStart = lead
+      source.loopEnd = lead + length
+      source.connect(volume).connect(muffle)
+      source.start(now, lead)
+      return { source, volume: volume.gain }
+    })
+  }
+  function update(s, seconds, clock) {
+    if (!ctx || ctx.state !== 'running') return
+    const name = placeNames[s.place], now = ctx.currentTime
+    if (playing?.name !== name) {
+      for (const layer of playing?.layers || []) if (layer) {
+        layer.volume.setTargetAtTime(0, now, .3)
+        layer.source.stop(now + 1.5)
+      }
+      begin(name)
+    }
+    const tense = game.phase === 'play' && (s.phase === JUDGE || s.phase === REVEAL && s.clock < lidTime), level = game.phase === 'play' ? .5 : .34
+    playing.layers.forEach((layer, i) => layer?.volume.setTargetAtTime(level * (tense ? i ? .06 : .72 : 1), now, tense ? .5 : .25))
+    muffle.frequency.setTargetAtTime(game.phase === 'title' ? 2600 : tense ? 5200 : 19000, now, .4)
+    rain?.setTargetAtTime(s.place ? 0 : .10 * table.rainy, now, .5)
+    // Whoever tells us a story says it out loud, one little sound after the other.
+    if (game.phase === 'play') for (let id = 0; id < seats; id++) if (id !== game.seat && table.talks(id) && clock > said) {
+      said = clock + .13 + .12 * Math.random()
+      play('say' + Math.floor(Math.random() * 5), -25, voice(id) * (.93 + .14 * Math.random()), sideOf(id))
+    }
+  }
+  return audio
+}
+
+
 // Title, playing, the night is over. Empty seats belong to the cats.
 function makeGame(controls, hooks) {
   const saved = (key, value) => { try { return +localStorage.getItem('fishy-' + key) || value } catch { return value } }
@@ -1607,8 +1780,9 @@ async function picture(name) {
 let paint = makePaint(gl)
 const pen = makePen(paint), controls = makeControls(canvas), stayAwake = matchWakeLock()
 let clock = 0, last = null, repaint = true, upright = false, waiting = false, safe = { left: 12, right: 12, top: 8, bottom: 8 }, glass = [0, 0, 1536, 1024], loaded = null, loading = null
-const game = makeGame(controls, { start: () => { table.reset(); showPlace() }, over: () => {} })
-const table = makeTable(pen, game), panels = makePanels(pen, controls, game, table)
+const game = makeGame(controls, { start: () => { table.reset(); showPlace() }, over: won => audio.over(won) })
+const table = makeTable(pen, game), panels = makePanels(pen, controls, game, table), audio = makeAudio(game, table)
+controls.did = t => { if (typeof t.what !== 'number' && t.what !== 'none') audio.play('tap', -22) }
 
 // Only the place we're at is in memory, the next one is fetched beforehand.
 const filesOf = name => [name + '.webp', name + '-life.png', ...Array.from({ length: placeArt[name].sheets }, (_, i) => name + '-cats-' + i + '.webp')]
@@ -1644,12 +1818,14 @@ function interrupt() {
   waiting ||= game.phase === 'play'
   controls.paused = true
   controls.reset()
+  audio.pause(true)
   stayAwake(false)
 }
 function restore() {
   if (document.hidden || upright || gl.isContextLost()) return
   last = null
   controls.paused = false
+  audio.pause(false)
   repaint = true
 }
 addEventListener('pagehide', interrupt)
@@ -1682,6 +1858,7 @@ document.addEventListener('gesturestart', e => e.preventDefault(), { passive: fa
 
 function hear(s, e) {
   table.hear(s, e)
+  audio.hear(s, e)
 }
 function draw(seconds) {
   const { s } = game, name = loaded, [fx, fy] = table.front(), zoom = table.zoom
@@ -1710,6 +1887,7 @@ function frame(ms) {
   // A night only begins once its place is there.
   if (!controls.paused && loaded === placeNames[game.s.place]) game.update(seconds, hear)
   table.update(game.s, seconds)
+  audio.update(game.s, seconds, clock)
   stayAwake(game.phase === 'play' && !controls.paused)
   repaint = false
   draw(seconds)
