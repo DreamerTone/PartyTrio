@@ -2,6 +2,6 @@
 
 Ready in `docs/look/stack-shack/`
 
-- `fox/` — `painted-run.png`
+- `fox/` — `painted-run.png`, `painted-carry.png`
 
 The image tool shifts some contours and canvas sizes slightly. Use the actual sheet dimensions and allow a little tolerance around #FF00FF.
