@@ -92,11 +92,12 @@ function makePlace(f) {
     const t = ((place.gait / 2 + phase) % 1 + 1) % 1, stance = .66, reach = 14
     const shift = t < stance ? -reach + 2 * reach * t / stance : reach - 2 * reach * smooth(0, 1, (t - stance) / (1 - stance))
     const up = t < stance ? 0 : 9 * Math.sin(Math.PI * (t - stance) / (1 - stance)) * place.speed
-    const a = atlas[name], i = f.put(name, x, y), s = f.sprites, lift = Math.round(up) - place.lift
-    s[i + 1] = y - a[5] + place.lift + f.dy
+    const a = atlas[name], i = f.put(name, x, y + place.lift), s = f.sprites
     s[i + 3] = a[3] - Math.round(up) - place.lift
     f.bend(i, 1, shift, 0, 18)
-    return { x: x + shift, down: t < stance }
+    // A leg cycles every two seconds. Follow the toe as the ground moves
+    // underneath it, even when the walk slows or resumes after supper.
+    if (t < .25 && place.speed > .1) f.put('ui/dust' + Math.floor(t * 24), x + shift - 12, y - 11)
   }
 
   function below(s, time, head) {

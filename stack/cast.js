@@ -2,7 +2,7 @@
 const foodNames = [, 'heel', 'crown', 'raw', 'patty', 'burnt', 'cheese', 'lettuce', 'tomato', 'onion', 'pickle', 'rawbacon', 'bacon', 'rawegg', 'egg',
   'mushroom', 'ring', 'plate', 'pick', 'burntbacon', 'burntegg', 'avocado', 'pineapple', 'hash', 'chili'].map(name => name && 'food/' + name)
 const guestNames = manners.map(m => m.name)
-const gearNames = ['', 'stove', 'drum', 'picks', 'net', 'baby0', 'plates', 'heart1']
+const gearNames = ['', 'stove', 'drum', 'picks', 'net', 'baby0', 'plates', 'ui/heart1']
 
 function makeCast(f, place) {
   const spins = new Map(), mood = [0, 1, 2].map(() => ({ act: '', until: 0 }))
@@ -38,7 +38,20 @@ function makeCast(f, place) {
   function stove(g, time, white) {
     f.shade(g.x, g.y - 1, 30, 4, .9)
     f.put('stove', g.x, g.y + place.lift, false, 0, white)
-    if (g.kind) f.put(foodNames[g.kind], g.x, g.y - 26 + place.lift, false, 0, white)
+    if (!g.kind) return
+    const y = g.y - grillHeight + place.lift, frame = Math.floor(g.ticks * 12 / second)
+    f.put(foodNames[g.kind], g.x, y, false, 0, white)
+    if (isBurnt(g.kind)) return
+    // Only the tips of the fire reach above the front lip of the grill.
+    const flame = 'ui/flame' + frame % 6
+    const i = f.put(flame, g.x, y + 17)
+    f.sprites[i + 3] = atlas[flame][5] - 7
+    // Leave a short gap between wisps. Smoke takes over as the food burns.
+    const wisp = frame % 10
+    if (wisp < 6 && g.ticks < 7.5 * second) {
+      const drift = 7 * Math.sin(time * 3 + g.x) + place.wind * wisp
+      f.put('ui/steam' + wisp, g.x + drift, y - atlas[foodNames[g.kind]][5] - 17)
+    }
   }
 
   function line(s, target) {
@@ -96,7 +109,8 @@ function makeCast(f, place) {
       if (!g.kind) return
       const x = g.x + 2 * Math.sin(time * 1.3 + i), y = g.y + 2 * Math.sin(time * 2 + i * 2)
       f.put('balloon', x, y - 12, false, 0, target.act === 'gift' && target.i === i ? pulse() : 0)
-      f.put(gearNames[g.kind], x, y + 14, false, 0, target.act === 'gift' && target.i === i ? pulse() : 0)
+      // The heart is anchored at its centre. All the other gifts stand on a base.
+      f.put(gearNames[g.kind], x, y + (g.kind === HEART ? -5 : 14), false, 0, target.act === 'gift' && target.i === i ? pulse() : 0)
     })
   }
 
@@ -136,10 +150,16 @@ function makeCast(f, place) {
   }
 
   function cooks(s, target) {
+    // Take turns so a queue of impatient guests still produces only one drop.
+    const hurry = s.guests.some(g => g.at === 'wait' && g.left < g.patience * .25)
+    const turn = s.tick / (second * .6), drop = turn % 1
     for (let id = 2; id >= 0; id--) {
       const c = s.cooks[id], floor = below(c.x, c.y), lift = place.lift
       f.shade(c.x, floor + lift, 15 - Math.min(8, (floor - c.y) * .06), 3, .9)
       f.put('fox' + id + '/' + pose(s, c, mood[id]), c.x, c.y + lift, c.facing < 0)
+      if (hurry && Math.floor(turn) % 3 === id && drop < .8) {
+        f.put('ui/sweat', c.x - c.facing * (15 + 23 * drop), c.y + lift - 38 - 30 * drop + 46 * drop * drop, false, 0, 0, smooth(.55, .8, drop))
+      }
       if (c.food >= 0) {
         const o = s.foods[c.food]
         f.put(foodNames[o.kind], c.x + 2 * c.facing, c.y - 49 + lift + handBob(c))
@@ -162,7 +182,7 @@ function makeCast(f, place) {
           y += 136 * (1 - come) * (1 - come) - 90 * Math.sin(Math.PI * come)
           face = 'hop'
         } else if (g.no > 1.2 * second) face = 'cross'
-        else if (g.left < g.patience * .25) face = Math.floor(time * 6) % 2 ? 'cross' : 'wait'
+        else if (g.left < g.patience * .25) face = 'cross'
         else if ((time * 1.1 + i * .7) % 3.4 < .14) face = 'blink'
       } else if (g.at === 'eat') {
         const left = (g.since - s.tick) / second
@@ -183,6 +203,10 @@ function makeCast(f, place) {
       }
       if (y < stage.floor + 8) f.shade(x, stage.floor + lift, 20, 3, .8)
       f.put(name + '/' + face, x, y)
+      if (face === 'cross' || face === 'storm') {
+        const top = y - atlas[name + '/' + face][5]
+        f.put('ui/cross', x + 15, Math.max(y - 53, top - 4) + Math.sin(time * 9))
+      }
     })
   }
 
@@ -231,6 +255,11 @@ function makeCast(f, place) {
       q[m + 3] = h
       f.bend(m, 7)
       f.put('bubble/top', x + shaky, base - h, false, 1)
+      const left = clamp(g.left / g.patience, 0, 1)
+      const colour = left < .25 ? 'red' : left < .5 ? 'yellow' : 'green'
+      f.put('bubble/track', x + shaky, base, false, 1)
+      const fill = f.put('bubble/' + colour, x + shaky, base + 1, false, 1)
+      q[fill + 2] = Math.ceil(42 * left)
       let y = base - 3
       for (let i = 0; i < g.size; i++) {
         f.put(foodNames[g.order[i]], x + shaky, y, false, 1)

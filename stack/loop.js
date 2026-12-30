@@ -94,6 +94,7 @@ function draw(seconds = 0) {
   place.behind(clock)
   place.below(s, clock, () => cast.head(s, clock))
   place.shack(s, clock)
+  air.behindFood()
   cast.line(s, target.act === 'line' ? target.i : -1)
   s.grill.forEach((g, i) => {
     if (!g.x) return

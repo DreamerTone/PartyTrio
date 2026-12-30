@@ -4,6 +4,12 @@ Fry Fight is the first game. PLAY starts a match with three gulls. People can ta
 
 The owner wants detailed pixel art, few controls and almost no words. The old collection had too many games at once and confusing controls. The owner called Fry Fight perfect. Every new game keeps its pixel craft and level of detail and gets new colours and a new theme. Use the stills in `docs/look/` for comparison. Keep the neon glow, clean water around the posts and a big storm finish.
 
+## Stack Shack
+
+- The owner picked `docs/look/stack-shack/3-tortoise-b.png`. Keep the tortoise from that picture. `tools/art/turtle_.py` cuts out its face, legs, shell and straps.
+- Run `python3 tools/art/pack.py` for the art in `stack/art/`, then `node stack/build.mjs` for `stack-shack/index.html`. The painted signs, controls and effects are in `docs/look/stack-shack/ui/`.
+- `stack/rules/` runs the kitchen. `place.js` times dust to footfalls, `air.js` plays short effects behind the food and `cast.js` draws the stove, cooks and guests. Each order bar shows time left and turns yellow below half and red below a quarter.
+
 ## What the next game can share
 
 - Run `node game/build.mjs` after editing `game/`. It inlines the scripts, shaders, layout, sound cues and loading box in the root `index.html`. Serve the repo under `/PartyTrio/`. Claude reviews `stack-shack` and merges to `main` for GitHub Pages.

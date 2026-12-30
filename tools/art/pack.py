@@ -141,16 +141,27 @@ def signs():
         im=Image.new('RGBA',(W,h+tail)); d=ImageDraw.Draw(im); d.rounded_rectangle((0,0,W-1,h-1),r,fill=ink); d.rounded_rectangle((1,1,W-2,h-2),r-1,fill=dim); d.rounded_rectangle((1,1,W-3,h-3),r-1,fill=paper); return im,d
     im,d=rounded(40); top=im.crop((0,0,W,9)); side=im.crop((0,16,W,17)); im,d=rounded(40,tail=8); d.polygon([(22,37),(32,37),(28,47),(26,47)],fill=ink); d.polygon([(24,36),(30,36),(28,44),(27,44)],fill=dim); d.polygon([(24,36),(28,36),(27,43)],fill=paper); foot=im.crop((0,32,W,48))
     pieces['bubble/top']=(top,27,9,dict(flat=True)); pieces['bubble/side']=(side,27,0,dict(flat=True)); pieces['bubble/foot']=(foot,27,0,dict(flat=True))
+    # The order bubble has a thin inset track. The renderer crops the fill to
+    # the remaining wait, keeping both highlight and shadow one pixel deep.
+    track=Image.new('RGBA',(44,5))
+    ImageDraw.Draw(track).rounded_rectangle((0,0,43,4),1,fill=(78,43,32))
+    pieces['bubble/track']=(track,22,0,dict(flat=True))
+    for name,colour in [('green',(99,186,67)),('yellow',(255,187,39)),('red',(235,64,42))]:
+        fill=Image.new('RGBA',(42,3),colour)
+        draw=ImageDraw.Draw(fill)
+        draw.line((0,0,41,0),fill=tuple(min(255,c+40) for c in colour))
+        draw.line((0,2,41,2),fill=tuple(int(c*.75) for c in colour))
+        pieces['bubble/'+name]=(fill,21,0,dict(flat=True))
 def ui():
     for sheet,rects in (('signs','signs.json'),('bits','bits.json')):
         im,done=layer('ui',sheet,k=72); a=np.asarray(im).copy(); R=json.load(open(HERE+rects)); l,n=nd.label(a[...,3]>0,np.ones((3,3))); owner={}
-        for name,(x,y,w,h) in R.items():      # every loose bit belongs to the box its middle lies in
-            pass
+        # Each loose bit belongs to the box its middle lies in.
         for i,b in enumerate(nd.find_objects(l)):
             cy,cx=(b[0].start+b[0].stop)/2,(b[1].start+b[1].stop)/2; best=min(R,key=lambda n:max(0,R[n][0]-cx,cx-R[n][0]-R[n][2])+max(0,R[n][1]-cy,cy-R[n][1]-R[n][3])); owner.setdefault(best,[]).append(i+1)
         for name,ids in owner.items():
             x,y,w,h=R[name]; m=np.isin(l,ids); p=a.copy(); p[~m]=0; q=Image.fromarray(p); glow=None
             if name in ('title','play','again','friends','share','day','copied') or name.startswith('digit'): c=p[...,:3].astype(int); glow=np.where(m&(c.min(2)>150)&(c.sum(2)>560),64,0)
+            if name.startswith('burst'): glow=np.where(m,192,0)
             o=dict(flat=True); 
             if glow is not None: o['code']=glow
             if name=='weed':

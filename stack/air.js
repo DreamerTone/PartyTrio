@@ -5,7 +5,8 @@ const splatOf = { 6: 'cheese', 7: 'lettuce', 8: 'tomato', 9: 'lettuce', 10: 'let
 
 function makeAir(f, place) {
   const most = 900, specks = Array.from({ length: most }, () => ({ life: 0 })), crumbs = [], stains = []
-  let next = 0, now = 0, thin = 1
+  const effects = []
+  let next = 0, now = 0, thin = 1, kitchen
   const roll = (a, b) => a + Math.random() * (b - a)
   function add(x, y, vx, vy, life, more) {
     if (Math.random() > thin) return
@@ -30,16 +31,44 @@ function makeAir(f, place) {
     if (sort) for (let i = 0; i < n; i++) crumbs.push({ name: 'bit/' + sort + Math.floor(roll(0, 9)), x: x + roll(-12, 12), y, vx: roll(-1, 1) * power, vy: -roll(.3, 1.3) * power, age: 0 })
   }
 
+  // Short painted sequences stay behind the food, even on a crowded counter.
+  function enter(s) {
+    if (s !== kitchen) {
+      kitchen = s
+      effects.length = 0
+    }
+  }
+
+  function effect(name, x, y, frames = 6) {
+    if (effects.length === 4) effects.shift()
+    effects.push({ name, x, y, frames, start: now })
+  }
+
+  function behindFood() {
+    for (const p of effects) {
+      const age = now - p.start, frame = Math.floor(age * 12)
+      if (p.name === 'love') {
+        const start = Math.max(50 - f.dy, p.y)
+        f.put('ui/love', p.x + Math.sin(age * 10) * 3, start - age * 54, false, 0, 0, smooth(.45, .7, age))
+      } else {
+        f.put('ui/' + p.name + frame, p.x, p.y + place.lift)
+      }
+    }
+  }
+
   function hear(s, e) {
+    enter(s)
     const { type, x, y, value } = e
     switch (type) {
       case 'jump': dust(x, y, 3, 26, 4); break
-      case 'land': if (value > 260) dust(x, y, 5, 34, 5); break
+      case 'land':
+        // Let the dust spread out from the leading foot, clear of the tail.
+        if (value > 260) effect('dust', x + 13 * s.cooks[e.id].facing, y - 11)
+        break
       case 'boing': ring(x, y, 20, .25); break
       case 'stack': crumble(value, x, y, 3, 60); break
       case 'perfect':
-        ring(x, y, 26, .28, 1, .93, .6)
-        sparks(x, y, 12, 120, 1, .9, .45)
+        effect('burst', x, y - 6, 4)
         crumble(value, x, y, 2, 50)
         break
       case 'pinned': sparks(x, y, 10, 90, 1, .8, .4); break
@@ -51,28 +80,30 @@ function makeAir(f, place) {
       case 'netted': ring(x, y, 16, .22); break
       case 'topple': ring(x, y, 34, .3, 1, .7, .5); break
       case 'grab': case 'catch': ring(x, y, 11, .16); break
-      case 'sizzle': for (let i = 0; i < 9; i++) steam(x, y); break
       case 'ready': sparks(x, y, 14, 110, 1, .86, .4); ring(x, y, 24, .3, 1, .9, .5); break
       case 'burnt': for (let i = 0; i < 12; i++) steam(x, y, 1); break
-      case 'fed': crumble(value, 112, 300, 6, 70); break
+      case 'fed': effect('love', 87, 280, 9); crumble(value, 80, 321, 6, 70); break
       case 'gulp': crumble(value, x, y, 4, 60); break
       case 'served': sparks(x, y - 40, 26, 170, 1, .84, .35, .8); ring(x, y - 30, 40, .35, 1, .9, .5); break
-      case 'storm': for (let i = 0; i < 6; i++) steam(x, y - 44, .1); break
-      case 'chomp': for (let k = 1; k < 9; k++) crumble([1, 4, 7, 8][k % 4], x, y - 18 * k, 4, 150); ring(x, y - 60, 60, .4); break
+      case 'chomp':
+        effect('love', 111, y - s.tortoise.need - 43, 9)
+        for (let k = 1; k < 9; k++) crumble([1, 4, 7, 8][k % 4], x, y - 18 * k, 4, 150)
+        ring(x, y - 60, 60, .4)
+        break
       case 'snort': for (let i = 0; i < 14; i++) add(x + roll(-16, 4), y - roll(90, 150), roll(60, 190), roll(-16, 16), roll(.5, 1), { kind: 1, w: roll(4, 8), grow: 13, drag: 1.6, r: .96, g: .96, b: .98, a: .7 }); break
-      case 'sulk': case 'step': break
-      case 'set': dust(x, y, 10, 46, 7); ring(x, y - 10, 34, .3); break
-      case 'clean': ring(x, y - 4, 20, .25); break
+      case 'set': effect('poof', x, y - (value === NET ? netHeight : 24)); break
+      case 'clean': effect('poof', x, y - 16); break
       case 'lost': dust(x, feet, 3, 20, 5)
-    }
-    if (type === 'step') {
-      const heavy = value ? 1.6 : 1
-      dust(x < 320 ? 162 : 534, feet, Math.round(6 * heavy), 34 * heavy, 9)
     }
   }
 
   function update(s, seconds, budget = 0) {
+    enter(s)
     now += seconds
+    for (let i = effects.length; i-- > 0;) {
+      const p = effects[i]
+      if ((now - p.start) * 12 >= p.frames) effects.splice(i, 1)
+    }
     thin = budget >= 3 ? .4 : 1
     const wind = place.wind * 150
     for (const p of specks) {
@@ -100,8 +131,8 @@ function makeAir(f, place) {
         if (Math.abs(c.vy) < 30) c.still = true
       }
     }
-    // What's on the grill steams, and it smokes when it's about to burn.
-    for (const g of s.grill) if (g.kind && Math.random() < seconds * (isBurnt(g.kind) ? 16 : 9)) steam(g.x, g.y - 34 + place.lift, isBurnt(g.kind) ? 1 : clamp((g.ticks / second - 7.5) / 3, 0, .8))
+    // Steam is painted at the stove. Dark smoke still drifts with the wind.
+    for (const g of s.grill) if (g.kind && g.ticks > 7.5 * second && Math.random() < seconds * (isBurnt(g.kind) ? 16 : 9)) steam(g.x, g.y - 34 + place.lift, isBurnt(g.kind) ? 1 : clamp((g.ticks / second - 7.5) / 3, 0, .8))
     for (const g of s.grill) if (g.x && Math.random() < seconds * 3.4) add(g.x + roll(-14, 14), g.y - 24, roll(-6, 6), -roll(16, 42), roll(.7, 1.6), { r: 1, g: roll(.45, .75), b: .15, glow: .9, drag: .3, lit: false, wind: 1 })
     // Sand in the wind, fireflies at night.
     const blow = Math.abs(place.wind)
@@ -125,5 +156,5 @@ function makeAir(f, place) {
       else f.speck(0, p.x, p.y, w, p.h, p.r * r, p.g * g, p.b * b, a, p.glow)
     }
   }
-  return { hear, update, stainsAndCrumbs, draw, sparks, dust, steam, ring }
+  return { hear, update, behindFood, stainsAndCrumbs, draw, sparks, dust, steam, ring }
 }

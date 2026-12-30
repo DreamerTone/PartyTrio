@@ -38,11 +38,11 @@ Three foxes cook on a tortoise that walks through the desert. A guest shows a pi
 
 ## What's left, in this order
 
-- [ ] Paint `ui/painted-signs.png` and `ui/painted-bits.png` (Job 16), pack, look.
+- [x] Paint `ui/painted-signs.png` and `ui/painted-bits.png` (Job 16), pack, look.
 - [ ] The six fox sheets again, so they look like `docs/look/stack-shack/fox/model.png` (Job 17, text in `docs/jobs/17.md`).
-- [ ] Use the painted small things: `ui/dust*` at the tortoise's feet and under landings, `ui/steam*` over the stove, `ui/flame*` in front of the grill, `ui/poof*` when something is placed or a guest leaves, `ui/burst*` for a perfectly placed layer, `ui/love` when the tortoise is fed, `ui/cross` over an angry guest, `ui/sweat` over the cooks when somebody is about to leave. They replace the plain puffs in `air.js` one for one.
+- [x] Use the painted small things: `ui/dust*` at the tortoise's feet and under landings, `ui/steam*` over the stove, `ui/flame*` in front of the grill, `ui/poof*` when a present is placed or a clean plate returns, `ui/burst*` for a perfectly placed layer, `ui/love` when the tortoise is fed, `ui/cross` over an angry guest, `ui/sweat` over the cooks when somebody is about to leave. They replace the plain puffs in `air.js` one for one.
 - [ ] The hint for the next layer over every plate (`hud.inKitchen`) must be clear at one glance and never cover the burger.
-- [ ] How long a guest still waits: a small bar at the bottom of his bubble, green, then yellow, then red. Under a quarter he gets cross.
+- [x] How long a guest still waits: a small bar at the bottom of his bubble, green, then yellow, then red. Under a quarter he gets cross.
 - [ ] Coins jump from the happy guest to the counter. Guests who got off stay behind on the sand, wave and drift out of the picture with the ground.
 - [x] Weather (`stack/weather.js`): thunderstorm with lightning on every third day, tumbleweeds on windy days. `node tools/test/storm.mjs out/` takes pictures of it.
 - [x] Sound and music (`stack/audio.js`): 32 sounds from `tools/music/shack/fx.py`, the song in a day, a night and a storm version from `shack.py`. The song keeps in step with the tortoise.
