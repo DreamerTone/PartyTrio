@@ -1,7 +1,7 @@
 # Job 30 in progress
 
-3 lossless 1536×1024 WebPs in `docs/look/fishy-business/parts/`.
-The alley background, three cats and dishes are ready to cut.
+5 lossless 1536×1024 WebPs in `docs/look/fishy-business/parts/`.
+Alley calm and sell are ready. I am checking the head positions on tell.
 I redid the alley cats because their feet extended below the table.
 
 # Job 28 done
